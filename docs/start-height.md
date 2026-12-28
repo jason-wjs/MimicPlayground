@@ -41,6 +41,27 @@ one recording. An association does not identify its cause. The test
 cannot distinguish missing external support from a controller weakness
 on its own. Do not remove motions from the benchmark based on this test.
 
+## Official results
+
+All nine controllers reached two seconds on every reference-height
+start. Each cell below gives the number of low starts that terminated
+by the indicated step, in seed order 1, 2, 3. Every seed used the same
+733 pairs. The last column counts recordings where the low start
+terminated in all three seeds by two seconds.
+
+| Tracker | 0.5 s | 1 s | 2 s | All three seeds |
+|---|---|---|---|---:|
+| MimicNow | 0, 0, 1 | 0, 0, 1 | 1, 0, 1 | 0 |
+| PartyMimic | 0, 0, 0 | 0, 0, 0 | 0, 1, 0 | 0 |
+| XMimic | 1, 1, 1 | 1, 1, 1 | 1, 1, 1 | 1 |
+
+The [verified counts](../benchmarks/g1_starts_v1/official.json) show that
+the same low start failed within half a second for all three XMimic
+seeds. The other 732 low starts reached two seconds for all three.
+Failures were rare outside the discovery recordings. Height alone gives
+little guidance about which motions to prioritize for replay. The test
+leaves later failures and starts above the speed limit unmeasured.
+
 ## Reproduce a cohort
 
 Start with the [validated store](full323k.md), the final development

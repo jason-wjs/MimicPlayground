@@ -8,6 +8,19 @@ from mimicplayground import dashboard
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
 
 
+def test_official_start_probe_keeps_the_matched_sample_and_one_repeated_failure():
+    path = COHORTS.parents[1] / "g1_starts_v1/official.json"
+    data = json.loads(path.read_bytes())
+    assert data["pairs"] == 733 and data["primary_step"] == 100
+    expected = {"mimicnow": [1, 0, 1], "partymimic": [0, 1, 0], "xmimic": [1, 1, 1]}
+    for name, counts in expected.items():
+        row = data["methods"][name]
+        outcomes = [t["steps"]["100"] for t in row["trials"]]
+        assert [r["low_only"] for r in outcomes] == counts
+        assert all(r["both"] == r["reference_only"] == 0 for r in outcomes)
+        assert row["consistent"]["25"]["low_only"] == int(name == "xmimic")
+
+
 def test_official_robustness_uses_joint_completions_and_counts_switches():
     group = dashboard.load_group(COHORTS.parents[1] / "official_g1_v1/comparison.json")
     data = group["conditions"]
