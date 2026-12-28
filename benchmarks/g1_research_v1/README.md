@@ -33,6 +33,28 @@ in every seed. Randomized error rose by 0.105, 0.251 and 0.120 mm for seeds
 To regenerate this report, use the control run twice per seed and pass
 `--updates 6000 36000 --updates 36000 72000` to `mimicplayground.research_publish`.
 
+## Joint-position reward
+
+The [joint-reward comparison](joint-reward.json) changes only `w_q_track` from
+0 to 0.3. Every policy completed all 512 motions in every condition. Values
+are medians of candidate minus control within seeds 1, 2 and 3.
+
+| Updates | Nominal ΔMPJPE (mm) | Nominal ΔP95 MPJPE (mm) | Nominal Δjoint MAE (°) | 20 ms delay ΔMPJPE (mm) | Randomized ΔMPJPE (mm) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 6,000 | −0.339 | −0.099 | −0.093 | −0.602 | −0.354 |
+| 36,000 | −0.177 | −0.216 | −0.117 | −0.206 | −0.046 |
+| 72,000 | +0.0315 | −2.031 | −0.121 | +0.247 | +0.038 |
+
+The early reduction in mean nominal error faded during training. At 72,000
+updates, changes were +0.0805, +0.0315 and −0.0001 mm. All three seeds still
+had lower joint-angle MAE and lower P95 nominal MPJPE at that point. With a
+20 ms delay, two seeds had higher mean error and one had lower mean error.
+The median elapsed time to the last save was 3,122 seconds for the control
+and 3,089 seconds for the candidate. Both reused compiled programs.
+
+The [publication example](../../docs/research.md#publish-a-development-comparison)
+regenerates the three matched updates from the private runs.
+
 ## Read a report
 
 Each JSON file records one contrast. Each entry in `pairs` holds one training
