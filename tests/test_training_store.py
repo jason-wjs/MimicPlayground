@@ -64,10 +64,14 @@ def test_chunked_training_matches_native_compact_state_and_bins(store, monkeypat
     assert torch.equal(old.goal(frames, 10), new.goal(frames, 10))
 
 
-def test_party_only_enables_compact_velocity_in_full(tmp_path):
+def test_party_streaming_and_velocity_precision_are_independent_studies(tmp_path):
     args = ("partymimic", PM.parent, "python", tmp_path, tmp_path, 1, False)
-    assert "--compact-qd" not in train.command(*args)
-    assert "--compact-qd" in train.command(*args, dataset=FULL)
+    bones = train.command(*args)
+    assert "--compact-qd" not in bones and "--stream-fp32" not in bones
+    full = train.command(*args, "study", dataset=FULL, layout="stream-fp32", duration=300)
+    assert "--stream-fp32" in full and "--compact-qd" not in full
+    study = train.command(*args, "study", dataset=FULL, layout="compact-qd", duration=300)
+    assert "--compact-qd" in study and "--stream-fp32" not in study
 
 
 @pytest.mark.skipif(
@@ -83,11 +87,14 @@ def test_party_keeps_fp32_pose_and_only_rounds_joint_velocities(store, monkeypat
 
     monkeypatch.syspath_prepend(str(PM))
     monkeypatch.syspath_prepend(str(ROOT / "tools"))
-    from party_train import from_store
+    from party_train import LocalVector, from_store
 
     source = SimpleNamespace(joint_names=JOINTS)
     frames = np.load(store / "states.npy")
     packed = from_store(store, source, None, "cpu", compact=True)
+    assert isinstance(packed.root_w_local, LocalVector)
+    assert isinstance(packed.root_v_local, LocalVector)
+    assert packed.clip_id.dtype == torch.int32
     ix = torch.arange(len(frames))
     ref = packed.ref_state(ix)
     for a in ref:
@@ -141,6 +148,16 @@ def test_party_streamed_fp32_matches_full_states_goals_and_contact(store, monkey
     assert torch.equal(full.bin_features(), streamed.bin_features())
     assert torch.equal(full.goal(ix, 10), streamed.goal(ix, 10))
     assert torch.equal(full.bodies(ix[:, None])[0], streamed.bodies(ix[:, None])[0])
+    packed = from_store(store, source, Kin(), "cpu", compact=True)
+    rounded = np.load(store / "states.npy")
+    rounded[:, 47:] = rounded[:, 47:].astype(np.float16)
+    np.save(store / "states.npy", rounded)
+    expected = from_store(store, source, Kin(), "cpu")
+    for lib in (expected, packed):
+        lib.set_ref_contact([0, 1], margin=0.42, vmax=0.9)
+    assert type(packed.ref_contact) is type(streamed.ref_contact)
+    assert packed.ref_contact.values.dtype == torch.bool
+    assert torch.equal(expected.ref_contact, packed.ref_contact[ix])
     with pytest.raises(ValueError):
         from_store(store, source, Kin(), "cpu", stream=True, compact=True)
 

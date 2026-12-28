@@ -12,6 +12,27 @@ The BONES recipes keep their original layouts. The PartyMimic velocity conversio
 
 ## Validation
 
+For a precision study, select the same library, seed, cache state and clock
+limit with [two study commands](execution.md). PartyMimic accepts
+`--layout stream-fp32` or `--layout compact-qd`. Both representations
+store clip IDs in 32 bits, use the same 64-bit time bins and compute the
+two Boolean foot contacts in bounded blocks of complete clips. They rotate
+root velocities into the local frame after gathering the requested rows.
+Only the second layout rounds joint velocity to FP16. Its state payload is
+58 bytes smaller per frame, about 11.69 GiB less across Full. Whole-device
+memory savings depend on simulator allocations and compilation.
+
+The following check uses the actual kinematics of the pinned G1 robot on
+the fixed 512-clip development selection. It compares all the streamed
+FP32 reference states, contact flags, sampling features and 10-step goals
+against the original unbounded operations. A CPU run needs enough memory
+for both development representations, plus filesystem cache for the store.
+
+```bash
+PYTHONPATH=src "$PARTY_PY" tools/verify_party_layout.py \
+  --repo external/PartyMimic --store "$FULL_STORE" --device cpu
+```
+
 Run the training integrations in an environment with Torch, the pinned PartyMimic MJLab dependencies, the CPU evaluation dependencies and both upstream checkouts.
 
 ```bash
