@@ -84,6 +84,7 @@ PY=$PWD/.venv/bin/python
 S0PY=$S0/.venv/bin/python
 export PYTHONPATH="$PWD/src:$S0"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export MUJOCO_GL=disable
 .venv/bin/mplay robots --assets "$S0/s0_assets"
 "$PY" -m mimicplayground.paired --root "$ROOT" --bones "$BONES" \
   --assets "$S0/s0_assets" --out "$WORK/paired"
@@ -135,6 +136,15 @@ training log. `--debug` uses the smaller 80-update S0 preset for integration
 tests. Use unique output directories for each. For a standing PD control
 run, replace `--run "$RUN"` with `--pd-only` and choose a fresh output path.
 Such controls never represent learned policies.
+
+The command uses headless physics. Disabling the rendering backend avoids
+requiring an EGL display inside the training container. The first call may
+compile MuJoCo-Warp kernels and PyTorch graphs for several minutes before
+the first update. Reuse a private cache directory for successive runs of
+the same environment. The observer includes that compilation time. Keep
+the complete `--duration` allowance within the GPU reservation, including
+for a debug run. The preflight and waiting for the GPU lock happen before
+the observer starts.
 
 Replay checks export parity, joint names, model hashes, control frequency
 and reference lengths. It reports completion count, mean per-clip completion,
