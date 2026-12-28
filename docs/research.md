@@ -125,7 +125,7 @@ export CUDA_VISIBLE_DEVICES=""
 for variant in control joint; do
   .venv/bin/mplay score-run "runs/research/$variant-s1" --store "$STORE" \
     --python "$MN" --stage dev --workers "$WORKERS" \
-    --select ckpt_006000.npz ckpt_072000.npz || exit 1
+    --select ckpt_006000.npz ckpt_036000.npz ckpt_072000.npz || exit 1
 done
 
 .venv/bin/python -m mimicplayground.research_pair \
@@ -193,7 +193,7 @@ for seed in 1 2 3; do
   runs+=(--pair "runs/research/control-s$seed" "runs/research/joint-s$seed")
 done
 .venv/bin/python -m mimicplayground.research_publish "${runs[@]}" \
-  --store "$STORE" --updates 6000 6000 --updates 72000 72000 \
+  --store "$STORE" --updates 6000 6000 --updates 36000 36000 --updates 72000 72000 \
   --out runs/research/joint-reward.json
 ```
 

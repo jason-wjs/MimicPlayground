@@ -11,6 +11,28 @@ experiments and regenerate the reports from the private checkpoints and replays.
 The training protocol is `research-fixed-updates-v1`. These reports are
 ineligible for the [timed leaderboard](../official_g1_v1/).
 
+## Training duration
+
+The [control trajectories](training-duration.json) use XMimic `63858b80f0a8`,
+the v003 store, MuJoCo 3.7.0 and ONNX Runtime 1.32.0. Each of the three seeds
+completed every development motion under all three conditions at each save.
+The median time to the 6,000, 36,000 and 72,000 update saves was 280, 1,570
+and 3,122 seconds on one H100 80 GB with a warm compiler cache.
+
+| Additional training | Nominal ΔMPJPE (mm) | 20 ms delay ΔMPJPE (mm) | Randomized ΔMPJPE (mm) |
+| --- | ---: | ---: | ---: |
+| 6,000 → 36,000 updates | −1.449 | −1.704 | −0.408 |
+| 36,000 → 72,000 updates | −0.526 | −0.240 | +0.120 |
+
+Each cell is the median of three within-seed changes. Doubling the updates
+from 36,000 to 72,000 further reduced nominal and delayed tracking errors
+in every seed. Randomized error rose by 0.105, 0.251 and 0.120 mm for seeds
+1, 2 and 3. The last checkpoint had the lowest nominal error while the
+36,000-update checkpoint had the lowest randomized error in all three runs.
+
+To regenerate this report, use the control run twice per seed and pass
+`--updates 6000 36000 --updates 36000 72000` to `mimicplayground.research_publish`.
+
 ## Read a report
 
 Each JSON file records one contrast. Each entry in `pairs` holds one training
