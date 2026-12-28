@@ -20,7 +20,9 @@ Pass multiple completed run directories to `diagnostics` for one dataset.
 The command validates the store, the timed checkpoint and its ONNX export.
 It re-reads each 512-clip evidence file, verifies the exact clip IDs and
 all three conditions, recomputes the aggregates and checks the training log.
-Comparisons require the same G1 model and runtime versions. The output includes
+Comparisons require the same G1 model and runtime versions. Within a recipe,
+each built-in method must use the same upstream revision, motion representation
+and method-specific loader across seeds. The output includes
 the number of durable saves, the final checkpoint time and the last logged
 update. Those times and update numbers can refer to different events.
 

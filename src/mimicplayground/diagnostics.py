@@ -73,7 +73,7 @@ def collect(runs, store):
             or (method, recipe, seed) in seen
         ):
             raise ValueError("Duplicate or incompatible training run")
-        identify(info, methods)
+        identify(info, methods.setdefault(recipe, {}))
         dataset = spec
         seen.add((method, recipe, seed))
         ck, n = _last(run, info["budget_s"])

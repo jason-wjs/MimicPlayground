@@ -109,6 +109,29 @@ def test_external_training_log_has_finite_monotone_observations(tmp_path, next_r
         train.training_metrics(tmp_path, "mytracker")
 
 
+def test_builtin_evidence_must_use_the_same_upstream_and_training_representation():
+    report = {}
+    run = {
+        "method": "partymimic",
+        "commit": "1" * 40,
+        "recipe": "official",
+        "party_loader_sha256": "2" * 64,
+        "training_reference": "stream-fp32",
+        "seed": 1,
+    }
+    adapter.identify(run, report)
+    adapter.identify(run | {"seed": 2}, report)
+    for change in (
+        {"commit": "3" * 40},
+        {"party_loader_sha256": None},
+        {"party_loader_sha256": "4" * 64},
+        {"training_reference": "compact-qd"},
+        {"recipe": "study"},
+    ):
+        with pytest.raises(ValueError):
+            adapter.identify(run | change, report)
+
+
 def test_external_evidence_is_bound_to_the_exporter_and_git_commit(tmp_path):
     info = {
         "method": "example",

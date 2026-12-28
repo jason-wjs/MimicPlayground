@@ -17,6 +17,23 @@ def identify(info, implementations):
     if method in METHODS:
         if "external_adapter_sha256" in info:
             raise ValueError("An external adapter cannot claim a built-in method")
+        # Older observer revisions can change logging without changing the
+        # trainer. Compare the upstream and training-specific inputs directly.
+        version = tuple(
+            info.get(key)
+            for key in (
+                "commit",
+                "party_loader_sha256",
+                "full_loader_sha256",
+                "nabla_adapter_sha256",
+                "training_reference",
+            )
+        )
+        if (
+            info["recipe"] not in ("official", "budget30")
+            or implementations.setdefault(method, version) != version
+        ):
+            raise ValueError("Incompatible built-in recipe, upstream or motion representation")
         return
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", method) or info["recipe"] not in ("official", "budget30"):
         raise ValueError("Invalid external method or recipe")
