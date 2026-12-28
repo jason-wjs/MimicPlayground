@@ -192,7 +192,7 @@ def group(data, manifest=None, pairs=None):
     }
 
 
-def load_group(path):
+def load_group(path, *, ranked=None):
     """Read either the JSON output of mplay report or an already generated standalone report."""
     if path.is_dir():
         source = (path / "report.html").read_text()
@@ -211,9 +211,13 @@ def load_group(path):
         data, folder = read(path), path.with_suffix("")
     manifest = folder / "dataset_manifest.json"
     pairs = folder / "paired.json"
-    return group(
-        data, read(manifest) if manifest.is_file() else None, read(pairs) if pairs.is_file() else None
-    )
+    source = read(manifest) if manifest.is_file() else None
+    panel = group(data, source, read(pairs) if pairs.is_file() else None)
+    if ranked is not None and source:
+        for point in panel["fixed"]:
+            key = panel["scope"], point["method"], point["recipe"], point["seed"]
+            ranked[key] = source, point
+    return panel
 
 
 def scaling_series(path):
@@ -440,7 +444,36 @@ def _nominal_evidence(row, spec):
     return {"nominal_trace": trace, "coverage": trace_levels(trace, spec.scope)}
 
 
-def dev_groups(paths, latency_studies=()):
+def _matched_full(ranked, data, row):
+    """Link independent measurements only for the very same save and evaluator."""
+    key = data["scope"], row["method"], row["recipe"], row["seed"]
+    if not ranked or key not in ranked:
+        return {}
+    manifest, point = ranked[key]
+    source = manifest["runs"][point["run"]]
+    versions = ("protocol", "fixture_sha256", "xml_sha256", "mujoco", "ort")
+    hashes = ("upstream", "adapter_sha256", "checkpoint_sha256", "policy_sha256")
+    if (
+        manifest.get("init") != "p_init"
+        or point["seconds"] != row["checkpoint_s"]
+        or any(not data.get(k) or data[k] != manifest.get(k) for k in versions)
+        or any(not row.get(k) or row[k] != source.get(k) for k in hashes)
+    ):
+        return {}
+    full = {"count": point["count"]}
+    for profile, prefix in (("nominal", ""), ("delay20", "delay20_"), ("dr", "dr_")):
+        failed = point[prefix + "failed"]
+        dev = row["profiles"][profile]["failed"]
+        if not 0 <= failed - dev <= point["count"] - data["clips"]:
+            raise ValueError("Development and full replay failure counts contradict each other")
+        full[profile] = {"failed": failed, "mpjpe_mm": point.get(prefix + "mpjpe_mm")}
+    trace = row.get("nominal_trace")
+    if trace and trace[-1]["full_nominal"] and trace[-1]["failure_floor"] != point["failed"]:
+        raise ValueError("Development and full replay nominal traces contradict each other")
+    return {"matched_full": full}
+
+
+def dev_groups(paths, latency_studies=(), *, ranked=None):
     """Subset observations stay outside all leaderboard filters and frontier calculations."""
     from . import latency_view
     from .diagnostics import MEASURES
@@ -503,6 +536,7 @@ def dev_groups(paths, latency_studies=()):
                     **latency_view.take(trials, data, row),
                     **_sampled_device(row),
                     **_nominal_evidence(row, spec),
+                    **_matched_full(ranked, data, row),
                     **_numbers(
                         row,
                         (
@@ -584,14 +618,15 @@ def build(
 ):
     from . import paired_view, research_view, study_view
 
-    groups = [load_group(path) for path in paths]
+    ranked = {}
+    groups = [load_group(path, ranked=ranked) for path in paths]
     labels = {(g["scope"], g["recipe"], g["cohort"]) for g in groups}
     if len(groups) != len(labels):
         raise ValueError("Build a single report for each dataset, recipe and cohort")
     doc = render(
         groups,
         scaling=scaling_series(scaling) if scaling else None,
-        dev=dev_groups(diagnostics or [], latency_studies or []),
+        dev=dev_groups(diagnostics or [], latency_studies or [], ranked=ranked),
         cohorts=cohort_series(cohorts or []),
         studies=study_view.series(studies or []) + research_view.series(research or []),
         paired=paired_view.series(paired or []),

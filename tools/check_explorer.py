@@ -133,6 +133,26 @@ def check(page, source, width):
                 if r["recipe"] == recipe.input_value()
                 and (1 <= r["seed"] <= 3 if selected == "comparison" else str(r["seed"]) == selected)
             ]
+            linked = [r for r in selected_rows if r.get("matched_full")]
+            assert bool(linked) == page.locator("#devCrossCheck").is_visible()
+            if linked:
+                for profile in ("dr", "delay20", "nominal"):
+                    page.locator("#devProfile").select_option(profile)
+                    missed = sum(
+                        r["profiles"][profile]["failed"] == 0 and r["matched_full"][profile]["failed"] > 0
+                        for r in linked
+                    )
+                    assert page.locator("#devRows .fullFails.warn").count() == missed
+                    for field, selector, places in (
+                        ("failed", ".fullFails", 0),
+                        ("mpjpe_mm", ".fullError", 2),
+                    ):
+                        expected = [f"{r['matched_full'][profile][field]:,.{places}f}" for r in linked]
+                        expected.extend(["—"] * (len(selected_rows) - len(linked)))
+                        assert sorted(page.locator("#devRows " + selector).all_text_contents()) == sorted(
+                            expected
+                        )
+                    layout()
             timed = [r for r in selected_rows if r.get("latency_trials")]
             assert bool(timed) == page.locator("#timings").is_visible()
             if timed:

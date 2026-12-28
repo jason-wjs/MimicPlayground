@@ -2,8 +2,9 @@
 
 Open [Development results](../index.html#dev) to compare policies while the
 full-library CPU replays are in progress. Each row describes the **last
-eligible save** of one training run. These results are outside the
-[full-library leaderboard](../official_g1_v1/).
+eligible save** of one training run. The two **Full** columns link to
+independent [full-library results](../official_g1_v1/) for the exact
+policy. Development scores do not enter the rankings.
 
 | Training set | Aggregate | Evaluation |
 |---|---|---|
@@ -17,6 +18,15 @@ Seed 0 is calibration. The official recipe uses each method's stopping
 rule. Budget30 gives each trainer 1,800 seconds including initialization
 and compilation. The last logged update can be later than the last save
 written within budget.
+
+## What a clean subset can miss
+
+Of the six BONES official policies from seeds 1 and 2, five completed
+every nominal development motion. Three of those five later failed on
+the full library. Under 20 ms delay, all five policies that passed the
+development check failed at least one full-library motion. These counts
+describe the observed policies and the fixed 512-clip selection. They
+do not estimate a failure rate for unseen policies.
 
 ## What the numbers mean
 

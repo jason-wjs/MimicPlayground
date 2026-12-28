@@ -27,6 +27,18 @@ was 15.46 mm for XMimic and 12.99 mm for PartyMimic. That increase exceeded
 the [predeclared regression limit](../../configs/protocols/boneseed_g1_h100_v1.yaml).
 Full coverage and accuracy measure different properties.
 
+In seed 2, MimicNow first completed the library at 893.25 seconds.
+XMimic failed one motion after passing all 512 development clips.
+Both policies recovered all 267 motions missed by PartyMimic. The one
+XMimic failure was a motion that PartyMimic completed. On the 129,246
+motions they both completed, XMimic reduced mean root drift from 15.48
+to 5.33 cm while local MPJPE increased from 12.62 to 15.73 mm.
+
+The two seed results put XMimic from seed 1 and MimicNow from seed 2 on
+the current Pareto frontier. The frontier describes individual saved
+policies. A recommendation requires the complete three-seed comparison
+and the checks above.
+
 ## Rebuild the explorer from aggregates
 
 Run this Bash command from the repository root after installing the CPU

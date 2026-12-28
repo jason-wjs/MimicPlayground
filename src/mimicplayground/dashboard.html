@@ -319,9 +319,10 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       <label class="stacked">Measure<select id="devMetric"></select></label>
     </div>
     <div id="devBars" aria-live="polite"></div>
+    <p id="devCrossCheck" hidden aria-live="polite"></p>
     <div class="grid" role="region" aria-label="Development diagnostics" tabindex="0">
       <table>
-        <thead><tr><th>Policy</th><th>Save s</th><th>Saves</th><th>Failures</th><th>MPJPE mm</th><th>Joint MAE °</th><th>Drift cm</th><th>Progress</th><th>Steps</th><th>Saturation</th><th>Target rad/s</th></tr></thead>
+        <thead><tr><th>Policy</th><th>Save s</th><th>Saves</th><th>Dev failures</th><th id="devFullFailures" hidden>Full failures</th><th>Dev MPJPE mm</th><th id="devFullError" hidden>Full MPJPE mm</th><th>Joint MAE °</th><th>Drift cm</th><th>Progress</th><th>Steps</th><th>Saturation</th><th>Target rad/s</th></tr></thead>
         <tbody id="devRows"></tbody>
       </table>
     </div>
@@ -1010,6 +1011,15 @@ if(dev.length){
     const displayValue=(r,key)=>Number.isFinite(r[key])?fmt(r[key]*(["saturation","progress"].includes(key)?100:1),measures[key][2])+measures[key][1]:"—";
     const bars=get("devBars"),body=get("devRows");
     bars.replaceChildren();body.replaceChildren();
+    const linked=rows.filter(r=>r.matched_full);
+    for(const id of ["devCrossCheck","devFullFailures","devFullError"])get(id).hidden=!linked.length;
+    if(linked.length){
+      const clear=linked.filter(r=>r.failed===0);
+      const missed=clear.filter(r=>r.matched_full[profile].failed>0);
+      const count="Full replays on "+fmt(linked[0].matched_full.count)+" motions match "+linked.length+" of "+rows.length+" selected checkpoints. ";
+      const check=clear.length?"Of the "+clear.length+" matched policies that passed every development motion, "+missed.length+" failed on the full library. ":"Every matched policy failed at least one development motion. ";
+      text("devCrossCheck",count+check+"Only the two Full columns use the entire library.");
+    }
     const max=Math.max(0,...rows.map(r=>r[metric]||0));
     for(const r of rows){
       const bar=node("div",bars,undefined,"devBar");
@@ -1019,8 +1029,13 @@ if(dev.length){
       node("strong",bar,displayValue(r,metric));
       const tr=node("tr",body);
       node("th",tr,title(r));
-      for(const v of [fmt(r.checkpoint_s,2),fmt(r.saved),fmt(r.failed),fmt(r.mpjpe_mm,2),fmt(r.joint_mae_deg,2),
-        fmt(r.root_xy_cm,2),displayValue(r,"progress"),fmt(r.steps),displayValue(r,"saturation"),fmt(r.target_rate_rad_s,2)])node("td",tr,v);
+      for(const v of [fmt(r.checkpoint_s,2),fmt(r.saved),fmt(r.failed)])node("td",tr,v);
+      const full=r.matched_full?.[profile];
+      if(linked.length)node("td",tr,fmt(full?.failed),r.failed===0&&full?.failed>0?"warn fullFails":"fullFails");
+      node("td",tr,fmt(r.mpjpe_mm,2));
+      if(linked.length)node("td",tr,fmt(full?.mpjpe_mm,2),"fullError");
+      for(const v of [fmt(r.joint_mae_deg,2),fmt(r.root_xy_cm,2),displayValue(r,"progress"),
+        fmt(r.steps),displayValue(r,"saturation"),fmt(r.target_rate_rad_s,2)])node("td",tr,v);
     }
     text("devNote",fmt(rows.length)+" policies shown. Seed 0 is calibration. Each library has its own development selection. Errors average the executed portion of each motion, including failures. Compare coverage and progress alongside error. Only full replays enter the leaderboard.");
     if(Object.hasOwn(gpuKeys,metric)){

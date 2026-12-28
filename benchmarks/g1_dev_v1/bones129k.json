@@ -832,7 +832,7 @@
         },
         {
           "seconds": 570.8552542664111,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -3484,7 +3484,7 @@
         },
         {
           "seconds": 582.3053358718753,
-          "failure_floor": 0,
+          "failure_floor": 6,
           "full_nominal": false
         },
         {
@@ -3594,7 +3594,7 @@
         },
         {
           "seconds": 1182.3380989208817,
-          "failure_floor": 0,
+          "failure_floor": 5,
           "full_nominal": false
         },
         {
@@ -6979,8 +6979,8 @@
         },
         {
           "seconds": 1514.0549542345107,
-          "failure_floor": 30,
-          "full_nominal": false
+          "failure_floor": 267,
+          "full_nominal": true
         }
       ],
       "profiles": {

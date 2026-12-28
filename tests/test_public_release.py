@@ -8,6 +8,45 @@ from mimicplayground import dashboard
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
 
 
+def test_dev_and_full_rows_link_only_with_identical_policies_and_runtime(tmp_path):
+    root = COHORTS.parents[1]
+    path = root / "official_g1_v1/comparison.json"
+    data = json.loads((root / "g1_dev_v1/bones129k.json").read_bytes())
+    row = next(r for r in data["runs"] if (r["method"], r["seed"], r["recipe"]) == ("xmimic", 1, "official"))
+    data["runs"] = [row]
+    report = next(
+        r for r in json.loads(path.read_bytes())["fixed_budget"] if r["run"] == "xmimic-official-s1"
+    )
+
+    def link(tag):
+        src, dest = tmp_path / "dev.json", tmp_path / f"{tag}.html"
+        src.write_text(json.dumps(data))
+        dashboard.build([path], dest, diagnostics=[src])
+        payload = json.loads(dest.read_text().split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
+        return payload["dev"][0]["runs"][0].get("matched_full")
+
+    full = link("original")
+    assert full["count"] == 129514
+    for p, prefix in (("nominal", ""), ("dr", "dr_"), ("delay20", "delay20_")):
+        assert full[p] == {k: report[prefix + k] for k in ("failed", "mpjpe_mm")}
+    for source, keys in (
+        (row, ["checkpoint_sha256", "policy_sha256", "adapter_sha256", "upstream"]),
+        (data, ["fixture_sha256", "xml_sha256", "ort", "mujoco"]),
+    ):
+        for k in keys:
+            saved = source[k]
+            source[k] = "other"
+            assert link(k) is None
+            source[k] = saved
+    row.pop("nominal_trace", None)
+    row["checkpoint_s"] -= 0.01
+    assert link("different-time") is None
+    row["checkpoint_s"] = report["seconds"]
+    row["profiles"]["nominal"]["failed"] = 1
+    with pytest.raises(ValueError, match="contradict"):
+        link("impossible")
+
+
 def test_one_command_rebuild_uses_the_public_layout_and_preserves_the_order(tmp_path, monkeypatch, capsys):
     import sys
 

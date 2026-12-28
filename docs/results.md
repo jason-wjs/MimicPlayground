@@ -60,6 +60,14 @@ and method-specific loader across seeds. The output includes
 the number of durable saves, the final checkpoint time and the last logged
 update. Those times and update numbers can refer to different events.
 
+The development table adds **Full failures** and **Full MPJPE** when a
+published final replay matches the selected checkpoint, ONNX policy,
+adapter, upstream revision, save time, protocol, fixture, robot XML and
+runtime versions. Change the condition to compare standard, delayed and
+randomized control. Highlighted counts flag policies that passed all 512
+motions but failed during full replay. A dash means there is no matching
+release. The bars and other error metrics still use the 512 motions.
+
 For runs on the same host and within the same reservation, pass the
 [timestamped GPU log](execution.md#check-utilization-across-a-reservation)
 to attach device measurements to the verified final checkpoint.
