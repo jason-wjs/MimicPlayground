@@ -117,6 +117,27 @@ def aggregate(metrics):
     return result
 
 
+def _reuse(path, base, bounds, batch):
+    """Only a whole, verified nominal replay with identical batching can be reused."""
+    from .compare import replay
+
+    summary, rows = replay(path)
+    if (
+        any(summary.get(k) != v for k, v in base.items())
+        or set(summary["profiles"]) != {"nominal"}
+        or "latency" in summary
+        or rows.keys() != {i for i, *_ in bounds}
+        or summary["batch"] != batch
+    ):
+        raise ValueError("Cached nominal replay has different inputs, implementation or batch")
+    return rows, {
+        "count": len(rows),
+        "summary_sha256": sha(path / "summary.json"),
+        "clips_sha256": sha(path / "clips.jsonl"),
+        "replay_s": summary["replay_s"],
+    }
+
+
 def evaluate(
     onnx,
     xml,
@@ -131,6 +152,7 @@ def evaluate(
     prepared=None,
     resume=False,
     guard=None,
+    reuse_nominal=None,
 ):
     profiles = tuple(profiles)
     if (
@@ -157,7 +179,23 @@ def evaluate(
         "protocol": identity.get("protocol", PROTOCOL),
         "mujoco": mujoco.__version__,
         "ort": onnxruntime.__version__,
+        "numpy": np.__version__,
+        "check_sha256": sha(Path(onnx).with_suffix(".check.npz")),
+        "implementation": {
+            name: sha(Path(__file__).with_name(name))
+            for name in ("g1.py", "sim.py", "evaluate.py", "shards.py", "nabla.py")
+        },
     }
+    bounds.sort(key=lambda x: x[1] - x[2])
+    size = min(batch, (len(bounds) + workers - 1) // workers)
+    work = profiles
+    reused = None
+    if reuse_nominal is not None:
+        if profiles != PROFILES or split != "full":
+            raise ValueError("Only a final replay can reuse nominal evidence")
+        reused, audit = _reuse(Path(reuse_nominal), base, bounds, size)
+        base["reused_profiles"] = {"nominal": audit}
+        work = tuple(k for k in profiles if k != "nominal")
     inputs = None
     if resume:
         inputs = {
@@ -165,25 +203,19 @@ def evaluate(
             "profiles": list(profiles),
             "batch": batch,
             "clips": len(bounds),
-            "check_sha256": sha(Path(onnx).with_suffix(".check.npz")),
-            "numpy": np.__version__,
-            "implementation": {
-                name: sha(Path(__file__).with_name(name))
-                for name in ("g1.py", "sim.py", "evaluate.py", "shards.py", "nabla.py")
-            },
         }
     # Group similar lengths to amortize model reads without padding completed clips.
-    bounds.sort(key=lambda x: x[1] - x[2])
-    size = min(batch, (len(bounds) + workers - 1) // workers)
     rows = []
     start = time.monotonic()
     with publication(out, inputs, size, workers) as (target, journal):
         if journal:
             size = journal.size
-        jobs = ((xml, onnx, store, bounds[i : i + size], profiles) for i in range(0, len(bounds), size))
+        jobs = ((xml, onnx, store, bounds[i : i + size], work) for i in range(0, len(bounds), size))
         with (target / "clips.jsonl").open("x") as f:
             for group in run_batches(jobs, _batch, workers, timings, journal, guard):
                 for row in group:
+                    if reused is not None:
+                        row["nominal"] = reused.pop(row["id"])["nominal"]
                     print(json.dumps(row, allow_nan=False), file=f)
                 f.flush()
                 rows.extend(group)

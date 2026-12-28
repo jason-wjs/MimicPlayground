@@ -151,6 +151,11 @@ def score_run(args):
                 del rows
             continue
         resume = getattr(args, "resume", False)
+        reuse = None
+        if args.stage == "final" and getattr(args, "reuse_nominal", False):
+            reuse = policy.parent / "nominal"
+            if not (reuse / "summary.json").is_file():
+                raise ValueError("The requested nominal replay is unavailable")
         with nullcontext() if resume else tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
             pending = folder if resume else Path(tmp) / "pending"
             result = evaluate(
@@ -165,6 +170,7 @@ def score_run(args):
                 prepared=prepared,
                 resume=resume,
                 guard=getattr(args, "guard", None),
+                reuse_nominal=reuse,
             )
             if result["states"] != info["states"]:
                 raise ValueError("Evaluation store differs from training store")

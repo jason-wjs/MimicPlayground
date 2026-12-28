@@ -102,6 +102,8 @@ def _lock(directory):
 
 
 def add(args):
+    if args.reuse_nominal and args.stage != "final":
+        raise ValueError("--reuse-nominal is only available for the final stage")
     if args.batch < 1 or args.stage == "tail" and not args.failures_from:
         raise ValueError("Provide a positive batch and a baseline for the tail stage")
     if args.smoke and args.stage != "final":
@@ -113,6 +115,8 @@ def add(args):
     job.update(
         stage=args.stage, select=args.select or (["all"] if args.smoke else ["last"]), batch=args.batch
     )
+    if args.reuse_nominal:
+        job["reuse_nominal"] = True
     ident = hashlib.sha256(json.dumps(job, sort_keys=True).encode()).hexdigest()
     args.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = args.directory / f"{ident}.json"
@@ -248,6 +252,7 @@ def configure(sub, default_xml):
     c.add_argument("--failures-from", type=Path)
     c.add_argument("--select", nargs="+")
     c.add_argument("--batch", type=int, default=96)
+    c.add_argument("--reuse-nominal", action="store_true", help="Verify and reuse a completed nominal stage")
     c.add_argument("--priority", type=int, default=50, help="Smaller numbers run first")
     mode = c.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")

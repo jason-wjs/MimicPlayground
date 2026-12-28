@@ -64,6 +64,9 @@ def main():
             c.add_argument("run", type=Path)
             c.add_argument("--python", type=Path, required=True)
             c.add_argument("--party", type=Path)
+            c.add_argument(
+                "--reuse-nominal", action="store_true", help="Reuse matching full nominal evidence"
+            )
             c.add_argument("--stage", choices=STAGES, default="final")
             c.add_argument("--failures-from", type=Path, help="Full baseline replay for the tail stage")
             saves = c.add_mutually_exclusive_group()
@@ -93,6 +96,9 @@ def main():
     c.add_argument("baseline", type=Path)
     c.add_argument("candidate", type=Path)
     c.add_argument("--out", type=Path, required=True)
+    c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")
+    c.add_argument("reports", type=Path, nargs="+", help="Release directories or aggregate report JSON files")
+    c.add_argument("--out", required=True, type=Path)
     c = sub.add_parser("report", help="Build both leaderboards and the Pareto frontier")
     c.add_argument("runs", nargs="+", type=Path)
     c.add_argument("--smoke", action="store_true")
@@ -102,6 +108,10 @@ def main():
     a = p.parse_args()
     if a.cmd == "queue":
         result = replay_queue.queue(a)
+    elif a.cmd == "dashboard":
+        from .dashboard import build
+
+        result = build(a.reports, a.out)
     elif a.cmd == "robots":
         result = [r.describe(a.assets) for r in ROBOTS]
     elif a.cmd == "verify":
@@ -130,6 +140,8 @@ def main():
     elif a.cmd == "train":
         result = train(a)
     elif a.cmd == "score-run":
+        if a.reuse_nominal and a.stage != "final":
+            p.error("--reuse-nominal requires --stage final")
         if a.resume and a.stage == "latency":
             p.error("Latency cannot be resumed")
         if a.certify and (a.stage != "nominal" or a.smoke):

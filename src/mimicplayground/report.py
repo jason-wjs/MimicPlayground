@@ -2,13 +2,12 @@
 
 import csv
 from collections import Counter
-from html import escape
 from pathlib import Path
-from statistics import median
 from tempfile import TemporaryDirectory
 
-from .catalog import BONES, FULL, for_scope
+from .catalog import FULL, for_scope
 from .compare import CONFIG, IDENTITY, RULES, compare, improvements, read
+from .dashboard import group, render
 from .data import INDEX_SHA, NAMES_SHA, sha
 from .evaluate import save
 
@@ -69,69 +68,6 @@ def paired_results(baseline, fixed, speeds, paths):
             }
         )
     return {method: decisions(rows) for method, rows in pairs.items()}
-
-
-def report_html(fixed, speeds, comparisons, dataset=BONES):
-    """A standalone overview with exact per-seed tables alongside the medians."""
-    recipe = escape(fixed[0]["recipe"])
-    lines = []
-    for method in sorted({r["method"] for r in fixed}):
-        group = [r for r in fixed if r["method"] == method]
-        times = [speeds[r["run"]]["time_to_coverage_s"] for r in group]
-        certified = sum(t is not None for t in times)
-        time = f"{median(times):.2f} s" if all(times) else "—"
-        eligible = comparisons.get(method, {}).get("eligible")
-        decision = {True: "Yes", False: "No", None: "—"}[eligible]
-        cells = "".join(
-            f"<td>{median(r[key] for r in group):.{precision}f}</td>"
-            for key, precision in (
-                ("seconds", 2),
-                ("failed", 0),
-                ("mpjpe_mm", 2),
-                ("root_xy_cm", 2),
-                ("delay20_failed", 0),
-                ("dr_failed", 0),
-                ("p99_ms", 2),
-            )
-        )
-        lines.append(
-            f"<tr><th>{escape(method)}</th><td>{certified}/{len(times)}</td><td>{time}</td>"
-            f"{cells}<td>{decision}</td></tr>"
-        )
-    screens = []
-    for name, run in sorted(speeds.items()):
-        curve = " → ".join(
-            f"{p['seconds']:.1f}s / {p['failed']} / {p['mpjpe_mm']:.1f}mm" for p in run.get("screen", [])
-        )
-        if curve:
-            screens.append(f"<li><strong>{escape(name)}</strong> &nbsp; {curve}</li>")
-    return f"""<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MimicPlayground · {dataset.title}</title>
-<style>
-body{{margin:5vw auto;padding:0 4vw;max-width:1100px;font:16px/1.5 system-ui;color:#17283e}}
-a{{color:#006656}}h1{{font-size:2rem;letter-spacing:-.04em}}div{{overflow:auto}}
-table{{border-collapse:collapse;width:100%;text-align:right;font-variant-numeric:tabular-nums}}
-td,th{{padding:12px;border-bottom:1px solid #c9d8da}}th:first-child{{text-align:left}}
-thead{{background:#e2f2ef}}small{{color:#4d6070}}
-</style>
-<small>MIMICPLAYGROUND &nbsp; / &nbsp; {recipe} &nbsp; / &nbsp; seeds {sorted({r["seed"] for r in fixed})}</small>
-<h1>How fast can a G1 master {dataset.clips:,} motions?</h1>
-<p>One H100 · 1,800 s cap · CPU MuJoCo · same library for training and evaluation</p>
-<div><table><thead><tr><th>Method</th><th>Certified runs</th><th>T@100%</th><th>Last s</th>
-<th>Failed</th><th>MPJPE mm</th><th>Drift cm</th><th>Delay fails</th><th>DR fails</th>
-<th>P99 ms</th><th>Eligible</th></tr></thead><tbody>{"".join(lines)}</tbody></table></div>
-<p>Medians across seeds. T@100% requires proof of the earliest zero-failure save for every seed.
-Last s is the time of the last eligible save. Errors include executed prefixes on failed motions.
-Check common successes in the paired results before comparing errors.</p>
-<p>Eligibility requires full coverage, every regression check and a material improvement on a majority
-of matched seeds. A dash indicates a baseline, an incomplete comparison or an uncertified time.</p>
-<details><summary>Screen · 4,096 motions · time / failed / local MPJPE</summary>
-<ul>{"".join(screens) or "<li>No screening runs</li>"}</ul></details>
-<p><a href="speedrun.csv">Speedrun</a> · <a href="fixed_budget.csv">Fixed budget</a> ·
-<a href="pareto.json">Pareto frontier</a> · <a href="paired.json">Paired results</a> ·
-<a href="dataset_manifest.json">Manifest</a></p></html>
-"""
 
 
 def release(out, roots, result, baseline):
@@ -206,5 +142,5 @@ def release(out, roots, result, baseline):
         write_csv(dest / "fixed_budget.csv", fixed)
         save(dest / "pareto.json", result["pareto"])
         save(dest / "paired.json", pairs)
-        (dest / "report.html").write_text(report_html(fixed, speeds, pairs, dataset))
+        (dest / "report.html").write_text(render([group(result, manifest, pairs)], release=True))
         dest.rename(out)

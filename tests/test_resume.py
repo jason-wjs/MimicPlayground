@@ -89,3 +89,35 @@ def test_queue_rechecks_evidence_in_existing_stage(tmp_path, monkeypatch):
     path.write_text(path.read_text().splitlines()[0] + "\n")
     with pytest.raises(ValueError, match="replay"):
         score.score_run(args)
+
+
+@pytest.mark.skipif(not XML.exists() or not ONNX.exists(), reason="optional local G1 and policy")
+def test_full_replay_reuses_verified_nominal_and_rejects_modified_batches(tmp_path, monkeypatch):
+    nominal, merged, direct = (tmp_path / k for k in ("nominal", "merged", "direct"))
+    ev.evaluate(ONNX, XML, nominal, profiles=("nominal",), batch=2, resume=True)
+    ev.evaluate(ONNX, XML, direct, batch=2)
+    seen = []
+    original = ev.rollouts
+
+    def track(*args):
+        seen.append(args[3])
+        return original(*args)
+
+    monkeypatch.setattr(ev, "rollouts", track)
+    ev.evaluate(ONNX, XML, merged, batch=2, resume=True, reuse_nominal=nominal)
+    a, ar = replay(direct)
+    b, br = replay(merged)
+    assert set(seen) == {"delay20", "dr"}
+    assert a["profiles"] == b["profiles"] and ar == br
+    assert b["reused_profiles"]["nominal"]["count"] == 4
+    saved = read(nominal / "summary.json")
+    ev.save(nominal / "summary.json", saved | {"implementation": {}})
+    with pytest.raises(ValueError, match="nominal"):
+        ev.evaluate(ONNX, XML, tmp_path / "bad", batch=2, resume=True, reuse_nominal=nominal)
+    ev.save(nominal / "summary.json", saved)
+    with pytest.raises(ValueError, match="batch"):
+        ev.evaluate(ONNX, XML, tmp_path / "different", batch=3, resume=True, reuse_nominal=nominal)
+    path = nominal / "clips.jsonl"
+    path.write_text(path.read_text().splitlines()[0] + "\n")
+    with pytest.raises(ValueError, match="replay|nominal"):
+        ev.evaluate(ONNX, XML, tmp_path / "cut", batch=2, resume=True, reuse_nominal=nominal)

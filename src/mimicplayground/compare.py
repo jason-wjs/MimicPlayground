@@ -11,7 +11,9 @@ from .catalog import for_evidence
 from .evaluate import aggregate, save
 from .sim import PROFILES
 
-CONFIG = Path(__file__).resolve().parents[2] / "configs/protocols/boneseed_g1_h100_v1.yaml"
+CONFIG = Path(__file__).with_name("boneseed_g1_h100_v1.yaml")
+if not CONFIG.is_file():  # Source-only experiment snapshots keep the original configs directory.
+    CONFIG = Path(__file__).resolve().parents[2] / "configs/protocols" / CONFIG.name
 RULES = yaml.safe_load(CONFIG.read_text())
 IDENTITY = ("protocol", "revision", "states", "fixture_sha256", "init", "xml_sha256", "mujoco", "ort")
 

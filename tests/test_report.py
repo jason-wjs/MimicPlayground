@@ -53,15 +53,22 @@ def test_public_release_does_not_copy_run_paths_or_clip_ids(tmp_path, monkeypatc
                 "seed": 0,
                 "commit": "test",
                 "command": [str(tmp_path)],
-                "gpu": "NVIDIA H100, 81559, GPU-hidden",
+                "gpu": "NVIDIA H100, 81559, GPU-private-device",
                 "adapter_sha256": "abc",
                 "party_loader_sha256": None,
             },
         )
-        save(root / "environment.json", {"driver": "test", "job_name": "hidden"})
+        save(root / "environment.json", {"driver": "test", "job_name": "private-job"})
         save(folder / "export.json", {"sha256": "abc", "policy_sha256": "def"})
         save(folder / "latency/summary.json", {"latency": {"cpu": "test", "affinity": [1]}})
-        save(folder / "final/summary.json", {k: "test" for k in IDENTITY} | {"replay_s": 15})
+        save(
+            folder / "final/summary.json",
+            {k: "test" for k in IDENTITY}
+            | {
+                "protocol": "boneseed-g1-h100-v1",
+                "replay_s": 15,
+            },
+        )
         fixed.append(
             {
                 "run": method,
@@ -70,6 +77,9 @@ def test_public_release_does_not_copy_run_paths_or_clip_ids(tmp_path, monkeypatc
                 "file": "final.pt",
                 "recipe": "official",
                 "p99_ms": 4,
+                "complete": True,
+                "full": True,
+                "count": 129514,
                 "seconds": 27.2,
                 "failed": 0,
                 "mpjpe_mm": 16,
@@ -89,9 +99,11 @@ def test_public_release_does_not_copy_run_paths_or_clip_ids(tmp_path, monkeypatc
     out = tmp_path / "public"
     report.release(out, roots, data, "a")
     assert len(list(out.iterdir())) == 6
+    assert 'id="mplay-data"' in (out / "report.html").read_text()
     for path in out.iterdir():
         text = path.read_text()
-        assert str(tmp_path) not in text and "99999" not in text and "hidden" not in text
+        assert str(tmp_path) not in text and "99999" not in text
+        assert "GPU-private-device" not in text and "private-job" not in text
     assert (
         json.loads((out / "paired.json").read_text())["b"]["seeds"][0]["profiles"]["nominal"]["recovered"]
         == 1
