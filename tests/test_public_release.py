@@ -60,6 +60,30 @@ def test_official_xmimic_screening_costs_cover_each_save_once_without_certifying
     assert sum(v["replay_s"] for v in trials) == pytest.approx(619.19, abs=0.01)
 
 
+def test_budget30_first_witness_round_leaves_unverified_saves_unranked():
+    path = COHORTS.parents[1] / "cpu_replay_v1/screening"
+    data = [json.loads(p.read_bytes()) for p in sorted(path.glob("full-xm-budget30-s*.json"))]
+    assert [d["seed"] for d in data] == [1, 2, 3]
+    assert [d["saves"] for d in data] == [67, 67, 66]
+    assert [d["milestones"]["100"]["unresolved"] for d in data] == [0, 0, 19]
+    assert data[-1]["milestones"]["100"]["next_save_s"] == pytest.approx(1215.61, abs=0.01)
+    for d in data:
+        assert d["diagnostic_only"] is True and d["full_nominal"] == 0
+        assert (d["protocol"], d["method"], d["recipe"]) == ("full323k-g1-h100-v1", "xmimic", "budget30")
+        mark = d["milestones"]["100"]
+        assert mark["seconds"] is None and mark["observed_s"] is None
+        assert mark["status"] == ("unresolved" if d["seed"] == 3 else "not_reached")
+        assert d["milestones"]["99.99"]["unresolved"] == d["saves"]
+        stats = d["subset_costs"]["witness"]
+        assert stats["unique_exclusions"]["100"] == mark["ruled_out"] == d["saves"] - mark["unresolved"]
+        assert stats["saves"] == d["saves"] and stats["clip_replays"] == d["saves"] * 16
+        assert stats["min_workers"] == stats["max_workers"] == 1
+        assert not any(k in str(d) for k in ("source_motion", "policy.onnx", "ids_sha256", "/tmp/"))
+    trials = [d["subset_costs"]["witness"] for d in data]
+    assert sum(v["steps"] for v in trials) == 2560827
+    assert sum(v["replay_s"] for v in trials) == pytest.approx(3395.44, abs=0.01)
+
+
 def test_dev_and_full_rows_link_only_with_identical_policies_and_runtime(tmp_path):
     root = COHORTS.parents[1]
     path = root / "official_g1_v1/comparison.json"

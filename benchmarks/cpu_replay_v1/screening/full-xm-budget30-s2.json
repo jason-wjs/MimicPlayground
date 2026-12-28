@@ -1,0 +1,93 @@
+{
+  "schema": "g1-coverage-audit-v1",
+  "diagnostic_only": true,
+  "protocol": "full323k-g1-h100-v1",
+  "scope": "full323k",
+  "method": "xmimic",
+  "recipe": "budget30",
+  "seed": 2,
+  "saves": 67,
+  "full_nominal": 0,
+  "milestones": {
+    "99": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "unresolved",
+      "allowed_failures": 3234,
+      "ruled_out": 0,
+      "unresolved": 67,
+      "next_save_s": 40.214493073523045
+    },
+    "99.9": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "unresolved",
+      "allowed_failures": 323,
+      "ruled_out": 0,
+      "unresolved": 67,
+      "next_save_s": 40.214493073523045
+    },
+    "99.99": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "unresolved",
+      "allowed_failures": 32,
+      "ruled_out": 0,
+      "unresolved": 67,
+      "next_save_s": 40.214493073523045
+    },
+    "100": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "not_reached",
+      "allowed_failures": 0,
+      "ruled_out": 67,
+      "unresolved": 0,
+      "next_save_s": null
+    }
+  },
+  "subset_costs": {
+    "dev": {
+      "saves": 1,
+      "clip_replays": 1536,
+      "steps": 1018638,
+      "replay_s": 288.0471681766212,
+      "min_workers": 3,
+      "max_workers": 3,
+      "unique_exclusions": {
+        "99": 0,
+        "99.9": 0,
+        "99.99": 0,
+        "100": 0
+      }
+    },
+    "quick": {
+      "saves": 6,
+      "clip_replays": 192,
+      "steps": 127860,
+      "replay_s": 112.65568571537733,
+      "min_workers": 3,
+      "max_workers": 4,
+      "unique_exclusions": {
+        "99": 0,
+        "99.9": 0,
+        "99.99": 0,
+        "100": 0
+      }
+    },
+    "witness": {
+      "saves": 67,
+      "clip_replays": 1072,
+      "steps": 831017,
+      "replay_s": 1142.9925998672843,
+      "min_workers": 1,
+      "max_workers": 1,
+      "unique_exclusions": {
+        "99": 0,
+        "99.9": 0,
+        "99.99": 0,
+        "100": 67
+      }
+    }
+  }
+}

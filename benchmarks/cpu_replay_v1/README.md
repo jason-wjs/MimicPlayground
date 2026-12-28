@@ -33,6 +33,27 @@ the evidence available before the full replays completed. A subsequent
 audit can credit fewer exclusions to witnesses once complete results
 supersede the subsets.
 
+### Do failures from the official recipe transfer to longer runs?
+
+We kept the same 16 motions from the official XMimic runs and replayed
+all 200 saved Budget30 policies. The development check had found zero
+nominal failures on the final save of each run. This first witness round
+ruled out perfect coverage for 181 saves. Seed 3 still had 19 unresolved
+saves, starting at 1,215.61 seconds.
+
+| Seed | Saved policies | Ruled out | Unresolved | Witness control steps | Witness replay seconds |
+|---|---:|---:|---:|---:|---:|
+| [1](screening/full-xm-budget30-s1.json) | 67 | 67 | 0 | 737,402 | 1,057.44 |
+| [2](screening/full-xm-budget30-s2.json) | 67 | 67 | 0 | 831,017 | 1,142.99 |
+| [3](screening/full-xm-budget30-s3.json) | 66 | 47 | 19 | 992,408 | 1,195.00 |
+
+The single worker executed 3,200 motion replays in 3,395.44 seconds,
+excluding export and input checks. Totals use the original measurements
+before rounding. A policy that passed these 16 motions could still fail
+elsewhere. This snapshot cannot resolve 99.99% coverage for any of the
+200 saves. The [development panel](../index.html#dev) incorporates
+later evidence when the explorer is rebuilt.
+
 ## Repeat a 50 Hz controller on two physical cores
 
 The [paired timing audit](latency-bones-budget30.json) covers every
