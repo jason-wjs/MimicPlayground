@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 
-from . import replay_queue
+from . import execution, replay_queue
 from .boards import boards, load_runs, milestone
 from .catalog import BONES, FULL, for_scope, for_store
 from .compare import RULES, compare, read
@@ -87,7 +87,13 @@ def main():
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--python", type=Path, required=True)
     c.add_argument("--repo", type=Path)
-    c.add_argument("--recipe", choices=("official", "budget30"), default="official")
+    c.add_argument("--recipe", choices=("official", "budget30", "study"), default="official")
+    c.add_argument("--duration", type=int, help="Wall seconds for an unranked training study")
+    c.add_argument("--layout", choices=("stream", "stream-fp32", "compact-qd"), help="Study only")
+    c.add_argument("--gpu-lock", type=Path, help="Advisory lock shared by jobs on this physical GPU")
+    c.add_argument("--wait-seconds", type=int, default=0, help="Maximum time to wait after data checks")
+    c.add_argument("--release-by", type=execution.timestamp, help="ISO 8601 expiry including timezone")
+    c.add_argument("--sample-gpu", type=int, help="Record nvidia-smi at this interval in seconds (1–60)")
     c.add_argument("--cache", type=Path, help="MimicNow compiler cache or NablaMimic shard directory")
     mode = c.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")

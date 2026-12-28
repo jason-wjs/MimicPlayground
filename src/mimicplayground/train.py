@@ -14,6 +14,7 @@ from statistics import median
 
 import yaml
 
+from . import execution
 from .catalog import BONES, FULL, for_store
 from .data import library, sha, smoke_store
 from .evaluate import save
@@ -23,14 +24,36 @@ TIMES = [15, 30, 60, 120, 180, 300, 600, 900, 1200, 1500, 1770]
 CKPT = re.compile(r"(?:ckpt_\d+\.(?:pt|npz)|at_\d+s\.pt|final\.pt)$")
 
 
-def command(method, root, py, store, out, seed, smoke, recipe="official", cache=None, *, dataset=BONES):
+def command(
+    method,
+    root,
+    py,
+    store,
+    out,
+    seed,
+    smoke,
+    recipe="official",
+    cache=None,
+    *,
+    dataset=BONES,
+    duration=None,
+    layout=None,
+):
+    if recipe == "study":
+        choices = {"mimicnow": {"stream"}, "partymimic": {"stream-fp32", "compact-qd"}, "xmimic": set()}
+        if smoke or method not in choices or (layout and layout not in choices[method]):
+            raise ValueError("Unsupported method, data or layout for a training study")
+        if type(duration) is not int or not 60 <= duration <= 86400:
+            raise ValueError("A study requires a duration between 60 and 86400 seconds")
+    elif recipe not in ("official", "budget30") or duration is not None or layout is not None:
+        raise ValueError("Duration and layout overrides require --recipe study")
     if method == "nablamimic":
         if dataset is not BONES:
             raise ValueError("NablaMimic requires BONES-129K")
         from .nabla import command as nabla_command
 
         return nabla_command(root, py, store, out, seed, smoke, recipe, cache)
-    extended = recipe == "budget30"
+    extended = recipe != "official"
     run = out / "weights"
     if method == "partymimic":
         base = [
@@ -47,8 +70,8 @@ def command(method, root, py, store, out, seed, smoke, recipe="official", cache=
             "--motion_dir",
             str(store),
         ]
-        if dataset is FULL:
-            base.append("--compact-qd")
+        if layout or dataset is FULL:
+            base.append("--" + (layout or "compact-qd"))
         if smoke:
             return base + [
                 "--iterations",
@@ -78,18 +101,20 @@ def command(method, root, py, store, out, seed, smoke, recipe="official", cache=
         cfg.update(
             motion_dir=str(store),
             adaptive_actor_taxonomy=str(store / "curricula/bones_seed_categories.json"),
-            checkpoint_seconds=list(range(30, 1800, 30)) if extended else TIMES,
+            checkpoint_seconds=list(range(30, duration or 1800, 30)) if extended else TIMES,
         )
         (out / "recipe.yaml").write_text(yaml.safe_dump(cfg))
         return [
             py,
-            str(Path("tools/mimicnow_stream.py").resolve()) if dataset is FULL else "scripts/train.py",
+            str(Path("tools/mimicnow_stream.py").resolve())
+            if dataset is FULL or layout
+            else "scripts/train.py",
             "--config",
             str(out / "recipe.yaml"),
             "--seed",
             str(seed),
             "--max-wall-seconds",
-            "1800" if extended else "900",
+            str(duration or 1800) if extended else "900",
             "--run-dir",
             str(run),
             "--cache-dir",
@@ -295,7 +320,21 @@ def train(args, *, native_nabla=False):
     if smoke:
         smoke_store(store)
     cache = args.cache.resolve() if args.cache else None
-    cmd = command(args.method, root, py, store, out, args.seed, smoke, args.recipe, cache, dataset=dataset)
+    duration, layout = getattr(args, "duration", None), getattr(args, "layout", None)
+    cmd = command(
+        args.method,
+        root,
+        py,
+        store,
+        out,
+        args.seed,
+        smoke,
+        args.recipe,
+        cache,
+        dataset=dataset,
+        duration=duration,
+        layout=layout,
+    )
     save(out / "environment.json", environment(py, env))
     info = {
         "method": args.method,
@@ -311,9 +350,8 @@ def train(args, *, native_nabla=False):
         "protocol": dataset.protocol,
         "adapter_sha256": sha(__file__),
         "party_loader_sha256": sha("tools/party_train.py") if args.method == "partymimic" else None,
-        "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "budget_s": 1800,
-        "status": "running",
+        "status": "ready",
     }
     if dataset is FULL:
         info.update(index_sha256=meta["index_sha256"], names_sha256=meta["names_sha256"])
@@ -323,6 +361,12 @@ def train(args, *, native_nabla=False):
             info["full_loader_sha256"] = sha("tools/mimicnow_stream.py")
         elif args.method == "partymimic":
             info["training_reference"] = "fp32-pose-fp16-joint-velocity"
+    if args.recipe == "study":
+        info.update(budget_s=duration, timing_eligible=False)
+        if layout:
+            info["training_reference"] = layout
+        if layout == "stream":
+            info["full_loader_sha256"] = sha("tools/mimicnow_stream.py")
     if args.method == "nablamimic":
         info.update(
             nabla_train_sha256=sha("tools/nabla_train.py"),
@@ -334,15 +378,42 @@ def train(args, *, native_nabla=False):
         # includes startup and allows up to twenty minutes for initialization.
         info.update(recipe="native6h", budget_s=21600, observer_limit_s=22800, timing_eligible=False)
     del meta
+    budget = info.get("observer_limit_s", info["budget_s"])
+    gpu_id = env["CUDA_VISIBLE_DEVICES"]
+    interval = getattr(args, "sample_gpu", None)
+    deadline = getattr(args, "release_by", None)
+    if deadline:
+        info["release_by"] = deadline
+    if interval is not None:
+        info["gpu_sample_interval_s"] = interval
+        info["execution_sha256"] = sha(execution.__file__)
     save(out / "run.json", info)
     try:
-        found = monitor(cmd, root, out, env, info.get("observer_limit_s", info["budget_s"]))
+        with (
+            execution.reserve(
+                gpu_id,
+                budget,
+                lock=getattr(args, "gpu_lock", None),
+                wait=getattr(args, "wait_seconds", 0),
+                deadline=deadline,
+            ) as waited,
+            execution.record(gpu_id, out, interval),
+        ):
+            info.update(
+                status="running",
+                gpu_wait_s=waited,
+                started_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            )
+            save(out / "run.json", info)
+            found = monitor(cmd, root, out, env, budget)
+            info["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     except BaseException:
+        if (out / "gpu.csv").is_file():
+            info["telemetry"] = execution.metrics(out / "gpu.csv")
         save(out / "run.json", info | {"status": "failed"})
         raise
-    info.update(
-        status="validating" if native_nabla else "completed",
-        finished_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    )
+    if interval is not None:
+        info["telemetry"] = execution.metrics(out / "gpu.csv")
+    info["status"] = "validating" if native_nabla else "completed"
     save(out / "run.json", info)
     return {"out": str(out), "checkpoints": len(found), "last_s": found[-1]["seconds"]}
