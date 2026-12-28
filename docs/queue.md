@@ -144,6 +144,35 @@ Overlapping failures never add up. Passing every witness leaves coverage
 unresolved. Run a full nominal replay for the remaining contenders and a
 final three-condition replay plus latency for the last eligible save.
 
+### Use failures found during an ongoing full replay
+
+If a completed subset has no failures, a full replay may already have
+found useful motions. Freeze a private list while that replay continues.
+Use one or more `.nominal.partial` or `.final.partial` directories containing
+fresh nominal batches from distinct policies on the same store.
+
+```bash
+ids="$PRIVATE/nomination-01.json"
+.venv/bin/mplay nominate-failures --store "$STORE" --out "$ids" --limit 32 \
+  "$RUN/eval/$last/.nominal.partial"
+.venv/bin/mplay queue add "$Q" "$RUN" --python "$EXPORT_PY" --store "$STORE" \
+  --stage witness --failures-from "$ids" --unresolved 100
+.venv/bin/mplay queue run "$Q" --workers 1 --cache-selections
+.venv/bin/mplay coverage "$RUN"
+```
+
+The reader verifies the full selection, robot XML, checksums, batch order
+and nominal durations. It ignores uncommitted files. It prefers motions
+failed by more policies, breaking ties by shorter duration then global ID.
+The default limit is 32 and the maximum is 4,096. The output path must be
+new. Keep the file private. A queue pins its digest at submission, so the
+source journals can finish and disappear before dispatch.
+
+This command never publishes a score or updates a source journal. It fails
+if no failures are available, or if publication removes a batch during
+the scan. Once a full replay has completed, use its `tail` stage instead.
+Only independent replays of the selected checkpoints supply evidence.
+
 ### Filter a queue at dispatch time
 
 Use `--unresolved 100` to test only saves that can still change the first

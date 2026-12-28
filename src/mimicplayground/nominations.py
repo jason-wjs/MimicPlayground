@@ -1,0 +1,152 @@
+"""Suggest private clips for fresh replays. Never score work from an unfinished journal."""
+
+import hashlib
+import json
+import os
+import re
+from collections import Counter
+from tempfile import NamedTemporaryFile
+
+import numpy as np
+
+from .data import sha
+from .evaluate import SIZES, selection
+from .replay_progress import read_part
+from .sim import PROFILES
+
+SCHEMA = "mplay-witness-candidates-v1"
+
+
+def valid_digest(value):
+    return isinstance(value, str) and re.fullmatch("[a-f0-9]{64}", value) is not None
+
+
+def selection_digest(ids):
+    return hashlib.sha256(np.asarray(ids, dtype="<i8").tobytes()).hexdigest()
+
+
+def _source(folder, identity, ordered, xml_digest):
+    manifest = (folder / "inputs.json").read_bytes()
+    data = json.loads(manifest)
+    meta, size = data["inputs"], data["size"]
+    profiles, policy = meta["profiles"], meta["policy_sha256"]
+    if (
+        any(meta.get(k) != v for k, v in identity.items())
+        or meta["clips"] != len(ordered)
+        or meta["xml_sha256"] != xml_digest
+        or profiles not in (["nominal"], list(PROFILES))
+        or "reused_profiles" in meta
+        or not valid_digest(policy)
+        or type(size) is not int
+        or size < 1
+    ):
+        raise ValueError("Expected a matching full replay with fresh nominal batches")
+    token = hashlib.sha256(manifest).digest()
+    snapshot = hashlib.sha256()
+    failed = set()
+    # Fix the file list once. New seals can safely arrive during the scan.
+    files = sorted(folder.glob("[0-9]" * 8 + ".part"))
+    for file in files:
+        index, rows, tag = read_part(file, token)
+        expected = ordered[index * size : (index + 1) * size]
+        if not expected or len(rows) != len(expected):
+            raise ValueError("Unexpected replay batch size or index")
+        snapshot.update(tag)
+        for row, (i, start, end, _) in zip(rows, expected, strict=True):
+            if set(row) != {"id", *profiles} or type(row["id"]) is not int or row["id"] != i:
+                raise ValueError("Replay part differs from the evaluation order")
+            sample = row["nominal"]
+            steps, length = sample["steps"], end - start - 1
+            if (
+                type(sample["failed"]) is not bool
+                or type(steps) is not int
+                or not 1 <= steps <= length
+                or sample["progress"] != steps / length
+                or not sample["failed"]
+                and steps != length
+            ):
+                raise ValueError("Invalid nominal outcome")
+            if sample["failed"]:
+                failed.add(i)
+    if not files or (folder / "inputs.json").read_bytes() != manifest:
+        raise ValueError("Expected a stable journal with at least one sealed batch")
+    return {
+        "policy_sha256": policy,
+        "inputs_sha256": token.hex(),
+        "parts_sha256": snapshot.hexdigest(),
+        "parts": len(files),
+    }, failed
+
+
+def freeze(store, xml, sources, out, limit):
+    """One vote per policy. Prefer shorter clips at equal votes to bound CPU cost."""
+    if not 1 <= limit <= SIZES["screen"]:
+        raise ValueError("Limit must be between 1 and 4096")
+    identity, bounds = selection(store, "full", False)
+    ordered = sorted(bounds, key=lambda b: b[1] - b[2])
+    xml_digest = sha(xml)
+    votes, policies = Counter(), {}
+    for source in sources:
+        audit, failed = _source(source, identity, ordered, xml_digest)
+        key = audit["policy_sha256"]
+        if key in policies:
+            raise ValueError("Use distinct source policies")
+        policies[key] = audit
+        votes.update(failed)
+    if not votes:
+        raise ValueError("No nominal failures in sealed parts")
+    lengths = {i: end - start for i, start, end, _ in bounds if i in votes}
+    ids = sorted(sorted(votes, key=lambda i: (-votes[i], lengths[i], i))[:limit])
+    payload = {
+        "schema": SCHEMA,
+        "identity": identity,
+        "xml_sha256": xml_digest,
+        "sources": [policies[k] for k in sorted(policies)],
+        "ids": ids,
+        "ids_sha256": selection_digest(ids),
+    }
+    raw = json.dumps(payload, allow_nan=False, sort_keys=True).encode() + b"\n"
+    out.parent.mkdir(exist_ok=True, parents=True, mode=0o700)
+    with NamedTemporaryFile(dir=out.parent) as temp:
+        temp.write(raw)
+        temp.flush()
+        os.fsync(temp.fileno())
+        os.link(temp.name, out)
+    return {
+        "candidates": len(ids),
+        "policies": len(policies),
+        "parts": sum(p["parts"] for p in policies.values()),
+        "nomination_sha256": hashlib.sha256(raw).hexdigest(),
+    }
+
+
+def candidates(store, source, xml, select, expected):
+    """The frozen file selects motions only. Current bounds provide all initial states."""
+    raw = source.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected is not None and digest != expected:
+        raise ValueError("Nominations changed after submission")
+    data = json.loads(raw)
+    identity, bounds = select(store, "full", False)
+    ids = data["ids"]
+    if (
+        data.get("schema") != SCHEMA
+        or data["identity"] != identity
+        or data["xml_sha256"] != sha(xml)
+        or not isinstance(ids, list)
+        or not 1 <= len(ids) <= SIZES["screen"]
+        or any(type(i) is not int or not 0 <= i < len(bounds) for i in ids)
+        or sorted(set(ids)) != ids
+        or data["ids_sha256"] != selection_digest(ids)
+    ):
+        raise ValueError("Invalid candidates or different store, fixture or XML")
+    chosen = [bounds[i] for i in ids]
+    if [b[0] for b in chosen] != ids:
+        raise ValueError("Expected canonical full-store motion order")
+    return identity | {
+        "scope": "subset",
+        "split": "witness",
+        "witness_split": "candidates",
+        "nomination_sha256": digest,
+        "ids_sha256": data["ids_sha256"],
+    }, chosen

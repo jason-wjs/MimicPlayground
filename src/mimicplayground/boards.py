@@ -7,6 +7,7 @@ from .catalog import BONES, FULL, for_evidence, for_scope
 from .compare import IDENTITY, RULES, read, replay
 from .data import sha
 from .evaluate import SIZES
+from .nominations import valid_digest
 from .score import STAGES, WITNESS_SPLITS, selection_digest, verified_policy
 from .train import training_metrics
 
@@ -47,12 +48,14 @@ def evidence(folder, stage, ck, info, *, expected_ids=None):
         or (full and set(clips) != set(range(4 if smoke else dataset.clips)))
     ):
         raise ValueError("Incomplete motion coverage")
-    if stage == "witness" and (
-        d.get("witness_split") not in WITNESS_SPLITS
-        or d["count"] > SIZES[d["witness_split"]]
-        or d["ids_sha256"] != selection_digest(sorted(clips))
-    ):
-        raise ValueError("Inconsistent witness selection")
+    if stage == "witness":
+        source = d.get("witness_split")
+        if source == "candidates" and valid_digest(d.get("nomination_sha256")):
+            limit = SIZES["screen"]
+        else:
+            limit = SIZES[source] if source in WITNESS_SPLITS else 0
+        if d["count"] > limit or d["ids_sha256"] != selection_digest(sorted(clips)):
+            raise ValueError("Inconsistent witness selection")
     return d
 
 

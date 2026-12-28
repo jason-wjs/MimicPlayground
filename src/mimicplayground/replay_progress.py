@@ -10,16 +10,22 @@ from .catalog import for_evidence
 from .compare import read
 
 
+def read_part(file, token):
+    """Read one atomically sealed batch without touching the live journal."""
+    tag, _, raw = file.read_bytes().partition(b"\n")
+    index = int(file.stem)
+    if tag != hashlib.sha256(token + index.to_bytes(8) + raw).hexdigest().encode():
+        raise ValueError("Replay part checksum mismatch")
+    return index, json.loads(raw), tag
+
+
 def _completed(files, token, profiles, count):
     """Read the frozen journal format. Credit a failed clip's full scheduled length once."""
     seen = set()
     scheduled = executed = 0
     for file in files:
-        tag, _, raw = file.read_bytes().partition(b"\n")
-        index = int(file.stem)
-        if tag != hashlib.sha256(token + index.to_bytes(8) + raw).hexdigest().encode():
-            raise ValueError("Replay part checksum mismatch")
-        for row in json.loads(raw):
+        _, rows, _ = read_part(file, token)
+        for row in rows:
             i = row["id"]
             if i in seen or not 0 <= i < count or set(row) != {"id", *profiles}:
                 raise ValueError("Invalid replay batch selection")

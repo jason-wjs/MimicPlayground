@@ -15,6 +15,7 @@ from pathlib import Path
 from . import latency_guard
 from .catalog import BONES
 from .compare import read
+from .data import sha
 from .evaluate import save, selection
 from .full import TAXONOMY
 from .score import STAGES, score_run
@@ -164,6 +165,8 @@ def add(args):
         raise ValueError("Submit a run after its training manifest has been created")
     # Resolving the interpreter symlink loses the virtual environment.
     job = {k: str(v.absolute()) for k in PATHS if (v := getattr(args, k, None)) is not None}
+    if args.stage == "witness" and args.failures_from.is_file():
+        job["nomination_sha256"] = sha(args.failures_from)
     level = getattr(args, "unresolved", None)
     if level is not None:
         if args.stage in ("final", "latency") or args.smoke or level not in BONES.milestones:

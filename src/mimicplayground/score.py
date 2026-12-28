@@ -1,6 +1,5 @@
 """Export each timed checkpoint once. Publish only completed replay directories."""
 
-import hashlib
 import os
 import subprocess
 import sys
@@ -8,13 +7,12 @@ import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
-import numpy as np
-
 from . import adapter
 from .catalog import FULL, for_scope
 from .compare import read, replay
 from .data import sha
 from .evaluate import evaluate, save, selection
+from .nominations import candidates, selection_digest
 from .sim import PROFILES
 
 STAGES = {
@@ -105,12 +103,10 @@ def verified_policy(folder, record, info=None):
 WITNESS_SPLITS = ("quick", "dev", "screen")
 
 
-def selection_digest(ids):
-    return hashlib.sha256(np.asarray(ids, dtype="<i8").tobytes()).hexdigest()
-
-
-def witness_selection(store, source, xml, select):
+def witness_selection(store, source, xml, select, *, expected=None):
     """Nominate clips from a verified subset. Always simulate the selected policy anew."""
+    if expected is not None or source.is_file():
+        return candidates(store, source, xml, select, expected)
     d, rows = replay(source)
     split = d.get("split")
     if split not in WITNESS_SPLITS or set(d["profiles"]) != set(STAGES[split][1]):
@@ -194,7 +190,13 @@ def score_run(args):
     if split == "tail":
         prepared = tail_selection(args.store, args.failures_from, args.xml)
     elif split == "witness":
-        prepared = witness_selection(args.store, args.failures_from, args.xml, select)
+        prepared = witness_selection(
+            args.store,
+            args.failures_from,
+            args.xml,
+            select,
+            expected=getattr(args, "nomination_sha256", None),
+        )
     else:
         prepared = select(args.store, split, False)
     # A separate research training recipe can use the same replay protocol.

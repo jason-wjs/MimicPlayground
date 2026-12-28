@@ -43,6 +43,12 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     xml = MN / "data/g1_description/g1_29dof.xml"
     replay_queue.configure(sub, xml)
+    c = sub.add_parser("nominate-failures", help="Freeze private witness IDs from sealed full replay batches")
+    c.add_argument("sources", type=Path, nargs="+")
+    c.add_argument("--xml", type=Path, default=xml)
+    c.add_argument("--store", type=Path, required=True)
+    c.add_argument("--out", type=Path, required=True)
+    c.add_argument("--limit", type=int, default=32)
     c = sub.add_parser("coverage", help="Audit nominal speedrun evidence without starting a replay")
     c.add_argument("run", type=Path)
     replay_benchmark.configure(sub, xml)
@@ -79,7 +85,7 @@ def main():
             c.add_argument(
                 "--failures-from",
                 type=Path,
-                help="Full baseline for tail or quick, dev or screen baseline for witness",
+                help="Full baseline for tail. For witness use quick, dev, screen or a frozen nomination file",
             )
             saves = c.add_mutually_exclusive_group()
             saves.add_argument("--select", nargs="+", help="last, all or explicit checkpoint filenames")
@@ -158,6 +164,10 @@ def main():
     a = p.parse_args()
     if a.cmd == "queue":
         result = replay_queue.queue(a)
+    elif a.cmd == "nominate-failures":
+        from .nominations import freeze
+
+        result = freeze(a.store, a.xml, a.sources, a.out, a.limit)
     elif a.cmd == "replay-bench":
         result = replay_benchmark.run(a)
     elif a.cmd == "archive":
