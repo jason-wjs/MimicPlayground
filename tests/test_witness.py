@@ -100,7 +100,7 @@ def test_board_checks_witness_scope_and_clip_digest(tmp_path, monkeypatch, chang
     d = data | {"count": len(bounds), "policy_sha256": sha(xml), "profiles": {"nominal": {"failed": 1}}}
     clips = {b[0]: {} for b in bounds}
     monkeypatch.setattr(boards, "replay", lambda _: (d, clips))
-    monkeypatch.setattr(boards, "verified_policy", lambda *_: xml)
+    monkeypatch.setattr(boards, "verified_digest", lambda *_: sha(xml))
     info = base | {"scope": "bones129k"}
     if change == "valid":
         assert boards.evidence(tmp_path, "witness", {}, info) == d
@@ -115,6 +115,37 @@ def test_board_checks_witness_scope_and_clip_digest(tmp_path, monkeypatch, chang
         del d["witness_split"]
     with pytest.raises(ValueError):
         boards.evidence(tmp_path, "witness", {}, info)
+
+
+def test_evidence_hashes_policy_once_and_rechecks_on_the_next_call(tmp_path, monkeypatch):
+    xml, base, _, select = source(tmp_path, monkeypatch)
+    data, bounds = score.witness_selection(tmp_path, tmp_path, xml, select)
+    policy = tmp_path / "policy.onnx"
+    check = tmp_path / "policy.check.npz"
+    policy.write_bytes(b"policy")
+    check.write_bytes(b"checks")
+    ck = {"seconds": 2.0, "file": "ckpt_000001.pt", "sha256": "1" * 64}
+    save(tmp_path / "export.json", ck | {"policy_sha256": sha(policy), "check_sha256": sha(check)})
+    d = data | {"count": len(bounds), "policy_sha256": sha(policy), "profiles": {"nominal": {"failed": 1}}}
+    monkeypatch.setattr(boards, "replay", lambda _: (d, {b[0]: {} for b in bounds}))
+    info = base | {"scope": "bones129k"}
+    reads = []
+
+    def measured(path):
+        reads.append(path)
+        return sha(path)
+
+    monkeypatch.setattr(boards, "sha", measured)
+    monkeypatch.setattr(score, "sha", measured)
+    assert boards.evidence(tmp_path, "witness", ck, info) == d
+    assert reads.count(policy) == reads.count(check) == 1
+    d["policy_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="evidence"):
+        boards.evidence(tmp_path, "witness", ck, info)
+    d["policy_sha256"] = sha(policy)
+    policy.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="Export"):
+        boards.evidence(tmp_path, "witness", ck, info)
 
 
 def _saves(run, monkeypatch, states):

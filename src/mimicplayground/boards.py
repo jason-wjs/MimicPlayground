@@ -8,7 +8,7 @@ from .compare import IDENTITY, RULES, read, replay
 from .data import sha
 from .evaluate import SIZES
 from .nominations import valid_digest
-from .score import STAGES, WITNESS_SPLITS, selection_digest, verified_policy
+from .score import STAGES, WITNESS_SPLITS, selection_digest, verified_digest
 from .train import training_metrics
 
 
@@ -34,7 +34,7 @@ def evidence(folder, stage, ck, info, *, expected_ids=None):
         or not 0 < d["count"] == size <= dataset.clips
         or set(d["profiles"]) != set(profiles)
         or d["states"] != info["states"]
-        or d["policy_sha256"] != sha(verified_policy(folder, ck, info))
+        or d["policy_sha256"] != verified_digest(folder, ck, info)
         or (
             not smoke
             and (d["init"] != "p_init" or d["split"] != split or any(d[k] != info[k] for k in match))

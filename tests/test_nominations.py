@@ -103,7 +103,7 @@ def test_candidates_are_private_frozen_and_replayed_as_a_subset(fixture, tmp_pat
     assert chosen == [bounds[0], bounds[2]]
     d.update(count=2, profiles={"nominal": {"failed": 0}}, policy_sha256=sha(xml))
     monkeypatch.setattr(boards, "replay", lambda _: (d, {0: {}, 2: {}}))
-    monkeypatch.setattr(boards, "verified_policy", lambda *_: xml)
+    monkeypatch.setattr(boards, "verified_digest", lambda *_: sha(xml))
     assert boards.evidence(tmp_path, "witness", {}, identity) == d
     del d["nomination_sha256"]
     with pytest.raises(ValueError, match="witness"):

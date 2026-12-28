@@ -85,6 +85,12 @@ def policy_for(args, info, record):
 
 
 def verified_policy(folder, record, info=None):
+    verified_digest(folder, record, info)
+    return folder / "policy.onnx"
+
+
+def verified_digest(folder, record, info=None):
+    """Read both export files once and return the checked ONNX digest for replay matching."""
     manifest = read(folder / "export.json")
     path = folder / "policy.onnx"
     if (
@@ -97,7 +103,7 @@ def verified_policy(folder, record, info=None):
         or sha(path.with_suffix(".check.npz")) != manifest["check_sha256"]
     ):
         raise ValueError("Export differs from the timed checkpoint record")
-    return path
+    return manifest["policy_sha256"]
 
 
 WITNESS_SPLITS = ("quick", "dev", "screen")
