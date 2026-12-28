@@ -46,11 +46,22 @@ def test_public_release_does_not_copy_run_paths_or_clip_ids(tmp_path, monkeypatc
         folder = root / "eval" / "final.pt"
         (folder / "final").mkdir(parents=True)
         (folder / "latency").mkdir()
-        save(root / "run.json", {"method": method, "seed": 0, "commit": "test", "command": [str(tmp_path)]})
+        save(
+            root / "run.json",
+            {
+                "method": method,
+                "seed": 0,
+                "commit": "test",
+                "command": [str(tmp_path)],
+                "gpu": "NVIDIA H100, 81559, GPU-hidden",
+                "adapter_sha256": "abc",
+                "party_loader_sha256": None,
+            },
+        )
         save(root / "environment.json", {"driver": "test", "job_name": "hidden"})
         save(folder / "export.json", {"sha256": "abc", "policy_sha256": "def"})
-        save(folder / "latency/summary.json", {"latency": {"cpu": "test"}})
-        save(folder / "final/summary.json", {k: "test" for k in IDENTITY})
+        save(folder / "latency/summary.json", {"latency": {"cpu": "test", "affinity": [1]}})
+        save(folder / "final/summary.json", {k: "test" for k in IDENTITY} | {"replay_s": 15})
         fixed.append(
             {
                 "run": method,
@@ -89,6 +100,9 @@ def test_public_release_does_not_copy_run_paths_or_clip_ids(tmp_path, monkeypatc
         assert next(csv.DictReader(f))["t100_status"] == "unresolved"
     with pytest.raises(ValueError, match="fresh"):
         report.release(out, roots, data, "a")
+    save(folder / "latency/summary.json", {"latency": {"cpu": "test", "affinity": [2]}})
+    with pytest.raises(ValueError, match="affinity"):
+        report.release(tmp_path / "mixed", roots, data, "a")
 
 
 def test_certification_uses_earliest_missing_evidence_and_stops(tmp_path, monkeypatch):

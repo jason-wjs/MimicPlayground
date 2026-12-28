@@ -109,6 +109,16 @@ Final and latency stages default to the last eligible save. A report requires bo
 
 For native diagnostics, run MimicNow's `scripts/evaluate.py` with `--start-gap 0.01`. XMimic uses its upstream NPZ converter and `tools/mimicnow_actor.py` in the same Newton evaluator. This checks the published scoring path. It does not measure direct transfer from NablaEngine. PartyMimic's native evaluator allocates one simulation per motion, so `tools/party_train.py --dev-eval` uses the 512-motion dev set.
 
+```bash
+"$PARTY" tools/party_train.py external/PartyMimic --dev-eval --robot g1mj --motion_dir "$STORE" \
+  --run_dir runs/party-s0/weights --ckpt runs/party-s0/weights/ckpt_012000.pt --out runs/party-native.json
+"$MN" external/MimicNow/scripts/evaluate.py --checkpoint runs/mn-s0/weights/final.pt \
+  --motion-dir "$STORE" --start-gap 0.01 --output runs/mn-native.json
+"$MN" external/xmimic/tools/xmimic_to_mimicnow.py runs/xm-s0/weights/ckpt_001150.npz runs/converted.pt
+PYTHONPATH="$PWD/external/MimicNow" "$MN" external/xmimic/tools/mimicnow_actor.py \
+  --checkpoint runs/converted.pt --motion-dir "$STORE" --start-gap 0.01 --output runs/xm-newton.json
+```
+
 ## Compare and publish
 
 Repeat training and scoring with seeds 1, 2 and 3. The private compare command takes two completed replay directories with identical scopes. The release command computes numeric aggregates from the individual rollouts. It checks save hashes, step counts, profile coverage, ONNX metadata, the training logs and raw latency samples. See the [protocol](protocol.md) for the decision rules.

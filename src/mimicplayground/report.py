@@ -138,7 +138,7 @@ def release(out, roots, result, baseline):
     fixed = result["fixed_budget"]
     speeds = {r["run"]: r for r in result["speedrun"]}
     files = {(r["method"], r["seed"]): r for r in fixed}
-    paths, provenance = {}, {}
+    paths, provenance, machines = {}, {}, set()
     for root in roots:
         info = read(root / "run.json")
         row = files[info["method"], info["seed"]]
@@ -146,15 +146,20 @@ def release(out, roots, result, baseline):
         paths[row["run"]] = folder / "final"
         policy = read(folder / "export.json")
         latency = read(folder / "latency/summary.json")["latency"]
+        gpu, memory, _ = info["gpu"].split(",")
+        driver = read(root / "environment.json")["driver"]
+        machines.add((gpu, int(memory), driver, latency["cpu"], tuple(latency["affinity"])))
         provenance[row["run"]] = {
             "upstream": info["commit"],
+            "adapter_sha256": info["adapter_sha256"],
+            "party_loader_sha256": info["party_loader_sha256"],
             "checkpoint_sha256": policy["sha256"],
             "policy_sha256": policy["policy_sha256"],
-            "cpu": latency["cpu"],
-            "driver": read(root / "environment.json")["driver"],
+            "replay_s": read(folder / "final/summary.json")["replay_s"],
         }
-    if len({(r["cpu"], r["driver"]) for r in provenance.values()}) != 1:
-        raise ValueError("Different CPUs or drivers")
+    if len(machines) != 1:
+        raise ValueError("Different hardware, latency affinity or drivers")
+    gpu, memory, driver, cpu, affinity = machines.pop()
     if baseline and any((baseline, seed) not in files for _, seed in files):
         raise ValueError("Expected a matching baseline for each seed")
     pairs = paired_results(baseline, fixed, speeds, paths) if baseline else {}
@@ -168,6 +173,11 @@ def release(out, roots, result, baseline):
         "rules_sha256": sha(CONFIG),
         "budget_s": RULES["budget_s"],
         "recipe": fixed[0]["recipe"],
+        "gpu": gpu,
+        "memory_mib": memory,
+        "driver": driver,
+        "cpu": cpu,
+        "latency_affinity": affinity,
         "baseline": baseline,
         "quality_gates": result["gates"],
         "runs": dict(sorted(provenance.items())),
