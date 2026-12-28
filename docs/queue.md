@@ -189,6 +189,11 @@ time. Their measurements still contribute to the observed cost. If two
 subsets can both rule out a checkpoint, neither earns a unique exclusion.
 The audit cannot predict how long an alternative queue would take.
 
+The [Full-323K measurements](../benchmarks/cpu_replay_v1/#finding-counterexamples-on-full-323k)
+show the cost of applying this procedure to three official XMimic runs.
+The [paired starts study](start-height.md) uses the private nomination
+list to exclude the recordings that motivated a follow-up experiment.
+
 ### Filter a queue at dispatch time
 
 Use `--unresolved 100` to test only saves that can still change the first

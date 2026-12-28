@@ -40,3 +40,35 @@ Motion content, contact geometry and retargeting can differ even within
 one recording. An association does not identify its cause. The test
 cannot distinguish missing external support from a controller weakness
 on its own. Do not remove motions from the benchmark based on this test.
+
+## Reproduce a cohort
+
+Start with the [validated store](full323k.md), the final development
+replays of all nine runs in the chosen recipe and the private
+[discovery file](queue.md#use-failures-found-during-an-ongoing-full-replay).
+The file freezes the exclusions. Choosing a different discovery snapshot
+can change the cohort even if all the trained policies are identical.
+Check the pair count and selection digest before comparing results.
+
+```bash
+umask 077
+export CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+.venv/bin/python -m mimicplayground.start_probe \
+  --store "$FULL_STORE" --xml "$XML" --exclude "$DISCOVERY" \
+  --work "$PRIVATE/starts" --out "$PRIVATE/official.json" --recipe official \
+  "$TRAIN"/{mn,party,xm}-official-s{1,2,3}
+```
+
+Use a fresh output file. The private working directory contains
+resumable 96-clip batches from a single CPU worker. The tool checks the
+training ledger, final checkpoint and exported policy, hashes the store
+and compares the evaluation runtime across trials. It reads the same
+IDs and initial states for every method. The public summary omits file
+paths, motion identifiers and per-motion outcomes.
+
+`low_only` means that only the low start terminated by the given
+horizon. `reference_only` counts the reverse outcome. Each per-seed
+table adds up to the number of pairs. Under `consistent`, a count for
+one side requires termination on that side for all three seeds. The
+exclusive counts additionally require success on the other side in
+all three seeds. These consistency measures overlap.
