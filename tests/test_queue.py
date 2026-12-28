@@ -58,6 +58,27 @@ def test_dispatcher_rejects_a_store_changed_during_the_initial_scan(tmp_path, mo
         q.verified_selections()(tmp_path, "dev", False)
 
 
+def test_transient_memory_pressure_pauses_admission_with_a_finite_timeout(monkeypatch):
+    from mimicplayground import replay_queue as q
+
+    t, free = [0.0], [100, 300, 8192]
+    monkeypatch.setattr(q.time, "monotonic", lambda: t[0])
+    monkeypatch.setattr(q.time, "sleep", lambda s: t.__setitem__(0, t[0] + s))
+    monkeypatch.setattr(q, "limits", lambda: {"available_mib": free.pop(0) if free else 128})
+    assert q.await_memory(2048, 5)["available_mib"] == 8192
+    assert 0 < t[0] <= 5
+    start = t[0]
+    with pytest.raises(q.MemoryPressure):
+        q.await_memory(2048, 0)
+    assert t[0] == start
+    with pytest.raises(q.MemoryPressure):
+        q.await_memory(2048, 2.5)
+    assert t[0] == start + 2.5
+    for allowance in (-1, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            q.await_memory(2048, allowance)
+
+
 def mplay(monkeypatch, capsys, *args):
     monkeypatch.setattr(sys, "argv", ["mplay", "queue", *map(str, args)])
     cli.main()

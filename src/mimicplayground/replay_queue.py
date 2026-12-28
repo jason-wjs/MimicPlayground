@@ -4,6 +4,7 @@ import argparse
 import fcntl
 import hashlib
 import json
+import math
 import os
 import time
 from collections import Counter
@@ -127,6 +128,19 @@ def capacity(free, *, workers, reserve_cpus, reserve_mib, worker_mib):
     return min(count, workers or count, by_memory)
 
 
+def await_memory(minimum_mib, seconds):
+    """Allow short page-cache reclamation stalls to clear before blocking a job."""
+    if not math.isfinite(seconds) or seconds < 0 or minimum_mib < 0:
+        raise ValueError("Use nonnegative memory and a finite wait")
+    until = time.monotonic() + seconds
+    while (free := limits())["available_mib"] < minimum_mib:
+        remaining = until - time.monotonic()
+        if remaining <= 0:
+            raise MemoryPressure(f"Memory headroom is below {minimum_mib} MiB")
+        time.sleep(min(1, remaining))
+    return free
+
+
 @contextmanager
 def _lock(directory):
     fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -209,7 +223,8 @@ def _execute(item, options, path, select):
     affinity = os.sched_getaffinity(0)
     if latency and options.latency_cpu not in affinity:
         raise ValueError("Choose one available --latency-cpu for latency measurements")
-    free = limits()
+    pause = options.memory_wait_seconds
+    free = await_memory(options.reserve_mib + options.worker_mib, pause)
     workers = capacity(
         free,
         workers=options.workers,
@@ -222,8 +237,7 @@ def _execute(item, options, path, select):
     args.verify_cached = True
 
     def guard():
-        if limits()["available_mib"] < options.reserve_mib:
-            raise MemoryPressure("Memory reserve reached during replay")
+        await_memory(options.reserve_mib, pause)
 
     args.guard = guard
     item.pop("error", None)
@@ -302,6 +316,9 @@ def configure(sub, default_xml):
     c.add_argument("--reserve-cpus", type=int, default=2)
     c.add_argument("--reserve-mib", type=int, default=4096)
     c.add_argument("--worker-mib", type=int, default=1536)
+    c.add_argument(
+        "--memory-wait-seconds", type=int, default=0, help="Wait for memory headroom before blocking"
+    )
     c.add_argument("--latency-cpu", type=int)
     c.add_argument("--retry", action="store_true")
     c.add_argument("--cache-selections", action="store_true", help="Reuse verified immutable local stores")

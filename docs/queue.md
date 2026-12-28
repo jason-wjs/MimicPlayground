@@ -37,6 +37,12 @@ A training manifest must exist before submission. Jobs waiting for GPU admission
 
 Use the same filesystem for an output and its private working directory. It must support exclusive file locks, atomic rename and hard links. Keep raw policies, journal files, job metadata and clip results out of public reports.
 
+On hosts with large memory-mapped stores, use `--memory-wait-seconds 45` to
+allow a brief cache reclamation stall to clear. Each check pauses new submissions
+for at most the specified time. The same reserve applies throughout. If headroom
+stays too low, the dispatcher records a blocked job and stops. The default wait
+is zero. A subsequent drain can resume checksummed batches.
+
 ## Reuse a verified local store
 
 For a read-only local SSD store, add `--cache-selections` to `queue run` to
