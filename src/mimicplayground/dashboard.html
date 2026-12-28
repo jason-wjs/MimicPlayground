@@ -101,11 +101,12 @@ tbody tr[data-selected=true]{background:var(--wash)}
 .bar:last-child .measure div{background:var(--c1)}
 .bar strong{font-size:15px}
 #scalingNote{max-width:90ch}
-#dev{padding-top:25px;border-top:1px solid var(--rule)}
-#dev h2{margin:5px 0}
-#dev .axis{margin:17px 0}
-#dev .axis label{min-width:138px}
-#devBars{display:grid;gap:11px;padding:12px 0}
+#dev,#held{padding-top:25px;border-top:1px solid var(--rule)}
+#dev h2,#held h2{margin:5px 0}
+#dev .axis,#held .axis{margin:17px 0}
+#dev .axis label,#held .axis label{min-width:138px}
+#held .axis label:first-child{flex-basis:210px}
+#devBars,#heldBars{display:grid;gap:11px;padding:12px 0}
 .devBar{display:grid;align-items:center;gap:9px;grid-template-columns:144px minmax(44px,1fr) 88px;font-size:14px}
 .devBar .measure{margin:0;height:12px}
 .devBar strong{justify-self:end}
@@ -175,6 +176,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <button data-view="speed">Speedrun</button>
     <button data-view="curve">Learning curves</button>
     <a href="#scaling" class="jump" hidden id="jump">Motion scaling ↓</a>
+    <a href="#held" hidden id="heldJump">Unseen motions ↓</a>
     <a href="#dev" hidden id="devJump">Dev results ↓</a>
   </nav>
   <div class="filters">
@@ -225,6 +227,25 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     </div>
     <p id="scalingNote"></p>
   </section>
+  <section id="held" hidden>
+    <span class="pill warn">Unranked · 296 reserved motions</span>
+    <h2>Tracking unseen motions</h2>
+    <p>Compare three methods trained on the same library. Count failures on every held-out motion. Compare errors on the motions that all nine policies completed under the selected conditions.</p>
+    <div class="axis">
+      <label class="stacked">Training set and recipe<select id="heldGroup"></select></label>
+      <label class="stacked">Conditions<select id="heldProfile"></select></label>
+      <label class="stacked">Seed<select id="heldSeed"></select></label>
+      <label class="stacked">Measure<select id="heldMetric"></select></label>
+    </div>
+    <div id="heldBars" aria-live="polite"></div>
+    <div class="grid" role="region" aria-label="Comparison on unseen motions" tabindex="0">
+      <table>
+        <thead><tr><th>Method</th><th>Saved at s</th><th>Completed</th><th>MPJPE mm</th><th>Joint MAE °</th><th>Drift cm</th></tr></thead>
+        <tbody id="heldRows"></tbody>
+      </table>
+    </div>
+    <p id="heldNote"></p>
+  </section>
   <section id="dev" hidden>
     <span class="pill warn">Unranked · 512 motions</span>
     <h2>Development results</h2>
@@ -261,10 +282,11 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
 <script>
 "use strict";
 const get = id => document.getElementById(id);
-const {groups,scaling,dev=[]} = JSON.parse(get("mplay-data").textContent);
+const {groups,scaling,dev=[],cohorts=[]} = JSON.parse(get("mplay-data").textContent);
 const names = {xmimic:"XMimic",mimicnow:"MimicNow",partymimic:"PartyMimic",nablamimic:"NablaMimic"};
 const display = id => Object.hasOwn(names,id) ? names[id] : id;
-const colors = Array.from(new Set([...groups.flatMap(g=>g.fixed.map(r=>r.method)),...dev.flatMap(g=>g.runs.map(r=>r.method))])).sort();
+const colors = Array.from(new Set([...groups.flatMap(g=>g.fixed.map(r=>r.method)),...dev.flatMap(g=>g.runs.map(r=>r.method)),
+  ...cohorts.flatMap(g=>g.profiles[0].rows.map(r=>r.method))])).sort();
 const palette = m => "var(--c"+(1+colors.indexOf(m)%6)+")";
 const metrics = {
   seconds:["Saved at","s",2],mpjpe_mm:["Local MPJPE","mm",2],failed:["Nominal failures","",0],
@@ -676,6 +698,53 @@ if(scaling.length){
     text("scalingNote","Error metrics use the "+fmt(p.clips)+" motions all six policies completed. Values show the mean and sample standard deviation across seeds. The full set contains 149 source paths and 290 distinct trajectories. Both data sources and duration changed. Results do not establish an effect of data volume alone.");
   }
   get("scaleGroup").onchange=get("measure").onchange=transfer;transfer();
+}
+if(cohorts.length){
+  get("held").hidden=get("heldJump").hidden=false;
+  const measures={
+    shared_mpjpe_mm:["Local MPJPE"," mm",2],failed:["Failures","",0],checkpoint_s:["Saved at"," s",2],
+    shared_root_xy_cm:["Root drift"," cm",2],shared_joint_mae_deg:["Joint MAE","°",2]
+  };
+  options("heldGroup",cohorts.map((g,i)=>[i,g.title+" · "+recipeName(g.recipe)]));
+  options("heldProfile",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized"]]);
+  options("heldSeed",[["all","Seeds 1–3"],[1,"Seed 1"],[2,"Seed 2"],[3,"Seed 3"]]);
+  options("heldMetric",Object.entries(measures).map(([k,v])=>[k,v[0]]));
+  function heldView(){
+    const group=cohorts[Number(get("heldGroup").value)];
+    const p=group.profiles.find(r=>r.profile===get("heldProfile").value);
+    const seed=get("heldSeed").value,metric=get("heldMetric").value;
+    const total=group.clips*(seed==="all"?3:1);
+    const rows=p.rows.map(r=>{
+      if(seed!=="all")return {method:r.method,...r.seeds.find(k=>String(k.seed)===seed)};
+      const row={method:r.method,sd:r.sd};
+      for(const key of Object.keys(measures)){
+        const a=r.seeds.map(s=>s[key]).sort((x,y)=>x-y);
+        const sum=a.reduce((x,y)=>x+y,0);
+        row[key]=!a.every(Number.isFinite)?null:key==="checkpoint_s"?a[1]:key==="failed"?sum:sum/a.length;
+      }
+      return row;
+    });
+    const bars=get("heldBars"),body=get("heldRows"),max=Math.max(0,...rows.map(r=>r[metric]||0));
+    bars.replaceChildren();body.replaceChildren();
+    for(const r of rows){
+      const bar=node("div",bars,undefined,"devBar");
+      node("span",bar,display(r.method));
+      const mark=node("div",node("div",bar,undefined,"measure"));
+      mark.style.width=(max?100*(r[metric]||0)/max:0)+"%";mark.style.background=palette(r.method);
+      node("strong",bar,Number.isFinite(r[metric])?fmt(r[metric],measures[metric][2])+measures[metric][1]:"—");
+      const tr=node("tr",body);
+      node("th",tr,display(r.method));
+      const error=fmt(r.shared_mpjpe_mm,2)+(Number.isFinite(r.sd)?" ± "+fmt(r.sd,2):"");
+      for(const v of [fmt(r.checkpoint_s,2),fmt(total-r.failed)+" / "+fmt(total),error,
+        fmt(r.shared_joint_mae_deg,2),fmt(r.shared_root_xy_cm,2)])node("td",tr,v);
+    }
+    text("heldNote",fmt(p.shared)+" of "+fmt(group.clips)+" motions completed by every policy. "+
+      (seed==="all"?"Times are medians. Errors are means across three seeds and ± gives the sample standard deviation.":
+        "This seed uses the same nine-policy intersection as the three-seed comparison.")+
+      " The shared set may differ between recipes and conditions.");
+  }
+  for(const id of ["heldGroup","heldProfile","heldSeed","heldMetric"])get(id).onchange=heldView;
+  heldView();
 }
 if(dev.length){
   get("dev").hidden=get("devJump").hidden=false;

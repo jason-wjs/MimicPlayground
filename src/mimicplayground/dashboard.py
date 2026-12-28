@@ -4,7 +4,7 @@ import json
 import math
 import re
 from pathlib import Path
-from statistics import median
+from statistics import mean, median, stdev
 
 from .catalog import for_scope
 from .compare import RULES, read
@@ -286,6 +286,108 @@ def scaling_series(path):
     )
 
 
+def _held_row(seeds, reported, n):
+    """Rebuild the plotted observations from one tracker's three seed rows."""
+    numbers = []
+    for r in seeds:
+        failed, shared = r["heldout_failed"], r["shared_clips"]
+        values = _numbers(
+            r, ("seed", "checkpoint_s", "shared_mpjpe_mm", "shared_root_xy_cm", "shared_joint_mae_deg")
+        )
+        if (
+            r["heldout_clips"] != n
+            or type(failed) is not int
+            or not 0 <= failed <= n
+            or type(shared) is not int
+            or not 0 <= shared <= n - failed
+            or r["heldout_success"] != 1 - failed / n
+            or not 0 < values["checkpoint_s"] <= RULES["budget_s"]
+            or any(
+                (values[k] is None) != (shared == 0) or values[k] is not None and values[k] < 0
+                for k in ("shared_mpjpe_mm", "shared_root_xy_cm", "shared_joint_mae_deg")
+            )
+        ):
+            raise ValueError("Invalid per-seed transfer observation")
+        numbers.append({**values, "failed": failed})
+    shared = reported["shared_clips"]
+    errors = [p["shared_mpjpe_mm"] for p in numbers]
+    f = sum(p["failed"] for p in numbers)
+    expected = {
+        "heldout_rollouts": n * len(seeds),
+        "heldout_failed": f,
+        "heldout_success": 1 - f / (n * len(seeds)),
+        "median_checkpoint_s": median(p["checkpoint_s"] for p in numbers),
+        "mean_shared_mpjpe_mm": mean(errors) if shared else None,
+        "sd_shared_mpjpe_mm": stdev(errors) if shared else None,
+    }
+    if reported["seeds"] != RULES["formal_seeds"] or any(reported[k] != v for k, v in expected.items()):
+        raise ValueError("Inconsistent three-seed transfer aggregate")
+    return {"method": reported["method"], "seeds": numbers, "sd": expected["sd_shared_mpjpe_mm"]}
+
+
+def cohort_series(paths):
+    """Use a single intersection across methods as well as seeds for each condition."""
+    from . import full_heldout as held
+    from .sim import PROFILES
+
+    panels = {}
+    seeds = RULES["formal_seeds"]
+    methods = ["xmimic", "mimicnow", "partymimic"]
+    for path in paths:
+        d = read(path)
+        spec, recipe = for_scope(d["training_set"]), d["recipe"]
+        key = spec.scope, recipe
+        if (
+            key in panels
+            or recipe not in ("official", "budget30")
+            or d["schema"] != "scaling-g1-cohort-v1"
+            or d["diagnostic_only"] is not True
+            or d["scope"] != "unseen_sources"
+            or d["protocol"] != held.PROTOCOL
+            or d["split"] != "all296"
+            or d["selection_sha256"] != held.SELECTION_SHA
+            or d["methods"] != methods
+            or d["seeds"] != seeds
+            or d["profiles"] != list(PROFILES)
+        ):
+            raise ValueError("Expected one matched held-out cohort per training set and recipe")
+        rows = {(r["profile"], r["method"], r["seed"]): r for r in d["rows"]}
+        summaries = {(r["profile"], r["method"]): r for r in d["matched"]}
+        if (
+            len(rows) != len(d["rows"])
+            or len(summaries) != len(d["matched"])
+            or summaries.keys() != {(p, m) for p in PROFILES for m in methods}
+            or rows.keys() != {(p, m, s) for p, m in summaries for s in seeds}
+            or any((r["training_set"], r["recipe"]) != key for r in (*d["rows"], *d["matched"]))
+            or any(
+                len({rows[p, m, s]["checkpoint_s"] for p in PROFILES}) != 1 for m in methods for s in seeds
+            )
+        ):
+            raise ValueError("Missing or inconsistent held-out policies")
+        profiles = []
+        for profile in PROFILES:
+            records = [rows[profile, m, s] for m in methods for s in seeds]
+            shared = records[0]["shared_clips"]
+            matched = [summaries[profile, m] for m in methods]
+            if any(r["shared_clips"] != shared for r in (*records, *matched)) or shared < held.CLIPS - sum(
+                r["heldout_failed"] for r in records
+            ):
+                raise ValueError("Inconsistent intersection across nine policies")
+            observed = [
+                _held_row([rows[profile, m, s] for s in seeds], summaries[profile, m], held.CLIPS)
+                for m in methods
+            ]
+            profiles.append({"profile": profile, "shared": shared, "rows": observed})
+        panels[key] = {
+            "scope": spec.scope,
+            "title": spec.title,
+            "recipe": recipe,
+            "clips": held.CLIPS,
+            "profiles": profiles,
+        }
+    return [panels[k] for k in sorted(panels, key=lambda k: (k[0], k[1] != "official"))]
+
+
 def dev_groups(paths):
     """Subset observations stay outside all leaderboard filters and frontier calculations."""
     from .diagnostics import MEASURES
@@ -362,13 +464,15 @@ def dev_groups(paths):
     return list(datasets.values())
 
 
-def render(groups, *, release=False, scaling=None, dev=None):
+def render(groups, *, release=False, scaling=None, dev=None, cohorts=None):
     """The only dynamic HTML is safe JSON plus a fixed set of relative download links."""
     if not groups:
         raise ValueError("At least one result group is required")
     payload = {"version": 1, "groups": groups, "scaling": scaling or []}
     if dev:
         payload["dev"] = dev
+    if cohorts:
+        payload["cohorts"] = cohorts
     data = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     for s in ("<", ">", "&"):
         data = data.replace(s, f"\\u{ord(s):04x}")
@@ -377,13 +481,16 @@ def render(groups, *, release=False, scaling=None, dev=None):
     return template.replace("@@DOWNLOADS@@", links).replace("@@DATA@@", data)
 
 
-def build(paths, out, *, scaling=None, diagnostics=None):
+def build(paths, out, *, scaling=None, diagnostics=None, cohorts=None):
     groups = [load_group(path) for path in paths]
     labels = {(g["scope"], g["recipe"], g["cohort"]) for g in groups}
     if len(groups) != len(labels):
         raise ValueError("Build a single report for each dataset, recipe and cohort")
     doc = render(
-        groups, scaling=scaling_series(scaling) if scaling else None, dev=dev_groups(diagnostics or [])
+        groups,
+        scaling=scaling_series(scaling) if scaling else None,
+        dev=dev_groups(diagnostics or []),
+        cohorts=cohort_series(cohorts or []),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x") as f:

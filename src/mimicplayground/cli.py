@@ -109,6 +109,9 @@ def main():
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")
     c.add_argument("reports", type=Path, nargs="+", help="Release directories or aggregate report JSON files")
     c.add_argument("--scaling", type=Path, help="G1 matched held-out diagnostic summary")
+    c.add_argument(
+        "--cohorts", type=Path, nargs="+", help="Matched transfer results across G1 methods and seeds"
+    )
     c.add_argument("--diagnostics", type=Path, nargs="+", help="One audited dev file per G1 dataset")
     c.add_argument("--out", required=True, type=Path)
     c = sub.add_parser("diagnostics", help="Audit and summarize the final 512-clip dev replay of each run")
@@ -144,7 +147,7 @@ def main():
     elif a.cmd == "dashboard":
         from .dashboard import build
 
-        result = build(a.reports, a.out, scaling=a.scaling, diagnostics=a.diagnostics)
+        result = build(a.reports, a.out, scaling=a.scaling, diagnostics=a.diagnostics, cohorts=a.cohorts)
     elif a.cmd in {"diagnostics", "study"}:
         from . import diagnostics, study
         from .evaluate import save
