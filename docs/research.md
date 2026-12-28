@@ -109,3 +109,35 @@ recoveries. Tracking deltas use only clips both policies completed. Foot sliding
 also requires contact for both policies. An empty delta means there are no valid
 paired observations. Follow the [benchmark protocol](protocol.md) for full replay
 and independent confirmation.
+
+For each stress profile, `excess_mpjpe_mm` subtracts nominal error from stressed
+error for each policy. It uses the intersection of motions both policies completed
+in both conditions. A positive delta means the perturbation added more error to
+the candidate. The `improvements` and `regressions` fields apply the repository's
+effect-size rules to the measured split. A development result cannot enter the
+leaderboard.
+
+## Calibration example
+
+We trained two policies with XMimic `63858b80f0a8` on the full v003 BONES store.
+Both used seed 0, 6,000 updates, a 1,200-update save interval and the same H100.
+Their only training change was `w_q_track` from 0 to 0.3. The CPU replay used
+MuJoCo 3.7.0 and ONNX Runtime 1.32.0. Each policy completed all 512 development
+clips in all three profiles, with 186,072 steps per profile.
+
+| Profile | Control MPJPE (mm) | Joint MPJPE (mm) | Joint MAE, control (°) | Joint MAE, added reward (°) | Control drift (cm) | Joint drift (cm) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Nominal | 14.410 | 13.805 | 1.923 | 1.826 | 4.140 | 4.152 |
+| 20 ms delay | 17.630 | 17.173 | 2.190 | 2.091 | 7.036 | 7.515 |
+| Randomized | 16.415 | 15.877 | 2.118 | 2.014 | 6.598 | 6.726 |
+
+Nominal MPJPE decreased by 0.606 mm (4.2%), below the protocol threshold of
+1 mm and 5%. Delay increased MPJPE by 3.220 mm for the control and 3.369 mm
+for the candidate. Delayed drift also increased by 6.8%. The result motivates
+testing delay randomization separately. It does not establish better robustness.
+
+The control reused the compiler cache. The changed reward required 256.5 s of
+compilation. Total time through the last checkpoint was 275.4 s and 539.9 s,
+respectively, so these runs cannot isolate a training-speed effect. SHA-256
+prefixes for the development selection and the two ONNX policies were
+`e34d06db336c`, `2091a2d3279a0327` and `a07c3e22d2f90a51`, respectively.

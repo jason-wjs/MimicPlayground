@@ -3,8 +3,9 @@
 import argparse
 import json
 from pathlib import Path
+from statistics import fmean
 
-from .compare import compare, read
+from .compare import compare, improvements, read
 from .evaluate import save
 from .research import PROTOCOL
 
@@ -42,6 +43,31 @@ def evidence(path):
     return run, info, config, update
 
 
+def stress_penalty(baseline, candidate, trial, profile):
+    """Subtract nominal MPJPE on the clips both policies completed in both conditions."""
+    nominal, stress = (trial["profiles"][key] for key in ("nominal", profile))
+    excluded = {
+        i for item in (nominal, stress) for key in ("common_failed", "lost", "recovered") for i in item[key]
+    }
+    count = trial["count"] - len(excluded)
+    if not count:
+        return {"common_success": 0}
+
+    def penalty(path, side):
+        # Reuse paired means only when the two profiles have the same successful IDs.
+        if count == nominal["common_success"] == stress["common_success"]:
+            return stress["paired"][side]["mpjpe_mm"] - nominal["paired"][side]["mpjpe_mm"]
+        with (path / "clips.jsonl").open() as f:
+            return fmean(
+                row[profile]["mpjpe_mm"] - row["nominal"]["mpjpe_mm"]
+                for row in map(json.loads, f)
+                if row["id"] not in excluded
+            )
+
+    old, new = penalty(baseline, "baseline"), penalty(candidate, "candidate")
+    return {"common_success": count, "baseline": old, "candidate": new, "delta": new - old}
+
+
 def paired_trial(baseline, candidate):
     """Only one scalar training flag may change, or compare two saves of a single training run."""
     lhs, a, old, before = evidence(baseline)
@@ -63,21 +89,26 @@ def paired_trial(baseline, candidate):
     else:
         raise ValueError("Expected a single controlled intervention at matched updates")
     trial = compare(baseline, candidate)
+    trial["improvements"] = improvements(trial["profiles"], trial["count"])
     metrics = (
         "mpjpe_mm",
+        "p95_mpjpe_mm",
+        "end_effector_mm",
         "joint_mae_deg",
         "root_xy_cm",
         "target_rate_rad_s",
         "saturation",
         "foot_slide_cm_s",
     )
-    for item in trial["profiles"].values():
+    for profile, item in trial["profiles"].items():
+        if profile != "nominal":
+            item["excess_mpjpe_mm"] = stress_penalty(baseline, candidate, trial, profile)
         item["failed_delta"] = len(item["lost"]) - len(item["recovered"])
         means = item["paired"]
         item["delta"] = {
             k: means["candidate"][k] - means["baseline"][k]
             for k in metrics
-            if means and means["candidate"][k] is not None and means["baseline"][k] is not None
+            if means and means["candidate"].get(k) is not None and means["baseline"].get(k) is not None
         }
     return {"seed": a["seed"], "updates": [before, after], "change": intervention, **trial}
 

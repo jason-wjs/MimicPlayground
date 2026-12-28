@@ -102,3 +102,22 @@ def test_trajectory_checks_export_binding(tmp_path):
     save(manifest, json.loads(manifest.read_text()) | {"policy_sha256": "different"})
     with pytest.raises(ValueError, match="linked"):
         paired_trial(before, after)
+
+
+def test_stress_cost_uses_intersection_across_policies_and_profiles(tmp_path):
+    baseline = trial(tmp_path / "base", 6000, 0.0)
+    candidate = trial(tmp_path / "candidate", 6000, 0.3)
+    # The candidate fails the second nominal trial but completes both delayed trials.
+    # The delayed result of that second trial must not enter the stress penalty.
+    for path, costs in ((baseline, [3.0, 80.0]), (candidate, [4.0, 100.0])):
+        source = path / "clips.jsonl"
+        rows = [json.loads(line) for line in source.read_text().splitlines()]
+        for r, cost in zip(rows, costs, strict=True):
+            r["delay20"] = {**r["nominal"], "failed": False, "mpjpe_mm": r["nominal"]["mpjpe_mm"] + cost}
+        source.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        info = json.loads((path / "summary.json").read_text())
+        info["profiles"]["delay20"] = aggregate([r["delay20"] for r in rows])
+        save(path / "summary.json", info)
+    item = paired_trial(baseline, candidate)["profiles"]["delay20"]
+    assert item["common_success"] == 2
+    assert item["excess_mpjpe_mm"] == {"common_success": 1, "baseline": 3.0, "candidate": 4.0, "delta": 1.0}
