@@ -103,3 +103,5 @@ For two policies measured on the same held-out split, compare the intersection o
 ```
 
 The paired report counts recoveries, losses and shared failures over all selected IDs. It computes errors on common successes and foot slide on clips with measured contact for both policies. It also shows how the shared-success errors change when each source path or each distinct trajectory has equal weight. These groups can lose members when a policy fails. Read the coverage counts alongside the error means.
+
+The [G1 training-set scaling results](../benchmarks/scaling_g1_v1/) include per-seed measurements and aggregates over the common successes of six policies.
