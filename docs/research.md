@@ -136,6 +136,28 @@ the candidate. The `improvements` and `regressions` fields apply the repository'
 effect-size rules to the measured split. A development result cannot enter the
 leaderboard.
 
+## Repeat the comparison across seeds
+
+Use one `--pair` per seed, in baseline and candidate order. Run the training and
+replay commands above for seeds 1, 2 and 3 before combining their evidence.
+
+```bash
+pairs=()
+for seed in 1 2 3; do
+  pairs+=(--pair "runs/research/control-s$seed/eval/ckpt_072000.npz/dev"
+                 "runs/research/joint-s$seed/eval/ckpt_072000.npz/dev")
+done
+.venv/bin/python -m mimicplayground.research_cohort "${pairs[@]}" \
+  --out runs/research/joint-72000-dev.json
+```
+
+The report retains each paired comparison in seed order. It checks that training
+settings, source, device, intervention, updates, simulator versions and actual
+motion IDs match across seeds. It takes the median of the within-seed changes
+for each metric observed in every pair. Sample counts and failure changes remain
+separate for each seed. The same command also accepts a pair of checkpoints from
+one run per seed to measure additional training.
+
 ## Calibration example
 
 We trained two policies with XMimic `63858b80f0a8` on the full v003 BONES store.

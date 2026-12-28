@@ -1,6 +1,7 @@
 """Check the intervention and report within-seed changes on identical G1 replays."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -48,20 +49,24 @@ def evidence(path):
 def motion_errors(path, profiles):
     """Retain only per-motion MPJPE after the full replay audit. Workers can publish out of order."""
     values = {name: np.full(CLIPS, np.nan) for name in profiles}
+    observed = np.zeros(CLIPS, dtype=bool)
     with (path / "clips.jsonl").open() as f:
         for row in map(json.loads, f):
             i = row["id"]
             if not 0 <= i < CLIPS:
                 raise ValueError("Motion ID outside BONES")
+            observed[i] = True
             for name, errors in values.items():
                 if not row[name]["failed"]:
                     errors[i] = row[name]["mpjpe_mm"]
-    return values
+    return values, hashlib.sha256(np.flatnonzero(observed).astype("<i8").tobytes()).hexdigest()
 
 
 def motion_changes(baseline, candidate, profiles):
     """Report the distribution of paired changes and the extra error caused by perturbations."""
-    a, b = (motion_errors(path, profiles) for path in (baseline, candidate))
+    (a, ids), (b, other) = (motion_errors(path, profiles) for path in (baseline, candidate))
+    if ids != other:
+        raise ValueError("Motion selection changed after replay audit")
     paired_nominal = np.isfinite(a["nominal"]) & np.isfinite(b["nominal"])
     for name, item in profiles.items():
         paired = np.isfinite(a[name]) & np.isfinite(b[name])
@@ -87,6 +92,7 @@ def motion_changes(baseline, candidate, profiles):
                 old, new = (float(np.mean(x[name][both] - x["nominal"][both])) for x in (a, b))
                 penalty.update(baseline=old, candidate=new, delta=new - old)
             item["excess_mpjpe_mm"] = penalty
+    return ids
 
 
 def paired_trial(baseline, candidate):
@@ -121,7 +127,7 @@ def paired_trial(baseline, candidate):
         "saturation",
         "foot_slide_cm_s",
     )
-    motion_changes(baseline, candidate, trial["profiles"])
+    trial["motion_set_sha256"] = motion_changes(baseline, candidate, trial["profiles"])
     for item in trial["profiles"].values():
         item["failed_delta"] = len(item["lost"]) - len(item["recovered"])
         means = item["paired"]

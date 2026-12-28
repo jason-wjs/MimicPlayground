@@ -4,6 +4,7 @@ import pytest
 
 from mimicplayground import research
 from mimicplayground.evaluate import PROTOCOL, aggregate, save
+from mimicplayground.research_cohort import paired_cohort
 from mimicplayground.research_pair import paired_trial
 
 
@@ -135,3 +136,44 @@ def test_pair_accepts_matched_hard_start_curriculum(tmp_path):
         cfg = path.parents[2] / "weights/args.json"
         save(cfg, json.loads(cfg.read_text()) | {"practice_moments": phase})
     assert paired_trial(*runs)["change"] == {"practice_moments": phases}
+
+
+def cohort_pair(tmp_path, seed, *, extra_flag=0):
+    return tuple(
+        trial(tmp_path / f"{label}-{seed}", 6000, weight, seed=seed, extra_flag=extra_flag)
+        for label, weight in (("a", 0), ("b", 0.3))
+    )
+
+
+def test_cohort_uses_matched_seed_changes_and_keeps_failure_counts(tmp_path):
+    pairs = [cohort_pair(tmp_path, seed) for seed in (2, 1, 3)]
+    result = paired_cohort(pairs)
+    assert result["seeds"] == [1, 2, 3]
+    assert [row["seed"] for row in result["trials"]] == result["seeds"]
+    row = result["summary"]["nominal"]
+    assert row["common_success"] == [1, 1, 1]
+    assert row["failed_delta"] == [1, 1, 1]
+    assert row["median_delta"]["mpjpe_mm"] == pytest.approx(-0.3)
+    assert "foot_slide_cm_s" not in row["median_delta"]
+
+
+def test_cohort_checks_replicates_and_training_settings(tmp_path):
+    first = cohort_pair(tmp_path, 1)
+    with pytest.raises(ValueError, match="distinct"):
+        paired_cohort([first, first])
+    with pytest.raises(ValueError, match="distinct"):
+        paired_cohort([first])
+    with pytest.raises(ValueError, match="settings"):
+        paired_cohort([first, cohort_pair(tmp_path, 2, extra_flag=1)])
+
+
+def test_cohort_detects_changed_raw_motion_set_across_seeds(tmp_path):
+    first = cohort_pair(tmp_path, 1)
+    second = cohort_pair(tmp_path, 2)
+    for folder in second:
+        clips = folder / "clips.jsonl"
+        rows = [json.loads(line) for line in clips.read_text().splitlines()]
+        rows[0]["id"] = 5
+        clips.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(ValueError, match="settings"):
+        paired_cohort([first, second])
