@@ -90,11 +90,16 @@ def _point(path, identity, common, lengths):
 
 
 def _aggregate(stats):
-    return {
+    changes = stats["mpjpe_change_mm"]
+    aggregate = {
         "common_success": stats["common_success"],
         **{key: len(stats[key]) for key in ("lost", "recovered", "common_failed")},
         "paired": {side: {k: row[k] for k in PUBLIC if k in row} for side, row in stats["paired"].items()},
+        "mpjpe_change_mm": {k: changes[k] for k in ("median", "improved", "worsened") if k in changes},
     }
+    if "excess_mpjpe_mm" in stats:
+        aggregate["excess_mpjpe_mm"] = stats["excess_mpjpe_mm"]
+    return aggregate
 
 
 def publish(store, runs, updates):

@@ -107,6 +107,14 @@ def test_publication_rechecks_private_files_without_exposing_paths_or_motion_ids
     assert row["common_success"] == 512
     assert row["lost"] == 0
     assert row["paired"]["candidate"]["mpjpe_mm"] == pytest.approx(13.7)
+    assert row["mpjpe_change_mm"] == {"median": pytest.approx(-0.3), "improved": 512, "worsened": 0}
+    delayed = data["pairs"][0]["profiles"]["delay20"]
+    assert delayed["excess_mpjpe_mm"] == {
+        "common_success": 512,
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0,
+    }
 
     baseline = runs[0][0]
     dev = baseline / "eval/ckpt_006000.npz/dev"

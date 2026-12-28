@@ -71,6 +71,13 @@ configuration, source and evaluation hashes needed to trace the comparison.
   A recovered motion succeeded only on the candidate.
 - `paired` contains errors on motions both policies completed in that condition.
   Foot sliding also requires foot contact on both policies.
+- `mpjpe_change_mm` reports the median change across paired motions and the
+  number of motions with lower and higher mean error. Ties enter neither count.
+  A large gap between the median change and the change in means can indicate
+  a few motions with particularly large differences.
+- `excess_mpjpe_mm` measures how much a perturbation adds to nominal error.
+  It includes only motions both policies finish in both conditions. Its delta
+  is the candidate's added error minus the baseline's added error.
 - Compare changes within each seed, then take their median across seeds.
   A negative MPJPE change means lower tracking error. Count new failures
   separately before interpreting any improvement in tracking.

@@ -106,3 +106,24 @@ def test_research_rejects_mixed_coverage_or_split(tmp_path):
     save(path, data)
     with pytest.raises(ValueError):
         series([path])
+
+
+def test_motion_change_and_perturbation_statistics_require_consistent_denominators():
+    data = study()
+    for case in data["pairs"]:
+        for name, p in case["profiles"].items():
+            p["mpjpe_change_mm"] = {"median": 0, "improved": 12, "worsened": 12}
+            if name != "nominal":
+                p["excess_mpjpe_mm"] = {"common_success": 512, "baseline": 0, "candidate": 0, "delta": 0}
+    assert len(rows(data)) == 2
+    row = data["pairs"][0]["profiles"]["delay20"]
+    row["mpjpe_change_mm"]["improved"] = 501
+    with pytest.raises(ValueError, match="motion"):
+        rows(data)
+    row["mpjpe_change_mm"]["improved"] = 12
+    row["excess_mpjpe_mm"]["common_success"] = 511
+    with pytest.raises(ValueError, match="perturbation"):
+        rows(data)
+    row["excess_mpjpe_mm"].update(common_success=512, baseline=1, delta=-1)
+    with pytest.raises(ValueError, match="perturbation"):
+        rows(data)

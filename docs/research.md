@@ -229,3 +229,27 @@ compilation. Total time through the last checkpoint was 275.4 s and 539.9 s,
 respectively, so these runs cannot isolate a training-speed effect. SHA-256
 prefixes for the development selection and the two ONNX policies were
 `e34d06db336c`, `2091a2d3279a0327` and `a07c3e22d2f90a51`, respectively.
+
+## Delay calibration
+
+Both seed 0 runs used replay starts, the same training dynamics and 6,000
+updates with a save every 1,200 updates. Only `delay_max_substeps` changed
+from 0 to 4. Both policies completed all 512 development motions under every
+condition. The generic rollout has its own control, so the numbers below
+cannot isolate the effect of delay training against the joint-reward example.
+
+| Profile | Control MPJPE (mm) | Delay-trained MPJPE (mm) | Median per-motion change (mm) | Motions with lower error |
+| --- | ---: | ---: | ---: | ---: |
+| Nominal | 15.534 | 16.013 | +0.332 | 200/512 |
+| 20 ms delay | 20.407 | 16.323 | −1.051 | 365/512 |
+| Randomized | 17.201 | 16.814 | −0.326 | 292/512 |
+
+The delay penalty fell from 4.874 to 0.310 mm. Five motions accounted for
+59% of the drop in delayed mean error. Nominal mean error rose by 3.09% and
+root drift rose from 5.070 to 5.444 cm. Both changes cross the protocol's
+regression limits on this split. The repeated runs test whether the tradeoff
+persists across seeds and training durations.
+
+The control and candidate took 822.6 and 908.7 seconds through their last
+saves, including 490.4 and 564.7 seconds of compilation. Their ONNX SHA-256
+prefixes are `dfb8f9a9dd1fc9cc` and `078f7cf72eb91a84`.
