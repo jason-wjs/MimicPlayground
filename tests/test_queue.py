@@ -112,3 +112,50 @@ def test_a_pinned_pool_does_not_reserve_the_same_cores_twice(tmp_path):
     (tmp_path / "cpu.max").write_text("4800000 100000")
     free = limits(tmp_path, host_mib=100000, affinity=3)
     assert capacity(free, workers=3, reserve_cpus=16, reserve_mib=16384, worker_mib=2048) == 3
+
+
+def test_clean_active_cache_has_limited_credit_only_on_unstalled_hosts(tmp_path):
+    from mimicplayground.replay_queue import limits
+
+    (tmp_path / "memory.max").write_text(str(503 << 30))
+    (tmp_path / "memory.current").write_text(str(501 << 30))
+    stats = {
+        "inactive_file": 8,
+        "active_file": 400,
+        "file": 409,
+        "file_mapped": 70,
+        "shmem": 1,
+        "file_dirty": 9,
+        "file_writeback": 1,
+    }
+
+    def write():
+        (tmp_path / "memory.stat").write_text("".join(f"{k} {n << 30}\n" for k, n in stats.items()))
+
+    def mib():
+        return limits(tmp_path, host_mib=100000, affinity=32)["available_mib"]
+
+    write()
+    assert mib() == 10 * 1024
+    psi = tmp_path / "memory.pressure"
+    psi.write_text("some avg10=0.00 avg60=0.02 avg300=0.02 total=123\nfull avg10=0.00 avg60=0.00\n")
+    assert mib() == 50 * 1024
+    psi.write_text("some avg10=0.91 avg60=0.02 avg300=0.02 total=123\nfull avg10=0.33 avg60=0.00\n")
+    assert mib() == 10 * 1024
+    stats["file_mapped"] = 397
+    write()
+    assert mib() == 3 * 1024
+
+
+def test_memory_pressure_blocks_before_the_next_batch_and_allows_retry(tmp_path, monkeypatch, capsys):
+    from mimicplayground import replay_queue as q
+
+    run, spool = tmp_path / "run", tmp_path / "spool"
+    run.mkdir()
+    save(run / "run.json", {"status": "completed"})
+    mplay(monkeypatch, capsys, "add", spool, run, "--smoke", "--python", sys.executable)
+    available = iter([64000, 3000, 64000, 64000])
+    monkeypatch.setattr(q, "limits", lambda: {"cpus": 32, "available_mib": next(available)})
+    monkeypatch.setattr(q, "score_run", lambda a: a.guard() or {"scored": 1})
+    assert mplay(monkeypatch, capsys, "run", spool)["counts"] == {"blocked": 1}
+    assert mplay(monkeypatch, capsys, "run", spool)["counts"] == {"done": 1}

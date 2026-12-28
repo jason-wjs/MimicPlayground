@@ -101,6 +101,8 @@ def score_run(args):
     if info["status"] != "completed" or (info["scope"] == "smoke") != smoke:
         raise ValueError("Expected completed training with matching scope")
     records = read(args.run / "checkpoints.json")
+    if not records:
+        raise ValueError("No timed checkpoints")
     subset = args.select or (["all"] if smoke else ["last"])
     if subset == ["last"]:
         records = records[-1:]
@@ -138,6 +140,15 @@ def score_run(args):
                 or any(saved.get(k) != v for k, v in prepared[0].items())
             ):
                 raise ValueError("Cached replay and input hashes differ")
+            if getattr(args, "verify_cached", getattr(args, "resume", False)):
+                _, rows = replay(folder)
+                if (
+                    set(saved["profiles"]) != set(profiles)
+                    or rows.keys() != {i for i, *_ in prepared[1]}
+                    or ("latency" in saved) != (args.stage == "latency")
+                ):
+                    raise ValueError("Cached replay has different profiles, clips or latency scope")
+                del rows
             continue
         resume = getattr(args, "resume", False)
         with nullcontext() if resume else tempfile.TemporaryDirectory(dir=folder.parent) as tmp:

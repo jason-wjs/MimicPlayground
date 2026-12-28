@@ -66,3 +66,26 @@ def test_resume_exactly_matches_the_frozen_replay(tmp_path):
 def test_latency_cannot_be_stitched(tmp_path):
     with pytest.raises(ValueError, match="latency"):
         ev.evaluate(ONNX, XML, tmp_path / "latency", batch=1, profiles=("nominal",), resume=True)
+
+
+@pytest.mark.skipif(not XML.exists() or not ONNX.exists(), reason="optional local G1 and policy")
+def test_queue_rechecks_evidence_in_existing_stage(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from mimicplayground import score
+
+    ev.save(tmp_path / "run.json", {"status": "completed", "scope": "smoke", "states": "synthetic-v1"})
+    ev.save(tmp_path / "checkpoints.json", [{"file": "ckpt"}])
+    policy = tmp_path / "actor.onnx"
+    policy.symlink_to(ONNX.resolve())
+    policy.with_suffix(".check.npz").symlink_to(ONNX.with_suffix(".check.npz").resolve())
+    monkeypatch.setattr(score, "policy_for", lambda *args: policy)
+    args = SimpleNamespace(
+        run=tmp_path, store=None, stage="final", select=None, workers=1, xml=XML, batch=2, resume=True
+    )
+    score.score_run(args)
+    assert score.score_run(args)["scored"] == 1
+    path = tmp_path / "final/clips.jsonl"
+    path.write_text(path.read_text().splitlines()[0] + "\n")
+    with pytest.raises(ValueError, match="replay"):
+        score.score_run(args)

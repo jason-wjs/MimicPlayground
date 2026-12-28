@@ -169,7 +169,7 @@ def evaluate(
             "numpy": np.__version__,
             "implementation": {
                 name: sha(Path(__file__).with_name(name))
-                for name in ("g1.py", "sim.py", "evaluate.py", "shards.py")
+                for name in ("g1.py", "sim.py", "evaluate.py", "shards.py", "nabla.py")
             },
         }
     # Group similar lengths to amortize model reads without padding completed clips.

@@ -34,8 +34,26 @@ def _cgroups():
     yield CGROUP
 
 
+def _cache_credit(cg, current):
+    stat = {k: int(v) for k, v in (s.split() for s in (cg / "memory.stat").read_text().splitlines())}
+    inactive = min(current, stat.get("inactive_file", 0))
+    if "file" not in stat:
+        return inactive
+    unavailable = sum(stat.get(k, 0) for k in ("shmem", "file_mapped", "file_dirty", "file_writeback"))
+    clean = max(0, min(current, stat["file"] - unavailable))
+    inactive = min(inactive, clean)
+    # A recent sequential scan can leave hundreds of GiB on the active list.
+    # Only budget a fraction of the clean remainder when reclaim is not stalling.
+    pressure = cg / "memory.pressure"
+    if pressure.is_file():
+        for line in pressure.read_text().splitlines():
+            if line.startswith("some avg10=0.00 "):
+                return inactive + min(clean - inactive, stat.get("active_file", 0)) // 8
+    return inactive
+
+
 def limits(root=None, *, host_mib=None, affinity=None):
-    """Limit headroom by both host and cgroup, reclaiming only inactive file cache."""
+    """Bound worker estimates by host availability, cgroup limits and reclaim stalls."""
     cpus = affinity if affinity is not None else len(os.sched_getaffinity(0))
     quota_cpus = None
     if host_mib is None:
@@ -57,8 +75,7 @@ def limits(root=None, *, host_mib=None, affinity=None):
         if maximum == "max":
             continue
         current = int((cg / "memory.current").read_text())
-        stat = dict(s.split() for s in (cg / "memory.stat").read_text().splitlines())
-        reclaim = min(current, int(stat.get("inactive_file", 0)))
+        reclaim = _cache_credit(cg, current)
         available = min(available, (int(maximum) - current + reclaim) // (1 << 20))
     quota_cpus = quota_cpus or os.cpu_count() or cpus
     return {"cpus": min(cpus, quota_cpus), "quota_cpus": quota_cpus, "available_mib": max(available, 0)}
@@ -161,6 +178,7 @@ def _execute(item, options, path):
     )
     args.workers = 1 if latency else workers
     args.resume = not latency
+    args.verify_cached = True
 
     def guard():
         if limits()["available_mib"] < options.reserve_mib:
