@@ -70,6 +70,22 @@ Overlapping failures never add up. Passing every witness leaves coverage
 unresolved. Run a full nominal replay for the remaining contenders and a
 final three-condition replay plus latency for the last eligible save.
 
+Check what remains while another job is scoring the same run.
+
+```bash
+.venv/bin/mplay coverage "$RUN"
+```
+
+This read-only audit verifies the checkpoint ledger and reads only completed
+replay directories. It can take time when many full replays are present. It
+does not require a final score or start new work. For each success threshold,
+`observed_s` is the earliest full nominal pass seen so far. Only saves
+earlier than that pass can change its certification. With no pass yet, all
+saves count. `ruled_out` gives the number of saves already excluded,
+`unresolved` counts those still in contention and `next_save_s` identifies
+the earliest one. A certified time appears in `seconds`. This diagnostic
+provides no fixed-budget rank or quality recommendation.
+
 ## Estimate remaining work
 
 The evaluator groups longer clips first. Early clip counts can therefore

@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 
 from . import execution, replay_benchmark, replay_queue
-from .boards import boards, load_runs, milestone
+from .boards import boards, coverage, load_runs, milestone
 from .catalog import BONES, FULL, for_scope, for_store
 from .compare import RULES, compare, read
 from .data import check_index, library
@@ -43,6 +43,8 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     xml = MN / "data/g1_description/g1_29dof.xml"
     replay_queue.configure(sub, xml)
+    c = sub.add_parser("coverage", help="Audit nominal speedrun evidence without starting a replay")
+    c.add_argument("run", type=Path)
     replay_benchmark.configure(sub, xml)
     c = sub.add_parser("archive", help="Copy a completed training run to private storage or verify a copy")
     c.add_argument("run", type=Path)
@@ -176,6 +178,8 @@ def main():
         a.out.parent.mkdir(exist_ok=True, parents=True)
         save(a.out, summary)
         result = {"runs": len(a.runs), "clips": summary["clips"], "out": str(a.out)}
+    elif a.cmd == "coverage":
+        result = coverage(a.run)
     elif a.cmd == "robots":
         result = [r.describe(a.assets) for r in ROBOTS]
     elif a.cmd == "verify":

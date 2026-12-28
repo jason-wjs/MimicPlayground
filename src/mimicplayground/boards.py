@@ -53,6 +53,11 @@ def evidence(folder, stage, ck, info, *, expected_ids=None):
 
 
 def load_runs(roots, smoke):
+    """Read complete leaderboard entries, including the last save and its latency test."""
+    yield from _load(roots, smoke, require_final=True)
+
+
+def _load(roots, smoke, *, require_final):
     identity = None
     implementations = {}
     seen = set()
@@ -150,7 +155,12 @@ def load_runs(roots, smoke):
                         contact_clips=n["contact_clips"],
                     )
                 break
-        if not rows or not rows[-1]["complete"]:
+        if not rows:
+            raise ValueError("Expected at least one timed checkpoint")
+        if not require_final:
+            yield rows
+            continue
+        if not rows[-1]["complete"]:
             raise ValueError("Last eligible checkpoint needs a full three-profile replay")
         if not smoke:
             rows[-1].update(training_metrics(root, method))
@@ -183,6 +193,34 @@ def milestone(rows, allowed, gates=None):
                 "status": "unresolved" if unresolved else "certified",
             }
     return {"seconds": None, "observed_s": None, "status": "unresolved" if unresolved else "not_reached"}
+
+
+def coverage(root):
+    """Count only earlier saves that can still change the first observed nominal pass."""
+    (rows,) = _load([root], False, require_final=False)
+    first = rows[0]
+    spec = for_scope(first["scope"])
+    levels = {}
+    for level, allowed in spec.milestones.items():
+        mark = milestone(rows, allowed)
+        stop = mark["observed_s"]
+        prior = [row for row in rows if stop is None or row["seconds"] < stop]
+        pending = [row["seconds"] for row in prior if row["failed"] <= allowed]
+        levels[level] = mark | {
+            "allowed_failures": allowed,
+            "ruled_out": len(prior) - len(pending),
+            "unresolved": len(pending),
+            "next_save_s": pending[0] if pending else None,
+        }
+    return {
+        "schema": "g1-coverage-audit-v1",
+        "diagnostic_only": True,
+        "protocol": spec.protocol,
+        **{key: first[key] for key in ("scope", "method", "recipe", "seed")},
+        "saves": len(rows),
+        "full_nominal": sum(row["full"] for row in rows),
+        "milestones": levels,
+    }
 
 
 def dominates(a, b):

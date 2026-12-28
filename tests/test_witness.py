@@ -8,6 +8,7 @@ import pytest
 
 from mimicplayground import boards, replay_queue, score
 from mimicplayground.data import sha
+from mimicplayground.evaluate import save
 
 
 def source(tmp_path, monkeypatch, split="dev"):
@@ -114,3 +115,67 @@ def test_board_checks_witness_scope_and_clip_digest(tmp_path, monkeypatch, chang
         del d["witness_split"]
     with pytest.raises(ValueError):
         boards.evidence(tmp_path, "witness", {}, info)
+
+
+def _saves(run, monkeypatch, states):
+    save(
+        run / "run.json",
+        {
+            "scope": "bones129k",
+            "protocol": "boneseed-g1-h100-v1",
+            "status": "completed",
+            "budget_s": 1800,
+            "method": "xmimic",
+            "recipe": "official",
+            "seed": 1,
+            "gpu": "H100",
+        },
+    )
+    (run / "weights").mkdir()
+    ledger = []
+    for i, measurements in enumerate(states, 1):
+        name = f"ckpt_{i:06d}.npz"
+        (run / "weights" / name).write_bytes(b"checkpoint")
+        ledger.append({"seconds": float(i), "file": name, "sha256": sha(run / "weights" / name)})
+        for stage in measurements:
+            target = run / "eval" / name / stage
+            target.mkdir(parents=True)
+            save(target / "summary.json", {})
+    save(run / "checkpoints.json", ledger)
+
+    def verified(folder, stage, ck, info):
+        n = states[int(ck["seconds"]) - 1][stage]
+        return {"count": 129514 if stage == "nominal" else 8, "profiles": {"nominal": {"failed": n}}}
+
+    monkeypatch.setattr(boards, "evidence", verified)
+
+
+def test_coverage_audit_exposes_outstanding_saves_without_enabling_a_ranking(tmp_path, monkeypatch):
+    _saves(tmp_path, monkeypatch, [{"witness": 1, "dev": 2}, {}, {"nominal": 0}, {"witness": 1}])
+    result = boards.coverage(tmp_path)
+    assert result["diagnostic_only"] and result["saves"] == 4 and result["full_nominal"] == 1
+    mark = result["milestones"]["100"]
+    assert mark["status"] == "unresolved" and mark["observed_s"] == 3 and mark["seconds"] is None
+    assert mark["next_save_s"] == 2 and mark["ruled_out"] == 1 and mark["unresolved"] == 1
+    assert result["milestones"]["99.99"]["unresolved"] == 2
+    assert str(tmp_path) not in str(result)
+    with pytest.raises(ValueError, match="full three-profile"):
+        list(boards.load_runs([tmp_path], False))
+
+
+def test_coverage_audit_distinguishes_no_pass_from_no_measurements(tmp_path, monkeypatch):
+    _saves(tmp_path, monkeypatch, [{"witness": 1}, {"dev": 6}])
+    data = boards.coverage(tmp_path)
+    mark = data["milestones"]["100"]
+    assert mark["status"] == "not_reached" and mark["next_save_s"] is None and mark["ruled_out"] == 2
+    assert data["milestones"]["99.99"]["status"] == "unresolved"
+    (tmp_path / "weights/ckpt_000001.npz").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="digest"):
+        boards.coverage(tmp_path)
+
+
+def test_a_first_full_pass_ignores_missing_later_observations(tmp_path, monkeypatch):
+    _saves(tmp_path, monkeypatch, [{"witness": 1}, {"nominal": 0}, {}])
+    mark = boards.coverage(tmp_path)["milestones"]["100"]
+    assert mark["status"] == "certified" and mark["seconds"] == 2
+    assert mark["ruled_out"] == 1 and mark["unresolved"] == 0
