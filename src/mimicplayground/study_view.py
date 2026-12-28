@@ -38,10 +38,14 @@ def profile(p):
             data = p["paired"][side]
             steps.add(_integer(data["steps"], common))
             row.update({k: _value(data[k]) for k in MEASURES})
+            if "p95_mpjpe_mm" in data:
+                row["p95_mpjpe_mm"] = _value(data["p95_mpjpe_mm"])
             if data["failed"] or data["progress"] != 1 or row["saturation"] > 1:
                 raise ValueError("Invalid shared-success measurements")
         if len(steps) != 1:
             raise ValueError("Paired successes must have equal control lengths")
+        if ("p95_mpjpe_mm" in rows[0]) != ("p95_mpjpe_mm" in rows[1]):
+            raise ValueError("P95 MPJPE must be available on both sides of a comparison")
     return {**counts, "rows": rows}
 
 

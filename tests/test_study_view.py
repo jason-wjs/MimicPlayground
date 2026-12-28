@@ -33,9 +33,30 @@ def test_duration_conserves_outcomes_and_excludes_private_metadata(tmp_path):
     assert p["common_success"] == 505 and p["recovered"] == 6
     assert [r["failed"] for r in p["rows"]] == [7, 1]
     assert p["rows"][0]["mpjpe_mm"] == pytest.approx(13.98087)
+    assert [r["p95_mpjpe_mm"] for r in p["rows"]] == pytest.approx([25.405529, 23.781616])
     assert row["peaks"] == [78561]
     assert "private" not in json.dumps(row)
     assert "sha256" not in json.dumps(row)
+
+
+def test_percentile_can_be_absent_from_both_runs_but_never_just_one(tmp_path):
+    data = sample()
+    pair = data["pairs"][0]["prefixes"][0]["profiles"]["nominal"]["paired"]
+    del pair["baseline"]["p95_mpjpe_mm"]
+    with pytest.raises(ValueError, match="P95"):
+        view(data, tmp_path)
+    del pair["candidate"]["p95_mpjpe_mm"]
+    rows = view(data, tmp_path)[0]["profiles"]["nominal"]["rows"]
+    assert all("p95_mpjpe_mm" not in r for r in rows)
+
+
+@pytest.mark.parametrize("invalid", [None, -1, False, float("inf"), float("nan")])
+def test_reject_invalid_percentile(tmp_path, invalid):
+    data = sample()
+    pair = data["pairs"][0]["prefixes"][0]["profiles"]["nominal"]["paired"]
+    pair["candidate"]["p95_mpjpe_mm"] = invalid
+    with pytest.raises(ValueError):
+        view(data, tmp_path)
 
 
 def layouts():

@@ -171,8 +171,11 @@ replays](execution.md#compare-training-studies) for each seed and condition.
 Compare a clock cut to a later save from the same run, or compare two
 PartyMimic velocity layouts at a fixed update and at their last saves.
 The four possible motion outcomes always add up to 512. Errors use only
-shared successes. Device memory comes from sampled high-water marks and
-can miss short peaks. Training studies stay out of all rankings.
+shared successes. P95 MPJPE is the 95th percentile of those motions'
+mean local pose errors. Each motion contributes one value regardless of
+length. A dash means the percentile was unavailable. Device memory comes
+from sampled high-water marks and can miss short peaks. Training studies
+stay out of all rankings.
 
 Use `--research` with one or more public [XMimic research
 comparisons](research.md) to add experiments to this panel. Each comparison

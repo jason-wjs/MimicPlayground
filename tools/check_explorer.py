@@ -90,6 +90,17 @@ def check(page, source, width):
         if selector.is_visible():
             for i in range(selector.locator("option").count()):
                 selector.select_option(index=i)
+                if pick == "studyGroup":
+                    page.locator("#studyMetric").select_option("p95_mpjpe_mm")
+                    index = int(page.locator("#studyCase").input_value())
+                    profile = page.locator("#studyProfile").input_value()
+                    expected = payload["studies"][index]["profiles"][profile]["rows"]
+                    for j, row in enumerate(expected):
+                        x = row.get("p95_mpjpe_mm")
+                        value = "—" if x is None else f"{x:,.2f}"
+                        assert page.locator("#studyRows tr").nth(j).locator("td").nth(4).inner_text() == value
+                        bar = page.locator("#studyBars .bar").nth(j)
+                        assert bar.inner_text().endswith(value if x is None else value + " mm")
                 assert not any(
                     s in page.locator("#" + area).inner_text() for s in ("undefined", "NaN", "Infinity")
                 )

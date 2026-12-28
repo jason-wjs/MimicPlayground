@@ -347,7 +347,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <div id="outcomes"></div>
     <div class="grid" role="region" aria-label="Training study checkpoints" tabindex="0">
       <table>
-        <thead><tr><th>Policy</th><th>Update</th><th>Save s</th><th>Failures</th><th>MPJPE mm</th><th>Joint MAE °</th><th>Drift cm</th><th>Saturation</th><th>Target rad/s</th></tr></thead>
+        <thead><tr><th>Policy</th><th>Update</th><th>Save s</th><th>Failures</th><th>MPJPE mm</th><th>P95 MPJPE mm</th><th>Joint MAE °</th><th>Drift cm</th><th>Saturation</th><th>Target rad/s</th></tr></thead>
         <tbody id="studyRows"></tbody>
       </table>
     </div>
@@ -971,7 +971,8 @@ if(dev.length){
 if(studies.length){
   get("studies").hidden=get("studyJump").hidden=false;
   const measures={
-    mpjpe_mm:["Local MPJPE"," mm",2],failed:["Failures","",0],joint_mae_deg:["Joint MAE","°",2],
+    mpjpe_mm:["Local MPJPE"," mm",2],p95_mpjpe_mm:["P95 MPJPE"," mm",2],
+    failed:["Failures","",0],joint_mae_deg:["Joint MAE","°",2],
     root_xy_cm:["Root drift"," cm",2],saturation:["Saturation","%",3],
     target_rate_rad_s:["Target rate"," rad/s",2],checkpoint_s:["Checkpoint time"," s",2]
   };
@@ -1015,7 +1016,7 @@ if(studies.length){
       const tr=node("tr",body);
       node("th",tr,labels[i]);
       for(const item of [fmt(r.update),fmt(r.checkpoint_s,2),fmt(r.failed),fmt(r.mpjpe_mm,2),
-        fmt(r.joint_mae_deg,2),fmt(r.root_xy_cm,2),value(r,"saturation"),fmt(r.target_rate_rad_s,2)])node("td",tr,item);
+        fmt(r.p95_mpjpe_mm,2),fmt(r.joint_mae_deg,2),fmt(r.root_xy_cm,2),value(r,"saturation"),fmt(r.target_rate_rad_s,2)])node("td",tr,item);
     }
     for(const [label,n] of [["Both completed",p.common_success],[labels[1]+" only",p.recovered],[labels[0]+" only",p.lost],["Both failed",p.common_failed]]){
       const cell=node("div",counts);node("span",cell,label);node("strong",cell,fmt(n));
@@ -1026,7 +1027,8 @@ if(studies.length){
       s.loader_mib.map(x=>fmt(x,1)).join(" and ")+" MiB, in the same order.")+
       " Samples can miss short spikes.";
     const calibration=s.seed===0?" Seed 0 is for calibration. Compilation history can affect the number of updates within budget.":"";
-    text("studyNote",info+calibration+(p.common_success?" Shared successes may differ across comparisons.":" No shared successes. Paired errors are unavailable."));
+    const tail=Number.isFinite(rows[0].p95_mpjpe_mm)?" P95 is the 95th percentile of per-motion mean errors on shared successes.":" P95 was not recorded for this pair.";
+    text("studyNote",info+calibration+(p.common_success?tail+" Shared successes may differ across comparisons.":" No shared successes. Paired errors are unavailable."));
   }
   function studyGroup(){
     const selected=titles[Number(get("studyGroup").value)];
