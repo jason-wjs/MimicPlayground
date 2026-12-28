@@ -111,13 +111,27 @@ def check(page, source, width):
         for j in range(recipe.locator("option").count()):
             recipe.select_option(index=j)
             selected = page.locator("#devSeed").input_value()
-            runs = [
+            selected_rows = [
                 r
                 for r in dataset["runs"]
-                if r.get("coverage")
-                and r["recipe"] == recipe.input_value()
+                if r["recipe"] == recipe.input_value()
                 and (1 <= r["seed"] <= 3 if selected == "comparison" else str(r["seed"]) == selected)
             ]
+            timed = [r for r in selected_rows if r.get("latency_trials")]
+            assert bool(timed) == page.locator("#timings").is_visible()
+            if timed:
+                page.locator("#timings summary").click()
+                bars = page.locator("#timingBars .devBar")
+                assert bars.count() == len(timed)
+                for measure in ("p99_ms", "max_ms", "p50_ms", "p99_9_ms", "p95_ms"):
+                    page.locator("#timingMetric").select_option(measure)
+                    expected = [
+                        " / ".join(f"{t[measure]:,.2f}" for t in r["latency_trials"]) + " ms" for r in timed
+                    ]
+                    assert sorted(bars.locator("strong").all_text_contents()) == sorted(expected)
+                layout()
+                page.locator("#timings summary").click()
+            runs = [r for r in selected_rows if r.get("coverage")]
             assert bool(runs) == page.locator("#audit").is_visible()
             if not runs:
                 continue

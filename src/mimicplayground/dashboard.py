@@ -440,13 +440,15 @@ def _nominal_evidence(row, spec):
     return {"nominal_trace": trace, "coverage": trace_levels(trace, spec.scope)}
 
 
-def dev_groups(paths):
+def dev_groups(paths, latency_studies=()):
     """Subset observations stay outside all leaderboard filters and frontier calculations."""
+    from . import latency_view
     from .diagnostics import MEASURES
     from .evaluate import SIZES
     from .sim import PROFILES
 
     datasets = {}
+    trials = latency_view.index(latency_studies)
     for path in paths:
         data = read(path)
         spec = for_scope(data["scope"])
@@ -498,6 +500,7 @@ def dev_groups(paths):
                     "recipe": key[1],
                     "seed": key[2],
                     "profiles": profiles,
+                    **latency_view.take(trials, data, row),
                     **_sampled_device(row),
                     **_nominal_evidence(row, spec),
                     **_numbers(
@@ -515,6 +518,8 @@ def dev_groups(paths):
                 }
             )
         datasets[spec.scope] = {"title": spec.title, "scope": spec.scope, "clips": n, "runs": rows}
+    if trials:
+        raise ValueError("A timing study references an unknown development policy")
     return list(datasets.values())
 
 
@@ -558,6 +563,7 @@ def release_inputs(root):
         "scaling": scaling if scaling.is_file() else None,
         "cohorts": sorted((scaling.parent / "cohorts").glob("*.json")),
         "diagnostics": sorted((root / "g1_dev_v1").glob("*.json")),
+        "latency_studies": sorted((root / "cpu_replay_v1").glob("latency-*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
         "research": sorted((root / "g1_research_v1").glob("*.json")),
         "paired": sorted(paired.glob("*.json"), key=lambda p: (p != audit, p.name)),
@@ -565,7 +571,16 @@ def release_inputs(root):
 
 
 def build(
-    paths, out, *, scaling=None, diagnostics=None, cohorts=None, studies=None, research=None, paired=None
+    paths,
+    out,
+    *,
+    scaling=None,
+    diagnostics=None,
+    cohorts=None,
+    studies=None,
+    research=None,
+    paired=None,
+    latency_studies=None,
 ):
     from . import paired_view, research_view, study_view
 
@@ -576,7 +591,7 @@ def build(
     doc = render(
         groups,
         scaling=scaling_series(scaling) if scaling else None,
-        dev=dev_groups(diagnostics or []),
+        dev=dev_groups(diagnostics or [], latency_studies or []),
         cohorts=cohort_series(cohorts or []),
         studies=study_view.series(studies or []) + research_view.series(research or []),
         paired=paired_view.series(paired or []),

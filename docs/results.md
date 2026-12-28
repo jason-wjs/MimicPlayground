@@ -20,8 +20,10 @@ reports in `*_g1_v1` release directories. Official reports appear first,
 with formal seeds before calibration. The command includes the scaling
 summary and cohorts, G1 development results, training studies, research
 comparisons and paired robot results when present. Keep drafts outside
-the public directories. To select specific inputs, use the individual
-options below in place of `--benchmarks`.
+the public directories. Files under `cpu_replay_v1/latency-*.json` add
+cross-core timing checks for the same policies in the development panel.
+To select specific inputs, use the individual options below in place
+of `--benchmarks`.
 
 In **Trade-offs**, **Robustness** or **Pareto frontier**, expand
 **Checkpoint limits** to filter by training seconds, local MPJPE, P99
@@ -123,6 +125,16 @@ earlier failures. Review the failure count, completed steps and average
 progress before comparing tracking metrics. For a paired accuracy claim use
 only the shared successful motions. BONES and Full have independent selections.
 
+To review the [paired latency measurements](../benchmarks/cpu_replay_v1/),
+select BONES and Budget30, then open **Controller latency on two CPU cores**.
+Each pair uses the same final checkpoint and policy as its development row.
+The timings come from independent nominal replays on 32 motions. Changing
+the development condition leaves these measurements fixed. Compare the
+median, P95, P99, P99.9 and maximum with the 20 ms reference. The number
+of overruns counts every measured call on both cores. The explorer rejects
+unmatched policies. Pass `--latency-studies` alongside `--diagnostics` to
+include these checks manually.
+
 ## Release a cohort
 
 For the ranked sections, each final checkpoint needs a complete three-profile
@@ -139,6 +151,7 @@ mkdir -p runs/reports
   --scaling benchmarks/scaling_g1_v1/summary.json \
   --cohorts benchmarks/scaling_g1_v1/cohorts/*.json \
   --diagnostics benchmarks/g1_dev_v1/{bones129k,full323k}.json \
+  --latency-studies benchmarks/cpu_replay_v1/latency-*.json \
   --studies benchmarks/g1_studies_v1/*.json \
   --paired benchmarks/paired304k_v1/data.json benchmarks/paired304k_v1/standing_pd.json \
   --out runs/tracker-results.html

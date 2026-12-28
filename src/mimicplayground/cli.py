@@ -120,6 +120,7 @@ def main():
         "--cohorts", type=Path, nargs="+", help="Matched transfer results across G1 methods and seeds"
     )
     c.add_argument("--diagnostics", type=Path, nargs="+", help="One audited dev file per G1 dataset")
+    c.add_argument("--latency-studies", type=Path, nargs="+", help="Two guarded replays for dev policies")
     c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
     c.add_argument("--research", type=Path, nargs="+", help="Repeated, matched XMimic research comparisons")
     c.add_argument(
@@ -166,7 +167,7 @@ def main():
     elif a.cmd == "dashboard":
         from .dashboard import build, release_inputs
 
-        panels = ("scaling", "diagnostics", "cohorts", "studies", "research", "paired")
+        panels = ("scaling", "diagnostics", "cohorts", "studies", "research", "paired", "latency_studies")
         inputs = {"paths": a.reports, **{k: getattr(a, k) for k in panels}}
         if a.benchmarks:
             if any(inputs.values()):
