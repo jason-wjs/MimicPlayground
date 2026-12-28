@@ -70,7 +70,7 @@ def paired_results(baseline, fixed, speeds, paths):
     return {method: decisions(rows) for method, rows in pairs.items()}
 
 
-def release(out, roots, result, baseline):
+def release(out, roots, result, baseline, *, paired_conditions=False):
     if result["scope"] == "smoke" or out.exists():
         raise ValueError("Use a fresh release directory and real runs")
     dataset = for_scope(result["scope"])
@@ -145,5 +145,11 @@ def release(out, roots, result, baseline):
         write_csv(dest / "fixed_budget.csv", fixed)
         save(dest / "pareto.json", result["pareto"])
         save(dest / "paired.json", pairs)
-        (dest / "report.html").write_text(render([group(result, manifest, pairs)], release=True))
+        panel = group(result, manifest, pairs)
+        if paired_conditions:
+            from .conditions import collect
+
+            panel["conditions"] = collect(paths, manifest, {r["run"]: r for r in fixed})
+            save(dest / "conditions.json", panel["conditions"])
+        (dest / "report.html").write_text(render([panel], release=True))
         dest.rename(out)

@@ -164,7 +164,7 @@ directory for a single dataset, use the following commands after full replay.
 
 ```bash
 mkdir -p runs/reports
-.venv/bin/mplay report "$OFFICIAL"/{xm,mn,party}-s{1,2,3} --baseline xmimic \
+.venv/bin/mplay report "$OFFICIAL"/{xm,mn,party}-s{1,2,3} --baseline xmimic --paired-conditions \
   --out runs/reports/official > runs/reports/official.json
 .venv/bin/mplay dashboard runs/reports/official.json \
   --scaling benchmarks/scaling_g1_v1/summary.json \
@@ -176,12 +176,33 @@ mkdir -p runs/reports
   --out runs/tracker-results.html
 ```
 
-Omit `--baseline` for an unpaired report. A paired report needs the selected
+Omit `--baseline` to skip pairing different methods. A paired report needs the selected
 baseline for every presented seed. To compare separate protocols in the
 explorer, supply multiple report JSON files or current release directories.
 An older release that predates the embedded data needs its original report
 JSON. Use fresh output paths. Pass one development file per dataset after
 `--diagnostics`. Omit any optional panels without data.
+
+### Compare each tracker across control conditions
+
+Add `--paired-conditions` with `--out` to generate `conditions.json`.
+It works with a single policy and does not require a baseline method.
+The command reads the final per-motion evidence one policy at a time.
+The explorer checks its link to the complete dataset manifest when rebuilding.
+
+In **Robustness**, choose the fixed 20 ms delay or randomized dynamics.
+The bars count motions lost and recovered relative to the nominal condition.
+Subtract recoveries from losses to obtain the change in total failures.
+Even when totals match, the sets of failed motions may differ.
+
+The lower table measures accuracy on one set of motions that every policy
+in the release completed under all three conditions. Each motion has equal
+weight. Mean change subtracts nominal MPJPE from the selected condition.
+P95 change takes the percentile after subtraction for each motion. The
+percentage with a higher error counts any strictly positive change.
+With no common completions the table leaves these measurements blank.
+Adding a new run can change the shared set. Display filters leave it fixed.
+This comparison does not change the frontier, scores or recommendation rules.
 
 The main explorer displays fixed-budget points, robustness, screened learning
 curves and the [seven-objective frontier](protocol.md). The speedrun panel

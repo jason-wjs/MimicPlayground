@@ -163,6 +163,9 @@ def main():
     c.add_argument("--gates", type=Path)
     c.add_argument("--out", type=Path, help="Write aggregate tables and an offline HTML report")
     c.add_argument("--baseline", help="Pair other methods against this method in the release")
+    c.add_argument(
+        "--paired-conditions", action="store_true", help="Compare all three profiles on shared completions"
+    )
     a = p.parse_args()
     if a.cmd == "queue":
         result = replay_queue.queue(a)
@@ -262,8 +265,10 @@ def main():
         result["scope"] = result["fixed_budget"][0]["scope"]
         if a.baseline and not a.out:
             p.error("--baseline requires --out")
+        if a.paired_conditions and not a.out:
+            p.error("--paired-conditions requires --out")
         if a.out:
-            release(a.out, a.runs, result, a.baseline)
+            release(a.out, a.runs, result, a.baseline, paired_conditions=a.paired_conditions)
     print(json.dumps(result, indent=2, allow_nan=False))
 
 

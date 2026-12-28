@@ -39,6 +39,22 @@ the current Pareto frontier. The frontier describes individual saved
 policies. A recommendation requires the complete three-seed comparison
 and the checks above.
 
+## What changed under delay?
+
+The [paired conditions](comparison/conditions.json) report links each
+nominal rollout to its delayed and randomized counterparts. PartyMimic
+seed 1 failed 131 motions without delay and 130 with delay. Looking at
+the individual outcomes reveals that 82 successes turned into failures
+and 83 failures turned into successes. In seed 2, 75 successes were lost
+and 190 failures recovered. The smaller total with delay does not imply
+that delay helps on every motion.
+
+The **Robustness** panel also compares error on the 128,763 motions
+completed by all six current comparison policies in all three conditions.
+For XMimic seed 1, mean local MPJPE on this set rose from 15.32 to
+17.65 mm under delay. The membership of this set can change when more
+policies are included. The full-library table retains every motion.
+
 ## Rebuild the explorer from aggregates
 
 Run this Bash command from the repository root after installing the CPU

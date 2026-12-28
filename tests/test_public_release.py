@@ -8,6 +8,18 @@ from mimicplayground import dashboard
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
 
 
+def test_official_robustness_uses_joint_completions_and_counts_switches():
+    group = dashboard.load_group(COHORTS.parents[1] / "official_g1_v1/comparison.json")
+    data = group["conditions"]
+    assert 0 < data["common"] < group["clips"]
+    for row in group["fixed"]:
+        trial = data["runs"][row["run"]]
+        for p in ("delay20", "dr"):
+            assert row["failed"] - trial[p]["recovered"] + trial[p]["lost"] == row[p + "_failed"]
+    seed = data["runs"]["partymimic-official-s1"]["delay20"]
+    assert seed["lost"] == 82 and seed["recovered"] == 83
+
+
 def test_official_xmimic_screening_costs_cover_each_save_once_without_certifying_a_pass():
     paths = sorted((COHORTS.parents[1] / "cpu_replay_v1/screening").glob("full-xm-official-s*.json"))
     data = [json.loads(path.read_bytes()) for path in paths]

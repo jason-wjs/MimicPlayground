@@ -37,9 +37,23 @@ def check(page, source, width):
         assert rows.count() == len(keep)
         view("robust")
         assert rows.count() == len(keep)
+        detail = group.get("conditions")
+        panel = page.locator("#conditions")
+        assert panel.is_visible() == bool(detail)
+        if detail:
+            for condition in ("dr", "delay20"):
+                page.locator("#condition").select_option(condition)
+                changes = [detail["runs"][r["run"]][condition] for r in keep]
+                bars = page.locator("#conditionBars strong").all_text_contents()
+                assert sorted(bars) == sorted(f"{v['lost']:,} / {v['recovered']:,}" for v in changes)
+                assert page.locator("#conditionRows tr").count() == len(keep)
+                if detail["common"]:
+                    assert f"{detail['common']:,}" in page.locator("#conditionSummary").inner_text()
+                layout()
         cap_dr = page.locator('[data-limit="dr_failed"]')
         cap_dr.fill("0.5")
         assert page.locator("#limitError").is_visible() and rows.count() == 0
+        assert panel.is_hidden()
         cap_dr.fill("0")
         assert rows.count() == sum(p["dr_failed"] == 0 for p in keep)
         assert page.locator("#limitError").is_hidden()
@@ -65,6 +79,7 @@ def check(page, source, width):
         latency = page.locator('[data-limit="p99_ms"]')
         latency.fill("1000")
         view("pareto")
+        assert panel.is_hidden()
         assert rows.count() == sum(
             r.get("p99_ms") is not None and r["p99_ms"] <= 1000 for r in group["pareto"]
         )

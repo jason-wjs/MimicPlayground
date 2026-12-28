@@ -145,10 +145,12 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #auditStrip i[aria-current=true]{box-shadow:inset 0 -5px var(--ink)}
 #auditStep{width:100%;margin:7px 0 2px}
 #auditCaption{display:block;font-size:14px}
-:is(#timings,#starts) .axis{margin:10px 0}
-#timingBars,#startBars{display:grid;gap:7px;padding:8px 0 3px}
-#startBars{margin-bottom:14px}
-#startBars .timingTrack::after{display:none}
+:is(#timings,#starts,#conditions) .axis{margin:10px 0}
+#timingBars,#startBars,#conditionBars{display:grid;gap:7px;padding:8px 0 3px}
+#startBars,#conditionBars{margin-bottom:14px}
+:is(#startBars,#conditionBars) .timingTrack::after{display:none}
+#conditionBars .timingTrack i:first-child{background:var(--c3)}
+#conditionBars .timingTrack i+i{background:var(--c1)}
 #starts .legend{gap:7px 15px}
 #timingBars .devBar{grid-template-columns:145px minmax(40px,1fr) 113px}
 .timingTrack{position:relative;background:var(--fog);border-radius:4px}
@@ -271,6 +273,29 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       <table><thead id="head"></thead><tbody id="body"></tbody></table>
     </div>
     <p id="tableNote"></p>
+  </section>
+  <section id="conditions" hidden>
+    <h2>Which motions change outcome?</h2>
+    <p>Compare each motion with its nominal replay. A lost motion was completed only under nominal control. A recovered motion was completed only under the selected condition.</p>
+    <div class="axis">
+      <label class="stacked">Compare nominal control with<select id="condition">
+        <option value="delay20">20 ms command delay</option>
+        <option value="dr">Randomized dynamics</option>
+      </select></label>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--c3)"></i>Lost</span>
+        <span><i class="dot" style="background:var(--c1)"></i>Recovered</span>
+      </div>
+    </div>
+    <div id="conditionBars" aria-live="polite"></div>
+    <p id="conditionSummary"></p>
+    <div class="grid" role="region" tabindex="0" aria-label="Tracking errors on shared completions">
+      <table>
+        <thead><tr><th>Policy</th><th>Nominal mm</th><th>Selected mm</th><th>Mean Δ mm</th><th>P95 Δ mm</th><th>Worse %</th><th>Nominal drift cm</th><th>Selected drift cm</th></tr></thead>
+        <tbody id="conditionRows"></tbody>
+      </table>
+    </div>
+    <p>Positive changes mean higher local MPJPE. P95 Δ is the 95th percentile of the per-motion change. Worse % counts motions with any increase in error. The shared motion set stays fixed when filtering rows.</p>
   </section>
   <details id="medians"><summary>Method medians and paired checks</summary><div id="summary"></div></details>
   <section id="scaling" hidden>
@@ -793,6 +818,7 @@ function table(rows){
       return state.asc?order:-order;
     });
   }
+  conditionTable(list);
   if(!rows.length){
     const td=node("td",node("tr",body),"No matching evidence.","quiet");
     td.colSpan=fields.length;
@@ -809,6 +835,37 @@ function table(rows){
     }
   }
 }
+function conditionTable(list){
+  const g=current(),d=g.conditions,section=get("conditions");
+  const bars=get("conditionBars"),body=get("conditionRows");
+  section.hidden=state.view!=="robust"||!d||!list.length;
+  bars.replaceChildren();body.replaceChildren();
+  if(section.hidden)return;
+  const profile=get("condition").value;
+  const max=Math.max(1,...g.fixed.flatMap(r=>{
+    const p=d.runs[r.run][profile];
+    return [p.lost,p.recovered];
+  }));
+  for(const r of list){
+    const a=d.runs[r.run].nominal,b=d.runs[r.run][profile];
+    const counts=[b.lost,b.recovered];
+    const bar=node("div",bars,undefined,"devBar");
+    node("span",bar,title(r));
+    const track=node("div",bar,undefined,"timingTrack");
+    for(const x of counts)node("i",track).style.width=(100*x/max)+"%";
+    node("strong",bar,counts.map(x=>fmt(x)).join(" / "));
+    const tr=node("tr",body);
+    node("th",tr,title(r)).scope="row";
+    const mean=d.common?b.mpjpe_mm-a.mpjpe_mm:null;
+    const percent=d.common?100*b.worse/d.common:null;
+    for(const x of [a.mpjpe_mm,b.mpjpe_mm,mean,b.p95_delta_mm,percent,a.root_xy_cm,b.root_xy_cm])
+      node("td",tr,fmt(x,2));
+  }
+  text("conditionSummary","Bars count changes across "+fmt(g.clips)+" motions on a scale of 0 to "+fmt(max)+". "+
+    (d.common?"The error table uses "+fmt(d.common)+" motions completed by all "+fmt(g.fixed.length)+" policies in all three conditions.":
+    "No motion was completed by every policy in all three conditions."));
+}
+get("condition").onchange=()=>table(source());
 function summary(){
   const box=get("summary");box.replaceChildren();
   const g=current();

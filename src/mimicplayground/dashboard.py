@@ -213,6 +213,11 @@ def load_group(path, *, ranked=None):
     pairs = folder / "paired.json"
     source = read(manifest) if manifest.is_file() else None
     panel = group(data, source, read(pairs) if pairs.is_file() else None)
+    conditions = folder / "conditions.json"
+    if conditions.is_file():
+        from .conditions import checked
+
+        panel["conditions"] = checked(read(conditions), source, {r["run"]: r for r in panel["fixed"]})
     if ranked is not None and source:
         for point in panel["fixed"]:
             key = panel["scope"], point["method"], point["recipe"], point["seed"]
