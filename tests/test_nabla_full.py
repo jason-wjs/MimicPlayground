@@ -8,7 +8,7 @@ import pytest
 
 from mimicplayground import data, full, nabla
 from mimicplayground import nabla_full as study
-from mimicplayground.catalog import FULL
+from mimicplayground.catalog import BONES, FULL
 from mimicplayground.evaluate import save
 
 
@@ -100,7 +100,7 @@ def test_cache_converts_all_frames_without_resampling(tmp_path, tiny):
             np.testing.assert_array_equal(arrays["qvel"][:, 6:], expected[:, 47:])
 
 
-def _fake_run(run, *, last=2624, probe=False):
+def _fake_run(run, *, last=2624, probe=False, control=False):
     weights = run / "weights"
     weights.mkdir()
     cfg = {
@@ -127,11 +127,13 @@ def _fake_run(run, *, last=2624, probe=False):
         "resume": None,
     }
     save(weights / "config.json", cfg)
-    order = np.random.RandomState(3).permutation(162).tolist()
+    shards = 65 if control else 162
+    order = np.random.RandomState(3).permutation(shards).tolist()
     with (weights / "working_sets.jsonl").open("w") as stream:
         for i in range(last // 64 + 1):
-            ids = [order[(i * 4 + j) % 162] for j in range(4)]
-            row = {f"shard_{k:05d}": 1439 if k == 161 else 2000 for k in ids}
+            ids = [order[(i * 4 + j) % shards] for j in range(4)]
+            tail = 1514 if control else 1439
+            row = {f"shard_{k:05d}": tail if k == shards - 1 else 2000 for k in ids}
             print(json.dumps({"shards": row}), file=stream)
     with (weights / "log.jsonl").open("w") as stream:
         for i in range(0, last, 10):
@@ -187,6 +189,32 @@ def test_reject_missing_final_handoff_even_when_its_update_has_no_log_yet(tmp_pa
         study.audit(tmp_path, 3, False)
 
 
+def test_matched_bones_control_requires_the_full_prefix(tmp_path, monkeypatch):
+    path = tmp_path / "library.json"
+    path.write_bytes(b"unrelated BONES")
+    with pytest.raises(ValueError, match="prefix"):
+        study.library(tmp_path, bones_control=True)
+    monkeypatch.setattr(full, "PREFIX_SHA", data.sha(path))
+    fixture = {"revision": "local-v003", "states_sha256": "different"}
+    monkeypatch.setattr(data, "library", lambda *a, **kw: (fixture, None))
+    with pytest.raises(ValueError, match="states"):
+        study.library(tmp_path, bones_control=True)
+    fixture["states_sha256"] = full.PREFIX_STATES_SHA
+    assert study.library(tmp_path, bones_control=True) == fixture
+
+
+@pytest.mark.parametrize("last", [1024, 1088])
+def test_bones_control_rotates_at_the_same_rate_on_fewer_shards(tmp_path, last):
+    _fake_run(tmp_path, last=last, control=True)
+    stats = study.audit(tmp_path, 3, False, bones_control=True)
+    assert stats["clips_loaded"] == BONES.clips
+    assert stats["first_all_shards_update"] == 1024
+    assert stats["last_actor_shards_available"] == (65 if last == 1088 else 64)
+    assert stats["first_all_shards_save_s"] == (544 if last == 1088 else None)
+    with pytest.raises(ValueError, match="shard order"):
+        study.audit(tmp_path, 3, False)
+
+
 @pytest.mark.parametrize("error", ["seed", "timing", "sha", "diag", "shards", "done", "collector"])
 def test_probe_rejects_inconsistent_training(tmp_path, error):
     weights = _fake_run(tmp_path, last=352, probe=True)
@@ -214,7 +242,8 @@ def test_probe_rejects_inconsistent_training(tmp_path, error):
 
 
 @pytest.mark.parametrize("probe", [False, True])
-def test_study_uses_shared_observer_and_disables_ranking(tmp_path, cli, probe, monkeypatch):
+@pytest.mark.parametrize("control", [False, True])
+def test_study_uses_shared_observer_and_disables_ranking(tmp_path, cli, probe, control, monkeypatch):
     args = SimpleNamespace(
         repo=tmp_path,
         out=tmp_path / "run",
@@ -228,23 +257,34 @@ def test_study_uses_shared_observer_and_disables_ranking(tmp_path, cli, probe, m
         wait_seconds=0,
         release_by=None,
         probe=probe,
+        bones_control=control,
     )
     (tmp_path / "evaluation.npz").touch()
     (tmp_path / "index.json").touch()
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
     monkeypatch.setattr(cli.subprocess, "check_output", lambda *a, **kw: "H100, 81920, uuid")
     monkeypatch.setattr(study, "scene", lambda root: None)
-    monkeypatch.setattr(full, "library", lambda store: ({"motions": []}, None))
-    monkeypatch.setattr(study, "plan", lambda clips: {})
+    dataset = BONES if control else FULL
+    recipe = "bones-fast-rotation" if control else "full-fast-rotation"
+    meta = {
+        "revision": "local-v003" if control else FULL.revision,
+        "states_sha256": full.PREFIX_STATES_SHA if control else full.STATES_SHA,
+        "motions": [],
+    }
+    monkeypatch.setattr(study, "library", lambda *a, **kw: meta)
+    monkeypatch.setattr(study, "plan", lambda *a, **kw: {})
+    monkeypatch.setattr(nabla, "validate_cache", lambda *a: None)
     monkeypatch.setattr(study, "validate_cache", lambda *a: data.sha(tmp_path / "index.json"))
     monkeypatch.setattr(cli.train, "environment", lambda *a: {})
 
     def monitor(cmd, root, out, env, budget):
         info = json.loads((out / "run.json").read_text())
         assert info["status"] == "running" and info["timing_eligible"] is False
-        assert info["scope"] == FULL.scope and info["protocol"] == FULL.protocol
-        assert info["states"] == full.STATES_SHA and info["fixture_sha256"] == full.FIXTURE_SHA
-        assert info["recipe"] == ("full-fast-rotation-probe" if probe else "full-fast-rotation")
+        assert info["scope"] == dataset.scope and info["protocol"] == dataset.protocol
+        assert info["states"] == meta["states_sha256"] and info["revision"] == meta["revision"]
+        assert info["fixture_sha256"] == data.sha(tmp_path / "evaluation.npz")
+        assert ("names_sha256" in info) != control
+        assert info["recipe"] == recipe + ("-probe" if probe else "")
         assert ("--iters" in cmd) == probe
         assert cmd[cmd.index("--ws-shards") :][:6] == [
             "--ws-shards",
@@ -255,7 +295,7 @@ def test_study_uses_shared_observer_and_disables_ranking(tmp_path, cli, probe, m
             "64",
         ]
         assert budget == 1800
-        _fake_run(out, last=352 if probe else 2624, probe=probe)
+        _fake_run(out, last=352 if probe else 2624, probe=probe, control=control)
         return json.loads((out / "checkpoints.json").read_text())
 
     monkeypatch.setattr(cli.train, "monitor", monitor)

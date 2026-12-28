@@ -11,7 +11,7 @@ import numpy as np
 
 from mimicplayground import execution, full, nabla, train
 from mimicplayground import nabla_full as study
-from mimicplayground.catalog import FULL
+from mimicplayground.catalog import BONES, FULL, for_scope
 from mimicplayground.data import sha
 from mimicplayground.evaluate import save, selection
 from mimicplayground.score import verified_policy
@@ -49,21 +49,27 @@ def preflight(args):
     if not 0 <= args.seed < 2**32:
         raise ValueError("Provide a valid NumPy seed")
     if not (args.store / "evaluation.npz").is_file():
-        raise ValueError("Prepare the Full-323K evaluation fixture first")
-    meta, _ = full.library(args.store)
-    summary = study.plan(meta["motions"])
-    digest = study.validate_cache(meta["motions"], args.cache, args.workers)
-    return {
+        raise ValueError("Prepare the matching evaluation fixture first")
+    dataset = BONES if args.bones_control else FULL
+    recipe = study.CONTROL if args.bones_control else study.RECIPE
+    meta = study.library(args.store, bones_control=args.bones_control)
+    summary = study.plan(meta["motions"], bones_control=args.bones_control)
+    if args.bones_control:
+        digest = sha(args.cache / "index.json")
+        nabla.validate_cache(args.store, args.cache)
+        if digest != sha(args.cache / "index.json"):
+            raise ValueError("BONES cache index changed during verification")
+    else:
+        digest = study.validate_cache(meta["motions"], args.cache, args.workers)
+    info = {
         "method": "nablamimic",
-        "scope": FULL.scope,
-        "protocol": FULL.protocol,
-        "revision": FULL.revision,
-        "states": full.STATES_SHA,
-        "index_sha256": full.INDEX_SHA,
-        "names_sha256": full.NAMES_SHA,
-        "fixture_sha256": full.FIXTURE_SHA,
+        "scope": dataset.scope,
+        "protocol": dataset.protocol,
+        "revision": meta["revision"],
+        "states": meta["states_sha256"],
+        "fixture_sha256": sha(args.store / "evaluation.npz"),
         "timing_eligible": False,
-        "recipe": study.RECIPE + ("-probe" if args.probe else ""),
+        "recipe": recipe + ("-probe" if args.probe else ""),
         "seed": args.seed,
         "commit": study.REVISION,
         "budget_s": study.BUDGET,
@@ -79,6 +85,9 @@ def preflight(args):
         "gpu_sample_interval_s": args.sample_gpu,
         "release_by": args.release_by,
     }
+    if dataset is FULL:
+        info.update(index_sha256=full.INDEX_SHA, names_sha256=full.NAMES_SHA)
+    return info
 
 
 def run(args):
@@ -122,9 +131,9 @@ def run(args):
         if args.sample_gpu is not None:
             info["telemetry"] = execution.metrics(out / "gpu.csv")
         save(manifest, info)
-        info["training_metrics"] = study.audit(out, args.seed, args.probe)
+        info["training_metrics"] = study.audit(out, args.seed, args.probe, bones_control=args.bones_control)
         if sha(args.cache / "index.json") != info["nabla_cache_sha256"]:
-            raise ValueError("Full-323K cache manifest changed during training")
+            raise ValueError("Cache manifest changed during training")
         save(manifest, info | {"status": "completed"})
     except BaseException:
         save(manifest, info | {"status": "failed"})
@@ -139,22 +148,25 @@ def capture(args):
     from mimicplayground import sim
 
     info = json.loads((args.run / "run.json").read_text())
+    dataset = for_scope(info["scope"])
+    recipe = study.CONTROL if dataset is BONES else study.RECIPE
     if (
         info["status"] != "completed"
         or info["method"] != "nablamimic"
-        or info["scope"] != FULL.scope
         or info.get("timing_eligible") is not False
-        or info["recipe"] not in (study.RECIPE, study.RECIPE + "-probe")
+        or info["recipe"] not in (recipe, recipe + "-probe")
     ):
-        raise ValueError("Expected a completed Full-323K NablaMimic study or probe")
+        raise ValueError("Expected a completed NablaMimic working-set study or probe")
     record = json.loads((args.run / "checkpoints.json").read_text())[-1]
     if sha(args.run / "weights" / record["file"]) != record["sha256"]:
         raise ValueError("Last actor changed")
     policy = verified_policy(args.run / "eval" / record["file"], record, info)
     identity, clips = selection(args.store, "quick", False)
-    keys = ("protocol", "revision", "states", "index_sha256", "names_sha256", "fixture_sha256")
-    if identity["protocol"] != FULL.protocol or any(identity[k] != info[k] for k in keys):
-        raise ValueError("Full-323K replay store differs from training")
+    keys = ("protocol", "revision", "states", "fixture_sha256")
+    if dataset is FULL:
+        keys += ("index_sha256", "names_sha256")
+    if identity["protocol"] != dataset.protocol or any(identity[k] != info[k] for k in keys):
+        raise ValueError("Replay store differs from training")
     states = np.load(args.store / "states.npy", mmap_mode="r", allow_pickle=False)
     samples = histories(sim.build_model(args.xml), sim.Policy(policy), states, clips)
     with open(args.out, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as f:
@@ -175,13 +187,17 @@ def main():
     estimate = actions.add_parser("plan", help="Read verified metadata and estimate padded capacity")
     prepare = actions.add_parser("cache", help="Build all uncompressed Full-323K reference shards on CPU")
     training = actions.add_parser("train", help="Observe a fresh research run or exchange probe")
-    probes = actions.add_parser("capture", help="Collect private action probes from Full-323K quick replays")
+    probes = actions.add_parser("capture", help="Collect private action probes from matching quick replays")
     for p in (estimate, prepare, training, probes):
         p.add_argument("--store", type=Path, required=True)
     for p in (prepare, training):
         p.add_argument("--repo", type=Path, default=Path("external/NablaMimic"))
         p.add_argument("--cache", type=Path, required=True)
         p.add_argument("--workers", type=int, default=4)
+    for p in (estimate, training):
+        p.add_argument(
+            "--bones-control", action="store_true", help="Use the fixed BONES prefix and its cache"
+        )
     training.add_argument("--python", type=Path, required=True)
     training.add_argument("--out", type=Path, required=True)
     training.add_argument("--seed", type=int, default=0)
@@ -200,7 +216,8 @@ def main():
     elif args.action == "cache":
         result = study.prepare(args.store.resolve(), args.repo.resolve(), args.cache.resolve(), args.workers)
     else:
-        result = study.plan(full.library(args.store, verify=False)[0]["motions"])
+        meta = study.library(args.store, bones_control=args.bones_control, verify=False)
+        result = study.plan(meta["motions"], bones_control=args.bones_control)
     print(json.dumps(result, indent=2, allow_nan=False))
 
 

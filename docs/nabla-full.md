@@ -47,6 +47,24 @@ Before GPU admission, the tool checks the upstream revision, G1 XML, store, per-
 
 The capture command gathers eight ten-decision histories from the Full-323K quick split for the second JAX parity check. Keep `replay.private.npz` private because it includes licensed frames. Use the common Full-323K CPU MuJoCo splits for quality measurements. Keep probe and study results separate.
 
+## Match the BONES training schedule
+
+Use `--bones-control` with the original local-v003 store and its [BONES cache](nabla.md#prepare-the-environments-and-cache). This option verifies the exact library and state digests of the BONES prefix in Full-323K. It trains the same network with the same four-shard width, 64-update exchange and save intervals, replay capacity and external clock. The manifests distinguish `bones-fast-rotation` and `full-fast-rotation` from `budget30` and `official`.
+
+```bash
+export DK_CACHE_DIR=$PWD/runs/nabla-control-compiler/engine
+export JAX_COMPILATION_CACHE_DIR=$PWD/runs/nabla-control-compiler/jax
+CONTROL=(--bones-control --repo "$REPO" --store "$BONES_STORE" --cache "$BONES_CACHE" \
+         --python "$NB" --gpu-lock "$GPU_LOCK" --sample-gpu 2)
+CUDA_VISIBLE_DEVICES="" .venv/bin/python "$STUDY" plan --bones-control --store "$BONES_STORE"
+.venv/bin/python "$STUDY" train "${CONTROL[@]}" --seed 0 --probe --out runs/nabla-control-probe
+.venv/bin/python "$STUDY" train "${CONTROL[@]}" --seed 1 --out runs/nabla-control-s1
+```
+
+Repeat the export and parity steps above with the control run and `BONES_STORE`. For multiple seeds, start each from a separate copy of its dataset's probe cache. Record the physical GPU and any remaining compilation. Compare the same seeds on the [common held-out G1 motions](full323k.md) using `tools/full_heldout.py`. In-library splits differ across stores.
+
+The control uses 65 shards with a padded capacity of 3,044,211 frames per working set. All shards become available at update 1,024, and the first subsequent scheduled save is 1,088. The larger store changes the working-set frame count, motion mix and number of visits to each shard. Matching the schedule leaves these differences in place.
+
 ## Interpret coverage and replay depth
 
 The study loads four shards at a time and exchanges them every 64 updates. Each exchange resets the collector, replay and reset-bin statistics. With one initial replay row and 2.5 collector steps per update, at most 161 of the 1,000 allocated rows are available per set. The BONES `budget30` recipe permits 801 rows. This difference can affect learning as well as throughput. The audit checks each logged `replay_fill` value and reports `max_logged_replay_rows`. Logging every tenth update can miss the end of a set.

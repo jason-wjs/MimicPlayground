@@ -9,12 +9,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import full, nabla, nabla_cache
-from .catalog import FULL
+from . import data, full, nabla, nabla_cache
+from .catalog import BONES, FULL
 from .data import sha
 from .g1 import TRACKED
 
 RECIPE = "full-fast-rotation"
+CONTROL = "bones-fast-rotation"
 REVISION = "bfbb2a6773b4776c17402a34a93ec7589d9c7c18"
 WIDTH = 4
 PERIOD = 64
@@ -37,17 +38,30 @@ def scene(repo):
     return model / "scene_mjx.xml"
 
 
-def plan(clips):
+def library(store, *, bones_control=False, verify=True):
+    """The matched control must use the exact original prefix of Full-323K."""
+    if not bones_control:
+        return full.library(store, verify=verify)[0]
+    if sha(store / "library.json") != full.PREFIX_SHA:
+        raise ValueError("Use the local-v003 BONES prefix of Full-323K")
+    meta, _ = data.library(store, verify=verify)
+    if meta["states_sha256"] != full.PREFIX_STATES_SHA or meta["revision"] != "local-v003":
+        raise ValueError("BONES states differ from the Full-323K prefix")
+    return meta
+
+
+def plan(clips, *, bones_control=False):
     """Upstream pads every set to the sum of the largest WIDTH shard lengths."""
+    dataset = BONES if bones_control else FULL
     counts = [sum(c["resampled_frames"] for c in items) for _, items in nabla.shards(clips)]
-    if len(clips) != FULL.clips or sum(counts) != FULL.frames:
-        raise ValueError("Expected the complete Full-323K store")
+    if len(clips) != dataset.clips or sum(counts) != dataset.frames:
+        raise ValueError(f"Expected the complete {dataset.title} store")
     handoff = (math.ceil(len(counts) / WIDTH) - 1) * PERIOD
     return {
-        "clips": FULL.clips,
-        "frames": FULL.frames,
+        "clips": dataset.clips,
+        "frames": dataset.frames,
         # FP32 qpos, qvel and 14 bodies' positions, quaternions and velocities.
-        "cache_array_bytes": FULL.frames * (36 + 35 + len(TRACKED) * 13) * 4,
+        "cache_array_bytes": dataset.frames * (36 + 35 + len(TRACKED) * 13) * 4,
         "shards": len(counts),
         "ws_shards": WIDTH,
         "ws_swap": PERIOD,
@@ -119,8 +133,8 @@ def validate_cache(clips, cache, workers):
     return digest
 
 
-def _coverage(weights, seed, iteration, last_save):
-    total = math.ceil(FULL.clips / nabla.SHARD_SIZE)
+def _coverage(weights, seed, iteration, last_save, dataset):
+    total = math.ceil(dataset.clips / nabla.SHARD_SIZE)
     order = np.random.RandomState(seed).permutation(total).tolist()
     count = 0
     available = {}
@@ -128,21 +142,21 @@ def _coverage(weights, seed, iteration, last_save):
         for i, line in enumerate(stream):
             ids = [order[(i * WIDTH + j) % total] for j in range(WIDTH)]
             expected = [
-                (f"shard_{k:05d}", min(nabla.SHARD_SIZE, FULL.clips - k * nabla.SHARD_SIZE)) for k in ids
+                (f"shard_{k:05d}", min(nabla.SHARD_SIZE, dataset.clips - k * nabla.SHARD_SIZE)) for k in ids
             ]
             if list(json.loads(line)["shards"].items()) != expected:
-                raise ValueError(f"Wrong Full-323K shard order or clip count at set {i}")
+                raise ValueError(f"Wrong {dataset.title} shard order or clip count at set {i}")
             count += 1
             if i * PERIOD < last_save:
                 available.update(expected)
     # Logs follow every tenth update. A timeout can land between a swap and the next log.
     if not max(iteration, last_save) // PERIOD + 1 <= count <= (iteration + 10) // PERIOD + 1:
-        raise ValueError("Full-323K working-set count disagrees with the trainer")
+        raise ValueError("Study working-set count disagrees with the trainer")
     handoff = (math.ceil(total / WIDTH) - 1) * PERIOD if count * WIDTH >= total else None
     return handoff, available
 
 
-def audit(run, seed, probe):
+def audit(run, seed, probe, *, bones_control=False):
     """Audit training and the exact last actor, even when a deadline curtailed coverage."""
     weights = run / "weights"
     cfg = json.loads((weights / "config.json").read_text())
@@ -170,7 +184,7 @@ def audit(run, seed, probe):
         "resume": None,
     }
     if any(k not in cfg or cfg[k] != v for k, v in expected.items()):
-        raise ValueError("Unexpected Full-323K training configuration")
+        raise ValueError("Unexpected fast-rotation training configuration")
     stats = nabla.training_metrics(run)
     iteration = stats["last_logged_iteration"]
     peak = 0
@@ -178,20 +192,20 @@ def audit(run, seed, probe):
         for i, line in enumerate(stream):
             row = json.loads(line)
             if row["iter"] != i * 10 or row["env_steps"] != (i * 10 + 1) * 4096 * 64:
-                raise ValueError("Missing or inconsistent Full-323K training updates")
+                raise ValueError("Missing or inconsistent fast-rotation training updates")
             if row["engine_diag"]["replay_mismatch_worlds"]:
                 raise ValueError("NablaEngine replay mismatch")
             # One initial row and 2.5 collector steps per update. At an even
             # exchange period the fractional collector accumulator returns to zero.
             rows = 1 + (row["iter"] % PERIOD + 1) * 5 // 2
             if row["replay_fill"] != rows * cfg["collect_envs"]:
-                raise ValueError("Full-323K collector fill disagrees with working-set resets")
+                raise ValueError("Collector fill disagrees with working-set resets")
             peak = max(peak, rows)
     records = json.loads((run / "checkpoints.json").read_text())
     if not records:
-        raise ValueError("No durable Full-323K actor")
+        raise ValueError("No durable study actor")
     last_save = PROBE_UPDATES if probe else len(records) * PERIOD
-    handoff, available = _coverage(weights, seed, iteration, last_save)
+    handoff, available = _coverage(weights, seed, iteration, last_save, BONES if bones_control else FULL)
     first = None
     previous = 0
     for i, record in enumerate(records, 1):
@@ -202,19 +216,19 @@ def audit(run, seed, probe):
             or not previous < elapsed <= BUDGET
             or sha(weights / record["file"]) != record["sha256"]
         ):
-            raise ValueError("Invalid or changed Full-323K checkpoint")
+            raise ValueError("Invalid or changed study checkpoint")
         previous = elapsed
         # The actor saved in the exchange iteration still predates the incoming set.
         if handoff is not None and update > handoff and first is None:
             first = elapsed
     if not -10 <= iteration - update <= PERIOD:
-        raise ValueError("Last Full-323K checkpoint does not agree with the training log")
+        raise ValueError("Last study checkpoint does not agree with the training log")
     if probe and (
         len(records) != math.ceil(PROBE_UPDATES / PERIOD)
         or int((weights / "DONE").read_text()) != PROBE_UPDATES
         or not 0 < PROBE_UPDATES - iteration <= 10
     ):
-        raise ValueError("Incomplete Full-323K exchange probe")
+        raise ValueError("Incomplete exchange probe")
     return stats | {
         "first_all_shards_update": handoff,
         "first_all_shards_save_s": first,
