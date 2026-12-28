@@ -1,0 +1,21 @@
+# Training larger motion libraries
+
+The Full-323K reference contains 216,506,882 rows with 76 FP32 values each. The uncompressed state array alone occupies 61.30 GiB. Training processes use method-specific layouts. CPU replay always reads the original FP32 store, including the original initial-state corrections.
+
+| Trainer | Resident reference | What changes on Full-323K |
+|---|---|---|
+| XMimic | Upstream compact representation | Versioned store validation and a separate compact manifest |
+| MimicNow | FP32 root positions, remaining 73 fields stored in FP16 | Stream 262,144-row blocks directly into the final tensors. A full-size FP32 tensor never coexists with the compact tensor. |
+| PartyMimic | All poses and root velocities in FP32, joint velocities stored in FP16 | Gather velocities as FP32. Build reset indices and joint-speed norms in bounded chunks. |
+
+The BONES recipes keep their original layouts. The PartyMimic velocity conversion is specific to training on Full-323K. Include it when interpreting any change in tracking error across libraries. A same-library ablation is needed to isolate the precision effect. The new loader targets the default sampling recipe. Optional adaptive allocation would require separate validation of its whole-library statistics.
+
+## Validation
+
+Run the training integrations in an environment with Torch, the pinned PartyMimic MJLab dependencies, the CPU evaluation dependencies and both upstream checkouts.
+
+```bash
+CUDA_VISIBLE_DEVICES='' python -m pytest -q tests/test_training_store.py
+```
+
+The tests exercise 2-frame clips and one-second boundaries, including a last frame exactly on the next bin. MimicNow's gathered state, joint goals, reset bins, IDs and dtypes must exactly match its native compact loader. For PartyMimic the reference test rounds only the 29 joint velocities, then compares poses, goals and diversity features with the existing FP32 implementation. Each training log records peak CUDA allocation during loading. A separate sampled device-memory trace includes the simulator, optimizer, compiler and framework reservations. The two measurements answer different questions.

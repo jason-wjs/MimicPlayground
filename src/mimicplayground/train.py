@@ -47,6 +47,8 @@ def command(method, root, py, store, out, seed, smoke, recipe="official", cache=
             "--motion_dir",
             str(store),
         ]
+        if dataset is FULL:
+            base.append("--compact-qd")
         if smoke:
             return base + [
                 "--iterations",
@@ -81,7 +83,7 @@ def command(method, root, py, store, out, seed, smoke, recipe="official", cache=
         (out / "recipe.yaml").write_text(yaml.safe_dump(cfg))
         return [
             py,
-            "scripts/train.py",
+            str(Path("tools/mimicnow_stream.py").resolve()) if dataset is FULL else "scripts/train.py",
             "--config",
             str(out / "recipe.yaml"),
             "--seed",
@@ -303,6 +305,10 @@ def train(args):
         info.update(index_sha256=meta["index_sha256"], names_sha256=meta["names_sha256"])
         if args.method == "xmimic":
             info["full_loader_sha256"] = sha("tools/full_xmimic.py")
+        elif args.method == "mimicnow":
+            info["full_loader_sha256"] = sha("tools/mimicnow_stream.py")
+        elif args.method == "partymimic":
+            info["training_reference"] = "fp32-pose-fp16-joint-velocity"
     if args.method == "nablamimic":
         info.update(
             nabla_train_sha256=sha("tools/nabla_train.py"),
