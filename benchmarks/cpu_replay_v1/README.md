@@ -1,9 +1,37 @@
 # CPU MuJoCo replay measurements
 
 These measurements use an Intel Xeon Platinum 8468 on a shared host
-running training and other CPU jobs. Each replay uses one pinned thread
-and corrected initial states. The policy identities match the
-[published development replays](../g1_dev_v1/bones129k.json).
+running training and other CPU jobs. All use corrected initial states.
+The timing, batch and physics probes below use one pinned thread per
+trial and match the [BONES development replays](../g1_dev_v1/bones129k.json).
+
+## Finding counterexamples on Full-323K
+
+Did any official XMimic save track every motion? We checked 23 saves per
+seed. The 32-clip quick test ruled out eight of the 69 saves. We used
+946 sealed batches from three ongoing full nominal replays to nominate
+16 distinct motions. We then replayed those motions from the first frame
+on each of the remaining 61 saves. Every save failed at least one motion.
+This rules out a perfect run for the three seeds. The 99.99% target
+allows 32 failures and remains unresolved by this check.
+
+| Seed | Saves ruled out by quick | Additional saves ruled out by witnesses | Witness clip replays | Witness control steps | Witness replay seconds |
+|---|---:|---:|---:|---:|---:|
+| [1](screening/full-xm-official-s1.json) | 3 | 20 | 320 | 94,002 | 192.35 |
+| [2](screening/full-xm-official-s2.json) | 2 | 21 | 336 | 122,436 | 218.90 |
+| [3](screening/full-xm-official-s3.json) | 3 | 20 | 320 | 111,546 | 207.94 |
+
+The single-worker witness stage took 619.19 seconds of recorded replay
+time. This excludes the original full replays, the quick tests, candidate
+selection, store verification and policy export. The source policies also
+appear in the test set. This adaptive selection can refute a coverage
+claim but cannot measure the fraction of the library a policy can track.
+All full-library scores require separate complete replays.
+
+These [cost audits](../../docs/queue.md#measure-which-checks-helped) record
+the evidence available before the full replays completed. A subsequent
+audit can credit fewer exclusions to witnesses once complete results
+supersede the subsets.
 
 ## Repeat a 50 Hz controller on two physical cores
 

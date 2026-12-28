@@ -8,6 +8,29 @@ from mimicplayground import dashboard
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
 
 
+def test_official_xmimic_screening_costs_cover_each_save_once_without_certifying_a_pass():
+    paths = sorted((COHORTS.parents[1] / "cpu_replay_v1/screening").glob("full-xm-official-s*.json"))
+    data = [json.loads(path.read_bytes()) for path in paths]
+    assert [d["seed"] for d in data] == [1, 2, 3]
+    for d in data:
+        assert d["schema"] == "g1-coverage-audit-v1" and d["diagnostic_only"] is True
+        assert (d["scope"], d["method"], d["recipe"]) == ("full323k", "xmimic", "official")
+        assert d["full_nominal"] == 0 and d["saves"] == 23
+        assert d["milestones"]["100"]["status"] == "not_reached"
+        assert d["milestones"]["99.99"]["status"] == "unresolved"
+        costs = d["subset_costs"]
+        assert sum(v["unique_exclusions"]["100"] for v in costs.values()) == d["saves"]
+        assert costs["quick"]["clip_replays"] == 23 * 32
+        witness = costs["witness"]
+        assert witness["unique_exclusions"]["100"] == witness["saves"]
+        assert witness["min_workers"] == witness["max_workers"] == 1
+        assert witness["clip_replays"] == 16 * witness["saves"]
+        assert not any(k in str(d) for k in ("source_motion", "policy.onnx", "ids_sha256", "/tmp/"))
+    trials = [d["subset_costs"]["witness"] for d in data]
+    assert sum(v["steps"] for v in trials) == 327984
+    assert sum(v["replay_s"] for v in trials) == pytest.approx(619.19, abs=0.01)
+
+
 def test_dev_and_full_rows_link_only_with_identical_policies_and_runtime(tmp_path):
     root = COHORTS.parents[1]
     path = root / "official_g1_v1/comparison.json"

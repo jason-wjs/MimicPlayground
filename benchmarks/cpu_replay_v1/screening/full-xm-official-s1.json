@@ -1,0 +1,93 @@
+{
+  "schema": "g1-coverage-audit-v1",
+  "diagnostic_only": true,
+  "protocol": "full323k-g1-h100-v1",
+  "scope": "full323k",
+  "method": "xmimic",
+  "recipe": "official",
+  "seed": 1,
+  "saves": 23,
+  "full_nominal": 0,
+  "milestones": {
+    "99": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "unresolved",
+      "allowed_failures": 3234,
+      "ruled_out": 0,
+      "unresolved": 23,
+      "next_save_s": 16.841868594288826
+    },
+    "99.9": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "unresolved",
+      "allowed_failures": 323,
+      "ruled_out": 0,
+      "unresolved": 23,
+      "next_save_s": 16.841868594288826
+    },
+    "99.99": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "unresolved",
+      "allowed_failures": 32,
+      "ruled_out": 0,
+      "unresolved": 23,
+      "next_save_s": 16.841868594288826
+    },
+    "100": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "not_reached",
+      "allowed_failures": 0,
+      "ruled_out": 23,
+      "unresolved": 0,
+      "next_save_s": null
+    }
+  },
+  "subset_costs": {
+    "dev": {
+      "saves": 1,
+      "clip_replays": 1536,
+      "steps": 1018638,
+      "replay_s": 257.81984255462885,
+      "min_workers": 4,
+      "max_workers": 4,
+      "unique_exclusions": {
+        "99": 0,
+        "99.9": 0,
+        "99.99": 0,
+        "100": 0
+      }
+    },
+    "quick": {
+      "saves": 23,
+      "clip_replays": 736,
+      "steps": 471975,
+      "replay_s": 536.7449718415737,
+      "min_workers": 1,
+      "max_workers": 4,
+      "unique_exclusions": {
+        "99": 0,
+        "99.9": 0,
+        "99.99": 0,
+        "100": 3
+      }
+    },
+    "witness": {
+      "saves": 20,
+      "clip_replays": 320,
+      "steps": 94002,
+      "replay_s": 192.35068079084158,
+      "min_workers": 1,
+      "max_workers": 1,
+      "unique_exclusions": {
+        "99": 0,
+        "99.9": 0,
+        "99.99": 0,
+        "100": 20
+      }
+    }
+  }
+}
