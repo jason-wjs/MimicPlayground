@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .catalog import FULL, for_scope
 from .compare import read, replay
 from .data import sha
 from .evaluate import evaluate, save, selection
@@ -34,9 +35,18 @@ def policy_for(args, info, record):
         with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
             pending = Path(tmp) / "export"
             policy = pending / "policy.onnx"
-            cmd = [str(args.python.absolute()), "tools/export.py", info["method"], str(source), str(policy)]
-            if args.party:
-                cmd.extend(["--party", str(args.party)])
+            if info["method"] == "nablamimic":
+                cmd = [str(args.python.absolute()), "tools/nabla_export.py", str(source), str(policy)]
+            else:
+                cmd = [
+                    str(args.python.absolute()),
+                    "tools/export.py",
+                    info["method"],
+                    str(source),
+                    str(policy),
+                ]
+                if args.party:
+                    cmd.extend(["--party", str(args.party)])
             subprocess.run(cmd, check=True, stdout=sys.stderr)
             save(
                 pending / "export.json",
@@ -106,7 +116,13 @@ def score_run(args):
         prepared = tail_selection(args.store, args.failures_from, args.xml)
     else:
         prepared = selection(args.store, split, False)
-    for key in ("states", "revision", "fixture_sha256"):
+    # A separate research training recipe can use the same replay protocol.
+    if not smoke and prepared[0]["protocol"] != for_scope(info["scope"]).protocol:
+        raise ValueError("Store differs from the training scope")
+    keys = ("states", "revision", "fixture_sha256")
+    if info["scope"] == FULL.scope:
+        keys += ("index_sha256", "names_sha256")
+    for key in keys:
         if not smoke and prepared[0][key] != info[key]:
             raise ValueError("Store differs from the training manifest")
     workers, batch = (1, 1) if args.stage == "latency" else (args.workers, args.batch)

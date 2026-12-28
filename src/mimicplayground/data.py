@@ -6,15 +6,16 @@ from pathlib import Path
 
 import numpy as np
 
+from .catalog import BONES, FULL
 from .g1 import Q0
 
 V003_META_SHA = "71d09422034946d17dbb0db027d569408c486545bdb12f7979d55e6ffd9bbc39"
-CLIPS = 129514
-FRAMES = 47333530
+CLIPS = BONES.clips
+FRAMES = BONES.frames
 INDEX_SHA = "afd768012cddc6dfddbe5b0128e81906b166ff0e9b097aa749d502fb851eabbb"
 NAMES_SHA = "40b301ba24d1343e24b06fdf1e7ae5c8dffe5462ac29ceb837988ed2b2246ced"
 ARCHIVE_SHA = "52580ea8bced72ea9e2ff1e7b68f01c51c7f1099581e9a46b7c87e1dec106d8a"
-REVISION = "2f59b2077b9da34dd4e43618e705c7cb962c9a66"
+REVISION = BONES.revision
 
 
 def sha(path):
@@ -34,6 +35,11 @@ def check_index(path):
 def library(root, *, verify=True):
     root = Path(root)
     meta = json.loads((root / "library.json").read_text())
+    if meta.get("dataset") == FULL.dataset:
+        from .full import library as full_library
+
+        del meta
+        return full_library(root, verify=verify)
     official = meta.get("revision") == REVISION and meta.get("raw_archive_sha256") == ARCHIVE_SHA
     local = (
         meta.get("revision") == "local-v003"

@@ -22,7 +22,10 @@ fetch_pinned() {
 }
 
 fetch_pinned MimicNow wangyenjen 5b88138e0ceebb16f29b692da0d216090c216c86 tools configs scripts mimicnow data/g1_description data/g1_usd
-if [[ ${1:-} == all ]]; then
+if [[ ${1:-} == nabla || ${1:-} == all-with-nabla ]]; then
+    fetch_pinned NablaMimic sailab-ai bfbb2a6773b4776c17402a34a93ec7589d9c7c18 src scripts configs patches
+fi
+if [[ ${1:-} == all || ${1:-} == all-with-nabla ]]; then
     fetch_pinned xmimic nico-bohlinger 63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb tools docs xmimic native assets/g1
     fetch_pinned PartyMimic Roboparty 8ee98945a36b4c4bd4288ba686989ec2029b3112 src tools scripts
     # The pinned G1 meshes match XMimic byte-for-byte. No LAFAN download is needed.

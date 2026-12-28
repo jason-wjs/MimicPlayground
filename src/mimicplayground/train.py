@@ -14,15 +14,22 @@ from statistics import median
 
 import yaml
 
+from .catalog import BONES, FULL, for_store
 from .data import library, sha, smoke_store
-from .evaluate import PROTOCOL, save
+from .evaluate import save
 
-METHODS = {"partymimic": "PartyMimic", "mimicnow": "MimicNow", "xmimic": "xmimic"}
+METHODS = {"partymimic": "PartyMimic", "mimicnow": "MimicNow", "xmimic": "xmimic", "nablamimic": "NablaMimic"}
 TIMES = [15, 30, 60, 120, 180, 300, 600, 900, 1200, 1500, 1770]
 CKPT = re.compile(r"(?:ckpt_\d+\.(?:pt|npz)|at_\d+s\.pt|final\.pt)$")
 
 
-def command(method, root, py, store, out, seed, smoke, recipe="official", cache=None):
+def command(method, root, py, store, out, seed, smoke, recipe="official", cache=None, *, dataset=BONES):
+    if method == "nablamimic":
+        if dataset is not BONES:
+            raise ValueError("NablaMimic requires BONES-129K")
+        from .nabla import command as nabla_command
+
+        return nabla_command(root, py, store, out, seed, smoke, recipe, cache)
     extended = recipe == "budget30"
     run = out / "weights"
     if method == "partymimic":
@@ -91,7 +98,7 @@ def command(method, root, py, store, out, seed, smoke, recipe="official", cache=
     return [
         py,
         "-u",
-        "train.py",
+        str(Path("tools/full_xmimic.py").resolve()) if dataset is FULL else "train.py",
         "--form",
         "bones1",
         "--bones_store",
@@ -135,7 +142,7 @@ def monitor(cmd, root, out, env, budget):
                     if path.name in seen or not CKPT.fullmatch(path.name):
                         continue
                     seen.add(path.name)
-                    # All three upstream writers publish by atomic rename. Use the same
+                    # The training adapters publish by atomic rename. Use the same
                     # durability boundary for each and count the filesystem latency.
                     with path.open("rb") as checkpoint:
                         os.fsync(checkpoint.fileno())
@@ -201,6 +208,10 @@ print(json.dumps({"python": sys.version, "packages": packages}))
 
 def training_metrics(root, method):
     """Audit measured loss, gradient and speed columns, including early warmup rows."""
+    if method == "nablamimic":
+        from .nabla import training_metrics as audit
+
+        return audit(root)
     with (root / "weights/train_log.csv").open() as f:
         rows = list(csv.DictReader(f))
     if not rows:
@@ -249,6 +260,7 @@ def train(args):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     store = out / "synthetic" if smoke else args.store.resolve()
     meta = {"states_sha256": "synthetic-v1", "revision": "smoke"} if smoke else library(store)[0]
+    dataset = BONES if smoke else for_store(meta)
     if not smoke:
         if not (store / "evaluation.npz").is_file():
             raise ValueError("Prepare the evaluation fixture first")
@@ -258,12 +270,12 @@ def train(args):
     if smoke:
         smoke_store(store)
     cache = args.cache.resolve() if args.cache else None
-    cmd = command(args.method, root, py, store, out, args.seed, smoke, args.recipe, cache)
+    cmd = command(args.method, root, py, store, out, args.seed, smoke, args.recipe, cache, dataset=dataset)
     save(out / "environment.json", environment(py, env))
     info = {
         "method": args.method,
         "seed": args.seed,
-        "scope": "smoke" if smoke else "bones129k",
+        "scope": "smoke" if smoke else dataset.scope,
         "gpu": gpu,
         "commit": commit,
         "command": cmd,
@@ -271,13 +283,24 @@ def train(args):
         "revision": meta["revision"],
         "fixture_sha256": None if smoke else sha(store / "evaluation.npz"),
         "recipe": args.recipe,
-        "protocol": PROTOCOL,
+        "protocol": dataset.protocol,
         "adapter_sha256": sha(__file__),
         "party_loader_sha256": sha("tools/party_train.py") if args.method == "partymimic" else None,
         "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "budget_s": 1800,
         "status": "running",
     }
+    if dataset is FULL:
+        info.update(index_sha256=meta["index_sha256"], names_sha256=meta["names_sha256"])
+        if args.method == "xmimic":
+            info["full_loader_sha256"] = sha("tools/full_xmimic.py")
+    if args.method == "nablamimic":
+        info.update(
+            nabla_train_sha256=sha("tools/nabla_train.py"),
+            nabla_adapter_sha256=sha(Path(__file__).with_name("nabla.py")),
+            nabla_cache_sha256=sha((cache or store / "nabla") / "index.json"),
+        )
+    del meta
     save(out / "run.json", info)
     try:
         found = monitor(cmd, root, out, env, 1800)

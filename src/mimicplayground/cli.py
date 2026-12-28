@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 
 from .boards import boards, load_runs, milestone
+from .catalog import BONES, FULL, for_scope, for_store
 from .compare import RULES, compare, read
 from .data import check_index, library
 from .evaluate import SIZES, evaluate
@@ -17,8 +18,8 @@ MN = Path("external/MimicNow")
 
 def certify(args):
     """Replay unresolved saves in time order, stopping at the first proven pass."""
-    allowed = RULES["milestones"][args.certify]
     (rows,) = load_runs([args.run], False)
+    allowed = for_scope(rows[-1].get("scope", BONES.scope)).milestones[args.certify]
     scored = False
     for row in rows:
         if row["failed"] > allowed:
@@ -74,7 +75,7 @@ def main():
     c.add_argument("--python", type=Path, required=True)
     c.add_argument("--repo", type=Path)
     c.add_argument("--recipe", choices=("official", "budget30"), default="official")
-    c.add_argument("--cache", type=Path, help="Shared MimicNow compiler cache")
+    c.add_argument("--cache", type=Path, help="MimicNow compiler cache or NablaMimic shard directory")
     mode = c.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--store", type=Path)
@@ -90,10 +91,22 @@ def main():
     c.add_argument("--baseline", help="Pair other methods against this method in the release")
     a = p.parse_args()
     if a.cmd == "verify":
-        result = check_index(a.index)
         if a.store:
             meta, _ = library(a.store)
-            result.update(states_sha256=meta["states_sha256"], frames=meta["num_frames"])
+            dataset = for_store(meta)
+            result = (
+                {"clips": dataset.clips, "sha256": meta["index_sha256"]}
+                if dataset is FULL
+                else check_index(a.index)
+            )
+            result.update(
+                scope=dataset.scope,
+                protocol=dataset.protocol,
+                states_sha256=meta["states_sha256"],
+                frames=meta["num_frames"],
+            )
+        else:
+            result = check_index(a.index)
     elif a.cmd == "evaluate":
         result = evaluate(a.onnx, a.xml, a.out, a.store, a.workers, a.split, a.profiles, a.batch, a.raw)
     elif a.cmd == "compare":
@@ -112,7 +125,8 @@ def main():
             or not all(math.isfinite(v) and v >= 0 for v in gates.values())
         ):
             p.error("Invalid quality gates")
-        result = {"scope": "smoke" if a.smoke else "bones129k", **boards(load_runs(a.runs, a.smoke), gates)}
+        result = boards(load_runs(a.runs, a.smoke), gates)
+        result["scope"] = result["fixed_budget"][0]["scope"]
         if a.baseline and not a.out:
             p.error("--baseline requires --out")
         if a.out:

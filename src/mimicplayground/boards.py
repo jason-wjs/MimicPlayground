@@ -2,9 +2,10 @@
 
 import math
 
+from .catalog import BONES, FULL, for_evidence, for_scope
 from .compare import IDENTITY, RULES, read, replay
-from .data import CLIPS, sha
-from .evaluate import PROTOCOL, SIZES
+from .data import sha
+from .evaluate import SIZES
 from .score import STAGES, verified_policy
 from .train import training_metrics
 
@@ -13,27 +14,32 @@ def evidence(folder, stage, ck, info):
     path = folder / stage
     d, clips = replay(path)
     smoke = info["scope"] == "smoke"
+    dataset = for_evidence(info["scope"], info["protocol"])
     split, profiles = STAGES[stage]
     full = split == "full"
     expected = info["scope"] if full else "subset"
-    size = 4 if smoke else SIZES.get(split, len(clips))
+    size = 4 if smoke else dataset.clips if full else SIZES.get(split, len(clips))
+    match = ("revision", "fixture_sha256")
+    if dataset is FULL:
+        match += ("index_sha256", "names_sha256")
     if (
         d["scope"] != expected
-        or not 0 < d["count"] == size <= CLIPS
+        or d["protocol"] != info["protocol"]
+        or not 0 < d["count"] == size <= dataset.clips
         or set(d["profiles"]) != set(profiles)
         or d["states"] != info["states"]
         or d["policy_sha256"] != sha(verified_policy(folder, ck))
         or (
             not smoke
-            and (
-                d["init"] != "p_init"
-                or d["split"] != split
-                or any(d[k] != info[k] for k in ("revision", "fixture_sha256"))
-            )
+            and (d["init"] != "p_init" or d["split"] != split or any(d[k] != info[k] for k in match))
         )
     ):
         raise ValueError("Incomplete or incompatible checkpoint evidence")
-    if min(clips) < 0 or max(clips) >= CLIPS or (full and set(clips) != set(range(4 if smoke else CLIPS))):
+    if (
+        min(clips) < 0
+        or max(clips) >= dataset.clips
+        or (full and set(clips) != set(range(4 if smoke else dataset.clips)))
+    ):
         raise ValueError("Incomplete motion coverage")
     return d
 
@@ -41,14 +47,26 @@ def evidence(folder, stage, ck, info):
 def load_runs(roots, smoke):
     identity = None
     seen = set()
+    scope = "smoke" if smoke else None
+    family = None
     for root in roots:
         info = read(root / "run.json")
-        scope = "smoke" if smoke else "bones129k"
+        if scope is None:
+            scope = for_scope(info["scope"]).scope
         if info["scope"] != scope or info["status"] != "completed" or info["budget_s"] != RULES["budget_s"]:
             raise ValueError(f"Wrong scope, status or budget for {root}")
-        if info["protocol"] != PROTOCOL or not smoke and "H100" not in info["gpu"]:
+        dataset = for_evidence(scope, info["protocol"])
+        if not smoke and "H100" not in info["gpu"]:
             raise ValueError("Wrong protocol or GPU")
         method, seed, recipe = info["method"], info["seed"], info["recipe"]
+        if dataset is FULL and info["revision"] != FULL.revision:
+            raise ValueError("Wrong Full-323K revision")
+        if (root / "pilot.txt").exists() or info.get("timing_eligible") is False:
+            raise ValueError("Exploratory timing is ineligible for the benchmark")
+        group = (recipe, seed == RULES["calibration_seed"])
+        if family is not None and family != group:
+            raise ValueError("Incompatible recipes or calibration seeds")
+        family = group
         if (method, seed) in seen:
             raise ValueError("Duplicate method and seed")
         seen.add((method, seed))
@@ -60,6 +78,7 @@ def load_runs(roots, smoke):
                 raise ValueError("Checkpoint digest changed")
             row = {
                 "run": f"{method}-{recipe}-s{seed}",
+                "scope": scope,
                 "method": method,
                 "seed": seed,
                 "recipe": recipe,
@@ -169,9 +188,9 @@ def boards(runs, gates=None):
         last = rows[-1]
         fixed.append(last)
         passed.extend(r for r in rows if r["failed"] == 0 and r.get("complete", True))
-        times = {
-            k: milestone(rows, 0 if last.get("count") == 4 else v) for k, v in RULES["milestones"].items()
-        }
+        scope = last.get("scope", BONES.scope)
+        levels = {"100": 0} if scope == "smoke" else for_scope(scope).milestones
+        times = {k: milestone(rows, v) for k, v in levels.items()}
         t = times["100"]["seconds"]
         speed.append(
             {

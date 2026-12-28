@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from .data import CLIPS, FRAMES
-from .evaluate import PROTOCOL, aggregate, save
+from .catalog import for_evidence
+from .evaluate import aggregate, save
 from .sim import PROFILES
 
 CONFIG = Path(__file__).resolve().parents[2] / "configs/protocols/boneseed_g1_h100_v1.yaml"
@@ -44,16 +44,17 @@ def replay(path):
                 ):
                     raise ValueError(f"Invalid measurements for clip {i}")
             rows[i] = row
-    if not rows or len(rows) != summary["count"] or summary["protocol"] != PROTOCOL:
+    dataset = for_evidence(summary["scope"], summary["protocol"])
+    if not rows or len(rows) != summary["count"] or min(rows) < 0 or max(rows) >= dataset.clips:
         raise ValueError("Invalid replay scope or protocol")
     for key, reported in summary["profiles"].items():
         actual = aggregate([row[key] for row in rows.values()])
-        if summary["scope"] == "bones129k" and (
-            len(rows) != CLIPS
-            or set(rows) != set(range(CLIPS))
-            or actual["steps"] > FRAMES - CLIPS
+        if summary["scope"] == dataset.scope and (
+            len(rows) != dataset.clips
+            or set(rows) != set(range(dataset.clips))
+            or actual["steps"] > dataset.frames - dataset.clips
             or not actual["failed"]
-            and actual["steps"] != FRAMES - CLIPS
+            and actual["steps"] != dataset.frames - dataset.clips
         ):
             raise ValueError("Incomplete full replay")
         for metric, value in actual.items():
@@ -164,7 +165,7 @@ def improvements(profiles, count, before_time=None, after_time=None):
 def compare(baseline, candidate, out=None):
     lhs, a = replay(baseline)
     rhs, b = replay(candidate)
-    keys = (*IDENTITY, "scope", "split", "ids_sha256")
+    keys = (*IDENTITY, "scope", "split", "ids_sha256", "index_sha256", "names_sha256")
     if any(lhs.get(k) != rhs.get(k) for k in keys) or a.keys() != b.keys():
         raise ValueError("Different protocol or motion selection")
     profiles = set(lhs["profiles"])

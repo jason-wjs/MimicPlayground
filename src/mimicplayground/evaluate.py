@@ -12,11 +12,12 @@ import mujoco
 import numpy as np
 import onnxruntime
 
-from .data import CLIPS, examples, library, sha
+from .catalog import BONES, FULL, for_store
+from .data import examples, library, sha
 from .sim import PROFILES, Policy, build_model, rollouts
 
-SIZES = {"quick": 32, "dev": 512, "screen": 4096, "full": CLIPS}
-PROTOCOL = "boneseed-g1-h100-v1"
+SIZES = {"quick": 32, "dev": 512, "screen": 4096, "full": BONES.clips}
+PROTOCOL = BONES.protocol
 
 
 def save(path, obj):
@@ -32,38 +33,54 @@ def selection(store, split, raw):
             (i, 0, len(x), None) for i, (_, x) in enumerate(examples())
         ]
     meta, _ = library(store)
+    dataset = for_store(meta)
     fixture = store / "evaluation.npz"
     with np.load(fixture, allow_pickle=False) as data:
         initial, ids = data["initial"], data["ids"]
         if (
             str(data["states"]) != meta["states_sha256"]
-            or initial.shape != (CLIPS, 29)
+            or initial.shape != (dataset.clips, 29)
             or not np.isfinite(initial).all()
+            or ids.ndim != 1
+            or ids.dtype.kind not in "iu"
             or len(np.unique(ids)) != 4096
             or len(ids) != 4096
             or ids.min() < 0
-            or ids.max() >= CLIPS
+            or ids.max() >= dataset.clips
         ):
             raise ValueError("Invalid evaluation fixture")
         if split == "full":
-            ids = np.arange(CLIPS)
+            ids = np.arange(dataset.clips)
         elif split == "changed":
             ids = data["changed"]
+            if (
+                ids.ndim != 1
+                or ids.dtype.kind not in "iu"
+                or not ids.size
+                or len(np.unique(ids)) != len(ids)
+                or ids.min() < 0
+                or ids.max() >= dataset.clips
+            ):
+                raise ValueError("Invalid changed IDs in evaluation fixture")
         else:
             ids = ids[: SIZES[split]]
     bounds = []
     for i in ids.tolist():
         c = meta["motions"][i]
         bounds.append((i, c["start"], c["end_inclusive"] + 1, None if raw else initial[i]))
-    return {
-        "scope": "bones129k" if split == "full" else "subset",
+    identity = {
+        "scope": dataset.scope if split == "full" else "subset",
+        "protocol": dataset.protocol,
         "revision": meta["revision"],
         "split": split,
         "ids_sha256": hashlib.sha256(ids.astype("<i8").tobytes()).hexdigest(),
         "states": meta["states_sha256"],
         "fixture_sha256": sha(fixture),
         "init": "raw" if raw else "p_init",
-    }, bounds
+    }
+    if dataset is FULL:
+        identity.update(index_sha256=meta["index_sha256"], names_sha256=meta["names_sha256"])
+    return identity, bounds
 
 
 @lru_cache(maxsize=1)
@@ -149,7 +166,7 @@ def evaluate(
         "xml_sha256": sha(xml),
         "onnx_max_abs_error": parity,
         "profiles": totals,
-        "protocol": PROTOCOL,
+        "protocol": identity.get("protocol", PROTOCOL),
         "mujoco": mujoco.__version__,
         "ort": onnxruntime.__version__,
         "workers": workers,

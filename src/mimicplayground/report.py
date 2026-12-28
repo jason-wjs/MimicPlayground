@@ -7,8 +7,9 @@ from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
 
+from .catalog import BONES, FULL, for_scope
 from .compare import CONFIG, IDENTITY, RULES, compare, improvements, read
-from .data import CLIPS, FRAMES, INDEX_SHA, NAMES_SHA, sha
+from .data import INDEX_SHA, NAMES_SHA, sha
 from .evaluate import save
 
 
@@ -69,7 +70,7 @@ def paired_results(baseline, fixed, speeds, paths):
     return {method: decisions(rows) for method, rows in pairs.items()}
 
 
-def report_html(fixed, speeds, comparisons):
+def report_html(fixed, speeds, comparisons, dataset=BONES):
     """A standalone overview with exact per-seed tables alongside the medians."""
     recipe = escape(fixed[0]["recipe"])
     lines = []
@@ -105,7 +106,7 @@ def report_html(fixed, speeds, comparisons):
             screens.append(f"<li><strong>{escape(name)}</strong> &nbsp; {curve}</li>")
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MimicPlayground · BONES-SEED</title>
+<title>MimicPlayground · {dataset.title}</title>
 <style>
 body{{margin:5vw auto;padding:0 4vw;max-width:1100px;font:16px/1.5 system-ui;color:#17283e}}
 a{{color:#006656}}h1{{font-size:2rem;letter-spacing:-.04em}}div{{overflow:auto}}
@@ -114,7 +115,7 @@ td,th{{padding:12px;border-bottom:1px solid #c9d8da}}th:first-child{{text-align:
 thead{{background:#e2f2ef}}small{{color:#4d6070}}
 </style>
 <small>MIMICPLAYGROUND &nbsp; / &nbsp; {recipe} &nbsp; / &nbsp; seeds {sorted({r["seed"] for r in fixed})}</small>
-<h1>How fast can a G1 master 129,514 motions?</h1>
+<h1>How fast can a G1 master {dataset.clips:,} motions?</h1>
 <p>One H100 · 1,800 s cap · CPU MuJoCo · same library for training and evaluation</p>
 <div><table><thead><tr><th>Method</th><th>Certified runs</th><th>T@100%</th><th>Last s</th>
 <th>Failed</th><th>MPJPE mm</th><th>Drift cm</th><th>Delay fails</th><th>DR fails</th>
@@ -133,8 +134,9 @@ of matched seeds. A dash indicates a baseline, an incomplete comparison or an un
 
 
 def release(out, roots, result, baseline):
-    if result["scope"] != "bones129k" or out.exists():
+    if result["scope"] == "smoke" or out.exists():
         raise ValueError("Use a fresh release directory and real runs")
+    dataset = for_scope(result["scope"])
     fixed = result["fixed_budget"]
     speeds = {r["run"]: r for r in result["speedrun"]}
     files = {(r["method"], r["seed"]): r for r in fixed}
@@ -153,6 +155,16 @@ def release(out, roots, result, baseline):
             "upstream": info["commit"],
             "adapter_sha256": info["adapter_sha256"],
             "party_loader_sha256": info["party_loader_sha256"],
+            **{
+                k: info[k]
+                for k in (
+                    "nabla_train_sha256",
+                    "nabla_adapter_sha256",
+                    "nabla_cache_sha256",
+                    "full_loader_sha256",
+                )
+                if k in info
+            },
             "checkpoint_sha256": policy["sha256"],
             "policy_sha256": policy["policy_sha256"],
             "replay_s": read(folder / "final/summary.json")["replay_s"],
@@ -166,10 +178,12 @@ def release(out, roots, result, baseline):
     sample = read(paths[fixed[0]["run"]] / "summary.json")
     manifest = {
         **{k: sample[k] for k in IDENTITY},
-        "clips": CLIPS,
-        "frames": FRAMES,
-        "index_sha256": INDEX_SHA,
-        "ordered_names_sha256": NAMES_SHA,
+        "scope": dataset.scope,
+        "clips": dataset.clips,
+        "frames": dataset.frames,
+        "milestones": dataset.milestones,
+        "index_sha256": sample["index_sha256"] if dataset is FULL else INDEX_SHA,
+        "ordered_names_sha256": sample["names_sha256"] if dataset is FULL else NAMES_SHA,
         "rules_sha256": sha(CONFIG),
         "budget_s": RULES["budget_s"],
         "recipe": fixed[0]["recipe"],
@@ -191,5 +205,5 @@ def release(out, roots, result, baseline):
         write_csv(dest / "fixed_budget.csv", fixed)
         save(dest / "pareto.json", result["pareto"])
         save(dest / "paired.json", pairs)
-        (dest / "report.html").write_text(report_html(fixed, speeds, pairs))
+        (dest / "report.html").write_text(report_html(fixed, speeds, pairs, dataset))
         dest.rename(out)
