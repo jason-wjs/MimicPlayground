@@ -23,7 +23,8 @@ MEASURES = (
 )
 
 
-def _last(run, budget):
+def ledger(run, budget):
+    """Validate the save order, the observer budget and the final weight digest."""
     saves, seen = read(run / "checkpoints.json"), set()
     previous = 0
     for ck in saves:
@@ -39,7 +40,7 @@ def _last(run, budget):
         seen.add(file)
     if not saves or sha(run / "weights" / saves[-1]["file"]) != saves[-1]["sha256"]:
         raise ValueError("Missing or changed final checkpoint")
-    return saves[-1], len(saves)
+    return saves
 
 
 def collect(runs, store):
@@ -76,7 +77,8 @@ def collect(runs, store):
         identify(info, methods.setdefault(recipe, {}))
         dataset = spec
         seen.add((method, recipe, seed))
-        ck, n = _last(run, info["budget_s"])
+        saves = ledger(run, info["budget_s"])
+        ck, n = saves[-1], len(saves)
         d = evidence(run / "eval" / ck["file"], "dev", ck, info, expected_ids=ids)
         actual = {k: d[k] for k in ("mujoco", "ort", "xml_sha256")}
         if (

@@ -115,6 +115,17 @@ def main():
     c.add_argument("runs", nargs="+", type=Path)
     c.add_argument("--store", required=True, type=Path)
     c.add_argument("--out", required=True, type=Path)
+    c = sub.add_parser(
+        "study", help="Pair unranked G1 dev replays by training duration or velocity precision"
+    )
+    c.add_argument("runs", nargs="+", type=Path)
+    c.add_argument("--store", required=True, type=Path)
+    c.add_argument("--out", required=True, type=Path)
+    cut = c.add_mutually_exclusive_group(required=True)
+    cut.add_argument("--before", nargs="+", type=int, help="Observer seconds for earlier saves in each run")
+    cut.add_argument(
+        "--update", type=int, help="Compare both PartyMimic layouts at this update and at the end"
+    )
     c = sub.add_parser("report", help="Build both leaderboards and the Pareto frontier")
     c.add_argument("runs", nargs="+", type=Path)
     c.add_argument("--smoke", action="store_true")
@@ -134,16 +145,20 @@ def main():
         from .dashboard import build
 
         result = build(a.reports, a.out, scaling=a.scaling, diagnostics=a.diagnostics)
-    elif a.cmd == "diagnostics":
-        from .diagnostics import collect
+    elif a.cmd in {"diagnostics", "study"}:
+        from . import diagnostics, study
         from .evaluate import save
 
         if a.out.exists():
             raise FileExistsError(a.out)
-        summary = collect(a.runs, a.store)
+        summary = (
+            diagnostics.collect(a.runs, a.store)
+            if a.cmd == "diagnostics"
+            else study.collect(a.runs, a.store, before=a.before, update=a.update)
+        )
         a.out.parent.mkdir(exist_ok=True, parents=True)
         save(a.out, summary)
-        result = {"runs": len(summary["runs"]), "clips": summary["clips"], "out": str(a.out)}
+        result = {"runs": len(a.runs), "clips": summary["clips"], "out": str(a.out)}
     elif a.cmd == "robots":
         result = [r.describe(a.assets) for r in ROBOTS]
     elif a.cmd == "verify":

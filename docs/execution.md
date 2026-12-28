@@ -20,6 +20,59 @@ Only the interval from process launch through checkpoint durability counts towar
 
 Use `--recipe study --duration 3600` for a one-hour wall clock limit. The study variant uses the extended recipe with a chosen observer duration. The final checkpoint may precede the limit. Use `--layout stream` with MimicNow, or `--layout stream-fp32` and `--layout compact-qd` with PartyMimic for memory ablations. Each invocation uses the complete selected store. Hold the training set, seed, hardware, cache state, budget and CPU replay selection constant. Duration and layout overrides are exclusive to this research recipe. All such records carry `timing_eligible=false`, including studies lasting exactly 1,800 seconds.
 
+## Compare training studies
+
+Use `--sample-gpu 3` during training. Score each selected save with
+`mplay score-run --stage dev`, supplying the same store, XML and export
+environment as for the corresponding ranked method. Multiple checkpoint
+filenames can follow `--select`. The default is the last durable save.
+
+For a one-hour experiment, find the most recent checkpoint that was durable
+within 1,800 seconds of launching the **same** trainer. Replay that checkpoint
+and the final save to measure the effect of training for longer.
+
+```bash
+early=$(python -c 'import json, sys
+print([c["file"] for c in json.load(open(sys.argv[1])) if c["seconds"] <= 1800][-1])' \
+  "$STUDY/checkpoints.json")
+.venv/bin/mplay score-run "$STUDY" --stage dev --store "$STORE" --python "$EXPORT_PY" \
+  --select "$early" --workers 4 --resume
+.venv/bin/mplay score-run "$STUDY" --stage dev --store "$STORE" --python "$EXPORT_PY" \
+  --workers 4 --resume
+.venv/bin/mplay study "$STUDY" --before 1800 --store "$STORE" --out runs/long-study.json
+```
+
+Pass several runs with distinct seeds to compare the same recipe and
+implementation. For the [six-hour NablaMimic recipe](nabla.md), the cuts
+`--before 1800 10800 21600` refer to observer seconds including initialization.
+Every cut needs a distinct save earlier than the final one. An early point
+in a longer training schedule is a within-run comparison. It cannot replace
+an independent Budget30 submission.
+
+For PartyMimic precision studies use [paired runs](training-memory.md).
+The command below requires a development replay of `ckpt_004000.pt` and of
+the last save in **both** runs. Choose the update before examining quality.
+
+```bash
+.venv/bin/mplay study "$FP32" "$PACKED" --update 4000 \
+  --store "$FULL_STORE" --out runs/velocity-study.json
+```
+
+For each seed, both layouts must use the same GPU, environment, training
+arguments and clock limit. Keep compiler caches equally warm and alternate
+the order across seeds. Paths to caches cannot prove that their contents
+were identical. The report separates the exact update comparison from the
+last checkpoint within the time budget. It records the loader's allocation
+peak and the sampled whole-device high-water mark separately. A peak
+between samples can be missed.
+
+Every pair uses the exact development selection, ONNX export and solver
+identity. The report counts motions lost and recovered in each profile.
+Tracking errors use the intersection of successes. That intersection can
+change across checkpoints and seeds. No trajectory IDs or machine paths
+are needed to share the aggregate JSON. All studies remain outside the
+ranked tables.
+
 ## Private, verified copies
 
 ```bash
