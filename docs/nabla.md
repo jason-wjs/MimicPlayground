@@ -25,6 +25,7 @@ Warm the compilation cache once on the same GPU architecture. Keep the warmup du
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0 XLA_PYTHON_CLIENT_PREALLOCATE=false XLA_CLIENT_MEM_FRACTION=0.90
+export XLA_PYTHON_CLIENT_ALLOCATOR=cuda_async
 export DK_CACHE_DIR=$ROOT/runs/nabla-compiler/engine
 export JAX_COMPILATION_CACHE_DIR=$ROOT/runs/nabla-compiler/jax
 (
@@ -42,6 +43,14 @@ FILE=$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.argv[1]))[
 "$NB" tools/nabla_parity.py "$RUN/weights/$FILE" "$RUN/eval/$FILE/policy.check.npz"
 ```
 
+For a second parity check, replay the exported ONNX policy in CPU MuJoCo and capture the tenth decision in eight quick clips. These samples cycle through the nominal, delay and randomization profiles. Each contains ten sensor rows, including the nine preceding raw residuals. The capture file includes licensed BONES frames. Keep it private and exclude it from published artifacts.
+
+```bash
+.venv/bin/python tools/nabla_capture.py "$RUN/eval/$FILE/policy.onnx" \
+  --store "$STORE" --output "$RUN/replay.private.npz"
+"$NB" tools/nabla_parity.py "$RUN/weights/$FILE" "$RUN/replay.private.npz"
+```
+
 The common observer enforces 1,800 seconds for both recipes. The external clock includes imports, working-set loads, remaining compilation, training and saves. `official` preserves the upstream 2,000-update working-set period and 250-update checkpoint interval. `budget30` uses 320 and 64 updates respectively. The faster rotation changes how often the upstream collector, replay and sampling statistics restart. Both recipes keep eight active shards, a 64-step horizon and the upstream 52,000-update learning-rate schedule. `weights/working_sets.jsonl` records load times and per-shard clip counts. The reported unique loaded clips measure availability to the sampler. A loaded clip may receive no samples.
 
 A native six-hour experiment uses the same warmup command with a new output directory and the three final overrides removed. Its upstream time budget starts after initialization. Keep such runs out of the timed leaderboard. Follow the [evaluation protocol](protocol.md) for the required full replays and independent seeds. Quick replays are for debugging.
@@ -50,7 +59,9 @@ A native six-hour experiment uses the same warmup command with a new output dire
 
 On one H100 80 GB with four CPU cores, an eight-shard working set held up to 6,053,563 frames. On the same first set, reading each array once reduced the observed loader peak RSS from 16.9 to 6.0 GiB. Two sets in seed 0 order matched the upstream SHA256 values for all six motion arrays, starts, last-frame indices, names and precomputed goal features. The prefetch worker uses its own copy of the upstream permutation logic and leaves the trainer's random number stream untouched.
 
-In 96-update diagnostics, switching sets at update 64 took 18.7 s with synchronous loading and 4.0 s with one set prefetched. The latter run waited about 10 ms for the prepared arrays. Host high-water RSS reached 31.9 GiB and sampled device memory reached 68,193 MiB, including allocator reservations. These are single-host observations. Compiler and file caches differed between launches. In particular, the first cold start took 391 s end to end and the repeat took 124 s, so a short run gives a poor estimate of steady-state speed.
+In 96-update diagnostics with the original BFC allocator, switching sets at update 64 took 18.7 s with synchronous loading and 4.0 s with one set prefetched. The latter run waited about 10 ms for the prepared arrays. Host high-water RSS reached 31.9 GiB and sampled device memory reached 68,193 MiB, including allocator reservations. These are single-host observations. Compiler and file caches differed between launches. In particular, the first cold start took 391 s end to end and the repeat took 124 s, so a short run gives a poor estimate of steady-state speed.
+
+Use the CUDA async allocator for repeated swaps. With BFC, a 30-minute attempt failed to allocate a contiguous 15.06 GiB buffer after the first swap at update 320. We retained the full eight-shard capacity and 1,000-row replay, then tested the async allocator for 352 updates with swaps every 64 updates. All five swaps completed, in 4.4, 2.3, 1.8, 1.7 and 1.7 seconds. The allocator reported a peak of 61.27 GB in use, with a sampled device high of 61,445 MiB. Its reported memory limit was zero, so verify device headroom independently of the requested memory fraction. Reproduce the stress test by changing the warmup to `--iters 352 --ws-swap 64 --ckpt-every 64` and choosing a fresh output directory.
 
 The timed recipe keeps the pinned JAX defaults for handling closed-over constants. New seeds can compile a large initialization probe because their first sets differ. Collect `train.log` and `weights/working_sets.jsonl` alongside the timed manifest. Keep a separate compiler cache from other JAX environments and compare independent seeds. In two runs with the same seed, input order and training graph, the first logged loss agreed while actor parameters differed by up to 0.0135 after 64 updates. Export parity compares the exact same saved actor across inference implementations.
 

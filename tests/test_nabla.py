@@ -278,3 +278,24 @@ def test_nabla_allocator_defaults_are_scoped_and_auditable(monkeypatch):
     assert "XLA_PYTHON_CLIENT_ALLOCATOR" not in process_environment("xmimic")
     monkeypatch.setenv("XLA_PYTHON_CLIENT_ALLOCATOR", "platform")
     assert process_environment("nablamimic")["XLA_PYTHON_CLIENT_ALLOCATOR"] == "platform"
+
+
+@pytest.mark.skipif(not XML.exists(), reason="fetch pinned G1 model first")
+def test_capture_tenth_decision_uses_historical_raw_actions(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path("tools").resolve()))
+    from nabla_capture import capture
+
+    class Controller:
+        residual = True
+
+        def predict(self, inputs):
+            return np.zeros((1, 29)), np.full((1, 29), 0.1)
+
+    states = next(data.examples())[1]
+    clips = [(i, 0, len(states), Q0) for i in range(8)]
+    result = capture(sim.build_model(XML), Controller(), states, clips)
+    np.testing.assert_array_equal(result["profile"][:3], sim.PROFILES)
+    np.testing.assert_array_equal(result["frames"][0], states[9:19])
+    np.testing.assert_allclose(result["history"][:, 0, 64:93], 0)
+    np.testing.assert_allclose(result["history"][:, 1:, 64:93], 0.1)
+    assert result["robot"].shape == (8, 10, 3, 3)
