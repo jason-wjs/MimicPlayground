@@ -125,6 +125,10 @@ also requires contact for both policies. An empty delta means there are no valid
 paired observations. Follow the [benchmark protocol](protocol.md) for full replay
 and independent confirmation.
 
+The `mpjpe_change_mm` distribution pairs individual motion IDs before computing
+the median, P95, best and worst changes. Its P95 differs from subtracting the two
+policies’ P95 values. Improved and worsened counts exclude ties.
+
 For each stress profile, `excess_mpjpe_mm` subtracts nominal error from stressed
 error for each policy. It uses the intersection of motions both policies completed
 in both conditions. A positive delta means the perturbation added more error to

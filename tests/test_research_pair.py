@@ -82,6 +82,9 @@ def test_single_change_uses_common_success(tmp_path):
     row = result["profiles"]["nominal"]
     assert row["failed_delta"] == 1
     assert row["common_success"] == 1
+    assert row["mpjpe_change_mm"]["median"] == pytest.approx(-0.3)
+    assert row["mpjpe_change_mm"]["improved"] == 1
+    assert row["mpjpe_change_mm"]["worsened"] == 0
     assert row["delta"]["mpjpe_mm"] == pytest.approx(-0.3)
     assert "foot_slide_cm_s" not in row["delta"]
 
@@ -120,6 +123,8 @@ def test_stress_cost_uses_intersection_across_policies_and_profiles(tmp_path):
         save(path / "summary.json", info)
     item = paired_trial(baseline, candidate)["profiles"]["delay20"]
     assert item["common_success"] == 2
+    assert item["mpjpe_change_mm"]["median"] == pytest.approx(10.2)
+    assert item["mpjpe_change_mm"]["worst"] == pytest.approx(19.7)
     assert item["excess_mpjpe_mm"] == {"common_success": 1, "baseline": 3.0, "candidate": 4.0, "delta": 1.0}
 
 

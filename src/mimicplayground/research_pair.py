@@ -3,9 +3,11 @@
 import argparse
 import json
 from pathlib import Path
-from statistics import fmean
+
+import numpy as np
 
 from .compare import compare, improvements, read
+from .data import CLIPS
 from .evaluate import save
 from .research import PROTOCOL
 
@@ -43,29 +45,48 @@ def evidence(path):
     return run, info, config, update
 
 
-def stress_penalty(baseline, candidate, trial, profile):
-    """Subtract nominal MPJPE on the clips both policies completed in both conditions."""
-    nominal, stress = (trial["profiles"][key] for key in ("nominal", profile))
-    excluded = {
-        i for item in (nominal, stress) for key in ("common_failed", "lost", "recovered") for i in item[key]
-    }
-    count = trial["count"] - len(excluded)
-    if not count:
-        return {"common_success": 0}
+def motion_errors(path, profiles):
+    """Retain only per-motion MPJPE after the full replay audit. Workers can publish out of order."""
+    values = {name: np.full(CLIPS, np.nan) for name in profiles}
+    with (path / "clips.jsonl").open() as f:
+        for row in map(json.loads, f):
+            i = row["id"]
+            if not 0 <= i < CLIPS:
+                raise ValueError("Motion ID outside BONES")
+            for name, errors in values.items():
+                if not row[name]["failed"]:
+                    errors[i] = row[name]["mpjpe_mm"]
+    return values
 
-    def penalty(path, side):
-        # Reuse paired means only when the two profiles have the same successful IDs.
-        if count == nominal["common_success"] == stress["common_success"]:
-            return stress["paired"][side]["mpjpe_mm"] - nominal["paired"][side]["mpjpe_mm"]
-        with (path / "clips.jsonl").open() as f:
-            return fmean(
-                row[profile]["mpjpe_mm"] - row["nominal"]["mpjpe_mm"]
-                for row in map(json.loads, f)
-                if row["id"] not in excluded
-            )
 
-    old, new = penalty(baseline, "baseline"), penalty(candidate, "candidate")
-    return {"common_success": count, "baseline": old, "candidate": new, "delta": new - old}
+def motion_changes(baseline, candidate, profiles):
+    """Report the distribution of paired changes and the extra error caused by perturbations."""
+    a, b = (motion_errors(path, profiles) for path in (baseline, candidate))
+    paired_nominal = np.isfinite(a["nominal"]) & np.isfinite(b["nominal"])
+    for name, item in profiles.items():
+        paired = np.isfinite(a[name]) & np.isfinite(b[name])
+        delta = b[name][paired] - a[name][paired]
+        if len(delta) != item["common_success"]:
+            raise ValueError("MPJPE coverage differs from the replay audit")
+        item["mpjpe_change_mm"] = (
+            {
+                "median": float(np.median(delta)),
+                "p95": float(np.percentile(delta, 95)),
+                "best": float(delta.min()),
+                "worst": float(delta.max()),
+                "improved": int((delta < 0).sum()),
+                "worsened": int((delta > 0).sum()),
+            }
+            if len(delta)
+            else {}
+        )
+        if name != "nominal":
+            both = paired & paired_nominal
+            penalty = {"common_success": int(both.sum())}
+            if both.any():
+                old, new = (float(np.mean(x[name][both] - x["nominal"][both])) for x in (a, b))
+                penalty.update(baseline=old, candidate=new, delta=new - old)
+            item["excess_mpjpe_mm"] = penalty
 
 
 def paired_trial(baseline, candidate):
@@ -100,9 +121,8 @@ def paired_trial(baseline, candidate):
         "saturation",
         "foot_slide_cm_s",
     )
-    for profile, item in trial["profiles"].items():
-        if profile != "nominal":
-            item["excess_mpjpe_mm"] = stress_penalty(baseline, candidate, trial, profile)
+    motion_changes(baseline, candidate, trial["profiles"])
+    for item in trial["profiles"].values():
         item["failed_delta"] = len(item["lost"]) - len(item["recovered"])
         means = item["paired"]
         item["delta"] = {
