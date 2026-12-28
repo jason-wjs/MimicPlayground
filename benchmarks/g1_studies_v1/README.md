@@ -19,3 +19,36 @@ To reproduce this comparison, use the [study runner](../../docs/execution.md) wi
 ```bash
 .venv/bin/mplay study "$RUN" --store "$FULL_STORE" --before 600 --out runs/duration.json
 ```
+
+### Joint velocity storage
+
+The [seed 0 memory calibration](party-velocity-s0.json) changes the stored
+precision of the 29 joint velocities. The other reference values stay in
+FP32. The sampled device peak fell from 78,561 to 66,585 MiB. The loader's
+peak allocations fell from 65,329.69 to 53,353.69 MiB. Both differences
+are 11,976 MiB, or 11.70 GiB. Shorter peaks may fall between samples.
+
+The comparison uses a common update and the last eligible save from each
+900 s run. Each error uses the intersection of successful motions within
+that row. Failures include all 512 development motions.
+
+| Save | Condition | Shared | Failures FP32 / FP16 | MPJPE FP32 / FP16, mm |
+|---|---|---:|---:|---:|
+| Update 2,000 | Nominal | 503 | 7 / 6 | 13.880 / 14.290 |
+| Update 2,000 | 20 ms delay | 504 | 6 / 6 | 14.142 / 14.451 |
+| Update 2,000 | Randomized dynamics | 507 | 4 / 3 | 14.083 / 14.571 |
+| Last save | Nominal | 510 | 1 / 2 | 13.286 / 14.185 |
+| Last save | 20 ms delay | 507 | 3 / 3 | 13.230 / 13.981 |
+| Last save | Randomized dynamics | 512 | 0 / 0 | 13.686 / 14.399 |
+
+The two layouts reached update 2,000 after 599.32 and 795.52 s. The
+last eligible saves were updates 4,271 and 2,800 respectively. The runs
+had different compilation histories. Median logged update rates were
+8.06 and 8.03 per second. The difference in total update counts cannot be
+attributed to storage precision alone. A larger position error on this
+calibration seed also needs replication. The ranked recipe retains FP32.
+
+To reproduce the calibration, use the [paired study procedure](../../docs/execution.md)
+with `--update 2000`. Compare seeds 1–3 separately at update 4,000 and at
+the last save. Keep the elapsed time, update count and memory readings
+from each run together.

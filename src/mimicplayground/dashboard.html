@@ -1025,7 +1025,8 @@ if(studies.length){
       "Sampled GPU peaks were "+s.peaks.map(x=>fmt(x)).join(" and ")+" MiB. Loader peaks were "+
       s.loader_mib.map(x=>fmt(x,1)).join(" and ")+" MiB, in the same order.")+
       " Samples can miss short spikes.";
-    text("studyNote",info+(p.common_success?" Shared successes may differ across comparisons.":" No shared successes. Paired errors are unavailable."));
+    const calibration=s.seed===0?" Seed 0 is for calibration. Compilation history can affect the number of updates within budget.":"";
+    text("studyNote",info+calibration+(p.common_success?" Shared successes may differ across comparisons.":" No shared successes. Paired errors are unavailable."));
   }
   function studyGroup(){
     const selected=titles[Number(get("studyGroup").value)];
