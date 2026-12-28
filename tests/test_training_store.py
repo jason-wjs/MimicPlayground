@@ -159,3 +159,37 @@ def test_contact_quantiles_use_the_original_linear_interpolation(monkeypatch):
         expected = torch.cat([v.quantile(q, dim=0).expand_as(v) for v in z.split(lengths)])
         actual = per_clip_floor(z, lengths, q)
         assert torch.equal(expected, actual)
+
+
+@pytest.mark.skipif(
+    not MN.exists() or not importlib.util.find_spec("torch"), reason="use the Torch environment"
+)
+def test_streamed_mimicnow_curriculum_matches_native_without_full_conversions(store, monkeypatch):
+    import torch
+
+    monkeypatch.syspath_prepend(str(MN))
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    # Isolate the pure Torch clustering function from Isaac Lab's simulator imports.
+    import sys
+    from types import SimpleNamespace
+
+    from mimicnow.compact_motion import CompactMotionLib, HalfField
+
+    monkeypatch.setitem(sys.modules, "mimicnow.mdp", SimpleNamespace(MAX_STEP_REWARD=1))
+    from mimicnow.failure_segment_reset import reference_rarity
+    from mimicnow_stream import init_streamed, streamed_rarity
+
+    motion = CompactMotionLib.__new__(CompactMotionLib)
+    init_streamed(motion, store, None, "cpu", chunk=31)
+    args = {"clusters": 4, "iters": 5, "seed": 3, "chunk": 3, "return_labels": True}
+    ref = reference_rarity(motion, **args)
+
+    def full(_):
+        raise AssertionError("Attempted full conversion")
+
+    monkeypatch.setattr(HalfField, "_full", full)
+    initial = torch.get_rng_state()
+    for block in (12, 50, 121, motion.num_frames):
+        actual = streamed_rarity(motion, **args, frames_per_block=block)
+        assert torch.equal(actual[0], ref[0]) and torch.equal(actual[1], ref[1])
+    assert torch.equal(initial, torch.get_rng_state())
