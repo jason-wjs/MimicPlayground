@@ -1,0 +1,52 @@
+{
+  "schema": "g1-cpu-step-v1",
+  "diagnostic_only": true,
+  "selection": "dev",
+  "protocol": "boneseed-g1-h100-v1",
+  "ids_sha256": "e34d06db336c5153513ed111a97338698888e53d98659b70f03f4786e04bba84",
+  "step_sha256": "1f88420af60cfa93c72147adcd5b3f85d23e29932e91f5cd88ebc58d5071c010",
+  "binding_sha256": "5dde8ccbad3ba60c4bad4d5cdf369d5b9b93f94b84a8245c4020b93e76457e51",
+  "reference_sha256": "b5264b5354d937ee0644ac87c00501473475353811528faed3cd66f61565969e",
+  "profile": "delay20",
+  "clips": 512,
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "numpy": "2.5.5",
+  "policy_sha256": "bba5cf93f0d4fabd41fe302be179133a63c1c6240abdeecb6894c7240d14aed6",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "peak_process_rss_kib": 1236476,
+  "trials": [
+    {
+      "engine": "reference",
+      "batch": 96,
+      "seconds": [
+        135.3221108801663,
+        141.76206969842315
+      ],
+      "steps": 186072,
+      "steps_per_s": 1343.0719834777747,
+      "relative_throughput": 1.0,
+      "failed": 0,
+      "different_clips": 0,
+      "different_terminations": 0,
+      "max_step_difference": 0,
+      "max_mpjpe_difference_mm": 0.0
+    },
+    {
+      "engine": "compiled_step",
+      "batch": 96,
+      "seconds": [
+        125.2771021798253,
+        130.37197495251894
+      ],
+      "steps": 186072,
+      "steps_per_s": 1455.6829391852204,
+      "relative_throughput": 1.0838458080376667,
+      "failed": 0,
+      "different_clips": 0,
+      "different_terminations": 0,
+      "max_step_difference": 0,
+      "max_mpjpe_difference_mm": 0.0
+    }
+  ]
+}
