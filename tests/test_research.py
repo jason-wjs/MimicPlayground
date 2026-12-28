@@ -18,7 +18,18 @@ def test_matched_changes(tmp_path):
     assert base[3:7] == ["--form", "bones1", "--bones_store", "data"]
     assert command("joint") == (base + ["--w_q_track", "0.3"], env)
     generic, overrides = command("delay-control")
-    assert generic == base + ["--wm_body", "", "--pi_body", "0"]
+    assert generic == base + [
+        "--wm_body",
+        "",
+        "--pi_body",
+        "0",
+        "--body_every",
+        "1",
+        "--body_margin",
+        "0",
+        "--dr_pd",
+        "0.15",
+    ]
     assert not {"chain", "native", "ffistep"}.intersection(overrides["XMIMIC_FAST_OPTS"].split(","))
     delay, same = command("delay")
     assert delay == generic + ["--delay_max_substeps", "4"]

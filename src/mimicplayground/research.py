@@ -19,7 +19,9 @@ PROTOCOL = "research-fixed-updates-v1"
 # The fused chain and body-feature world model do not support action delay.
 # Both sides of the delay contrast use the generic step, with neither body feature.
 GENERIC_OPTS = "cbsplit4,ffiwm,ffiwmfit,elubf16,once"
-GENERIC = ("--wm_body", "", "--pi_body", "0")
+# Both delay arms step actuators and search contacts every 5 ms. Without common PD
+# randomization the no-delay arm would use a different, fused physics path.
+GENERIC = ("--wm_body", "", "--pi_body", "0", "--body_every", "1", "--body_margin", "0", "--dr_pd", "0.15")
 JOINT = ("--w_q_track", "0.3")
 DELAY = ("--delay_max_substeps", "4")
 VARIANTS = {
