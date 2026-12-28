@@ -54,12 +54,17 @@ probe. These timings come from a separate run from the batch sweep.
 | [PartyMimic Official](step/partymimic-official-s1-nominal.json) | Nominal | 1,295 | 1,458 | +12.6% | 0 |
 | [XMimic Official](step/xmimic-official-s1-nominal.json) | Nominal | 1,179 | 1,262 | +7.1% | 0 |
 | [MimicNow Official](step/mimicnow-official-s1-delay20.json) | 20 ms delay | 1,036 | 1,154 | +11.4% | 0 |
+| [NablaMimic Budget30](step/nablamimic-budget30-s1-delay20.json) | 20 ms delay | 1,496 | 1,662 | +11.1% | 0 |
 | [PartyMimic Official](step/partymimic-official-s1-delay20.json) | 20 ms delay | 1,343 | 1,456 | +8.4% | 0 |
 | [XMimic Official](step/xmimic-official-s1-delay20.json) | 20 ms delay | 1,184 | 1,232 | +4.1% | 0 |
 | [MimicNow Official](step/mimicnow-official-s1-dr.json) | Randomized | 1,134 | 1,262 | +11.2% | 0 |
+| [NablaMimic Budget30](step/nablamimic-budget30-s1-dr.json) | Randomized | 1,305 | 1,326 | +1.6% | 0 |
 | [PartyMimic Official](step/partymimic-official-s1-dr.json) | Randomized | 1,482 | 1,587 | +7.0% | 0 |
 | [XMimic Official](step/xmimic-official-s1-dr.json) | Randomized | 1,143 | 1,176 | +2.8% | 0 |
 
 Use `--step-probe 96 --repeats 2` with the corresponding `--profile`.
+The twelve comparisons reuse the same 512 motions. Across 6,144
+policy, condition and motion combinations covering 2,230,255 control
+steps per pass, all reported metrics and termination decisions matched.
 Agreement on this sample does not guarantee identical results on other
 motions, policies or machines. All published scores use the reference loop.
