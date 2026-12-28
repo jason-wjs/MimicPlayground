@@ -207,7 +207,7 @@ def training_metrics(root, method):
     keys = (
         ("wm", "wm8", "pi", "v", "gn")
         if method == "xmimic"
-        else ("wm_loss", "wm_err8", "pi_loss", "v_loss", "pi_gradnorm", "sim_r")
+        else ("wm_loss", "wm_err8", "pi_loss", "v_loss", "pi_gradnorm", "sim_rew")
     )
     for r in rows:
         if float(r.get("nonfinite", 0)) or not all(math.isfinite(float(r[k])) for k in (*keys, "it_per_s")):

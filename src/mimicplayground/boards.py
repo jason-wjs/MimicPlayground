@@ -89,11 +89,16 @@ def load_runs(roots, smoke):
                     delay, dr = (d["profiles"][k] for k in ("delay20", "dr"))
                     row.update(
                         complete=True,
+                        steps=n["steps"],
+                        onnx_max_abs_error=d["onnx_max_abs_error"],
                         mpjpe_mm=n["mpjpe_mm"],
                         p95_mpjpe_mm=n["p95_mpjpe_mm"],
                         joint_deg=n["joint_mae_deg"],
+                        p95_joint_deg=n["p95_joint_mae_deg"],
                         root_xy_cm=n["root_xy_cm"],
+                        p95_root_xy_cm=n["p95_root_xy_cm"],
                         end_effector_mm=n["end_effector_mm"],
+                        p95_end_effector_mm=n["p95_end_effector_mm"],
                         progress=n["progress"],
                         delay20_failed=delay["failed"],
                         dr_failed=dr["failed"],
@@ -102,6 +107,7 @@ def load_runs(roots, smoke):
                         saturation=n["saturation"],
                         rate=n["target_rate_rad_s"],
                         foot_slide_cm_s=n["foot_slide_cm_s"],
+                        contact_clips=n["contact_clips"],
                     )
                 break
         if not rows or not rows[-1]["complete"]:
@@ -117,6 +123,7 @@ def load_runs(roots, smoke):
             ):
                 raise ValueError("Latency requires the same protocol and a single pinned CPU")
             rows[-1]["p99_ms"] = latency["latency"]["p99_ms"]
+            rows[-1]["latency_samples"] = latency["latency"]["samples"]
         yield rows
 
 

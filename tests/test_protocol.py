@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 from pathlib import Path
@@ -311,6 +312,43 @@ def test_partial_replay_can_rule_out_but_never_certify():
     assert boards.boards([[miss, clean_subset, full]])["pareto"] == [full]
 
 
+def test_evidence_recomputed_from_steps_and_latency(tmp_path):
+    from mimicplayground.compare import replay
+    from mimicplayground.evaluate import PROTOCOL, aggregate
+
+    m = {
+        "failed": False,
+        "steps": 2,
+        "progress": 1,
+        "saturation": 0,
+        "contact_pairs": 0,
+        "foot_slide_cm_s": None,
+    }
+    path = tmp_path / "clips.jsonl"
+    path.write_text(json.dumps({"id": 0, "nominal": m}))
+    np.save(tmp_path / "latency_ms.npy", [1.0, 2.0])
+    totals = aggregate([m])
+    saved = {
+        "scope": "subset",
+        "protocol": PROTOCOL,
+        "count": 1,
+        "profiles": {"nominal": totals},
+        "latency": {"samples": 2, "p99_ms": 1.99},
+    }
+    save(tmp_path / "summary.json", saved)
+    assert replay(tmp_path)[1][0]["nominal"] == m
+    save(tmp_path / "summary.json", saved | {"scope": "bones129k"})
+    with pytest.raises(ValueError, match="Incomplete full"):
+        replay(tmp_path)
+    save(tmp_path / "summary.json", saved)
+    np.save(tmp_path / "latency_ms.npy", [1.0, 3.0])
+    with pytest.raises(ValueError, match="Latency"):
+        replay(tmp_path)
+    path.write_text(json.dumps({"id": 0, "nominal": m | {"progress": 0.9}}))
+    with pytest.raises(ValueError, match="Invalid measurements"):
+        replay(tmp_path)
+
+
 def test_pairing_excludes_failed_prefixes_and_missing_contact():
     from mimicplayground.compare import paired
 
@@ -370,6 +408,19 @@ def test_training_diagnostics_reject_invalid_gradients(tmp_path):
     path.write_text(header + "5,1024,7,2,3,4,nan,6,0,nan,nan\n")
     with pytest.raises(ValueError, match="Nonfinite"):
         train.training_metrics(tmp_path, "xmimic")
+
+
+@pytest.mark.parametrize("method", ["partymimic", "mimicnow"])
+def test_training_diagnostics_collection_reward(tmp_path, method):
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    path = weights / "train_log.csv"
+    header = "iteration,sim_steps,wm_loss,wm_err8,pi_loss,v_loss,pi_gradnorm,it_per_s,sim_rew\n"
+    path.write_text(header + "50,816480,2.2,3.4,0,0,0,0.599,0.5\n")
+    assert train.training_metrics(tmp_path, method)["last_logged_iteration"] == 50
+    path.write_text(header + "50,816480,2.2,3.4,0,0,0,0.599,nan\n")
+    with pytest.raises(ValueError, match="Nonfinite"):
+        train.training_metrics(tmp_path, method)
 
 
 def test_regression_set_preserves_global_ids(tmp_path, monkeypatch):

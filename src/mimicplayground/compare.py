@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from .data import CLIPS, FRAMES
 from .evaluate import PROTOCOL, aggregate, save
 from .sim import PROFILES
 
@@ -27,13 +28,34 @@ def replay(path):
         for line in f:
             row = json.loads(line)
             i = row.pop("id")
-            if i in rows or set(row) != set(summary["profiles"]):
+            if type(i) is not int or i in rows or set(row) != set(summary["profiles"]):
                 raise ValueError("Duplicate ID or missing profile")
+            for m in row.values():
+                if (
+                    type(m["failed"]) is not bool
+                    or type(m["steps"]) is not int
+                    or m["steps"] < 1
+                    or not 0 < m["progress"] <= 1
+                    or not m["failed"]
+                    and m["progress"] != 1
+                    or not 0 <= m["saturation"] <= 1
+                    or (m["contact_pairs"] == 0) != (m["foot_slide_cm_s"] is None)
+                    or any(v is not None and not math.isfinite(v) for v in m.values())
+                ):
+                    raise ValueError(f"Invalid measurements for clip {i}")
             rows[i] = row
-    if len(rows) != summary["count"] or summary["protocol"] != PROTOCOL:
+    if not rows or len(rows) != summary["count"] or summary["protocol"] != PROTOCOL:
         raise ValueError("Invalid replay scope or protocol")
     for key, reported in summary["profiles"].items():
         actual = aggregate([row[key] for row in rows.values()])
+        if summary["scope"] == "bones129k" and (
+            len(rows) != CLIPS
+            or set(rows) != set(range(CLIPS))
+            or actual["steps"] > FRAMES - CLIPS
+            or not actual["failed"]
+            and actual["steps"] != FRAMES - CLIPS
+        ):
+            raise ValueError("Incomplete full replay")
         for metric, value in actual.items():
             if reported[metric] != value and (
                 value is None
@@ -41,6 +63,17 @@ def replay(path):
                 or not math.isclose(reported[metric], value, rel_tol=1e-10)
             ):
                 raise ValueError(f"Aggregate differs for {key} {metric}")
+    if "latency" in summary:
+        latency = summary["latency"]
+        samples = np.load(path / "latency_ms.npy", allow_pickle=False)
+        if (
+            samples.shape != (latency["samples"],)
+            or len(samples) != summary["profiles"]["nominal"]["steps"]
+            or not np.isfinite(samples).all()
+            or samples.min() <= 0
+            or not math.isclose(float(np.percentile(samples, 99)), latency["p99_ms"])
+        ):
+            raise ValueError("Latency differs from raw samples")
     return summary, rows
 
 
