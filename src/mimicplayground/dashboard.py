@@ -4,6 +4,7 @@ import json
 import math
 import re
 from pathlib import Path
+from statistics import median
 
 from .catalog import for_scope
 from .compare import RULES, read
@@ -213,11 +214,82 @@ def load_group(path):
     )
 
 
-def render(groups, *, release=False):
+def scaling_series(path):
+    """Use the same 6-policy intersection for each comparison, excluding cold calibration."""
+    from . import full_heldout as held
+    from .catalog import BONES, FULL
+    from .sim import PROFILES
+
+    d = read(path)
+    if (
+        d["schema"] != "scaling-g1-v1"
+        or d["diagnostic_only"] is not True
+        or d["protocol"] != held.PROTOCOL
+        or d["split"] != "all296"
+        or d["selection_sha256"] != held.SELECTION_SHA
+    ):
+        raise ValueError("Expected the independent 296-clip diagnostic")
+    measurements = (
+        "mean_mpjpe_mm",
+        "sd_mpjpe_mm",
+        "mean_root_xy_cm",
+        "sd_root_xy_cm",
+        "mean_joint_mae_deg",
+        "mean_source_mpjpe_mm",
+        "source_groups",
+        "qpos_groups",
+        "mean_qpos_mpjpe_mm",
+        "mean_motion_decode_mpjpe_mm",
+        "mean_100style_mpjpe_mm",
+    )
+    result = {}
+    fields = ("method", "recipe", "profile")
+    for r in d["matched"]:
+        key = tuple(r[k] for k in fields)
+        split = r["training_set"]
+        seeds = RULES["formal_seeds"]
+        if (
+            r["seeds"] != seeds
+            or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", r["method"])
+            or r["profile"] not in PROFILES
+            or r["recipe"] not in ("official", "budget30")
+            or split not in (BONES.scope, FULL.scope)
+        ):
+            raise ValueError("Expected the three matched comparison seeds and a known recipe and profile")
+        rows = [
+            p
+            for p in d["rows"]
+            if all(p[k] == r[k] for k in (*fields, "training_set")) and p["seed"] in seeds
+        ]
+        if sorted(p["seed"] for p in rows) != seeds or any(
+            p["heldout_clips"] != held.CLIPS
+            or not 0 <= p["heldout_failed"] <= held.CLIPS
+            or not 0 < p["checkpoint_s"] <= RULES["budget_s"]
+            for p in rows
+        ):
+            raise ValueError("Missing or invalid per-seed scaling evidence")
+        point = result.setdefault(key, {k: r[k] for k in fields} | {"clips": r["clips"]})
+        if split in point or r["clips"] != point["clips"] or not 0 <= r["clips"] <= held.CLIPS:
+            raise ValueError("Inconsistent six-policy intersection")
+        point[split] = {
+            **_numbers(r, measurements),
+            "failed": sum(p["heldout_failed"] for p in rows),
+            "seconds": median(p["checkpoint_s"] for p in rows),
+            "updates": median(p["updates"] for p in rows) if all(p["updates"] for p in rows) else None,
+        }
+    if any(BONES.scope not in point or FULL.scope not in point for point in result.values()):
+        raise ValueError("Missing scaling counterpart")
+    return sorted(
+        result.values(), key=lambda p: (p["method"], p["recipe"] != "official", PROFILES.index(p["profile"]))
+    )
+
+
+def render(groups, *, release=False, scaling=None):
     """The only dynamic HTML is safe JSON plus a fixed set of relative download links."""
     if not groups:
         raise ValueError("At least one result group is required")
-    data = json.dumps({"version": 1, "groups": groups}, separators=(",", ":"), allow_nan=False)
+    payload = {"version": 1, "groups": groups, "scaling": scaling or []}
+    data = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     for s in ("<", ">", "&"):
         data = data.replace(s, f"\\u{ord(s):04x}")
     template = Path(__file__).with_name("dashboard.html").read_text()
@@ -225,12 +297,12 @@ def render(groups, *, release=False):
     return template.replace("@@DOWNLOADS@@", links).replace("@@DATA@@", data)
 
 
-def build(paths, out):
+def build(paths, out, *, scaling=None):
     groups = [load_group(path) for path in paths]
     labels = {(g["scope"], g["recipe"], g["cohort"]) for g in groups}
     if len(groups) != len(labels):
         raise ValueError("Build a single report for each dataset, recipe and cohort")
-    doc = render(groups)
+    doc = render(groups, scaling=scaling_series(scaling) if scaling else None)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x") as f:
         f.write(doc)

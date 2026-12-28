@@ -92,6 +92,16 @@ tbody button:hover,thead button:hover{text-decoration:underline;text-underline-o
 tbody tr[data-selected=true]{background:var(--wash)}
 .good{color:var(--accent);font-weight:650}
 .warn{color:var(--alert)}
+#scaling{padding-top:25px;border-top:1px solid var(--rule)}
+#scaling h2{margin:5px 0}
+#scaling .axis{margin:17px 0}
+#scalingBlock{display:grid;gap:14px}
+.measure{border-radius:6px;background:var(--fog);height:16px;margin-top:4px;overflow:hidden}
+.measure div{height:100%;background:var(--c2);border-radius:6px}
+.bar:last-child .measure div{background:var(--c1)}
+.bar strong{font-size:15px}
+#scalingNote{max-width:90ch}
+.jump{margin-left:auto;font-size:14px;font-weight:620}
 details{border-top:1px solid var(--rule);padding:14px 0}
 summary{cursor:pointer;font-size:14px;font-weight:600}
 details p{max-width:86ch;margin:9px 0}
@@ -152,6 +162,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <button data-view="robust">Robustness</button>
     <button data-view="speed">Speedrun</button>
     <button data-view="curve">Learning curves</button>
+    <a href="#scaling" class="jump" hidden id="jump">Motion scaling ↓</a>
   </nav>
   <div class="filters">
     <div id="methods" aria-label="Visible methods"></div>
@@ -183,6 +194,24 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <p id="tableNote"></p>
   </section>
   <details id="medians"><summary>Method medians and paired checks</summary><div id="summary"></div></details>
+  <section id="scaling" hidden>
+    <span class="pill warn">Separate held-out diagnostic</span>
+    <h2>Motion scaling</h2>
+    <p>Train on BONES-SEED or Full-323K, then replay the same 296 reserved G1 motions. Seeds 1, 2 and 3 are paired independently of the leaderboard filters above.</p>
+    <div class="axis">
+      <label class="stacked">Method and profile<select id="scaleGroup"></select></label>
+      <label class="stacked">Measure<select id="measure"></select></label>
+    </div>
+    <div id="scalingBlock" aria-live="polite"></div>
+    <p id="delta"></p>
+    <div class="grid" role="region" aria-label="Transfer results" tabindex="0">
+      <table>
+        <thead><tr><th>Training set</th><th>Median save s</th><th>Median updates</th><th>Success / 888</th><th>MPJPE mm ± SD</th><th>Drift cm</th></tr></thead>
+        <tbody id="scaleRows"></tbody>
+      </table>
+    </div>
+    <p id="scalingNote"></p>
+  </section>
   <details>
     <summary>How to read the experiment</summary>
     <p>Training starts from scratch on a single H100 80 GB. The timer includes initialization, compilation inside the run, simulation, updates and durable saves. Official recipes may stop early. Budget30 gives every method up to 1,800 seconds.</p>
@@ -198,7 +227,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
 <script>
 "use strict";
 const get = id => document.getElementById(id);
-const {groups} = JSON.parse(get("mplay-data").textContent);
+const {groups,scaling} = JSON.parse(get("mplay-data").textContent);
 const names = {xmimic:"XMimic",mimicnow:"MimicNow",partymimic:"PartyMimic",nablamimic:"NablaMimic"};
 const display = id => Object.hasOwn(names,id) ? names[id] : id;
 const colors = Array.from(new Set(groups.flatMap(g=>g.fixed.map(r=>r.method)))).sort();
@@ -563,6 +592,43 @@ for(const id of ["seed","covered","x","y","level"])get(id).onchange=draw;
 get("group").onchange=reset;get("reset").onclick=reset;
 reset();
 new ResizeObserver(()=>plot(source())).observe(get("plot"));
+if(scaling.length){
+  const measures={
+    mean_mpjpe_mm:["Shared MPJPE","mm",2],
+    mean_qpos_mpjpe_mm:["Distinct trajectory MPJPE","mm",2],
+    mean_source_mpjpe_mm:["Source-weighted MPJPE","mm",2],
+    mean_root_xy_cm:["Root drift","cm",2],
+    mean_joint_mae_deg:["Joint MAE","°",2],
+    seconds:["Median checkpoint time","s",2],
+    failed:["Failures out of 888","",0],
+  };
+  const profiles={nominal:"Nominal",delay20:"20 ms delay",dr:"Randomized"};
+  get("scaling").hidden=get("jump").hidden=false;
+  options("measure",Object.entries(measures).map(([k,v])=>[k,v[0]]));
+  options("scaleGroup",scaling.map((s,i)=>[i,display(s.method)+" · "+recipeName(s.recipe)+" · "+profiles[s.profile]]));
+  function transfer(){
+    const p=scaling[Number(get("scaleGroup").value)],k=get("measure").value;
+    const [name,unit,precision]=measures[k],a=p.bones129k,b=p.full323k;
+    const max=Math.max(a[k],b[k]);
+    const block=get("scalingBlock"),body=get("scaleRows");
+    block.replaceChildren();body.replaceChildren();
+    for(const [dataset,r] of [["BONES-SEED",a],["Full-323K",b]]){
+      const bar=node("div",block,undefined,"bar");
+      const row=node("div",bar,undefined,"row");
+      node("strong",row,dataset);
+      node("strong",row,fmt(r[k],precision)+" "+unit);
+      node("div",node("div",bar,undefined,"measure")).style.width=(max?100*r[k]/max:0)+"%";
+      const tr=node("tr",body);
+      node("th",tr,dataset);
+      for(const value of [fmt(r.seconds,2),fmt(r.updates),fmt(888-r.failed),fmt(r.mean_mpjpe_mm,2)+" ± "+fmt(r.sd_mpjpe_mm,2),fmt(r.mean_root_xy_cm,2)])node("td",tr,value);
+    }
+    const diff=b[k]-a[k];
+    text("delta",Number.isFinite(a[k])&&Number.isFinite(b[k])?name+" on Full-323K "+
+      (diff?"was "+(a[k]>0?fmt(100*Math.abs(diff)/a[k],1)+"%":fmt(Math.abs(diff),precision)+" "+unit)+" "+(diff>0?"higher":"lower")+".":"was unchanged."):"No common successful trajectories.");
+    text("scalingNote","Error metrics use the "+fmt(p.clips)+" motions all six policies completed. Values show the mean and sample standard deviation across seeds. The full set contains 149 source paths and 290 distinct trajectories. Both data sources and duration changed. Results do not establish an effect of data volume alone.");
+  }
+  get("scaleGroup").onchange=get("measure").onchange=transfer;transfer();
+}
 </script>
 </body>
 </html>

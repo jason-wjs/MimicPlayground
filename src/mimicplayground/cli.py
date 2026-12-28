@@ -98,6 +98,7 @@ def main():
     c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")
     c.add_argument("reports", type=Path, nargs="+", help="Release directories or aggregate report JSON files")
+    c.add_argument("--scaling", type=Path, help="G1 matched held-out diagnostic summary")
     c.add_argument("--out", required=True, type=Path)
     c = sub.add_parser("report", help="Build both leaderboards and the Pareto frontier")
     c.add_argument("runs", nargs="+", type=Path)
@@ -111,7 +112,7 @@ def main():
     elif a.cmd == "dashboard":
         from .dashboard import build
 
-        result = build(a.reports, a.out)
+        result = build(a.reports, a.out, scaling=a.scaling)
     elif a.cmd == "robots":
         result = [r.describe(a.assets) for r in ROBOTS]
     elif a.cmd == "verify":

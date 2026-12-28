@@ -130,3 +130,33 @@ def test_cli_writes_offline_comparison_and_rejects_duplicate_experiments(tmp_pat
     monkeypatch.setattr(sys, "argv", [*command[:2], str(path), *command[2:]])
     with pytest.raises(ValueError, match="single report"):
         cli.main()
+
+
+def test_scaling_view_uses_three_seed_intersection_without_promoting_the_heldout(tmp_path):
+    from pathlib import Path
+
+    from mimicplayground.dashboard import build
+
+    public = Path("benchmarks/scaling_g1_v1/summary.json")
+    path = tmp_path / "official.json"
+    save(path, sample())
+    out = tmp_path / "comparison.html"
+    build([path], out, scaling=public)
+    doc = out.read_text()
+    match = re.search(r'<script type="application/json" id="mplay-data">(.*?)</script>', doc)
+    data = json.loads(match.group(1))
+    assert len(data["groups"]) == 1 and data["groups"][0]["clips"] == 129514
+    point = next(
+        r
+        for r in data["scaling"]
+        if r["method"] == "xmimic" and r["profile"] == "nominal" and r["recipe"] == "official"
+    )
+    assert point["clips"] == 295
+    assert point["bones129k"]["failed"] == 2 and point["full323k"]["failed"] == 0
+    assert point["full323k"]["mean_mpjpe_mm"] == pytest.approx(10.81, abs=0.01)
+    assert point["bones129k"]["seconds"] == pytest.approx(62.5, abs=0.01)
+    invalid = json.loads(public.read_text())
+    invalid["matched"][0]["seeds"] = [0, 1, 2]
+    save(tmp_path / "diagnostics.json", invalid)
+    with pytest.raises(ValueError, match="seed"):
+        build([path], tmp_path / "bad.html", scaling=tmp_path / "diagnostics.json")
