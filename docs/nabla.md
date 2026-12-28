@@ -81,6 +81,17 @@ The wrapper verifies the upstream configuration, the `DONE` iteration, the final
 
 `native_timeline.json` pairs each observer record with its matching row in `weights/checkpoint_clocks.jsonl`. The observer measures from process launch through the durable actor save. The trainer samples its elapsed time after initialization and before writing that checkpoint. The difference includes startup and save overhead. For each clock, `last_at_or_before` selects the most recent save at or before 1,800, 10,800 and 21,600 seconds. `final` names the completed actor, which usually lands just past six hours on the trainer clock. Use `mplay score-run --select` with the resulting filenames to compare these research checkpoints. Only the common observer determines eligibility in fixed-budget training.
 
+To begin CPU replay while native training continues, freeze the observer's 1,800-second snapshot after a later save has closed the window. Use a fresh private output directory. The tool verifies the source actor and exported policy, then atomically publishes a copy of the checkpoint, `policy.onnx`, `policy.check.npz`, `export.json`, both clocks and the source manifest. Existing JAX parity records are included. The source manifest keeps its actual training status. The snapshot is excluded from fixed-budget comparisons.
+
+```bash
+SNAPSHOT=$ROOT/runs/nabla-native6h-s1-observer-1800
+.venv/bin/python tools/nabla_window.py --run "$NATIVE" --python "$MN" --out "$SNAPSHOT" \
+  --window 1800 --clock observer_s
+.venv/bin/python tools/nabla_window.py --run "$NATIVE" --out "$SNAPSHOT" --verify
+```
+
+Select `--window 10800` or `--window 21600` for the later boundaries. Use `--clock trainer_s` for the upstream clock. Only a completed run supports `--window final`. Run `--verify` again against the archived run before reusing a replay. The archive must include the corresponding `eval/` export. The training-only archive command leaves these exports separate.
+
 ## Memory and reproducibility checks
 
 On one H100 80 GB with four CPU cores, an eight-shard working set held up to 6,053,563 frames. On the same first set, reading each array once reduced the observed loader peak RSS from 16.9 to 6.0 GiB. All nine sets in seed 0 order matched the upstream SHA256 values for all six motion arrays, starts, last-frame indices, names and precomputed goal features. This separate verification took 477 seconds on one low-priority CPU core with 17.3 GiB peak RSS. The prefetch worker uses its own copy of the upstream permutation logic and leaves the trainer's random number stream untouched.
