@@ -164,13 +164,27 @@ def score_run(args):
     records = read(args.run / "checkpoints.json")
     if not records:
         raise ValueError("No timed checkpoints")
-    subset = args.select or (["all"] if smoke else ["last"])
+    level = getattr(args, "unresolved", None)
+    subset = args.select or (["all"] if smoke or level is not None else ["last"])
     if subset == ["last"]:
         records = records[-1:]
     elif subset != ["all"]:
         records = [r for r in records if r["file"] in subset]
         if len(records) != len(subset):
             raise ValueError("Unknown or duplicate checkpoint")
+    stop_at = None
+    if level is not None:
+        from .boards import unresolved
+
+        if smoke or args.stage in ("final", "latency"):
+            raise ValueError("Use --unresolved only for nominal coverage or subset stages")
+        names, allowed = unresolved(args.run, level)
+        remaining = set(names)
+        records = [r for r in records if r["file"] in remaining]
+        if not records:
+            return {"run": str(args.run), "stage": args.stage, "scored": 0}
+        if args.stage == "nominal":
+            stop_at = allowed
     split, profiles = STAGES[args.stage]
     if smoke and args.stage != "final":
         raise ValueError("Synthetic runs only support the final smoke check")
@@ -193,7 +207,7 @@ def score_run(args):
         if not smoke and prepared[0][key] != info[key]:
             raise ValueError("Store differs from the training manifest")
     workers, batch = (1, 1) if args.stage == "latency" else (args.workers, args.batch)
-    for record in records:
+    for scored, record in enumerate(records, 1):
         policy = policy_for(args, info, record)
         folder = policy.parent / args.stage
         if folder.exists():
@@ -213,6 +227,8 @@ def score_run(args):
                 ):
                     raise ValueError("Cached replay has different profiles, clips or latency scope")
                 del rows
+            if stop_at is not None and saved["profiles"]["nominal"]["failed"] <= stop_at:
+                break
             continue
         resume = getattr(args, "resume", False)
         reuse = None
@@ -245,4 +261,6 @@ def score_run(args):
             file=sys.stderr,
             flush=True,
         )
-    return {"run": str(args.run), "stage": args.stage, "scored": len(records)}
+        if stop_at is not None and result["profiles"]["nominal"]["failed"] <= stop_at:
+            break
+    return {"run": str(args.run), "stage": args.stage, "scored": scored}

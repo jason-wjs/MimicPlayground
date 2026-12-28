@@ -195,6 +195,22 @@ def milestone(rows, allowed, gates=None):
     return {"seconds": None, "observed_s": None, "status": "unresolved" if unresolved else "not_reached"}
 
 
+def _pending(rows, allowed):
+    mark = milestone(rows, allowed)
+    stop = mark["observed_s"]
+    prior = [row for row in rows if stop is None or row["seconds"] < stop]
+    pending = [row for row in prior if row["failed"] <= allowed]
+    return mark, len(prior) - len(pending), pending
+
+
+def unresolved(root, level):
+    """Read verified evidence at dispatch, in the same order as the speedrun clock."""
+    (rows,) = _load([root], False, require_final=False)
+    allowed = for_scope(rows[0]["scope"]).milestones[level]
+    _, _, pending = _pending(rows, allowed)
+    return [r["file"] for r in pending], allowed
+
+
 def coverage(root):
     """Count only earlier saves that can still change the first observed nominal pass."""
     (rows,) = _load([root], False, require_final=False)
@@ -202,15 +218,12 @@ def coverage(root):
     spec = for_scope(first["scope"])
     levels = {}
     for level, allowed in spec.milestones.items():
-        mark = milestone(rows, allowed)
-        stop = mark["observed_s"]
-        prior = [row for row in rows if stop is None or row["seconds"] < stop]
-        pending = [row["seconds"] for row in prior if row["failed"] <= allowed]
+        mark, ruled_out, pending = _pending(rows, allowed)
         levels[level] = mark | {
             "allowed_failures": allowed,
-            "ruled_out": len(prior) - len(pending),
+            "ruled_out": ruled_out,
             "unresolved": len(pending),
-            "next_save_s": pending[0] if pending else None,
+            "next_save_s": pending[0]["seconds"] if pending else None,
         }
     return {
         "schema": "g1-coverage-audit-v1",

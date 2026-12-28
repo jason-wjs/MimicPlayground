@@ -85,6 +85,29 @@ def mplay(monkeypatch, capsys, *args):
     return json.loads(capsys.readouterr().out)
 
 
+def test_conditional_jobs_keep_distinct_identities_and_do_not_skip_required_stages(
+    tmp_path, monkeypatch, capsys
+):
+    run, queue = tmp_path / "run", tmp_path / "queue"
+    run.mkdir()
+    save(run / "run.json", {"status": "running"})
+    args = ("add", queue, run, "--store", tmp_path, "--python", sys.executable)
+
+    def submit(*extra):
+        return mplay(monkeypatch, capsys, *args, *extra)
+
+    base = submit("--stage", "quick", "--select", "all")
+    job = submit("--stage", "quick", "--unresolved", "100")
+    assert job["job"]["select"] == ["all"] and job["job"]["unresolved"] == "100"
+    assert base["id"] != job["id"]
+    assert submit("--stage", "quick", "--unresolved", "100")["id"] == job["id"]
+    for stage in ("final", "latency"):
+        with pytest.raises(ValueError, match="unresolved"):
+            submit("--stage", stage, "--unresolved", "100")
+    with pytest.raises(SystemExit):
+        submit("--stage", "nominal", "--unresolved", "98")
+
+
 def test_limits_account_for_quota_affinity_and_reclaimable_pages(tmp_path):
     from mimicplayground.replay_queue import MemoryPressure, capacity, limits
 

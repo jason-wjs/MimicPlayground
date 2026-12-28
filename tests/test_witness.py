@@ -179,3 +179,58 @@ def test_a_first_full_pass_ignores_missing_later_observations(tmp_path, monkeypa
     mark = boards.coverage(tmp_path)["milestones"]["100"]
     assert mark["status"] == "certified" and mark["seconds"] == 2
     assert mark["ruled_out"] == 1 and mark["unresolved"] == 0
+
+
+def test_filter_checks_evidence_again_when_a_later_job_starts(tmp_path, monkeypatch):
+    states = [{"witness": 1}, {"quick": 0}, {}, {"nominal": 0}, {}]
+    _saves(tmp_path, monkeypatch, states)
+    pending, allowed = boards.unresolved(tmp_path, "100")
+    assert pending == ["ckpt_000002.npz", "ckpt_000003.npz"]
+    assert allowed == 0
+    states[1]["quick"] = 1
+    assert boards.unresolved(tmp_path, "100")[0] == ["ckpt_000003.npz"]
+    assert boards.unresolved(tmp_path, "99.99") == (
+        ["ckpt_000001.npz", "ckpt_000002.npz", "ckpt_000003.npz"],
+        12,
+    )
+    (tmp_path / "weights/ckpt_000004.npz").write_bytes(b"broken")
+    with pytest.raises(ValueError, match="digest"):
+        boards.unresolved(tmp_path, "100")
+
+
+@pytest.mark.parametrize("stage", ["quick", "nominal"])
+def test_filtered_replay_stops_only_at_an_actual_full_pass(tmp_path, monkeypatch, stage):
+    states = [{"witness": 2}, {}, {}, {}, {}]
+    _saves(tmp_path, monkeypatch, states)
+    info = boards.read(tmp_path / "run.json")
+    identity = {"protocol": info["protocol"], "states": "a", "revision": "b", "fixture_sha256": "c"}
+    save(tmp_path / "run.json", info | identity)
+    calls = []
+
+    def evaluate(policy, *args, **kwargs):
+        calls.append(policy.parent.name)
+        failed = int(len(calls) == 1)
+        return {"states": "a", "profiles": {"nominal": {"failed": failed}}}
+
+    monkeypatch.setattr(score, "evaluate", evaluate)
+    monkeypatch.setattr(score, "policy_for", lambda a, i, r: tmp_path / r["file"] / "policy.onnx")
+    args = SimpleNamespace(
+        run=tmp_path,
+        stage=stage,
+        store=tmp_path,
+        select=["all"],
+        xml=tmp_path,
+        selection=lambda *a: (identity, []),
+        batch=96,
+        workers=1,
+        resume=True,
+        unresolved="100",
+    )
+    result = score.score_run(args)
+    assert result["scored"] == len(calls)
+    assert calls == [f"ckpt_{i:06d}.npz" for i in range(2, 4 if stage == "nominal" else 6)]
+    args.select = ["ckpt_000001.npz"]
+    assert score.score_run(args)["scored"] == 0
+    args.select = ["not_a_save"]
+    with pytest.raises(ValueError, match="Unknown"):
+        score.score_run(args)

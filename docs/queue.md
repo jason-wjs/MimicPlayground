@@ -70,6 +70,45 @@ Overlapping failures never add up. Passing every witness leaves coverage
 unresolved. Run a full nominal replay for the remaining contenders and a
 final three-condition replay plus latency for the last eligible save.
 
+### Filter a queue at dispatch time
+
+Use `--unresolved 100` to test only saves that can still change the first
+observed 100% pass. This option defaults to all timed saves in observer
+order. An explicit `--select` narrows that list. Each stage rereads the
+verified evidence when it starts, so a failure in an earlier job can save
+work in later jobs. For example, with a completed development replay that
+has at least one nominal failure, submit the following finite sequence.
+
+```bash
+common=("$Q" "$RUN" --python "$EXPORT_PY" --store "$STORE" --unresolved 100)
+.venv/bin/mplay queue add "${common[@]}" --stage witness --priority 1 \
+  --failures-from "$RUN/eval/$last/dev"
+.venv/bin/mplay queue add "${common[@]}" --stage quick --priority 2
+.venv/bin/mplay queue add "${common[@]}" --stage screen --priority 3
+.venv/bin/mplay queue run "$Q" --workers 4 --cache-selections
+.venv/bin/mplay coverage "$RUN"
+```
+
+Omit the witness job if the development replay has no nominal failures.
+Use the same adapter or PartyMimic export arguments on each job. A subset
+pass leaves that save eligible. If many candidates remain, review the
+cost of full replays before queuing them.
+
+```bash
+.venv/bin/mplay queue add "${common[@]}" --stage nominal --priority 4
+.venv/bin/mplay queue run "$Q" --workers 8 --cache-selections
+```
+
+The filtered nominal job stops at the first full pass in its selection.
+The supported thresholds are 99, 99.9, 99.99 and 100 percent. The cutoff
+uses the selected dataset's exact integer failure allowance. A previously
+verified full pass excludes that save and later ones from the search.
+If no candidates remain, `scored` is zero. Recheck `coverage` after any
+failure or interruption. A later job can still run if an earlier job
+failed, so inspect the queue status as well. The filter is unavailable
+for `final` and `latency`. Always evaluate the last eligible checkpoint
+for those two stages, even when an earlier checkpoint reached the target.
+
 Check what remains while another job is scoring the same run.
 
 ```bash

@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 
+from .catalog import BONES
 from .compare import read
 from .evaluate import save, selection
 from .full import TAXONOMY
@@ -162,9 +163,13 @@ def add(args):
         raise ValueError("Submit a run after its training manifest has been created")
     # Resolving the interpreter symlink loses the virtual environment.
     job = {k: str(v.absolute()) for k in PATHS if (v := getattr(args, k, None)) is not None}
-    job.update(
-        stage=args.stage, select=args.select or (["all"] if args.smoke else ["last"]), batch=args.batch
-    )
+    level = getattr(args, "unresolved", None)
+    if level is not None:
+        if args.stage in ("final", "latency") or args.smoke or level not in BONES.milestones:
+            raise ValueError("Use --unresolved only for nominal coverage or subset stages")
+        job["unresolved"] = level
+    default = ["all"] if args.smoke or level is not None else ["last"]
+    job.update(stage=args.stage, select=args.select or default, batch=args.batch)
     if args.reuse_nominal:
         job["reuse_nominal"] = True
     ident = hashlib.sha256(json.dumps(job, sort_keys=True).encode()).hexdigest()
@@ -304,6 +309,11 @@ def configure(sub, default_xml):
     c.add_argument("--stage", choices=STAGES, default="final")
     c.add_argument("--failures-from", type=Path)
     c.add_argument("--select", nargs="+")
+    c.add_argument(
+        "--unresolved",
+        choices=tuple(BONES.milestones),
+        help="At dispatch, keep only saves still relevant to the first nominal pass (default selection: all)",
+    )
     c.add_argument("--batch", type=int, default=96)
     c.add_argument("--reuse-nominal", action="store_true", help="Verify and reuse a completed nominal stage")
     c.add_argument("--priority", type=int, default=50, help="Smaller numbers run first")
