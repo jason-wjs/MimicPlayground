@@ -14,7 +14,8 @@ BENCH = Path(__file__).resolve().parents[1] / "benchmarks"
 def test_cpu_measurements_match_the_same_development_policies():
     dev = read(BENCH / "g1_dev_v1/bones129k.json")
     runs = {r["policy_sha256"]: r for r in dev["runs"]}
-    reports = sorted((BENCH / "cpu_replay_v1").glob("*/*.json"))
+    base = BENCH / "cpu_replay_v1"
+    reports = sorted(path for stage in ("batches", "step") for path in (base / stage).glob("*.json"))
     assert reports
     seen = set()
     for path in reports:

@@ -12,12 +12,16 @@ def test_official_xmimic_screening_costs_cover_each_save_once_without_certifying
     paths = sorted((COHORTS.parents[1] / "cpu_replay_v1/screening").glob("full-xm-official-s*.json"))
     data = [json.loads(path.read_bytes()) for path in paths]
     assert [d["seed"] for d in data] == [1, 2, 3]
+    dev = json.loads((COHORTS.parents[1] / "g1_dev_v1/full323k.json").read_bytes())
     for d in data:
         assert d["schema"] == "g1-coverage-audit-v1" and d["diagnostic_only"] is True
         assert (d["scope"], d["method"], d["recipe"]) == ("full323k", "xmimic", "official")
         assert d["full_nominal"] == 0 and d["saves"] == 23
         assert d["milestones"]["100"]["status"] == "not_reached"
         assert d["milestones"]["99.99"]["status"] == "unresolved"
+        row = next(r for r in dev["runs"] if all(r[k] == d[k] for k in ("method", "recipe", "seed")))
+        assert row["saved"] == d["saves"] and dev["protocol"] == d["protocol"]
+        assert all(point["failure_floor"] > 0 for point in row["nominal_trace"])
         costs = d["subset_costs"]
         assert sum(v["unique_exclusions"]["100"] for v in costs.values()) == d["saves"]
         assert costs["quick"]["clip_replays"] == 23 * 32
