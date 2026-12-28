@@ -32,6 +32,17 @@ The external timer starts immediately before launching the trainer. It includes 
 
 The nested real subsets use systematic sampling across category, duration, height excursion and angular speed. Preserve global clip IDs. A complete zero-failure pass executes 47,204,016 control cycles. The latency check uses batch size one on a single pinned CPU. Time observation construction, ONNX inference and joint-target calculation together, excluding physics. Report P99 over all measured cycles.
 
+### Reference checks for the public weights
+
+Replay the upstream weights on v003 with MuJoCo 3.7.0 and ONNX Runtime 1.32.0. These checks exercise the evaluator independently of training. They have no measured training time in this benchmark.
+
+| Public policy | Full nominal failures | Dev failures, nominal / delay / DR | Common-success MPJPE | Common-success drift |
+|---|---:|---:|---:|---:|
+| PartyMimic G1 MLP | 403 | 1 / 4 / 3 | 12.37 mm | 14.36 cm |
+| MimicNow seed 0 | 0 | 0 / 0 / 0 | 20.42 mm | 6.20 cm |
+
+Both policies completed 129,111 of the same motions. The first tracked local poses more closely on that intersection while drifting farther in world coordinates. MimicNow also passed all 305 adjusted starts under both raw and corrected initialization. Mean MPJPE on those starts changed from 63.56 mm to 62.88 mm.
+
 ## Accuracy and control
 
 Compute per-motion metrics over executed steps, then give each motion equal weight. P95 is a percentile of motion means. Report the failed count, step count and mean fraction completed alongside all accuracy figures. Compare accuracy on the intersection of successful motions. Preserve the shared, recovered and newly lost failures privately.
