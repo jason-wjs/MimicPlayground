@@ -119,6 +119,8 @@ PYTHONPATH="$PWD/external/MimicNow" "$MN" external/xmimic/tools/mimicnow_actor.p
   --checkpoint runs/converted.pt --motion-dir "$STORE" --start-gap 0.01 --output runs/xm-newton.json
 ```
 
+The pinned Newton stack can emit a float32 overflow warning during solver initialization. A traced replay located it in the host copy of `efm_fluid`. Wind, density and viscosity were zero. On the first 4,096 library entries, replaying the 600 s calibration policy with this unused buffer zeroed produced the same nine failed IDs. One termination shifted by a control step. Retain the warning in the logs and investigate any nonfinite training statistics, actions or integrated states separately.
+
 ## Compare and publish
 
 Repeat training and scoring with seeds 1, 2 and 3. The private compare command takes two completed replay directories with identical scopes. The release command computes numeric aggregates from the individual rollouts. It checks save hashes, step counts, profile coverage, ONNX metadata, the training logs and raw latency samples. See the [protocol](protocol.md) for the decision rules.
