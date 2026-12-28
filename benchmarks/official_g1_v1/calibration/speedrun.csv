@@ -1,4 +1,4 @@
 run,method,seed,time_to_coverage_s,resolution_s,time_to_quality_s,t99_seconds,t99_observed_s,t99_status,t99.9_seconds,t99.9_observed_s,t99.9_status,t99.99_seconds,t99.99_observed_s,t99.99_status,t100_seconds,t100_observed_s,t100_status
 xmimic-official-s0,xmimic,0,60.762437999248505,2.2242515347898006,,,56.33105853199959,unresolved,,56.33105853199959,unresolved,,56.33105853199959,unresolved,60.762437999248505,60.762437999248505,certified
-partymimic-official-s0,partymimic,0,,,,,1418.8329644724727,unresolved,,,unresolved,,,not_reached,,,not_reached
 mimicnow-official-s0,mimicnow,0,,,,,892.9382732436061,unresolved,,892.9382732436061,unresolved,,892.9382732436061,unresolved,,,not_reached
+partymimic-official-s0,partymimic,0,,,,,1418.8329644724727,unresolved,,,unresolved,,,not_reached,,,not_reached

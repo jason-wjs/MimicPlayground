@@ -1,6 +1,7 @@
 [
   {
     "run": "xmimic-official-s0",
+    "scope": "bones129k",
     "method": "xmimic",
     "seed": 0,
     "recipe": "official",

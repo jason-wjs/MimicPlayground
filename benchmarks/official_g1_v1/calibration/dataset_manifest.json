@@ -7,8 +7,15 @@
   "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
   "mujoco": "3.7.0",
   "ort": "1.32.0",
+  "scope": "bones129k",
   "clips": 129514,
   "frames": 47333530,
+  "milestones": {
+    "99": 1295,
+    "99.9": 129,
+    "99.99": 12,
+    "100": 0
+  },
   "index_sha256": "afd768012cddc6dfddbe5b0128e81906b166ff0e9b097aa749d502fb851eabbb",
   "ordered_names_sha256": "40b301ba24d1343e24b06fdf1e7ae5c8dffe5462ac29ceb837988ed2b2246ced",
   "rules_sha256": "6150d5488841c5eb5dd09fda2e2e9ae6f4087aed549e47ed791d0fcef4269507",

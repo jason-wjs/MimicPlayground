@@ -1,0 +1,73 @@
+{
+  "schema": "g1-paired-conditions-v1",
+  "manifest_sha256": "7e14f01115ef24cc431eac9a87675db35278c884c455066d48a294fc4fd4fd4f",
+  "common": 129168,
+  "runs": {
+    "mimicnow-official-s0": {
+      "nominal": {
+        "mpjpe_mm": 21.413760620993322,
+        "root_xy_cm": 6.586967912764025
+      },
+      "delay20": {
+        "lost": 19,
+        "recovered": 2,
+        "mpjpe_mm": 22.951115579512113,
+        "root_xy_cm": 10.888126249664655,
+        "worse": 98805,
+        "p95_delta_mm": 6.2849872952421295
+      },
+      "dr": {
+        "lost": 12,
+        "recovered": 1,
+        "mpjpe_mm": 22.539052687454518,
+        "root_xy_cm": 9.019001748028264,
+        "worse": 93594,
+        "p95_delta_mm": 4.6716822103268205
+      }
+    },
+    "partymimic-official-s0": {
+      "nominal": {
+        "mpjpe_mm": 12.592694589426424,
+        "root_xy_cm": 15.746769053027228
+      },
+      "delay20": {
+        "lost": 81,
+        "recovered": 106,
+        "mpjpe_mm": 12.812504787459334,
+        "root_xy_cm": 13.455104070854867,
+        "worse": 67838,
+        "p95_delta_mm": 2.5253551705400104
+      },
+      "dr": {
+        "lost": 57,
+        "recovered": 107,
+        "mpjpe_mm": 12.731261134795403,
+        "root_xy_cm": 14.104606016893058,
+        "worse": 75128,
+        "p95_delta_mm": 2.136166930813581
+      }
+    },
+    "xmimic-official-s0": {
+      "nominal": {
+        "mpjpe_mm": 15.355526896009195,
+        "root_xy_cm": 5.2226240223541645
+      },
+      "delay20": {
+        "lost": 34,
+        "recovered": 0,
+        "mpjpe_mm": 17.971520623633445,
+        "root_xy_cm": 8.612387056254951,
+        "worse": 118987,
+        "p95_delta_mm": 6.859579103223441
+      },
+      "dr": {
+        "lost": 16,
+        "recovered": 0,
+        "mpjpe_mm": 17.0536967993675,
+        "root_xy_cm": 7.675762034824441,
+        "worse": 110053,
+        "p95_delta_mm": 5.058213930247457
+      }
+    }
+  }
+}
