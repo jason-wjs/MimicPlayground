@@ -8,10 +8,11 @@ import math
 import os
 import time
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from functools import lru_cache
 from pathlib import Path
 
+from . import latency_guard
 from .catalog import BONES
 from .compare import read
 from .evaluate import save, selection
@@ -257,7 +258,23 @@ def _execute(item, options, path, select):
     try:
         if latency:
             os.sched_setaffinity(0, {options.latency_cpu})
-        item["result"] = score_run(args)
+        directory = getattr(options, "latency_lock_dir", None)
+        limit = getattr(options, "max_other_cpu_pct", None)
+        off_limit = getattr(options, "max_off_cpu_pct", None)
+        if latency and directory is None and (limit is not None or off_limit is not None):
+            raise ValueError("Use CPU isolation limits with --latency-lock-dir")
+        lease = (
+            latency_guard.reserve(
+                directory,
+                options.latency_cpu,
+                10.0 if limit is None else limit,
+                10.0 if off_limit is None else off_limit,
+            )
+            if latency and directory is not None
+            else nullcontext()
+        )
+        with lease as args.isolation:
+            item["result"] = score_run(args)
         item.update(state="done", finished=time.time())
     finally:
         if latency:
@@ -286,7 +303,7 @@ def drain(options):
             path = options.directory / f"{item['id']}.json"
             try:
                 _execute(item, options, path, select)
-            except MemoryPressure as e:
+            except (MemoryPressure, latency_guard.Contended) as e:
                 item.update(state="blocked", error=str(e))
                 save(path, item)
                 break
@@ -330,6 +347,13 @@ def configure(sub, default_xml):
         "--memory-wait-seconds", type=int, default=0, help="Wait for memory headroom before blocking"
     )
     c.add_argument("--latency-cpu", type=int)
+    c.add_argument("--latency-lock-dir", type=Path, help="Share a physical core lock and verify isolation")
+    c.add_argument(
+        "--max-off-cpu-pct", type=float, help="Limit replay time off CPU (default 10%% with a lock)"
+    )
+    c.add_argument(
+        "--max-other-cpu-pct", type=float, help="Limit other work per core (default 10%% with a lock)"
+    )
     c.add_argument("--retry", action="store_true")
     c.add_argument("--cache-selections", action="store_true", help="Reuse verified immutable local stores")
     c.add_argument("--limit", type=int, default=0, help="Maximum jobs to inspect, 0 drains all ready jobs")

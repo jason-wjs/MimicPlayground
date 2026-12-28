@@ -207,11 +207,14 @@ def score_run(args):
         if not smoke and prepared[0][key] != info[key]:
             raise ValueError("Store differs from the training manifest")
     workers, batch = (1, 1) if args.stage == "latency" else (args.workers, args.batch)
+    isolation = getattr(args, "isolation", None) if args.stage == "latency" else None
     for scored, record in enumerate(records, 1):
         policy = policy_for(args, info, record)
         folder = policy.parent / args.stage
         if folder.exists():
             saved = read(folder / "summary.json")
+            if isolation is not None:
+                isolation.cached(folder)
             if (
                 saved["policy_sha256"] != sha(policy)
                 or saved["xml_sha256"] != sha(args.xml)
@@ -238,6 +241,8 @@ def score_run(args):
                 raise ValueError("The requested nominal replay is unavailable")
         with nullcontext() if resume else tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
             pending = folder if resume else Path(tmp) / "pending"
+            if isolation is not None:
+                started = isolation.start()
             result = evaluate(
                 policy,
                 args.xml,
@@ -254,6 +259,8 @@ def score_run(args):
             )
             if result["states"] != info["states"]:
                 raise ValueError("Evaluation store differs from training store")
+            if isolation is not None:
+                isolation.finish(started, pending)
             if not resume:
                 pending.rename(folder)
         print(

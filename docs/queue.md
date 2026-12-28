@@ -38,6 +38,42 @@ A training manifest must exist before submission. Jobs waiting for GPU admission
 
 Use the same filesystem for an output and its private working directory. It must support exclusive file locks, atomic rename and hard links. Keep raw policies, journal files, job metadata and clip results out of public reports.
 
+### Keep latency measurements isolated
+
+Pin the latency dispatcher to the core chosen for the measurement. Supply
+the same lock directory to every participating queue on the physical host.
+Use a distinct directory per host on shared storage. For example, when the
+CPU number and lock directory are already set, run
+
+```bash
+taskset -c "$LATENCY_CPU" .venv/bin/mplay queue run "$Q" \
+  --workers 1 --latency-cpu "$LATENCY_CPU" \
+  --latency-lock-dir "$LOCKS" --max-other-cpu-pct 10 --max-off-cpu-pct 10
+```
+
+The lock covers the entire physical core, including its SMT siblings as
+reported by Linux. It protects against other dispatchers using the same
+directory. It cannot keep unrelated processes off the core. The second
+check reads CPU activity counters before and after each replay, subtracts
+the measured thread's CPU time from its logical CPU and adds activity on
+its siblings. The result is expressed as a percentage of elapsed replay
+time. A separate check measures the fraction of that time the replay
+thread spent off CPU. A container can exhaust its CPU quota while the
+chosen core looks idle. Slow I/O can also leave the thread waiting.
+Both limits default to 10% with a lock. Short bursts can escape interval
+averages. Keep other traffic off the core and reserve enough CPU quota
+for an uninterrupted replay.
+
+On lock contention or excessive activity the queue records `blocked` and
+stops. No result from the contested attempt enters the run. Drain again
+when the core is free. Successful guarded measurements include a private
+`latency/isolation.json` with the counters and summary digest. The
+leaderboard checks that evidence when present. Under the guard a cached
+measurement must have compatible isolation evidence.
+Completed queue entries are skipped. To replace an earlier unguarded
+measurement, retain the old latency directory outside the run and submit
+the job to a new queue. Never merge latency samples across attempts.
+
 ## Rule out earlier checkpoints
 
 A single nominal failure rules out 100% coverage. To find likely failures

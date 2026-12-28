@@ -14,6 +14,10 @@ from .train import training_metrics
 def evidence(folder, stage, ck, info, *, expected_ids=None):
     path = folder / stage
     d, clips = replay(path)
+    if stage == "latency" and (path / "isolation.json").exists():
+        from .latency_guard import verify
+
+        verify(path)
     smoke = info["scope"] == "smoke"
     dataset = for_evidence(info["scope"], info["protocol"])
     split, profiles = STAGES[stage]
