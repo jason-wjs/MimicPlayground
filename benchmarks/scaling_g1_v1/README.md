@@ -33,6 +33,18 @@ For XMimic, median time to the last eligible checkpoint was 1,793.75 seconds on 
 
 The nominal result also held when each of the 149 source paths had equal weight (13.34 to 10.35 mm) and when each distinct trajectory had equal weight (11.58 to 8.78 mm). These comparisons describe only the reserved sources.
 
+## Other trackers on the two training sets
+
+Each row pairs BONES-SEED and Full-323K in that order. The clip count is the common success set of six policies from one method and one recipe. Failures use all 888 rollouts per training set.
+
+| Tracker and recipe | Profile | Shared clips | Failures | MPJPE, mm | Root XY, cm |
+|---|---|---:|---:|---:|---:|
+| MimicNow official | Nominal | 295 | 2 → 0 | 20.47 → 17.44 | 16.19 → 14.40 |
+| MimicNow official | 20 ms delay | 294 | 3 → 1 | 21.14 → 18.32 | 20.57 → 22.36 |
+| MimicNow official | DR | 295 | 3 → 0 | 21.13 → 18.32 | 19.18 → 18.19 |
+
+With MimicNow's official recipe, median update counts fell from 4,465 to 3,688 as median checkpoint time stayed near 893 seconds. MPJPE fell on all three profiles. Under the 20 ms delay the root position error rose by 1.79 cm, so the improvement in local pose tracking did not extend to global position tracking in that condition.
+
 ## Does more training time help on Full-323K?
 
 The [recipe comparison](recipes.json) keeps the training set fixed. On each profile, all six Full-323K XMimic policies from seeds 1–3 completed the same 296 held-out clips. Each delta is the 30-minute checkpoint's MPJPE minus the official checkpoint's MPJPE, in millimetres. Negative values indicate lower error with the 30-minute recipe.
