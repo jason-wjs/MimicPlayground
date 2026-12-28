@@ -101,3 +101,61 @@ def test_party_keeps_fp32_pose_and_only_rounds_joint_velocities(store, monkeypat
         motion.set_interface("joint", (), "none")
     assert torch.equal(packed.goal(ix, 10), exact.goal(ix, 10))
     assert torch.equal(packed.bin_features(), exact.bin_features())
+
+
+@pytest.mark.skipif(
+    not PM.exists() or not importlib.util.find_spec("torch") or not importlib.util.find_spec("mjlab"),
+    reason="use the Torch environment",
+)
+def test_party_streamed_fp32_matches_full_states_goals_and_contact(store, monkeypatch):
+    from types import SimpleNamespace
+
+    import torch
+
+    from mimicplayground.g1 import JOINTS
+
+    monkeypatch.syspath_prepend(str(PM))
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    from party_train import from_store
+
+    class Kin:
+        def forward(self, position, rotation, velocity, omega, joint, qd):
+            positions = torch.stack((position, position + joint[..., :3]), dim=1)
+            velocities = torch.stack((velocity, velocity + qd[..., :3]), dim=1)
+            return positions, None, velocities, None
+
+    source = SimpleNamespace(joint_names=JOINTS)
+    full = from_store(store, source, Kin(), "cpu")
+    streamed = from_store(store, source, Kin(), "cpu", stream=True)
+    ix = torch.arange(full.num_frames)
+    for motion in (full, streamed):
+        motion.set_interface("joint", (), "none")
+        motion.set_ref_contact([0, 1], margin=0.42, vmax=0.9)
+    assert 0 < full.ref_contact.sum() < full.ref_contact.numel()
+    assert torch.equal(full.ref_contact, streamed.ref_contact[ix])
+    for a, b in zip(full.ref_state(ix), streamed.ref_state(ix), strict=True):
+        assert a.dtype == b.dtype == torch.float32
+        assert torch.equal(a, b)
+    for name in ("frame_bin", "clip_id", "bin_clip", "bin_start", "clip_end"):
+        assert torch.equal(getattr(full, name), getattr(streamed, name))
+    assert torch.equal(full.bin_features(), streamed.bin_features())
+    assert torch.equal(full.goal(ix, 10), streamed.goal(ix, 10))
+    assert torch.equal(full.bodies(ix[:, None])[0], streamed.bodies(ix[:, None])[0])
+    with pytest.raises(ValueError):
+        from_store(store, source, Kin(), "cpu", stream=True, compact=True)
+
+
+@pytest.mark.skipif(not importlib.util.find_spec("torch"), reason="use the Torch environment")
+def test_contact_quantiles_use_the_original_linear_interpolation(monkeypatch):
+    import torch
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    from party_train import per_clip_floor
+
+    g = torch.Generator().manual_seed(24)
+    lengths = [2, 202, 151, 1667, 1025, 16, 30, 77, 300, 80, 22, 9999]
+    z = torch.randn(sum(lengths), 2, generator=g)
+    for q in (0.05, 0.0, 0.5, 1.0):
+        expected = torch.cat([v.quantile(q, dim=0).expand_as(v) for v in z.split(lengths)])
+        actual = per_clip_floor(z, lengths, q)
+        assert torch.equal(expected, actual)
