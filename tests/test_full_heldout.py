@@ -86,6 +86,53 @@ def test_heldout_order_bounds_and_identity(tmp_path, monkeypatch):
         held.library(tmp_path)
 
 
+@pytest.mark.parametrize("block", [1, 3, 8, 64])
+def test_joint_window_search_is_exact_across_blocks_but_stops_at_clip_boundaries(block):
+    train = np.zeros((16, 76), np.float32)
+    train[:, 46] = np.arange(len(train))
+    train[:, :3] = 4
+    train[:, 47:] = 1
+    probe = np.concatenate((train[2:7], train[6:11], train[11:16], train[2:7], train[2:7]))
+    probe[:, :3] = -8
+    probe[:, 47:] = 2
+    probe[:, 18:20] = -0.0
+    probe[-1, 46] += 1
+    clips = [{"start": i, "end_inclusive": i + 4, "resampled_frames": 5} for i in range(0, len(probe), 5)]
+    matches = list(held.joint_windows(train, np.array([8, 16]), probe, clips, block=block))
+    assert matches == [(0, 0, 2), (3, 0, 2), (2, 1, 11)]
+
+
+def test_joint_window_search_matches_brute_force_for_mixed_lengths():
+    rng = np.random.default_rng(23)
+    train = rng.normal(size=(100, 76)).astype(np.float32)
+    ends = np.array([30, 61, 100])
+    windows = [(0, 4), (26, 30), (30, 37), (59, 65), (92, 100), (15, 21)]
+    probe = np.concatenate([train[a:b] for a, b in windows])
+    probe[-1, 45] += 1
+    clips, expected, cursor = [], [], 0
+    for i, (first, last) in enumerate(windows):
+        n = last - first
+        clips.append({"start": cursor, "end_inclusive": cursor + n - 1, "resampled_frames": n})
+        for j, (start, end) in enumerate(zip([0, *ends[:-1]], ends)):
+            for k in range(start, end - n + 1):
+                if np.array_equal(train[k : k + n, 18:47], probe[cursor : cursor + n, 18:47]):
+                    expected.append((i, j, k))
+        cursor += n
+    assert sorted(held.joint_windows(train, ends, probe, clips, block=7)) == sorted(expected)
+
+
+def test_overlap_counts_occurrences_and_distinct_heldout_ids(monkeypatch):
+    train = np.zeros((8, 76), np.float32)
+    rows = [{"end_inclusive": 3}, {"end_inclusive": 7, "subset": "100style"}]
+    probe = train[:2]
+    clips = [{"start": 0, "resampled_frames": 2, "end_inclusive": 1}]
+    monkeypatch.setattr(full, "library", lambda path: ({"motions": rows}, train))
+    monkeypatch.setattr(held, "library", lambda path: ({"motions": clips}, probe, None, None))
+    report = held.audit(None, None)
+    assert report["heldout_clips_matched"] == 1
+    assert report["exact_joint_windows"] == {"bones_seed": 3, "motion_decode": 0, "100style": 3}
+
+
 def measurements(failed, error):
     return {
         "failed": failed,

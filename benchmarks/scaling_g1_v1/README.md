@@ -2,6 +2,8 @@
 
 This development diagnostic measures transfer to 296 reserved G1 motions after training on [BONES-SEED or Full-323K](../../docs/full323k.md). It is separate from the coverage leaderboard. The sample has 247 Motion Decode and 49 100STYLE clips, representing 149 source paths and 290 byte-distinct native trajectories. It cannot establish transfer to other datasets or hardware.
 
+The [overlap audit](overlap.json) found no complete held-out sequence of 29 joint positions embedded exactly in any of the 323,439 training clips. The scan used the 50 Hz references and ignored the root pose. It cannot rule out partial or near duplicates.
+
 ## What changed with more training data?
 
 With XMimic's official 1,150-update recipe, the six policies from seeds 1–3 all succeeded on the same 295 clips. On those clips, mean MPJPE fell by 28.54% with Full-323K. Median wall time to the measured checkpoint rose by 37.96%. Full-323K adds two data sources and increases the control duration by 4.58×. This comparison combines changes in the training distribution and the amount of data.

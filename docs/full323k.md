@@ -72,7 +72,7 @@ Two additional means apply only to the retargeted extension. `extension_source_m
 
 ## Separate held-out check
 
-The original hold-out manifest supplies 296 candidate G1 clips outside the training extension. There is no observed overlap with the extension by source path, normalized recording label or exact qpos. This check can miss near duplicates and shared content across datasets. Use it as a small test of transfer to the reserved sources. It never certifies training coverage.
+The original hold-out manifest supplies 296 candidate G1 clips outside the training extension. There is no observed overlap with the extension by source path, normalized recording label or exact qpos. The separate [window audit](../benchmarks/scaling_g1_v1/overlap.json) searched every training clip, including the unchanged BONES-SEED prefix. It found zero exact copies of a complete held-out 50 Hz joint sequence, even inside longer clips. The audit ignores the root transform and all velocities. It can miss partial copies, time shifts from resampling, new retargets and other near duplicates. This is a small test of transfer to the reserved sources. It never certifies training coverage.
 
 | Subset | IDs | Clips | Unique qpos | 50 Hz frames |
 |---|---|---:|---:|---:|
@@ -87,6 +87,7 @@ Six pairs of clip IDs have identical qpos and resampled rows. They are (2, 45), 
 ```bash
 HELD=$PWD/data/g1-heldout296-v1
 CUDA_VISIBLE_DEVICES="" "$MN" tools/full_heldout.py build --raw "$G1_RAW" --full "$FULL_STORE" --out "$HELD"
+.venv/bin/python tools/full_heldout.py audit --full "$FULL_STORE" --store "$HELD"
 .venv/bin/python tools/full_heldout.py evaluate "$ONNX" --store "$HELD" \
   --out runs/heldout-all --profiles nominal --workers 4 --batch 24 --resume
 .venv/bin/python tools/full_heldout.py evaluate "$ONNX" --store "$HELD" \
@@ -95,6 +96,8 @@ CUDA_VISIBLE_DEVICES="" "$MN" tools/full_heldout.py build --raw "$G1_RAW" --full
 ```
 
 The held-out tool uses the same CPU MuJoCo evaluator and 1 cm initialization rule. It uses its own `full323k-heldout-g1-v1` protocol, corpus checksums and replay directories. Supply the exported ONNX policy and its adjacent parity-check archive. For comparisons, keep the policy, model, split and profile identities explicit. Report seen and held-out results separately.
+
+The audit first verifies both stores. For each potential match it uses the first two joint coordinates of the held-out midpoint to identify candidate alignments. It then compares all 29 joints at every tick, requiring the complete sequence to lie inside one training clip. Search blocks can split a match without affecting the result.
 
 For two policies measured on the same held-out split, compare the intersection of successful clips.
 

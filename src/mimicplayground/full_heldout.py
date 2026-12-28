@@ -141,3 +141,63 @@ def selection(root, unique=False):
         "training_index_sha256": full.INDEX_SHA,
     }
     return identity, bounds
+
+
+def _anchor_keys(states):
+    # A pair of float32 joint positions is a cheap necessary condition for an exact match.
+    values = states[:, 18:20].copy(order="C")
+    values[values == 0] = 0  # Match signed zeros as np.array_equal does.
+    return values.view("<u8").ravel()
+
+
+def joint_windows(train, train_ends, probe, clips, block=262144):
+    """Find complete held-out joint trajectories anywhere inside a single training clip.
+
+    Each probe's midpoint maps to exactly one training frame for every possible alignment.
+    Only the search for this midpoint is chunked. The final check covers all frames and joints.
+    """
+    midpoints = [c["start"] + c["resampled_frames"] // 2 for c in clips]
+    by_key = {}
+    for i, key in enumerate(_anchor_keys(probe[midpoints])):
+        by_key.setdefault(int(key), []).append(i)
+    keys = np.asarray(sorted(by_key), dtype="<u8")
+    for base in range(0, len(train), block):
+        starts = _anchor_keys(train[base : base + block])
+        indices = np.searchsorted(keys, starts)
+        candidates = np.flatnonzero(keys[np.minimum(indices, len(keys) - 1)] == starts)
+        for offset in candidates.tolist():
+            for i in by_key[int(starts[offset])]:
+                c = clips[i]
+                length = c["resampled_frames"]
+                begin = base + offset - length // 2
+                end = begin + length
+                if begin < 0 or end > len(train):
+                    continue
+                train_id = int(np.searchsorted(train_ends, begin, side="right"))
+                if end > train_ends[train_id]:
+                    continue
+                reference = probe[c["start"] : c["end_inclusive"] + 1, 18:47]
+                if np.array_equal(train[begin:end, 18:47], reference):
+                    yield i, train_id, begin
+
+
+def audit(full_store, heldout_store):
+    """Expose aggregate overlap counts only. Ignore root translation, heading and velocity."""
+    main, train = full.library(full_store)
+    reserved, probe, _, _ = library(heldout_store)
+    ends = np.array([c["end_inclusive"] + 1 for c in main["motions"]], dtype=np.int64)
+    matched, windows = set(), dict.fromkeys(("bones_seed", *full.SUBSETS), 0)
+    for i, train_id, _ in joint_windows(train, ends, probe, reserved["motions"]):
+        matched.add(i)
+        windows[main["motions"][train_id].get("subset", "bones_seed")] += 1
+    return {
+        "protocol": PROTOCOL,
+        "selection_sha256": SELECTION_SHA,
+        "training_states_sha256": full.STATES_SHA,
+        "heldout_states_sha256": STATES_SHA,
+        "training_clips": len(ends),
+        "training_frames": len(train),
+        "heldout_clips": len(reserved["motions"]),
+        "heldout_clips_matched": len(matched),
+        "exact_joint_windows": windows,
+    }

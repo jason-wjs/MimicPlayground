@@ -117,6 +117,9 @@ def main():
     b.add_argument("--full", type=Path, required=True)
     b.add_argument("--out", type=Path, required=True)
     b.add_argument("--mn", type=Path, default=ROOT / "external/MimicNow")
+    audit = commands.add_parser("audit", help="Scan training windows for exact held-out joint trajectories")
+    audit.add_argument("--full", type=Path, required=True)
+    audit.add_argument("--store", type=Path, required=True)
     e = commands.add_parser("evaluate")
     e.add_argument("onnx", type=Path)
     e.add_argument("--store", type=Path, required=True)
@@ -130,6 +133,8 @@ def main():
     args = parser.parse_args()
     if args.cmd == "build":
         build(args.raw, args.full, args.out, args.mn)
+    elif args.cmd == "audit":
+        print(json.dumps(held.audit(args.full, args.store), indent=2, allow_nan=False))
     else:
         from mimicplayground.evaluate import evaluate
 

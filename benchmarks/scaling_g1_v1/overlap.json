@@ -1,0 +1,15 @@
+{
+  "protocol": "full323k-heldout-g1-v1",
+  "selection_sha256": "0de70974864b7e896b9e0c1c2e0ec6ab065446a5c98392c2cf814d61bb2e54b7",
+  "training_states_sha256": "24d629c21033ccf3b0fb464771e1b233b3c233c4b94eb290a34d1470aefe6f9a",
+  "heldout_states_sha256": "e4cee179ca0c4ff54789c26672b04dc41268651411d8589ffc4a547fa8fe8592",
+  "training_clips": 323439,
+  "training_frames": 216506882,
+  "heldout_clips": 296,
+  "heldout_clips_matched": 0,
+  "exact_joint_windows": {
+    "bones_seed": 0,
+    "motion_decode": 0,
+    "100style": 0
+  }
+}
