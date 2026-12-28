@@ -16,6 +16,51 @@ Set `RELEASE_ISO` to the end of your reservation with an explicit offset, for ex
 
 Only the interval from process launch through checkpoint durability counts toward the benchmark. `gpu_wait_s` reports admission time separately. `--sample-gpu N` writes utilization, allocated device MiB and power in watts to `gpu.csv` every N seconds. `run.json` includes the sampling interval, count, invalid rows, mean utilization including idle samples and maximum sampled MiB. Short peaks between samples can be higher. Use the training log to check the loader's own peak allocation.
 
+## Check utilization across a reservation
+
+Sample **all** reserved GPUs from one host process. Keep sampling through
+compilation, checkpoint writes and handovers, including idle time. Record
+one row per device every 15 seconds in a private CSV with no header. The
+fields are Unix seconds, device index, utilization in percent, used MiB
+and watts. A single observation can be captured as follows.
+
+```bash
+nvidia-smi --query-gpu=index,utilization.gpu,memory.used,power.draw \
+  --format=csv,noheader,nounits | sed "s/^/$(date +%s), /" >> runs/reservation.csv
+```
+
+Supply the actual boundaries of the reservation to count missing coverage
+at both ends. With no boundaries the first and last timestamps define the
+interval. The output contains relative seconds and slots in argument order.
+
+```bash
+python tools/gpu_window.py runs/reservation.csv --devices 0 1 2 3 \
+  --start "$START_UNIX" --end "$END_UNIX" --period 15 --bucket 1800 \
+  > runs/reservation-summary.json
+```
+
+`utilization_pct` weights each reading by the time until the next sample,
+capped at one period plus one second. The fleet combines observed device
+seconds across slots. Gaps count as `missing_s` and are excluded from all
+means. Empty intervals have null means. `busy_pct` is the fraction of
+observed time with at least 80% utilization. `resident_pct` measures how
+often at least 1 GiB was allocated. A process can hold memory while waiting
+for data or compiling. None of these measures proves exclusive ownership,
+training progress or FLOP efficiency. Check the training ledger as well.
+
+Optional `--host` accepts a whitespace-separated log sampled on the same
+clock with the following cgroup v2 counters in order.
+
+```text
+unix_s anon file shmem inactive_file usage_usec throttled_usec oom oom_kill high max
+```
+
+Use `memory.stat`, `cpu.stat` and `memory.events` for the three groups of
+values after the timestamp. The report includes the actual host span,
+CPU usage in equivalent cores, sampled peak anonymous bytes and increases
+in OOM counters over that span. A counter reset invalidates the report.
+This reservation log has a distinct format from each trainer's `gpu.csv`.
+
 ## Isolated training studies
 
 Use `--recipe study --duration 3600` for a one-hour wall clock limit. The study variant uses the extended recipe with a chosen observer duration. The final checkpoint may precede the limit. Use `--layout stream` with MimicNow, or `--layout stream-fp32` and `--layout compact-qd` with PartyMimic for memory ablations. Each invocation uses the complete selected store. Hold the training set, seed, hardware, cache state, budget and CPU replay selection constant. Duration and layout overrides are exclusive to this research recipe. All such records carry `timing_eligible=false`, including studies lasting exactly 1,800 seconds.
