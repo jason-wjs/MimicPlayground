@@ -4,6 +4,25 @@ Keep the run tree on authorized storage. Only aggregate reporting artifacts
 belong under `benchmarks/`. The [offline explorer](../benchmarks/index.html)
 requires no server, external assets or credentials.
 
+## Rebuild the published explorer
+
+Run the following command in a checkout with the CPU environment
+installed. It reads the public aggregates directly. No training store,
+GPU, upstream checkout or export environment is needed.
+
+```bash
+.venv/bin/mplay dashboard --benchmarks benchmarks --out runs/results.html
+cmp runs/results.html benchmarks/index.html
+```
+
+Use a fresh output path. `--benchmarks` reads comparison and calibration
+reports in `*_g1_v1` release directories. Official reports appear first,
+with formal seeds before calibration. The command includes the scaling
+summary and cohorts, G1 development results, training studies, research
+comparisons and paired robot results when present. Keep drafts outside
+the public directories. To select specific inputs, use the individual
+options below in place of `--benchmarks`.
+
 ## Check development results while full replays run
 
 First score the final checkpoint of each run on the development split, either

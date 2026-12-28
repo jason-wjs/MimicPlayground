@@ -8,6 +8,50 @@ from mimicplayground import dashboard
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
 
 
+def test_one_command_rebuild_uses_the_public_layout_and_preserves_the_order(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from mimicplayground import cli
+
+    root = COHORTS.parents[1]
+    out = tmp_path / "offline.html"
+    command = ["mplay", "dashboard", "--benchmarks", str(root), "--out", str(out)]
+    monkeypatch.setattr(sys, "argv", command)
+    cli.main()
+    status = json.loads(capsys.readouterr().out)
+    doc = json.loads(out.read_text().split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
+    assert status["groups"] == len(doc["groups"]) >= 2
+    assert [g["cohort"] for g in doc["groups"][:2]] == ["comparison", "calibration"]
+    assert all(g["recipe"] == "official" for g in doc["groups"][:2])
+    assert len(doc["dev"]) == 2
+    assert all(doc[k] for k in ("paired", "scaling", "cohorts", "studies"))
+    with pytest.raises(FileExistsError):
+        cli.main()
+    for extra in (["run.json"], ["--scaling", "override.json"]):
+        monkeypatch.setattr(sys, "argv", [*command, *extra])
+        with pytest.raises(ValueError, match="--benchmarks"):
+            cli.main()
+
+
+def test_public_tree_does_not_pick_up_arbitrary_experiment_json(tmp_path):
+    root = COHORTS.parents[1]
+    scratch = tmp_path / "draft"
+    scratch.mkdir()
+    (scratch / "comparison.json").write_text("not a public report")
+    with pytest.raises(ValueError, match="report"):
+        dashboard.release_inputs(tmp_path)
+    public = tmp_path / "budget30_g1_v1"
+    public.mkdir()
+    report = public / "calibration.json"
+    report.touch()
+    (public / "notes.json").write_text("ignore this")
+    assert dashboard.release_inputs(tmp_path)["paths"] == [report]
+    inputs = dashboard.release_inputs(root)
+    assert inputs["paired"][0] == root / "paired304k_v1/data.json"
+    assert inputs["studies"] == sorted((root / "g1_studies_v1").glob("*.json"))
+    assert inputs["research"] == sorted((root / "g1_research_v1").glob("*.json"))
+
+
 def test_public_aggregates_can_rebuild_the_offline_leaderboard(tmp_path):
     root = Path(__file__).resolve().parents[1] / "benchmarks"
     dest = tmp_path / "index.html"

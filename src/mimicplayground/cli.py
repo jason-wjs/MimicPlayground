@@ -113,7 +113,8 @@ def main():
     c.add_argument("candidate", type=Path)
     c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")
-    c.add_argument("reports", type=Path, nargs="+", help="Release directories or aggregate report JSON files")
+    c.add_argument("reports", type=Path, nargs="*", help="Release directories or aggregate report JSON files")
+    c.add_argument("--benchmarks", type=Path, help="Rebuild all published panels from a benchmarks directory")
     c.add_argument("--scaling", type=Path, help="G1 matched held-out diagnostic summary")
     c.add_argument(
         "--cohorts", type=Path, nargs="+", help="Matched transfer results across G1 methods and seeds"
@@ -156,18 +157,15 @@ def main():
 
         result = publish(a.run, a.to) if a.to else verify(a.run)
     elif a.cmd == "dashboard":
-        from .dashboard import build
+        from .dashboard import build, release_inputs
 
-        result = build(
-            a.reports,
-            a.out,
-            scaling=a.scaling,
-            diagnostics=a.diagnostics,
-            cohorts=a.cohorts,
-            studies=a.studies,
-            research=a.research,
-            paired=a.paired,
-        )
+        panels = ("scaling", "diagnostics", "cohorts", "studies", "research", "paired")
+        inputs = {"paths": a.reports, **{k: getattr(a, k) for k in panels}}
+        if a.benchmarks:
+            if any(inputs.values()):
+                raise ValueError("Use --benchmarks on its own or specify individual report inputs")
+            inputs = release_inputs(a.benchmarks)
+        result = build(out=a.out, **inputs)
     elif a.cmd in {"diagnostics", "study"}:
         from . import diagnostics, study
         from .evaluate import save

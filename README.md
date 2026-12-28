@@ -41,6 +41,13 @@ bash tools/upstreams.sh
 .venv/bin/pytest -q
 ```
 
+To [rebuild the offline leaderboard](docs/results.md) directly from the
+published aggregates, only the first command above is needed.
+
+```bash
+.venv/bin/mplay dashboard --benchmarks benchmarks --out runs/results.html
+```
+
 To replay the public MimicNow controller on four synthetic motions, use a separate export environment. Only load trusted checkpoints and upstream code.
 
 ```bash

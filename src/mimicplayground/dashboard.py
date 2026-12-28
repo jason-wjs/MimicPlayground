@@ -489,6 +489,31 @@ def render(groups, *, release=False, scaling=None, dev=None, cohorts=None, studi
     return template.replace("@@DOWNLOADS@@", links).replace("@@DATA@@", data)
 
 
+def release_inputs(root):
+    """Resolve only published aggregates in a benchmarks tree, in a stable order."""
+    folders = sorted(root.glob("*_g1_v1"), key=lambda p: (p.name != "official_g1_v1", p.name))
+    reports = [
+        directory / name
+        for directory in folders
+        for name in ("comparison.json", "calibration.json")
+        if (directory / name).is_file()
+    ]
+    if not reports:
+        raise ValueError("Expected a released G1 report in the benchmarks tree")
+    scaling = root / "scaling_g1_v1/summary.json"
+    paired = root / "paired304k_v1"
+    audit = paired / "data.json"
+    return {
+        "paths": reports,
+        "scaling": scaling if scaling.is_file() else None,
+        "cohorts": sorted((scaling.parent / "cohorts").glob("*.json")),
+        "diagnostics": sorted((root / "g1_dev_v1").glob("*.json")),
+        "studies": sorted((root / "g1_studies_v1").glob("*.json")),
+        "research": sorted((root / "g1_research_v1").glob("*.json")),
+        "paired": sorted(paired.glob("*.json"), key=lambda p: (p != audit, p.name)),
+    }
+
+
 def build(
     paths, out, *, scaling=None, diagnostics=None, cohorts=None, studies=None, research=None, paired=None
 ):
