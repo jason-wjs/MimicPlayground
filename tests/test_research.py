@@ -57,7 +57,7 @@ def job(tmp_path, monkeypatch):
     monkeypatch.setenv("WANDB_API_KEY", "test")
     monkeypatch.setenv("XMIMIC_FAST_OPTS", "chain")
     monkeypatch.setattr(research, "library", lambda root: ({"states_sha256": "sha", "revision": "r"}, None))
-    monkeypatch.setattr(research, "gpu_info", lambda device: "H100")
+    monkeypatch.setattr(research, "gpu_info", lambda device, grace: "H100")
     monkeypatch.setattr(research.subprocess, "check_output", lambda *a, **kw: "commit")
     monkeypatch.setattr(research, "environment", lambda *a: {})
     monkeypatch.setattr(research, "training_metrics", lambda *a: {"last_logged_iteration": 6000})
@@ -124,3 +124,14 @@ def test_lock_is_retained_after_wait(tmp_path):
             fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
     with lock.open("a") as other:
         fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def test_lock_handoff_waits_for_driver_release(monkeypatch):
+    samples = iter(["74671, 99", "74671, 0", "0, 0"])
+    pauses = []
+    monkeypatch.setattr(research.time, "sleep", pauses.append)
+    monkeypatch.setattr(
+        research.subprocess, "check_output", lambda *a, **kw: f"NVIDIA H100, 81559, GPU-123, {next(samples)}"
+    )
+    assert research.gpu_info("3", 2) == "NVIDIA H100, 81559, GPU-123"
+    assert pauses == [0.5, 0.5]

@@ -48,7 +48,9 @@ done
 The runner verifies the library, checks the device under an exclusive lock and
 refuses to overwrite a run. By default a lock conflict stops the attempt. With
 `--lock-wait 300` a queued run can verify its store while a preceding run finishes,
-then wait up to 300 seconds for the device. A timeout, missing save or nonfinite
+then wait up to 300 seconds for the device. After a handoff, it uses up to five
+seconds of that allowance to recheck that the driver has released GPU memory.
+A timeout, missing save or nonfinite
 training statistic disqualifies the run. The deadline includes a termination margin.
 
 `checkpoints.json` records the observed time from process launch through publication

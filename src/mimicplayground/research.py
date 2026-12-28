@@ -68,20 +68,27 @@ def command(python, store, out, variant, seed, updates, interval):
     ], env
 
 
-def gpu_info(device):
-    raw = subprocess.check_output(
-        [
-            "nvidia-smi",
-            "-i",
-            device,
-            "--query-gpu=name,memory.total,uuid,memory.used,utilization.gpu",
-            "--format=csv,noheader,nounits",
-        ],
-        text=True,
-    ).strip()
-    spec, used, util = raw.rsplit(",", 2)
-    if int(used) > 32 or int(util) > 0:
-        raise RuntimeError("GPU is occupied")
+def gpu_info(device, grace_s=0):
+    """A completed CUDA process can release its file lock before the driver frees its memory."""
+    end = time.monotonic() + grace_s
+    while True:
+        raw = subprocess.check_output(
+            [
+                "nvidia-smi",
+                "-i",
+                device,
+                "--query-gpu=name,memory.total,uuid,memory.used,utilization.gpu",
+                "--format=csv,noheader,nounits",
+            ],
+            text=True,
+        ).strip()
+        spec, used, util = raw.rsplit(",", 2)
+        if int(used) <= 32 and int(util) == 0:
+            break
+        remaining = end - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError("GPU is occupied")
+        time.sleep(min(0.5, remaining))
     if "H100" not in spec or not 78000 <= int(spec.split(",")[1]) <= 84000:
         raise RuntimeError("This preset targets an H100 80 GB")
     return spec
@@ -139,7 +146,8 @@ def run(args):
         prepared = time.monotonic()
         lock_gpu(lock, args.lock_wait, args.deadline)
         locked = time.monotonic()
-        gpu = gpu_info(device)
+        grace = min(5, max(0, args.lock_wait - (locked - prepared)))
+        gpu = gpu_info(device, grace)
         out.mkdir(parents=True, exist_ok=False)
         save(out / "environment.json", environment(str(python), env))
         budget = deadline_seconds(args.deadline) - 15
