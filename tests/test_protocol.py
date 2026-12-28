@@ -1,0 +1,226 @@
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from mimicplayground import boards, data, g1, sim, train
+from mimicplayground.evaluate import evaluate, save
+
+MN = Path("external/MimicNow")
+XML = MN / "data/g1_description/g1_29dof.xml"
+
+
+def test_bad_index(tmp_path):
+    index = tmp_path / "indices"
+    index.write_text("0\n0\n")
+    with pytest.raises(ValueError, match="unmodified"):
+        data.check_index(index)
+
+
+@pytest.mark.skipif(not MN.exists(), reason="fetch pinned MimicNow first")
+def test_datasets():
+    assert data.check_index(MN / "configs/bones_seed_paper_129514_indices.txt")["clips"] == 129514
+
+
+def test_smoke_not_full(tmp_path):
+    root = tmp_path / "smoke"
+    data.smoke_store(root)
+    with pytest.raises(ValueError, match="full pinned"):
+        data.library(root)
+
+
+def test_goals_heading_and_units():
+    x = next(data.examples())[1][:11].copy()
+    x[:, 3:12] = [0, -1, 0, 1, 0, 0, 0, 0, 1]
+    x[:, 1] = np.arange(11)
+    x[:, 13] = 1.0
+    x[:, 47] = 3
+    goals = g1.goal(x).reshape(10, 73)
+    np.testing.assert_allclose(goals[:, 0], np.arange(1, 11))
+    np.testing.assert_allclose(goals[0, 3:9], [1, 0, 0, 1, 0, 0])
+    np.testing.assert_allclose(goals[0, 9:12], [1, 0, 0])
+    np.testing.assert_allclose(goals[:, 44], 0.3)
+
+
+def test_relative_tilt():
+    ref = np.zeros(76)
+    ref[2] = 0.4
+    ref[11] = -0.9
+    assert not sim.failed(0.4, -0.9, ref)
+    assert sim.failed(0.4, 0, ref)
+    assert sim.failed(0.66, -0.9, ref)
+
+
+def row(t, err=20, fail=0):
+    return {
+        "run": "r",
+        "method": "demo",
+        "seed": 0,
+        "seconds": t,
+        "mpjpe_mm": err,
+        "joint_deg": 2,
+        "failed": fail,
+        "dr_failed": 0,
+        "dr_mpjpe_mm": 35,
+        "rate": 1,
+        "saturation": 0,
+    }
+
+
+def test_speedrun_fixed_and_frontier_are_different():
+    rows = [row(10, 12, 1), row(20, 32), row(30), row(40, 25), row(50, 19, 1)]
+    scores = boards.boards([rows], {"mpjpe_mm": 25})
+    assert scores["speedrun"][0]["time_to_coverage_s"] == 20
+    assert scores["speedrun"][0]["time_to_quality_s"] == 30
+    assert scores["fixed_budget"] == [rows[-1]]
+    assert scores["pareto"] == [rows[1], rows[2]]
+    assert boards.boards([[rows[0]]])["speedrun"][0]["time_to_coverage_s"] is None
+
+
+def test_monitor_accepts_published_files_only(tmp_path):
+    cmd = [
+        sys.executable,
+        "-c",
+        """from pathlib import Path
+w=Path('weights')
+w.mkdir()
+(w/'at_0015s_live.pt').touch()
+(w/'last.pt').touch()
+(w/'ckpt_000001.pt.tmp').touch()
+(w/'ckpt_000002.pt').write_bytes(b'abc')
+""",
+    ]
+    got = train.monitor(cmd, tmp_path, tmp_path, os.environ.copy(), 10)
+    assert len(got) == 1 and got[0]["file"] == "ckpt_000002.pt"
+    assert got[0]["sha256"] == data.sha(tmp_path / "weights/ckpt_000002.pt")
+
+
+def test_avoid_mixed_runs(tmp_path):
+    save(tmp_path / "run.json", {"scope": "smoke", "status": "completed", "budget_s": 1800})
+    with pytest.raises(ValueError, match="scope"):
+        list(boards.load_runs([tmp_path], False))
+
+
+def test_deadline(tmp_path):
+    cmd = [sys.executable, "-c", "import time; time.sleep(5)"]
+    with pytest.raises(RuntimeError, match="No checkpoint"):
+        train.monitor(cmd, tmp_path, tmp_path, os.environ.copy(), 0.1)
+
+
+@pytest.mark.parametrize("name", ["party", "mimicnow"])
+def test_replay(tmp_path, name):
+    policy = Path("runs") / (name + ".onnx")
+    if not policy.exists() or not XML.exists():
+        pytest.skip("optional downloaded policy")
+    summary = evaluate(policy, XML, tmp_path / "result")
+    assert summary["scope"] == "smoke" and summary["count"] == 4
+    assert summary["onnx_max_abs_error"] < 1e-4
+    assert summary["profiles"]["nominal"]["failed"] == 0
+    assert set(summary["profiles"]) == set(sim.PROFILES)
+    assert len((tmp_path / "result/clips.jsonl").read_text().splitlines()) == 4
+
+
+def test_store_validation(tmp_path, monkeypatch):
+    import hashlib
+
+    data.smoke_store(tmp_path / "store")
+    root = tmp_path / "store"
+    manifest = root / "library.json"
+    meta = boards.read(manifest)
+    for c in meta["motions"]:
+        c["source_frames"] = 241
+    names = "\n".join(c["name"] for c in meta["motions"]).encode()
+    monkeypatch.setattr(data, "NAMES_SHA", hashlib.sha256(names).hexdigest())
+    monkeypatch.setattr(data, "CLIPS", 4)
+    monkeypatch.setattr(data, "FRAMES", 404)
+    meta.update(
+        dataset="bones-studio/seed",
+        revision=data.REVISION,
+        raw_archive_sha256=data.ARCHIVE_SHA,
+        control_fps=50,
+        motion_count=4,
+        states_sha256=data.sha(root / "states.npy"),
+    )
+    save(manifest, meta)
+    _, arr = data.library(root)
+    assert isinstance(arr, np.memmap)
+    assert arr.shape == (404, 76)
+    meta["motions"][1]["start"] += 1
+    save(manifest, meta)
+    with pytest.raises(ValueError, match="boundaries"):
+        data.library(root)
+    meta["motions"][1]["start"] -= 1
+    meta["states_sha256"] = "wrong"
+    save(manifest, meta)
+    with pytest.raises(ValueError, match="checksum"):
+        data.library(root)
+
+
+def test_score_resumes_after_interrupted_replay(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    save(
+        tmp_path / "run.json",
+        {"method": "partymimic", "status": "completed", "scope": "smoke", "states": "s"},
+    )
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    records = []
+    for i in (1, 2):
+        path = weights / f"ckpt_{i}.pt"
+        path.write_bytes(bytes([i]))
+        records.append({"file": path.name, "seconds": i, "sha256": data.sha(path)})
+    save(tmp_path / "checkpoints.json", records)
+    args = SimpleNamespace(
+        run=tmp_path, store=None, python=Path(sys.executable), party=None, xml=XML, workers=1
+    )
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(Path(cmd[3]).name)
+        Path(cmd[4]).parent.mkdir()
+        Path(cmd[4]).touch()
+
+    def replay(policy, xml, out, store, workers):
+        out.mkdir()
+        if len(calls) == 2:
+            raise InterruptedError
+        return {"states": "s"}
+
+    monkeypatch.setattr(boards.subprocess, "run", run)
+    monkeypatch.setattr(boards, "evaluate", replay)
+    with pytest.raises(InterruptedError):
+        boards.score_run(args)
+    assert boards.score_run(args)["scored"] == 2
+    assert calls == ["ckpt_1.pt", "ckpt_2.pt", "ckpt_2.pt"]
+    (weights / "ckpt_1.pt").write_bytes(b"modified")
+    with pytest.raises(ValueError, match="digest"):
+        boards.score_run(args)
+
+
+@pytest.mark.skipif(not XML.exists(), reason="fetch pinned G1 model first")
+def test_replay_resets_dynamics_between_profiles():
+    class Idle:
+        party = False
+
+        def inputs(self, *args):
+            return {}
+
+        def run(self, inputs):
+            return np.zeros(29)
+
+    model = sim.build_model(XML)
+    ref = next(data.examples())[1][:20]
+
+    def replay(profile):
+        result = sim.rollout(model, Idle(), ref, profile, 3)
+        result.pop("inference_p99_ms")
+        return result
+
+    nominal = replay("nominal")
+    randomized = replay("dr")
+    assert randomized != nominal
+    assert replay("nominal") == nominal
+    assert replay("dr") == randomized

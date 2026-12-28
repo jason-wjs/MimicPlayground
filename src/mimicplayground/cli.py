@@ -1,0 +1,76 @@
+import argparse
+import json
+import math
+from pathlib import Path
+
+from .boards import boards, load_runs, read, score_run
+from .data import check_index, library
+from .evaluate import evaluate
+from .train import METHODS, train
+
+MN = Path("external/MimicNow")
+
+
+def main():
+    p = argparse.ArgumentParser(prog="mplay")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("verify", help="Verify the official selection and optionally the motion store")
+    c.add_argument("--index", type=Path, default=MN / "configs/bones_seed_paper_129514_indices.txt")
+    c.add_argument("--store", type=Path)
+    for name in ("evaluate", "score-run"):
+        c = sub.add_parser(
+            name,
+            help="Replay one ONNX policy" if name == "evaluate" else "Export and replay timed checkpoints",
+        )
+        if name == "evaluate":
+            c.add_argument("onnx", type=Path)
+            c.add_argument("--out", type=Path, required=True)
+            c.add_argument("--limit", type=int)
+        else:
+            c.add_argument("run", type=Path)
+            c.add_argument("--python", type=Path, required=True)
+            c.add_argument("--party", type=Path)
+        c.add_argument("--workers", type=int, default=1)
+        c.add_argument("--xml", type=Path, default=MN / "data/g1_description/g1_29dof.xml")
+        mode = c.add_mutually_exclusive_group(required=True)
+        mode.add_argument("--smoke", action="store_true")
+        mode.add_argument("--store", type=Path)
+    c = sub.add_parser("train", help="Run a timed single-GPU training job")
+    c.add_argument("method", choices=METHODS)
+    c.add_argument("--seed", type=int, default=0)
+    c.add_argument("--out", type=Path, required=True)
+    c.add_argument("--python", type=Path, required=True)
+    c.add_argument("--repo", type=Path)
+    mode = c.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--smoke", action="store_true")
+    mode.add_argument("--store", type=Path)
+    c = sub.add_parser("report", help="Build both leaderboards and the Pareto frontier")
+    c.add_argument("runs", nargs="+", type=Path)
+    c.add_argument("--smoke", action="store_true")
+    c.add_argument("--gates", type=Path)
+    a = p.parse_args()
+    if a.cmd == "verify":
+        result = check_index(a.index)
+        if a.store:
+            meta, _ = library(a.store)
+            result.update(states_sha256=meta["states_sha256"], frames=meta["num_frames"])
+    elif a.cmd == "evaluate":
+        result = evaluate(a.onnx, a.xml, a.out, a.store, a.workers, a.limit)
+    elif a.cmd == "train":
+        result = train(a)
+    elif a.cmd == "score-run":
+        result = score_run(a)
+    else:
+        gates = read(a.gates) if a.gates else None
+        if a.gates and (
+            not gates
+            or not set(gates) <= {"mpjpe_mm", "joint_deg", "dr_failed", "dr_mpjpe_mm", "saturation", "rate"}
+            or not all(math.isfinite(v) and v >= 0 for v in gates.values())
+        ):
+            p.error("Invalid quality gates")
+        result = {"scope": "smoke" if a.smoke else "bones129k", **boards(load_runs(a.runs, a.smoke), gates)}
+    print(json.dumps(result, indent=2, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()
