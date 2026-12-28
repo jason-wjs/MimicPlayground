@@ -42,6 +42,9 @@ def main():
     p = argparse.ArgumentParser(prog="mplay")
     sub = p.add_subparsers(dest="cmd", required=True)
     replay_queue.configure(sub, MN / "data/g1_description/g1_29dof.xml")
+    c = sub.add_parser("archive", help="Copy a completed training run to private storage or verify a copy")
+    c.add_argument("run", type=Path)
+    c.add_argument("--to", type=Path, help="Fresh destination. Omit to verify an existing archive")
     c = sub.add_parser(
         "robots", help="Inspect Paired-304K robot maps and optionally verify private S0 assets"
     )
@@ -115,6 +118,10 @@ def main():
     a = p.parse_args()
     if a.cmd == "queue":
         result = replay_queue.queue(a)
+    elif a.cmd == "archive":
+        from .archive import publish, verify
+
+        result = publish(a.run, a.to) if a.to else verify(a.run)
     elif a.cmd == "dashboard":
         from .dashboard import build
 
