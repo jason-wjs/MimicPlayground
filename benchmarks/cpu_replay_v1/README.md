@@ -16,6 +16,7 @@ including changes in the per-motion errors.
 | Policy, seed 1 | Batch 96 | Batch 32 | Batch 192 | Changed motions, 32 / 192 |
 |---|---:|---:|---:|---:|
 | [MimicNow Official](batches/mimicnow-official-s1-nominal.json) | 1,203 | 1,124 | 1,217 | 0 / 0 |
+| [NablaMimic Budget30](batches/nablamimic-budget30-s1-nominal.json) | 1,221 | 1,157 | 1,308 | 8 / 4 |
 | [PartyMimic Official](batches/partymimic-official-s1-nominal.json) | 1,366 | 1,178 | 1,404 | 0 / 0 |
 | [XMimic Official](batches/xmimic-official-s1-nominal.json) | 1,155 | 1,021 | 1,193 | 0 / 0 |
 
@@ -24,6 +25,12 @@ four physics steps. The timer includes observation construction, policy
 inference, integration and metric calculation. It excludes initial store
 verification, loading the model, warming the runtime and writing results.
 The files include raw durations and the peak process RSS across all passes.
+
+All four policies had identical failure decisions and step counts at the
+three sizes. For NablaMimic the largest per-motion MPJPE difference from
+batch 96 was 5.75 × 10⁻⁷ mm or less. These small numerical differences
+make exact replay sensitive to batch boundaries. Keep the original batches
+when resuming a measurement or reusing nominal trajectories.
 
 Use [the CPU benchmark commands](../../docs/queue.md) with
 `--batches 96 32 192 --repeats 2 --profile nominal` and the final eligible
@@ -43,6 +50,7 @@ probe. These timings come from a separate run from the batch sweep.
 | Policy, seed 1 | Condition | Reference steps/s | Compiled steps/s | Change | Changed motions |
 |---|---|---:|---:|---:|---:|
 | [MimicNow Official](step/mimicnow-official-s1-nominal.json) | Nominal | 1,159 | 1,253 | +8.1% | 0 |
+| [NablaMimic Budget30](step/nablamimic-budget30-s1-nominal.json) | Nominal | 1,279 | 1,456 | +13.9% | 0 |
 | [PartyMimic Official](step/partymimic-official-s1-nominal.json) | Nominal | 1,295 | 1,458 | +12.6% | 0 |
 | [XMimic Official](step/xmimic-official-s1-nominal.json) | Nominal | 1,179 | 1,262 | +7.1% | 0 |
 
