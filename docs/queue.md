@@ -78,6 +78,37 @@ The queue still checks the run identity, checkpoint, export and XML for each
 job. Leave this option off on mutable stores or filesystems with unreliable
 metadata coherence. The default performs full input verification for every job.
 
+## Measure batch size on one worker
+
+Set `POLICY` to a trusted ONNX export with its adjacent parity fixture and
+`CPU` to one free logical CPU. Keep its SMT sibling idle. The following
+commands measure a single pinned worker. They leave the leaderboard protocol
+and the batch boundaries of existing replays unchanged.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+.venv/bin/mplay replay-bench "$POLICY" --cpu "$CPU" --synthetic 192 \
+  --batches 96 32 192 --repeats 3 --out runs/bench-synthetic.json
+.venv/bin/mplay replay-bench "$POLICY" --cpu "$CPU" --store "$STORE" \
+  --profile nominal --batches 96 32 192 --repeats 3 --out runs/bench-dev.json
+```
+
+The synthetic mode repeats four two-second motions. Store mode replays
+the actual 512-clip development selection with its corrected starts. The
+first pass warms each shape and supplies per-clip reference measurements.
+Timed passes rotate through the requested sizes. Every repeated pass at a
+given size must match its warm-up exactly. The first size is the comparison
+baseline. Throughput divides executed steps by median rollout time. The
+JSON also reports elapsed times, termination disagreements and changes in
+tracking error. Its process RSS
+peak spans all shapes and setup. These timings exclude verification, model
+loading, worker startup, file output and other workers.
+
+Check the number of different clips even if the total number of falls is
+unchanged. Different arithmetic order in ONNX can change contact timing.
+Use the actual policy and motion distribution before changing a future
+protocol. A synthetic match cannot establish equivalence on the full library.
+
 ## Complete a previously scored nominal checkpoint
 
 Add `--reuse-nominal` to the `final` stage of `queue add` or `score-run` after the same checkpoint has a full nominal replay. Use the original batch size. The reader rebuilds all metrics from the per-clip evidence and checks the motion IDs, policy, parity checks, model, input library, simulator version, implementation and batching. Only delay and dynamics rollouts then consume simulation time. The new final summary records the original nominal evidence digests. A missing or incompatible source fails this explicit reuse request.

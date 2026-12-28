@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 
-from . import execution, replay_queue
+from . import execution, replay_benchmark, replay_queue
 from .boards import boards, load_runs, milestone
 from .catalog import BONES, FULL, for_scope, for_store
 from .compare import RULES, compare, read
@@ -41,7 +41,9 @@ def certify(args):
 def main():
     p = argparse.ArgumentParser(prog="mplay")
     sub = p.add_subparsers(dest="cmd", required=True)
-    replay_queue.configure(sub, MN / "data/g1_description/g1_29dof.xml")
+    xml = MN / "data/g1_description/g1_29dof.xml"
+    replay_queue.configure(sub, xml)
+    replay_benchmark.configure(sub, xml)
     c = sub.add_parser("archive", help="Copy a completed training run to private storage or verify a copy")
     c.add_argument("run", type=Path)
     c.add_argument("--to", type=Path, help="Fresh destination. Omit to verify an existing archive")
@@ -122,6 +124,8 @@ def main():
     a = p.parse_args()
     if a.cmd == "queue":
         result = replay_queue.queue(a)
+    elif a.cmd == "replay-bench":
+        result = replay_benchmark.run(a)
     elif a.cmd == "archive":
         from .archive import publish, verify
 
