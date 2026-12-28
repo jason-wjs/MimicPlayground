@@ -19,6 +19,12 @@ CACHE=$PWD/runs/nabla-lib50
 
 Use a new cache directory on local SSD and allow about 45 GiB for the 65 uncompressed shards. All 47,333,530 frames keep the common clip boundaries, heights, joint positions and velocities. The converter transforms root angular velocity into the pelvis frame and computes world poses and velocities for the 14 tracked bodies using the pinned Menagerie G1. There is no second resampling or feasibility filter. A final `index.json` records the source digest and shard checksums. Timed runs verify these before starting the external clock. During training each working set loads directly into padded arrays. Padding repeats the last frame and disables starts in padded rows. A single CPU worker prepares the next set and its upstream goal features while the GPU trains. The adapter checks shard IDs, order and capacity against each request, then records only the sets handed to training.
 
+Optionally verify the loader before training. Run this CPU check with at least 24 GiB of available host memory. It compares array dtypes, shapes and SHA256 digests with the upstream loader, including padded rows, clip order, clip boundaries and goal features. The default two sets exercise the first prefetch. Use `--sets 9` to include all 65 shards and the wrap to the next pass.
+
+```bash
+"$NB" tools/nabla_loader_check.py --cache "$CACHE" --seed 0 --sets 2 > "$ROOT/runs/nabla-loader.json"
+```
+
 ## Train and score
 
 Warm the compilation cache once on the same GPU architecture. Keep the warmup duration separate. Start each benchmark from fresh weights and a fresh replay buffer. The short warmup below exercises a working-set swap on the full store.
@@ -53,6 +59,8 @@ For a second parity check, replay the exported ONNX policy in CPU MuJoCo and cap
 
 The common observer enforces 1,800 seconds for both recipes. The external clock includes imports, working-set loads, remaining compilation, training and saves. `official` preserves the upstream 2,000-update working-set period and 250-update checkpoint interval. `budget30` uses 320 and 64 updates respectively. The faster rotation changes how often the upstream collector, replay and sampling statistics restart. Both recipes keep eight active shards, a 64-step horizon and the upstream 52,000-update learning-rate schedule. `weights/working_sets.jsonl` records load times and per-shard clip counts. The reported unique loaded clips measure availability to the sampler. A loaded clip may receive no samples.
 
+The upstream loop changes sets, saves the current actor, then takes an update. With `budget30`, the ninth working set loads the last of 65 distinct shards at update 2,560. The snapshot numbered 2,560 therefore predates any updates on that set. The first scheduled snapshot trained on the ninth set is 2,624. Use `checkpoints.json` to check whether it landed inside the budget.
+
 ### Six-hour research run
 
 The native wrapper keeps the upstream six-hour budget, starting after initialization. Its outer observer measures elapsed seconds from process launch and stops the job after 22,800 seconds if necessary. Allow extra time for the store and cache verification before launch. Use the same environment variables as for the timed runs.
@@ -69,7 +77,7 @@ The wrapper verifies the upstream configuration, the `DONE` iteration, the final
 
 ## Memory and reproducibility checks
 
-On one H100 80 GB with four CPU cores, an eight-shard working set held up to 6,053,563 frames. On the same first set, reading each array once reduced the observed loader peak RSS from 16.9 to 6.0 GiB. Two sets in seed 0 order matched the upstream SHA256 values for all six motion arrays, starts, last-frame indices, names and precomputed goal features. The prefetch worker uses its own copy of the upstream permutation logic and leaves the trainer's random number stream untouched.
+On one H100 80 GB with four CPU cores, an eight-shard working set held up to 6,053,563 frames. On the same first set, reading each array once reduced the observed loader peak RSS from 16.9 to 6.0 GiB. All nine sets in seed 0 order matched the upstream SHA256 values for all six motion arrays, starts, last-frame indices, names and precomputed goal features. This separate verification took 477 seconds on one low-priority CPU core with 17.3 GiB peak RSS. The prefetch worker uses its own copy of the upstream permutation logic and leaves the trainer's random number stream untouched.
 
 In 96-update diagnostics with the original BFC allocator, switching sets at update 64 took 18.7 s with synchronous loading and 4.0 s with one set prefetched. The latter run waited about 10 ms for the prepared arrays. Host high-water RSS reached 31.9 GiB and sampled device memory reached 68,193 MiB, including allocator reservations. These are single-host observations. Compiler and file caches differed between launches. In particular, the first cold start took 391 s end to end and the repeat took 124 s, so a short run gives a poor estimate of steady-state speed.
 
