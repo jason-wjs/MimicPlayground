@@ -325,6 +325,8 @@ def configure(sub, default_xml):
     c.add_argument("--limit", type=int, default=0, help="Maximum jobs to inspect, 0 drains all ready jobs")
     c = commands.add_parser("status")
     c.add_argument("directory", type=Path)
+    c = commands.add_parser("progress", help="Estimate remaining full-library work from private batches")
+    c.add_argument("directory", type=Path)
 
 
 def queue(args):
@@ -332,4 +334,8 @@ def queue(args):
         return add(args)
     if not args.directory.is_dir():
         raise ValueError("Queue directory does not exist")
+    if args.operation == "progress":
+        from .replay_progress import brief
+
+        return brief(status(args.directory))
     return status(args.directory) if args.operation == "status" else drain(args)

@@ -25,6 +25,7 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   .venv/bin/mplay queue run "$Q" --reserve-cpus 16 --reserve-mib 16384 \
   --worker-mib 2048 --latency-cpu "$LATENCY_CPU"
 .venv/bin/mplay queue status "$Q"
+.venv/bin/mplay queue progress "$Q"
 ```
 
 A training manifest must exist before submission. Jobs waiting for GPU admission (`ready`), training (`running`) or passing native checks (`validating`) stay in the waiting state until a later drain sees `completed`. Specify the same export environment as `score-run`, including `--party` if required. Use an absolute path to the actual virtual environment interpreter. Submit trusted local runs only. A queue entry can load checkpoint data and execute the selected exporter.
@@ -36,6 +37,29 @@ A training manifest must exist before submission. Jobs waiting for GPU admission
 - A latency job uses one specified CPU, one environment and a fresh uninterrupted measurement. Keep the chosen CPU and its SMT sibling free of other work. The dispatcher restores its affinity afterwards.
 
 Use the same filesystem for an output and its private working directory. It must support exclusive file locks, atomic rename and hard links. Keep raw policies, journal files, job metadata and clip results out of public reports.
+
+## Estimate remaining work
+
+The evaluator groups longer clips first. Early clip counts can therefore
+understate how much work has finished. `queue progress` reads the partial
+journals of running or interrupted jobs without locking the queue or
+opening policies. A full job requires a checksum scan of the saved batches.
+Use `status` for a cheaper job listing.
+
+- `clip_fraction` is the fraction of motions with a saved batch.
+- `work_fraction` weights each finished motion by its original control
+  length. A fall closes the whole motion. `executed_steps` counts only
+  simulated steps. Reused nominal profiles are excluded from both.
+- `projected_remaining_s` divides the outstanding control steps by the
+  observed simulation rate. It assumes unchanged throughput and that all
+  remaining motions reach the end. It excludes future jobs, checkpoint
+  preparation and final aggregation. An interrupted process can leave a
+  stale running state. Check `last_write_age_s` before using a projection.
+
+Subsets, resumes and changing part counts do not receive a time projection.
+If a batch cannot be verified or publication races a scan, the affected
+snapshot is unavailable. Recheck the queue and its logs. Only the complete
+replay is evidence of coverage.
 
 On hosts with large memory-mapped stores, use `--memory-wait-seconds 45` to
 allow a brief cache reclamation stall to clear. Each check pauses new submissions
