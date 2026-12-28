@@ -45,6 +45,7 @@ for variant in control joint; do
 done
 ```
 
+Choose a checkpoint interval divisible by 50 that divides the update count.
 The runner verifies the library, checks the device under an exclusive lock and
 refuses to overwrite a run. By default a lock conflict stops the attempt. With
 `--lock-wait 300` a queued run can verify its store while a preceding run finishes,
@@ -58,6 +59,21 @@ of each checkpoint. This includes compilation. The XMimic training clock and its
 reported compile duration are separate fields in `run.json`. Retain the cache state
 and external timings when comparing end-to-end cost. Reuse with other seeds can
 substantially reduce startup time.
+
+## Check an active run
+
+After a save appears in `checkpoints.json`, a separate shell can check it without
+stopping training. The command verifies the checkpoint hash, exports the policy
+once, then runs one CPU worker on the same 32 motions for all three profiles.
+
+```bash
+.venv/bin/python -m mimicplayground.research_probe runs/research/joint-s1 \
+  --python "$MN" --store "$STORE" --update 6000
+```
+
+Results appear under `eval/ckpt_006000.npz/probe32`. This check does not change
+the training status. Treat these small samples as diagnostics and wait for
+completed runs to compare interventions.
 
 ## Replay and audit
 

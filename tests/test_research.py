@@ -26,7 +26,7 @@ def test_matched_changes(tmp_path):
     assert command("delay-joint") == (delay + ["--w_q_track", "0.3"], same)
 
 
-@pytest.mark.parametrize("seed,updates,interval", [(-1, 5, 1), (0, 0, 2), (2, 3, 2), (0, 1, 0)])
+@pytest.mark.parametrize("seed,updates,interval", [(-1, 5, 1), (0, 0, 2), (2, 3, 2), (0, 1, 0), (1, 100, 25)])
 def test_arg_validation(seed, updates, interval):
     with pytest.raises(ValueError):
         research.command("py", "store", Path("out"), "joint", seed, updates, interval)
@@ -56,7 +56,14 @@ def job(tmp_path, monkeypatch):
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "3")
     monkeypatch.setenv("WANDB_API_KEY", "test")
     monkeypatch.setenv("XMIMIC_FAST_OPTS", "chain")
-    monkeypatch.setattr(research, "library", lambda root: ({"states_sha256": "sha", "revision": "r"}, None))
+    monkeypatch.setattr(
+        research,
+        "library",
+        lambda root: (
+            {"states_sha256": "sha", "revision": "r", "dataset": "bones-studio/seed", "motion_count": 129514},
+            None,
+        ),
+    )
     monkeypatch.setattr(research, "gpu_info", lambda device, grace: "H100")
     monkeypatch.setattr(research.subprocess, "check_output", lambda *a, **kw: "commit")
     monkeypatch.setattr(research, "environment", lambda *a: {})
@@ -135,3 +142,22 @@ def test_lock_handoff_waits_for_driver_release(monkeypatch):
     )
     assert research.gpu_info("3", 2) == "NVIDIA H100, 81559, GPU-123"
     assert pauses == [0.5, 0.5]
+
+
+def test_refuse_non_bones_protocol(job, monkeypatch):
+    monkeypatch.setattr(
+        research,
+        "library",
+        lambda root: ({"dataset": "mimicplayground/full323k", "motion_count": 323439}, None),
+    )
+    with pytest.raises(ValueError, match="BONES-SEED"):
+        research.run(job)
+    assert not job.out.exists()
+
+
+@pytest.mark.parametrize("device", ["", "03", "3,0", "３"])
+def test_unique_gpu_lock_names(job, monkeypatch, device):
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", device)
+    with pytest.raises(ValueError, match="physical GPU"):
+        research.run(job)
+    assert not job.out.exists()

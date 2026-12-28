@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import train
-from .data import library, sha
+from .data import CLIPS, library, sha
 from .evaluate import save
 from .train import environment, monitor, training_metrics
 
@@ -44,6 +44,8 @@ def deadline_seconds(deadline):
 def command(python, store, out, variant, seed, updates, interval):
     if seed < 0 or updates <= 0 or interval <= 0 or updates % interval:
         raise ValueError("Use a nonnegative seed and a positive checkpoint interval dividing updates")
+    if interval % 50:
+        raise ValueError("The bones1 learner publishes checkpoints on 50-update chunk boundaries")
     flags = VARIANTS[variant]
     env = {"XMIMIC_FAST_OPTS": GENERIC_OPTS} if "--wm_body" in flags else {}
     return [
@@ -128,10 +130,12 @@ def timing(out, records):
 def run(args):
     started = time.monotonic()
     device = os.environ.get("CUDA_VISIBLE_DEVICES", "")
-    if not device.isdecimal():
+    if not device.isascii() or not device.isdecimal() or str(int(device)) != device:
         raise ValueError("Set CUDA_VISIBLE_DEVICES to one physical GPU index")
     deadline_seconds(args.deadline)
     root, store, out = args.repo.resolve(), args.store.resolve(), args.out.resolve()
+    if out.exists():
+        raise FileExistsError(out)
     python = args.python.absolute()
     cmd, overrides = command(python, store, out, args.variant, args.seed, args.updates, args.interval)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("WANDB_", "XMIMIC_"))}
@@ -140,6 +144,8 @@ def run(args):
     if not (store / "compact/meta.json").is_file():
         raise ValueError("Build the compact BONES store first")
     meta = library(store)[0]
+    if meta.get("dataset") != "bones-studio/seed" or meta.get("motion_count") != CLIPS:
+        raise ValueError("Expected the full BONES-SEED store for this research protocol")
     fixture = sha(store / "evaluation.npz")
     args.lock_dir.mkdir(parents=True, exist_ok=True)
     with (args.lock_dir / f"gpu{device}.lock").open("a") as lock:
@@ -148,9 +154,10 @@ def run(args):
         locked = time.monotonic()
         grace = min(5, max(0, args.lock_wait - (locked - prepared)))
         gpu = gpu_info(device, grace)
-        out.mkdir(parents=True, exist_ok=False)
-        save(out / "environment.json", environment(str(python), env))
+        runtime = environment(str(python), env)
         budget = deadline_seconds(args.deadline) - 15
+        out.mkdir(parents=True, exist_ok=False)
+        save(out / "environment.json", runtime)
         info = {
             "method": "xmimic",
             "scope": "bones129k",
