@@ -1,0 +1,255 @@
+"""A finite, resumable CPU queue. A single dispatcher gives one replay all available cores."""
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import time
+from collections import Counter
+from contextlib import contextmanager
+from pathlib import Path
+
+from .compare import read
+from .evaluate import save
+from .score import STAGES, score_run
+
+CGROUP = Path("/sys/fs/cgroup")
+PATHS = ("run", "store", "python", "party", "xml", "failures_from")
+
+
+class MemoryPressure(RuntimeError):
+    """Stop dispatching while the next allocation would consume the memory reserve."""
+
+
+def _cgroups():
+    # Container runtimes may expose either a delegated root or a unified host hierarchy.
+    for row in Path("/proc/self/cgroup").read_text().splitlines():
+        if row.startswith("0::"):
+            path = CGROUP / row[3:].lstrip("/")
+            if path.is_dir() and ".." not in path.parts:
+                while path != CGROUP:
+                    yield path
+                    path = path.parent
+    yield CGROUP
+
+
+def limits(root=None, *, host_mib=None, affinity=None):
+    """Limit headroom by both host and cgroup, reclaiming only inactive file cache."""
+    cpus = affinity if affinity is not None else len(os.sched_getaffinity(0))
+    quota_cpus = None
+    if host_mib is None:
+        host_mib = next(
+            int(s.split()[1]) // 1024
+            for s in Path("/proc/meminfo").read_text().splitlines()
+            if s.startswith("MemAvailable:")
+        )
+    available = host_mib
+    for cg in _cgroups() if root is None else [root]:
+        if (cg / "cpu.max").exists():
+            quota, period = (cg / "cpu.max").read_text().split()
+            if quota != "max":
+                count = max(1, int(quota) // int(period))
+                quota_cpus = min(quota_cpus or count, count)
+        if not (cg / "memory.max").exists():
+            continue
+        maximum = (cg / "memory.max").read_text().strip()
+        if maximum == "max":
+            continue
+        current = int((cg / "memory.current").read_text())
+        stat = dict(s.split() for s in (cg / "memory.stat").read_text().splitlines())
+        reclaim = min(current, int(stat.get("inactive_file", 0)))
+        available = min(available, (int(maximum) - current + reclaim) // (1 << 20))
+    quota_cpus = quota_cpus or os.cpu_count() or cpus
+    return {"cpus": min(cpus, quota_cpus), "quota_cpus": quota_cpus, "available_mib": max(available, 0)}
+
+
+def capacity(free, *, workers, reserve_cpus, reserve_mib, worker_mib):
+    if min(workers, reserve_cpus, reserve_mib) < 0 or worker_mib < 1:
+        raise ValueError("Invalid CPU or memory allowance")
+    count = min(free["cpus"], max(1, free.get("quota_cpus", free["cpus"]) - reserve_cpus))
+    by_memory = (free["available_mib"] - reserve_mib) // worker_mib
+    if by_memory < 1:
+        raise MemoryPressure("Insufficient memory for one worker and the configured reserve")
+    return min(count, workers or count, by_memory)
+
+
+@contextmanager
+def _lock(directory):
+    fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+def add(args):
+    if args.batch < 1 or args.stage == "tail" and not args.failures_from:
+        raise ValueError("Provide a positive batch and a baseline for the tail stage")
+    if args.smoke and args.stage != "final":
+        raise ValueError("Synthetic runs only support the final smoke check")
+    if not (args.run / "run.json").is_file():
+        raise ValueError("Submit a run after its training manifest has been created")
+    # Resolving the interpreter symlink loses the virtual environment.
+    job = {k: str(v.absolute()) if v else None for k in PATHS if (v := getattr(args, k)) is not None}
+    job.update(
+        stage=args.stage, select=args.select or (["all"] if args.smoke else ["last"]), batch=args.batch
+    )
+    ident = hashlib.sha256(json.dumps(job, sort_keys=True).encode()).hexdigest()
+    args.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = args.directory / f"{ident}.json"
+    # Publish the immutable job atomically. Adding a duplicate leaves its state untouched.
+    if path.exists():
+        return read(path)
+    temp = path.with_suffix(f".{os.getpid()}.new")
+    item = {
+        "id": ident,
+        "job": job,
+        "priority": args.priority,
+        "submitted": time.time(),
+        "state": "queued",
+        "attempts": 0,
+    }
+    save(temp, item)
+    try:
+        os.link(temp, path)
+    except FileExistsError:
+        return read(path)
+    finally:
+        temp.unlink(missing_ok=True)
+    return item
+
+
+def _jobs(directory):
+    return sorted(
+        (read(p) for p in directory.glob("[0-9a-f]" * 64 + ".json")),
+        key=lambda j: (j["priority"], j["submitted"]),
+    )
+
+
+def status(directory):
+    jobs = _jobs(directory)
+    return {"counts": dict(Counter(j["state"] for j in jobs)), "jobs": jobs}
+
+
+def _args(item):
+    job = item["job"]
+    paths = {k: Path(job[k]) if k in job else None for k in PATHS}
+    return argparse.Namespace(**(job | paths))
+
+
+def _execute(item, options, path):
+    args = _args(item)
+    train = read(args.run / "run.json")
+    if train["status"] == "running":
+        item["state"] = "waiting"
+        return
+    if train["status"] != "completed":
+        raise ValueError("Training did not complete")
+    latency = args.stage == "latency"
+    affinity = os.sched_getaffinity(0)
+    if latency and options.latency_cpu not in affinity:
+        raise ValueError("Choose one available --latency-cpu for latency measurements")
+    free = limits()
+    workers = capacity(
+        free,
+        workers=options.workers,
+        reserve_cpus=options.reserve_cpus,
+        reserve_mib=options.reserve_mib,
+        worker_mib=options.worker_mib,
+    )
+    args.workers = 1 if latency else workers
+    args.resume = not latency
+
+    def guard():
+        if limits()["available_mib"] < options.reserve_mib:
+            raise MemoryPressure("Memory reserve reached during replay")
+
+    args.guard = guard
+    item.pop("error", None)
+    item.update(
+        state="running",
+        attempts=item["attempts"] + 1,
+        started=time.time(),
+        workers=args.workers,
+        resources=free,
+    )
+    save(path, item)
+    try:
+        if latency:
+            os.sched_setaffinity(0, {options.latency_cpu})
+        item["result"] = score_run(args)
+        item.update(state="done", finished=time.time())
+    finally:
+        if latency:
+            os.sched_setaffinity(0, affinity)
+
+
+def drain(options):
+    attempted = set()
+    with _lock(options.directory):
+        while not options.limit or len(attempted) < options.limit:
+            # A prior running record is safe to retry once its dispatcher lock is gone.
+            item = next(
+                (
+                    j
+                    for j in _jobs(options.directory)
+                    if j["id"] not in attempted
+                    and j["state"] != "done"
+                    and (j["state"] != "failed" or options.retry)
+                ),
+                None,
+            )
+            if item is None:
+                break
+            attempted.add(item["id"])
+            path = options.directory / f"{item['id']}.json"
+            try:
+                _execute(item, options, path)
+            except MemoryPressure as e:
+                item.update(state="blocked", error=str(e))
+                save(path, item)
+                break
+            except Exception as e:  # noqa: BLE001 - isolate backend failures at the job boundary
+                item.update(state="failed", error=f"{type(e).__name__}: {e}", finished=time.time())
+            save(path, item)
+    return status(options.directory)
+
+
+def configure(sub, default_xml):
+    q = sub.add_parser("queue", help="Queue, prioritize and resume CPU replays of timed checkpoints")
+    commands = q.add_subparsers(dest="operation", required=True)
+    c = commands.add_parser("add", help="Submit a running or completed training job")
+    c.add_argument("directory", type=Path)
+    c.add_argument("run", type=Path)
+    c.add_argument("--python", type=Path, required=True)
+    c.add_argument("--xml", type=Path, default=default_xml)
+    c.add_argument("--party", type=Path)
+    c.add_argument("--stage", choices=STAGES, default="final")
+    c.add_argument("--failures-from", type=Path)
+    c.add_argument("--select", nargs="+")
+    c.add_argument("--batch", type=int, default=96)
+    c.add_argument("--priority", type=int, default=50, help="Smaller numbers run first")
+    mode = c.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--smoke", action="store_true")
+    mode.add_argument("--store", type=Path)
+    c = commands.add_parser("run", help="Drain ready jobs once, with a single CPU pool")
+    c.add_argument("directory", type=Path)
+    c.add_argument("--workers", type=int, default=0, help="Worker cap, 0 uses available cores")
+    c.add_argument("--reserve-cpus", type=int, default=2)
+    c.add_argument("--reserve-mib", type=int, default=4096)
+    c.add_argument("--worker-mib", type=int, default=1536)
+    c.add_argument("--latency-cpu", type=int)
+    c.add_argument("--retry", action="store_true")
+    c.add_argument("--limit", type=int, default=0, help="Maximum jobs to inspect, 0 drains all ready jobs")
+    c = commands.add_parser("status")
+    c.add_argument("directory", type=Path)
+
+
+def queue(args):
+    if args.operation == "add":
+        return add(args)
+    if not args.directory.is_dir():
+        raise ValueError("Queue directory does not exist")
+    return status(args.directory) if args.operation == "status" else drain(args)

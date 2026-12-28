@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
 from functools import lru_cache
 from pathlib import Path
 
@@ -14,6 +13,7 @@ import onnxruntime
 
 from .catalog import BONES, FULL, for_store
 from .data import examples, library, sha
+from .shards import publication, run_batches
 from .sim import PROFILES, Policy, build_model, rollouts
 
 SIZES = {"quick": 32, "dev": 512, "screen": 4096, "full": BONES.clips}
@@ -129,61 +129,93 @@ def evaluate(
     raw=False,
     *,
     prepared=None,
+    resume=False,
+    guard=None,
 ):
-    if workers < 1 or batch < 1 or not profiles or not set(profiles) <= set(PROFILES):
+    profiles = tuple(profiles)
+    if (
+        workers < 1
+        or batch < 1
+        or not profiles
+        or len(set(profiles)) != len(profiles)
+        or not set(profiles) <= set(PROFILES)
+    ):
         raise ValueError("Invalid workers, batch or profile")
+    timings = [] if workers == batch == 1 and profiles == ("nominal",) else None
+    if timings is not None and resume:
+        raise ValueError("A single-core latency measurement must run without resume")
     identity, bounds = prepared or selection(store, split, raw)
     _worker.cache_clear()
     parity = Policy(onnx).parity
-    out.mkdir(parents=True, exist_ok=False)
-    # Group similar lengths to amortize model reads without padding completed clips.
-    bounds.sort(key=lambda x: x[1] - x[2])
-    size = min(batch, (len(bounds) + workers - 1) // workers)
-    jobs = [(xml, onnx, store, bounds[i : i + size], profiles) for i in range(0, len(bounds), size)]
-    rows = []
-    timings = [] if workers == batch == 1 and tuple(profiles) == ("nominal",) else None
-    start = time.monotonic()
-    with (out / "clips.jsonl").open("x") as f, ProcessPoolExecutor(max_workers=workers) as pool:
-        if workers == 1:
-            results = (_batch(job, timings) for job in jobs)
-        else:
-            futures = [pool.submit(_batch, job) for job in jobs]
-            results = (f.result() for f in as_completed(futures))
-        for group in results:
-            for row in group:
-                print(json.dumps(row, allow_nan=False), file=f)
-            f.flush()
-            rows.extend(group)
-    elapsed = time.monotonic() - start
-    if {r["id"] for r in rows} != {i[0] for i in bounds} or len(rows) != len(bounds):
-        raise ValueError("Incomplete replay")
-    rows.sort(key=lambda r: r["id"])
-    totals = {k: aggregate([r[k] for r in rows]) for k in profiles}
-    summary = {
+    if not bounds or len({b[0] for b in bounds}) != len(bounds):
+        raise ValueError("Empty or duplicate motion selection")
+    base = {
         **identity,
-        "count": len(rows),
         "policy_sha256": sha(onnx),
         "xml_sha256": sha(xml),
         "onnx_max_abs_error": parity,
-        "profiles": totals,
         "protocol": identity.get("protocol", PROTOCOL),
         "mujoco": mujoco.__version__,
         "ort": onnxruntime.__version__,
-        "workers": workers,
-        "batch": size,
-        "replay_s": elapsed,
     }
-    if timings:
-        summary["latency"] = {
-            "samples": len(timings),
-            "p99_ms": float(np.percentile(timings, 99)),
-            "affinity": sorted(os.sched_getaffinity(0)),
-            "cpu": next(
-                line.split(":", 1)[1].strip()
-                for line in Path("/proc/cpuinfo").read_text().splitlines()
-                if line.startswith("model name")
-            ),
+    inputs = None
+    if resume:
+        inputs = {
+            **base,
+            "profiles": list(profiles),
+            "batch": batch,
+            "clips": len(bounds),
+            "check_sha256": sha(Path(onnx).with_suffix(".check.npz")),
+            "numpy": np.__version__,
+            "implementation": {
+                name: sha(Path(__file__).with_name(name))
+                for name in ("g1.py", "sim.py", "evaluate.py", "shards.py")
+            },
         }
-        np.save(out / "latency_ms.npy", timings)
-    save(out / "summary.json", summary)
-    return summary
+    # Group similar lengths to amortize model reads without padding completed clips.
+    bounds.sort(key=lambda x: x[1] - x[2])
+    size = min(batch, (len(bounds) + workers - 1) // workers)
+    rows = []
+    start = time.monotonic()
+    with publication(out, inputs, size, workers) as (target, journal):
+        if journal:
+            size = journal.size
+        jobs = ((xml, onnx, store, bounds[i : i + size], profiles) for i in range(0, len(bounds), size))
+        with (target / "clips.jsonl").open("x") as f:
+            for group in run_batches(jobs, _batch, workers, timings, journal, guard):
+                for row in group:
+                    print(json.dumps(row, allow_nan=False), file=f)
+                f.flush()
+                rows.extend(group)
+        elapsed = time.monotonic() - start
+        if {r["id"] for r in rows} != {i[0] for i in bounds} or len(rows) != len(bounds):
+            raise ValueError("Incomplete replay")
+        rows.sort(key=lambda r: r["id"])
+        totals = {k: aggregate([r[k] for r in rows]) for k in profiles}
+        summary = {
+            **base,
+            "count": len(rows),
+            "profiles": totals,
+            "workers": workers,
+            "batch": size,
+            "replay_s": elapsed,
+        }
+        if journal:
+            status = journal.record()
+            summary.update(
+                resumed_clips=journal.reused, attempts=journal.attempt, replay_s=status["active_s"]
+            )
+        if timings:
+            summary["latency"] = {
+                "samples": len(timings),
+                "p99_ms": float(np.percentile(timings, 99)),
+                "affinity": sorted(os.sched_getaffinity(0)),
+                "cpu": next(
+                    line.split(":", 1)[1].strip()
+                    for line in Path("/proc/cpuinfo").read_text().splitlines()
+                    if line.startswith("model name")
+                ),
+            }
+            np.save(target / "latency_ms.npy", timings)
+        save(target / "summary.json", summary)
+        return summary

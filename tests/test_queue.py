@@ -1,0 +1,114 @@
+import json
+import os
+import sys
+
+import pytest
+
+from mimicplayground import cli
+from mimicplayground.evaluate import save
+
+
+def mplay(monkeypatch, capsys, *args):
+    monkeypatch.setattr(sys, "argv", ["mplay", "queue", *map(str, args)])
+    cli.main()
+    return json.loads(capsys.readouterr().out)
+
+
+def test_limits_account_for_quota_affinity_and_reclaimable_pages(tmp_path):
+    from mimicplayground.replay_queue import MemoryPressure, capacity, limits
+
+    (tmp_path / "cpu.max").write_text("4800000 100000")
+    (tmp_path / "memory.max").write_text(str(503 << 30))
+    (tmp_path / "memory.current").write_text(str(502 << 30))
+    (tmp_path / "memory.stat").write_text(f"anon {80 << 30}\ninactive_file {78 << 30}\n")
+    free = limits(tmp_path, host_mib=100000, affinity=96)
+    assert free["cpus"] == 48 and free["available_mib"] == 79 * 1024
+    assert capacity(free, workers=0, reserve_cpus=16, reserve_mib=16384, worker_mib=1536) == 32
+    free = limits(tmp_path, host_mib=10000, affinity=16)
+    assert free["cpus"] == 16 and free["available_mib"] == 10000
+    assert capacity(free, workers=12, reserve_cpus=2, reserve_mib=4096, worker_mib=1024) == 5
+    with pytest.raises(MemoryPressure):
+        capacity(free, workers=12, reserve_cpus=2, reserve_mib=10240, worker_mib=1024)
+
+
+def test_queue_prioritizes_ready_runs_and_retries_without_duplicates(tmp_path, monkeypatch, capsys):
+    from mimicplayground import replay_queue as q
+
+    spool = tmp_path / "spool"
+
+    def call(*args):
+        return mplay(monkeypatch, capsys, *args)
+
+    def enqueue(name, priority, phase):
+        root = tmp_path / name
+        root.mkdir(exist_ok=True)
+        save(root / "run.json", {"status": phase})
+        return call("add", spool, root, "--smoke", "--python", sys.executable, "--priority", priority)
+
+    a = enqueue("low", 50, "completed")
+    assert a["id"] == enqueue("low", 50, "completed")["id"]
+    enqueue("urgent", 1, "completed")
+    enqueue("later", 0, "running")
+    calls = []
+
+    def score(args):
+        assert args.resume and args.workers == 2
+        calls.append(args.run.name)
+        if len(calls) == 1:
+            raise InterruptedError("interrupted")
+        return {"scored": 1}
+
+    monkeypatch.setattr(q, "score_run", score)
+    monkeypatch.setattr(q, "limits", lambda: {"cpus": 32, "available_mib": 65536})
+    result = call("run", spool, "--workers", 2)
+    assert calls == ["urgent", "low"]
+    assert result["counts"] == {"failed": 1, "done": 1, "waiting": 1}
+    save(tmp_path / "later/run.json", {"status": "completed"})
+    call("run", spool, "--workers", 2, "--retry")
+    assert calls == ["urgent", "low", "later", "urgent"]
+    assert call("status", spool)["counts"] == {"done": 3}
+    call("run", spool, "--workers", 2)
+    assert len(calls) == 4
+
+
+def test_latency_pins_and_restores_cpu(tmp_path, monkeypatch, capsys):
+    from mimicplayground import replay_queue as q
+
+    spool = tmp_path / "spool"
+    run = tmp_path / "run"
+    run.mkdir()
+    save(run / "run.json", {"status": "completed"})
+    cpus = os.sched_getaffinity(0)
+    cpu = min(cpus)
+    mplay(
+        monkeypatch,
+        capsys,
+        "add",
+        spool,
+        run,
+        "--store",
+        tmp_path,
+        "--stage",
+        "latency",
+        "--python",
+        sys.executable,
+    )
+    seen = []
+
+    def score(args):
+        seen.append((os.sched_getaffinity(0), args.resume, args.workers))
+        return {"scored": 1}
+
+    monkeypatch.setattr(q, "score_run", score)
+    monkeypatch.setattr(q, "limits", lambda: {"cpus": 32, "available_mib": 65536})
+    result = mplay(monkeypatch, capsys, "run", spool, "--latency-cpu", cpu)
+    assert result["counts"] == {"done": 1} and seen == [({cpu}, False, 1)]
+    assert os.sched_getaffinity(0) == cpus
+
+
+def test_a_pinned_pool_does_not_reserve_the_same_cores_twice(tmp_path):
+    from mimicplayground.replay_queue import capacity, limits
+
+    (tmp_path / "cpu.max").write_text("4800000 100000")
+    free = limits(tmp_path, host_mib=100000, affinity=3)
+    assert capacity(free, workers=3, reserve_cpus=16, reserve_mib=16384, worker_mib=2048) == 3

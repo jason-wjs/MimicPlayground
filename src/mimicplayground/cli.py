@@ -3,6 +3,7 @@ import json
 import math
 from pathlib import Path
 
+from . import replay_queue
 from .boards import boards, load_runs, milestone
 from .catalog import BONES, FULL, for_scope, for_store
 from .compare import RULES, compare, read
@@ -39,6 +40,7 @@ def certify(args):
 def main():
     p = argparse.ArgumentParser(prog="mplay")
     sub = p.add_subparsers(dest="cmd", required=True)
+    replay_queue.configure(sub, MN / "data/g1_description/g1_29dof.xml")
     c = sub.add_parser("verify", help="Verify the official selection and optionally the motion store")
     c.add_argument("--index", type=Path, default=MN / "configs/bones_seed_paper_129514_indices.txt")
     c.add_argument("--store", type=Path)
@@ -62,6 +64,9 @@ def main():
             saves = c.add_mutually_exclusive_group()
             saves.add_argument("--select", nargs="+", help="last, all or explicit checkpoint filenames")
             saves.add_argument("--certify", choices=RULES["milestones"], help="Resolve a nominal milestone")
+        c.add_argument(
+            "--resume", action="store_true", help="Keep validated batches between interrupted CPU replays"
+        )
         c.add_argument("--batch", type=int, default=96)
         c.add_argument("--workers", type=int, default=1)
         c.add_argument("--xml", type=Path, default=MN / "data/g1_description/g1_29dof.xml")
@@ -90,7 +95,9 @@ def main():
     c.add_argument("--out", type=Path, help="Write aggregate tables and an offline HTML report")
     c.add_argument("--baseline", help="Pair other methods against this method in the release")
     a = p.parse_args()
-    if a.cmd == "verify":
+    if a.cmd == "queue":
+        result = replay_queue.queue(a)
+    elif a.cmd == "verify":
         if a.store:
             meta, _ = library(a.store)
             dataset = for_store(meta)
@@ -108,12 +115,16 @@ def main():
         else:
             result = check_index(a.index)
     elif a.cmd == "evaluate":
-        result = evaluate(a.onnx, a.xml, a.out, a.store, a.workers, a.split, a.profiles, a.batch, a.raw)
+        result = evaluate(
+            a.onnx, a.xml, a.out, a.store, a.workers, a.split, a.profiles, a.batch, a.raw, resume=a.resume
+        )
     elif a.cmd == "compare":
         result = compare(a.baseline, a.candidate, a.out)
     elif a.cmd == "train":
         result = train(a)
     elif a.cmd == "score-run":
+        if a.resume and a.stage == "latency":
+            p.error("Latency cannot be resumed")
         if a.certify and (a.stage != "nominal" or a.smoke):
             p.error("--certify requires --stage nominal and --store")
         result = certify(a) if a.certify else score_run(a)

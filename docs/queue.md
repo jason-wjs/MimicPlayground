@@ -1,0 +1,38 @@
+# Resumable CPU replay
+
+Use the same checkout, XML, store, ONNX export and simulator versions for all attempts. Both the replay command and the queue keep the original 50 Hz controller and four 5 ms MuJoCo steps. Subsets only diagnose behavior or disprove a threshold. A full three-profile replay and separate pinned latency trace are required for a leaderboard entry.
+
+## Run directly
+
+```bash
+.venv/bin/mplay score-run "$RUN" --python "$EXPORT_PY" --store "$STORE" \
+  --stage final --workers 32 --batch 96 --resume
+```
+
+Reissue the command after an interruption. The worker count can change. The first attempt fixes the batching, since changing which rows run together can affect floating-point inference. The identity binds the policy, parity fixture, XML, ordered selection, initial-state correction, replay code and simulator versions. The private sibling directory `.final.partial` contains the input manifest, progress and one checksummed part per completed batch. A truncated batch is recomputed. Changed inputs require a new output location.
+
+Only a complete replay is published by directory rename. The published directory contains the usual `summary.json` and `clips.jsonl`. The summary records the number of attempts and reused clips. Active seconds across recovered attempts exclude downtime and are a lower bound after an abrupt exit. They never enter the training clock. The queue and all partial results belong on private storage.
+
+## Submit and drain a finite queue
+
+```bash
+Q=runs/cpu-queue
+.venv/bin/mplay queue add "$Q" "$RUN" --python "$EXPORT_PY" --store "$STORE" \
+  --stage final --select last --priority 10
+.venv/bin/mplay queue add "$Q" "$RUN" --python "$EXPORT_PY" --store "$STORE" \
+  --stage latency --select last --priority 20
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  .venv/bin/mplay queue run "$Q" --reserve-cpus 16 --reserve-mib 16384 \
+  --worker-mib 2048 --latency-cpu "$LATENCY_CPU"
+.venv/bin/mplay queue status "$Q"
+```
+
+A training manifest must exist before submission. Specify the same export environment as `score-run`, including `--party` if required. Use an absolute path to the actual virtual environment interpreter. Submit trusted local runs only. A queue entry can load checkpoint data and execute the selected exporter.
+
+- Lower priority numbers run first. Duplicate submissions share a job ID. One dispatcher runs one checkpoint stage at a time and rechecks the queue between jobs. A submitted training process can keep running independently.
+- Each invocation visits each job at most once. It exits after draining ready work. Re-run after waiting jobs finish training or after memory pressure subsides. Add `--retry` to reconsider failed jobs. Inspect `counts` and each error in the JSON output, including after a successful dispatcher exit.
+- Worker count is limited by CPU affinity, the cgroup CPU quota minus the requested reserve, available host and cgroup memory, and optionally `--workers`. An explicit CPU mask intersects the quota after the reserve. The dispatcher considers inactive file cache reclaimable. It stops submitting work when memory falls below the reserve. Already running work still needs headroom. Size `--worker-mib` for the largest batch and choose a reserve for GPU jobs, the parent process and concurrent tasks.
+- On a 48-core quota, reserving 16 cores leaves up to 32 for replay. Lower the reserve to 2 only when competing jobs are idle. Separate queues do not coordinate resource allocations. Assign disjoint CPU masks and cap their combined worker count.
+- A latency job uses one specified CPU, one environment and a fresh uninterrupted measurement. Keep the chosen CPU and its SMT sibling free of other work. The dispatcher restores its affinity afterwards.
+
+Use the same filesystem for an output and its private working directory. It must support exclusive file locks, atomic rename and hard links. Keep raw policies, journal files, job metadata and clip results out of public reports.

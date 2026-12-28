@@ -186,6 +186,11 @@ print(json.dumps({"python": sys.version, "packages": packages}))
         "XDG_CACHE_HOME",
         "NVCC",
         "DK_ENGINE",
+        "JAX_PLATFORMS",
+        "XLA_PYTHON_CLIENT_PREALLOCATE",
+        "XLA_CLIENT_MEM_FRACTION",
+        "DK_CACHE_DIR",
+        "JAX_COMPILATION_CACHE_DIR",
         "ISAACSIM_ASSET_ROOT",
         "PYTHONPYCACHEPREFIX",
     )
@@ -266,6 +271,10 @@ def train(args):
             raise ValueError("Prepare the evaluation fixture first")
         if args.method == "xmimic" and not (store / "compact/meta.json").is_file():
             raise ValueError("Build the XMimic compact store first")
+        if dataset is FULL and args.method == "xmimic":
+            from .full import verify_compact
+
+            verify_compact(store)
     out.mkdir(parents=True, exist_ok=False)
     if smoke:
         smoke_store(store)

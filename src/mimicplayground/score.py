@@ -4,6 +4,7 @@ import hashlib
 import subprocess
 import sys
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -138,14 +139,26 @@ def score_run(args):
             ):
                 raise ValueError("Cached replay and input hashes differ")
             continue
-        with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
-            pending = Path(tmp) / "pending"
+        resume = getattr(args, "resume", False)
+        with nullcontext() if resume else tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
+            pending = folder if resume else Path(tmp) / "pending"
             result = evaluate(
-                policy, args.xml, pending, args.store, workers, split, profiles, batch, prepared=prepared
+                policy,
+                args.xml,
+                pending,
+                args.store,
+                workers,
+                split,
+                profiles,
+                batch,
+                prepared=prepared,
+                resume=resume,
+                guard=getattr(args, "guard", None),
             )
             if result["states"] != info["states"]:
                 raise ValueError("Evaluation store differs from training store")
-            pending.rename(folder)
+            if not resume:
+                pending.rename(folder)
         print(
             f"{record['file']} {args.stage} failed={result['profiles']['nominal']['failed']}",
             file=sys.stderr,
