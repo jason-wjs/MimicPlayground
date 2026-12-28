@@ -232,8 +232,20 @@ no nominal failures are available, if a completed source changes or if
 publication removes a batch during the scan. Only fresh replays of the
 selected checkpoints supply evidence.
 
-To challenge a remaining candidate with new evidence, submit another
-`witness` job with a different frozen file and `--unresolved 100`. The
+To avoid repeating motions from the first round, add `--exclude` once
+for each prior frozen list. The reader checks the store, fixture,
+XML and ID digest before excluding the union of those motions. It
+applies the size limit after removing them. An empty remainder is an
+error and leaves the output path unused.
+
+```bash
+.venv/bin/mplay nominate-failures --store "$STORE" --limit 32 \
+  --exclude "$ids" --out "$PRIVATE/nomination-02.json" \
+  "$FIRST/eval/$CK1/.nominal.partial" \
+  "$SECOND/eval/$CK2/dev" "$THIRD/eval/$CK3/dev"
+```
+
+Submit another `witness` job with the new file and `--unresolved 100`. The
 queue skips saves already ruled out. If a checkpoint already has a
 witness replay, the new result goes to `witness-<list digest>/` beside
 it. Rerunning either list reuses its verified result. The board checks

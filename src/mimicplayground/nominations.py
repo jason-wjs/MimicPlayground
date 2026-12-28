@@ -115,7 +115,7 @@ def _source(folder, identity, ordered, xml_digest):
     }, failed
 
 
-def freeze(store, xml, sources, out, limit):
+def freeze(store, xml, sources, out, limit, *, exclude=()):
     """One vote per policy. Prefer shorter clips at equal votes to bound CPU cost."""
     if not 1 <= limit <= SIZES["screen"]:
         raise ValueError("Limit must be between 1 and 4096")
@@ -147,6 +147,16 @@ def freeze(store, xml, sources, out, limit):
         votes.update(failed)
     if not votes:
         raise ValueError("No nominal failures in verified sources")
+    prior, dropped = set(), 0
+    for path in exclude:
+        digest, data = _read_list(path)
+        old = _verified_ids(data, identity, bounds, xml_digest)
+        prior.add(digest)
+        for i in old:
+            if votes.pop(i, 0):
+                dropped += 1
+    if not votes:
+        raise ValueError("No remaining candidates after excluding prior lists")
     lengths = {i: end - start for i, start, end, _ in bounds if i in votes}
     ids = sorted(sorted(votes, key=lambda i: (-votes[i], lengths[i], i))[:limit])
     payload = {
@@ -154,6 +164,7 @@ def freeze(store, xml, sources, out, limit):
         "identity": identity,
         "xml_sha256": xml_digest,
         "sources": [policies[k] for k in sorted(policies)],
+        **({"excluded_sha256": sorted(prior)} if prior else {}),
         "ids": ids,
         "ids_sha256": selection_digest(ids),
     }
@@ -166,25 +177,27 @@ def freeze(store, xml, sources, out, limit):
         os.link(temp.name, out)
     return {
         "candidates": len(ids),
+        **({"excluded": dropped} if prior else {}),
         "policies": len(policies),
         "parts": sum(p["parts"] for p in policies.values()),
         "nomination_sha256": hashlib.sha256(raw).hexdigest(),
     }
 
 
-def candidates(store, source, xml, select, expected):
-    """The frozen file selects motions only. Current bounds provide all initial states."""
+def _read_list(source, expected=None):
     raw = source.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     if expected is not None and digest != expected:
         raise ValueError("Nominations changed after submission")
-    data = json.loads(raw)
-    identity, bounds = select(store, "full", False)
+    return digest, json.loads(raw)
+
+
+def _verified_ids(data, identity, bounds, xml_digest):
     ids = data["ids"]
     if (
         data.get("schema") != SCHEMA
         or data["identity"] != identity
-        or data["xml_sha256"] != sha(xml)
+        or data["xml_sha256"] != xml_digest
         or not isinstance(ids, list)
         or not 1 <= len(ids) <= SIZES["screen"]
         or any(type(i) is not int or not 0 <= i < len(bounds) for i in ids)
@@ -192,6 +205,14 @@ def candidates(store, source, xml, select, expected):
         or data["ids_sha256"] != selection_digest(ids)
     ):
         raise ValueError("Invalid candidates or different store, fixture or XML")
+    return ids
+
+
+def candidates(store, source, xml, select, expected):
+    """The frozen file selects motions only. Current bounds provide all initial states."""
+    digest, data = _read_list(source, expected)
+    identity, bounds = select(store, "full", False)
+    ids = _verified_ids(data, identity, bounds, sha(xml))
     chosen = [bounds[i] for i in ids]
     if [b[0] for b in chosen] != ids:
         raise ValueError("Expected canonical full-store motion order")

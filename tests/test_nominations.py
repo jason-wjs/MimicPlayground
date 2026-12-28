@@ -144,6 +144,48 @@ def test_finished_full_and_live_sources_are_interchangeable(fixture, tmp_path, m
     assert json.loads(out.read_bytes())["ids"] == [2]
 
 
+def test_exclude_verified_lists_before_limiting_new_candidates(fixture, tmp_path, monkeypatch, capsys):
+    xml, _, journal, out = fixture
+    prior, prior2 = tmp_path / "prior.json", tmp_path / "prior2.json"
+    nominations.freeze(tmp_path, xml, [journal("a", [0, 2]).path], prior, 3)
+    nominations.freeze(tmp_path, xml, [journal("b", [2, 3]).path], prior2, 3)
+    sources = [journal("c", [0, 2, 3]).path, completed(fixture, tmp_path, "d", (1, 2))]
+    cmd = [
+        "mplay",
+        "nominate-failures",
+        *sources,
+        "--xml",
+        xml,
+        "--store",
+        tmp_path,
+        "--limit",
+        "1",
+        "--exclude",
+        prior2,
+        "--exclude",
+        prior,
+        "--out",
+        out,
+    ]
+    monkeypatch.setattr(sys, "argv", list(map(str, cmd)))
+    cli.main()
+    report = json.loads(capsys.readouterr().out)
+    assert report["excluded"] == 3 and report["candidates"] == 1
+    private = json.loads(out.read_bytes())
+    assert private["ids"] == [1]
+    assert private["excluded_sha256"] == sorted([sha(prior), sha(prior2)])
+    assert str(tmp_path) not in out.read_text()
+    new = tmp_path / "additional.json"
+    with pytest.raises(ValueError, match="remaining"):
+        nominations.freeze(tmp_path, xml, sources, new, 1, exclude=[prior, prior2, out])
+    broken = json.loads(prior.read_bytes())
+    broken["identity"]["fixture_sha256"] = "changed"
+    save(prior, broken)
+    with pytest.raises(ValueError, match="fixture"):
+        nominations.freeze(tmp_path, xml, sources, new, 1, exclude=[prior])
+    assert not new.exists()
+
+
 def test_nominating_from_different_fixture_revisions_is_rejected(fixture, tmp_path, monkeypatch):
     xml, select, _, out = fixture
     source = completed(fixture, tmp_path, fixture_sha256="changed")
@@ -342,7 +384,7 @@ def test_dispatch_pins_the_nominations_file(fixture, tmp_path, monkeypatch, caps
     item = json.loads(capsys.readouterr().out)
     assert item["job"]["nomination_sha256"] == sha(out)
     args = replay_queue._args(item)
-    args.selection = select
+    args.selection = lambda *_: pytest.fail("Changed lists should fail before reopening the full store")
     out.write_bytes(out.read_bytes() + b"\n")
     with pytest.raises(ValueError, match="changed"):
         score.score_run(args)
