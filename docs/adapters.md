@@ -1,0 +1,111 @@
+# Add a G1 training algorithm
+
+Keep the learner and simulator in their own environment. A trusted Python file
+implements two commands, `train` and `export`. MimicPlayground owns the clock,
+the checkpoint ledger, ONNX verification and all three CPU MuJoCo replays.
+The same adapter can use BONES-129K or Full-323K if the learner supports the
+selected store. These datasets have separate protocols.
+
+## Try the complete path on a CPU
+
+From the checkout root, install the [evaluator and G1 assets](../README.md#start-on-cpu).
+The [linear example](../examples/linear_adapter.py) fits a per-joint gain on four
+synthetic motions. It deliberately refuses real stores. Falls count as failures
+and the report stays in the smoke scope. Use a new run directory each time.
+
+```bash
+uv venv --python 3.12 runs/adapter-env
+uv pip install --python runs/adapter-env/bin/python numpy onnx
+PY=runs/adapter-env/bin/python
+FILE=examples/linear_adapter.py
+RUN=runs/linear-smoke
+.venv/bin/mplay train linear --repo . --out "$RUN" --smoke --python "$PY" --adapter "$FILE"
+.venv/bin/mplay score-run "$RUN" --smoke --python "$PY" --adapter "$FILE"
+.venv/bin/mplay report "$RUN" --smoke
+.venv/bin/mplay archive "$RUN" --to runs/linear-private
+```
+
+## Implement the two commands
+
+Choose a lowercase method ID of at most 48 characters. Begin with a letter
+and use only ASCII letters, digits, underscores and hyphens. Built-in method
+names are reserved. Only run scripts and checkpoints that you trust.
+
+1. The observer starts the following command in the upstream Git checkout.
+
+   ```text
+   python -u adapter.py train --store STORE --out WEIGHTS --seed N --recipe official --budget-s 1800
+   ```
+
+   `--smoke` appends the same flag to the command and hides CUDA.
+   For real runs, pin the checkout with `--repo`, ensure tracked files are clean,
+   expose one H100 80 GB and use the fixed [training protocol](protocol.md).
+   `official` uses the published stopping rule within the budget. `budget30`
+   extends training to the outer wall-clock limit. Both include imports,
+   initialization, compilation and checkpoint persistence. Data validation
+   and GPU lock waits precede the clock.
+
+   Read `STORE/library.json` and the 50 Hz FP32 `STORE/states.npy` in the given
+   order. The 76 columns contain root position (3), row-major rotation (9),
+   world linear and angular velocities (3 each), joint coordinates (29) and
+   velocities (29). Respect clip boundaries. Use the training references only.
+   The evaluation fixture and held-out clips are reserved for scoring.
+
+   Create `WEIGHTS` and publish each save by renaming a finished temporary
+   file in that directory to a fresh name such as `ckpt_000100.pt` or
+   `ckpt_000100.npz`. The observer syncs the file and directory before
+   recording elapsed seconds. Flush `WEIGHTS/train_log.csv` regularly.
+   Write integer `iteration` (strictly increasing), integer `sim_steps`
+   (nondecreasing, zero when no simulation took place), finite `loss` and
+   positive finite `it_per_s`. Additional columns are allowed.
+
+2. Supply the same adapter explicitly to the CPU exporter.
+
+   ```text
+   python -u adapter.py export --checkpoint FILE --onnx DIR/policy.onnx
+   ```
+
+   Export runs from the MimicPlayground checkout with CUDA hidden. Install the
+   upstream imports in its Python environment if needed. Write a self-contained
+   FP32 model with a dynamic batch dimension. Also write `DIR/policy.check.npz`
+   containing eight example inputs and the corresponding original framework
+   outputs as finite FP32 arrays. The evaluator checks the batch and each
+   individual row before publishing the export. The absolute and relative
+   tolerances are 0.0001 and 0.00001.
+
+| Interface | Inputs per example | Outputs per example |
+|---|---|---|
+| Standard | `history[10,99]`, `goal[730]` | `action[29]` |
+| Pose-aware | Standard inputs plus `pose[47]` | `action[29]` |
+| Residual | `history[10,99]`, `reference[10,68]` | `action[29]`, `residual[29]` |
+
+See [the goal transform](../src/mimicplayground/g1.py),
+[the reference transform](../src/mimicplayground/nabla.py) and
+[the observation and control loop](../src/mimicplayground/sim.py).
+The commanded joint positions are `Q0 + SCALE * action` in SDK order.
+The residual interface puts the residual into the next history entry.
+
+## Train once and submit the saved policy
+
+Set `REPO`, `FILE`, `PY`, `STORE` and `CPU` to your checkout, adapter, Python
+environment, verified store and an available physical CPU. Keep the chosen
+CPU and its SMT sibling free of competing work during latency measurement.
+
+```bash
+RUN=runs/custom-official-s1
+CUDA_VISIBLE_DEVICES=0 .venv/bin/mplay train custom --recipe official --seed 1 \
+  --out "$RUN" --store "$STORE" --repo "$REPO" --python "$PY" --adapter "$FILE"
+.venv/bin/mplay queue add runs/custom-queue "$RUN" --stage final \
+  --store "$STORE" --python "$PY" --adapter "$FILE"
+.venv/bin/mplay queue add runs/custom-queue "$RUN" --stage latency \
+  --store "$STORE" --python "$PY" --adapter "$FILE"
+.venv/bin/mplay queue run runs/custom-queue --workers 8 --latency-cpu "$CPU"
+.venv/bin/mplay report "$RUN" --out runs/custom-report
+```
+
+The report ranks a complete checkpoint. A speed record can still be unresolved
+until earlier saves are ruled out. See [CPU queue and reuse](queue.md) and
+[the certification procedure](running.md). A formal comparison uses seeds 1,
+2 and 3 with the same upstream commit and adapter digests. Seed 0 calibrates
+the procedure separately. The public report contains aggregate measurements
+and digests. Retain training artifacts, trajectories and motion names privately.

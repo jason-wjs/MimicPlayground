@@ -14,12 +14,13 @@ from statistics import median
 
 import yaml
 
+from . import adapter as external
 from . import execution
+from .adapter import METHODS
 from .catalog import BONES, FULL, for_store
 from .data import library, sha, smoke_store
 from .evaluate import save
 
-METHODS = {"partymimic": "PartyMimic", "mimicnow": "MimicNow", "xmimic": "xmimic", "nablamimic": "NablaMimic"}
 TIMES = [15, 30, 60, 120, 180, 300, 600, 900, 1200, 1500, 1770]
 CKPT = re.compile(r"(?:ckpt_\d+\.(?:pt|npz)|at_\d+s\.pt|final\.pt)$")
 
@@ -38,7 +39,9 @@ def command(
     dataset=BONES,
     duration=None,
     layout=None,
+    adapter=None,
 ):
+    script = external.resolve(method, adapter)
     if recipe == "study":
         choices = {"mimicnow": {"stream"}, "partymimic": {"stream-fp32", "compact-qd"}, "xmimic": set()}
         if smoke or method not in choices or (layout and layout not in choices[method]):
@@ -47,6 +50,8 @@ def command(
             raise ValueError("A study requires a duration between 60 and 86400 seconds")
     elif recipe not in ("official", "budget30") or duration is not None or layout is not None:
         raise ValueError("Duration and layout overrides require --recipe study")
+    if script:
+        return external.train(script, py, store, out / "weights", seed, smoke, recipe)
     if method == "nablamimic":
         if dataset is not BONES:
             raise ValueError("NablaMimic requires BONES-129K")
@@ -228,7 +233,9 @@ print(json.dumps({"python": sys.version, "packages": packages}))
         **result,
         "platform": platform.platform(),
         "variables": {k: env[k] for k in keys if k in env},
-        "driver": subprocess.check_output(
+        "driver": None
+        if not env["CUDA_VISIBLE_DEVICES"]
+        else subprocess.check_output(
             [
                 "nvidia-smi",
                 "-i",
@@ -251,6 +258,8 @@ def training_metrics(root, method):
         rows = list(csv.DictReader(f))
     if not rows:
         raise ValueError("No training log rows")
+    if method not in METHODS:
+        return external.metrics(rows)
     # XMimic bones1 disables the collection reward and deliberately logs NaN for sim_r and ep_ret.
     keys = (
         ("wm", "wm8", "pi", "v", "gn")
@@ -278,32 +287,46 @@ def process_environment(method):
 
 
 def train(args, *, native_nabla=False):
+    script = external.resolve(args.method, getattr(args, "adapter", None))
+    if script and not args.repo:
+        raise ValueError("Specify the upstream checkout with --repo for an external adapter")
     if native_nabla and (args.method != "nablamimic" or args.recipe != "official" or args.smoke):
         raise ValueError("The native six-hour observer requires the original NablaMimic recipe")
     out = args.out.resolve()
     root = (args.repo or Path("external") / METHODS[args.method]).resolve()
     py = str(args.python.absolute())
     smoke = args.smoke
-    if smoke and args.method != "partymimic":
+    if smoke and args.method != "partymimic" and not script:
         raise ValueError("GPU smoke uses PartyMimic")
     if not smoke and not args.store:
         raise ValueError("Pass --store for a full run")
     env = process_environment(args.method)
-    if not env["CUDA_VISIBLE_DEVICES"] or "," in env["CUDA_VISIBLE_DEVICES"]:
+    cpu_smoke = smoke and script is not None
+    if cpu_smoke:
+        if getattr(args, "gpu_lock", None) or getattr(args, "sample_gpu", None):
+            raise ValueError("External smoke uses CPU only. Omit GPU lock and telemetry")
+        env["CUDA_VISIBLE_DEVICES"] = ""
+    elif not env["CUDA_VISIBLE_DEVICES"] or "," in env["CUDA_VISIBLE_DEVICES"]:
         raise ValueError("Expose exactly one GPU")
-    gpu = subprocess.check_output(
-        [
-            "nvidia-smi",
-            "-i",
-            env["CUDA_VISIBLE_DEVICES"],
-            "--query-gpu=name,memory.total,uuid",
-            "--format=csv,noheader,nounits",
-        ],
-        text=True,
-    ).strip()
+    gpu = (
+        None
+        if cpu_smoke
+        else subprocess.check_output(
+            [
+                "nvidia-smi",
+                "-i",
+                env["CUDA_VISIBLE_DEVICES"],
+                "--query-gpu=name,memory.total,uuid",
+                "--format=csv,noheader,nounits",
+            ],
+            text=True,
+        ).strip()
+    )
     if not smoke and ("H100" not in gpu or not 78000 <= int(gpu.split(",")[1]) <= 84000):
         raise ValueError("Full protocol requires one H100 80 GB")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    if script and not smoke:
+        subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=root, check=True)
     store = out / "synthetic" if smoke else args.store.resolve()
     meta = {"states_sha256": "synthetic-v1", "revision": "smoke"} if smoke else library(store)[0]
     dataset = BONES if smoke else for_store(meta)
@@ -334,6 +357,7 @@ def train(args, *, native_nabla=False):
         dataset=dataset,
         duration=duration,
         layout=layout,
+        adapter=script,
     )
     save(out / "environment.json", environment(py, env))
     info = {
@@ -353,6 +377,8 @@ def train(args, *, native_nabla=False):
         "budget_s": 1800,
         "status": "ready",
     }
+    if script:
+        info.update(external_adapter_sha256=sha(script), adapter_contract_sha256=sha(external.__file__))
     if dataset is FULL:
         info.update(index_sha256=meta["index_sha256"], names_sha256=meta["names_sha256"])
         if args.method == "xmimic":
@@ -407,6 +433,10 @@ def train(args, *, native_nabla=False):
             save(out / "run.json", info)
             found = monitor(cmd, root, out, env, budget)
             info["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        if script:
+            if sha(script) != info["external_adapter_sha256"]:
+                raise ValueError("External adapter changed during training")
+            info["training_metrics"] = training_metrics(out, args.method)
     except BaseException:
         if (out / "gpu.csv").is_file():
             info["telemetry"] = execution.metrics(out / "gpu.csv")

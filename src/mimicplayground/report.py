@@ -99,6 +99,9 @@ def release(out, roots, result, baseline):
                     "nabla_adapter_sha256",
                     "nabla_cache_sha256",
                     "full_loader_sha256",
+                    "external_adapter_sha256",
+                    "adapter_contract_sha256",
+                    "training_reference",
                 )
                 if k in info
             },

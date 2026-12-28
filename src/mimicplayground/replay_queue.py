@@ -15,7 +15,7 @@ from .evaluate import save
 from .score import STAGES, score_run
 
 CGROUP = Path("/sys/fs/cgroup")
-PATHS = ("run", "store", "python", "party", "xml", "failures_from")
+PATHS = ("run", "store", "python", "party", "xml", "failures_from", "adapter")
 
 
 class MemoryPressure(RuntimeError):
@@ -111,7 +111,7 @@ def add(args):
     if not (args.run / "run.json").is_file():
         raise ValueError("Submit a run after its training manifest has been created")
     # Resolving the interpreter symlink loses the virtual environment.
-    job = {k: str(v.absolute()) if v else None for k in PATHS if (v := getattr(args, k)) is not None}
+    job = {k: str(v.absolute()) for k in PATHS if (v := getattr(args, k, None)) is not None}
     job.update(
         stage=args.stage, select=args.select or (["all"] if args.smoke else ["last"]), batch=args.batch
     )
@@ -248,6 +248,7 @@ def configure(sub, default_xml):
     c.add_argument("--python", type=Path, required=True)
     c.add_argument("--xml", type=Path, default=default_xml)
     c.add_argument("--party", type=Path)
+    c.add_argument("--adapter", type=Path, help="Trusted external training adapter for export")
     c.add_argument("--stage", choices=STAGES, default="final")
     c.add_argument("--failures-from", type=Path)
     c.add_argument("--select", nargs="+")

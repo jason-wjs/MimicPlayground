@@ -2,6 +2,7 @@
 
 import math
 
+from .adapter import identify
 from .catalog import BONES, FULL, for_evidence, for_scope
 from .compare import IDENTITY, RULES, read, replay
 from .data import sha
@@ -28,7 +29,7 @@ def evidence(folder, stage, ck, info):
         or not 0 < d["count"] == size <= dataset.clips
         or set(d["profiles"]) != set(profiles)
         or d["states"] != info["states"]
-        or d["policy_sha256"] != sha(verified_policy(folder, ck))
+        or d["policy_sha256"] != sha(verified_policy(folder, ck, info))
         or (
             not smoke
             and (d["init"] != "p_init" or d["split"] != split or any(d[k] != info[k] for k in match))
@@ -46,6 +47,7 @@ def evidence(folder, stage, ck, info):
 
 def load_runs(roots, smoke):
     identity = None
+    implementations = {}
     seen = set()
     scope = "smoke" if smoke else None
     family = None
@@ -59,6 +61,7 @@ def load_runs(roots, smoke):
         if not smoke and "H100" not in info["gpu"]:
             raise ValueError("Wrong protocol or GPU")
         method, seed, recipe = info["method"], info["seed"], info["recipe"]
+        identify(info, implementations)
         if dataset is FULL and info["revision"] != FULL.revision:
             raise ValueError("Wrong Full-323K revision")
         if (root / "pilot.txt").exists() or info.get("timing_eligible") is False:

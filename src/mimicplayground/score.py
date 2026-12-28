@@ -1,6 +1,7 @@
 """Export each timed checkpoint once. Publish only completed replay directories."""
 
 import hashlib
+import os
 import subprocess
 import sys
 import tempfile
@@ -9,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import adapter
 from .catalog import FULL, for_scope
 from .compare import read, replay
 from .data import sha
@@ -27,6 +29,10 @@ STAGES = {
 
 
 def policy_for(args, info, record):
+    script = getattr(args, "adapter", None)
+    external = info["method"] not in adapter.METHODS
+    if script is not None and not external:
+        raise ValueError("An external adapter cannot override a built-in method")
     source = args.run / "weights" / record["file"]
     folder = args.run / "eval" / source.name
     if sha(source) != record["sha256"]:
@@ -36,7 +42,9 @@ def policy_for(args, info, record):
         with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
             pending = Path(tmp) / "export"
             policy = pending / "policy.onnx"
-            if info["method"] == "nablamimic":
+            if external:
+                cmd = adapter.export(script, args.python, info, source, policy)
+            elif info["method"] == "nablamimic":
                 cmd = [str(args.python.absolute()), "tools/nabla_export.py", str(source), str(policy)]
             else:
                 cmd = [
@@ -48,24 +56,44 @@ def policy_for(args, info, record):
                 ]
                 if args.party:
                     cmd.extend(["--party", str(args.party)])
-            subprocess.run(cmd, check=True, stdout=sys.stderr)
+            if external:
+                pending.mkdir()
+            subprocess.run(
+                cmd,
+                check=True,
+                stdout=sys.stderr,
+                env=(os.environ | {"CUDA_VISIBLE_DEVICES": ""}) if external else None,
+            )
+            if external:
+                from .sim import Policy
+
+                # Publish the export only after CPU single and batch parity pass.
+                adapter.check_fixture(policy.with_suffix(".check.npz"))
+                Policy(policy)
+                if sha(script) != info["external_adapter_sha256"] or sha(source) != record["sha256"]:
+                    raise ValueError("External adapter or checkpoint changed during export")
             save(
                 pending / "export.json",
                 {
                     **record,
+                    **({"external_adapter_sha256": info["external_adapter_sha256"]} if external else {}),
                     "policy_sha256": sha(policy),
                     "check_sha256": sha(policy.with_suffix(".check.npz")),
                 },
             )
             pending.rename(folder)
-    return verified_policy(folder, record)
+    return verified_policy(folder, record, info)
 
 
-def verified_policy(folder, record):
+def verified_policy(folder, record, info=None):
     manifest = read(folder / "export.json")
     path = folder / "policy.onnx"
     if (
         any(manifest[k] != record[k] for k in ("seconds", "sha256", "file"))
+        or (
+            info is not None
+            and info.get("external_adapter_sha256") != manifest.get("external_adapter_sha256")
+        )
         or sha(path) != manifest["policy_sha256"]
         or sha(path.with_suffix(".check.npz")) != manifest["check_sha256"]
     ):

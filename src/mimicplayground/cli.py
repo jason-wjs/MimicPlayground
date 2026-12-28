@@ -67,6 +67,7 @@ def main():
             c.add_argument("run", type=Path)
             c.add_argument("--python", type=Path, required=True)
             c.add_argument("--party", type=Path)
+            c.add_argument("--adapter", type=Path, help="Trusted external training adapter for export")
             c.add_argument(
                 "--reuse-nominal", action="store_true", help="Reuse matching full nominal evidence"
             )
@@ -85,7 +86,8 @@ def main():
         mode.add_argument("--smoke", action="store_true")
         mode.add_argument("--store", type=Path)
     c = sub.add_parser("train", help="Run a timed single-GPU training job")
-    c.add_argument("method", choices=METHODS)
+    c.add_argument("method", help=f"{', '.join(METHODS)} or an external method name")
+    c.add_argument("--adapter", type=Path, help="Run a trusted external Python adapter")
     c.add_argument("--seed", type=int, default=0)
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--python", type=Path, required=True)
