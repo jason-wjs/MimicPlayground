@@ -5,6 +5,7 @@ import json
 import subprocess
 from pathlib import Path
 
+from mimicplayground import execution
 from mimicplayground.data import sha
 from mimicplayground.evaluate import save
 from mimicplayground.nabla import training_metrics
@@ -124,6 +125,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--python", type=Path, required=True)
+    execution.configure(parser)
     parser.set_defaults(method="nablamimic", recipe="official", smoke=False)
     args = parser.parse_args()
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=args.repo, text=True)

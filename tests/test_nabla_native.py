@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -65,6 +66,44 @@ def test_native_requires_validation_for_publication(tmp_path, native):
     assert sha(tmp_path / "native_timeline.json") == info["native_timeline_sha256"]
     with pytest.raises(ValueError, match="pending"):
         native.finish(tmp_path)
+
+
+def test_native_launcher_forwards_gpu_reservation(tmp_path, native, monkeypatch):
+    lock = tmp_path / "gpu.lock"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "nabla_native.py",
+            "--store",
+            "store",
+            "--out",
+            str(tmp_path),
+            "--python",
+            "python",
+            "--gpu-lock",
+            str(lock),
+            "--wait-seconds",
+            "150",
+            "--release-by",
+            "2030-01-01T00:00:00+00:00",
+            "--sample-gpu",
+            "2",
+        ],
+    )
+
+    def launch(args, *, native_nabla):
+        assert native_nabla and args.recipe == "official" and args.method == "nablamimic"
+        assert args.gpu_lock == lock
+        assert args.wait_seconds == 150 and args.sample_gpu == 2
+        assert args.release_by == 1893456000
+        return {}
+
+    monkeypatch.setattr(native.subprocess, "check_output", lambda *a, **kw: native.REVISION)
+    monkeypatch.setattr(native.subprocess, "run", lambda *a, **kw: None)
+    monkeypatch.setattr(native, "train", launch)
+    native.main()
+    assert json.loads((tmp_path / "run.json").read_text())["status"] == "completed"
 
 
 def test_checkpoint_clocks_keep_separate_cutoffs(native):

@@ -63,7 +63,7 @@ The upstream loop changes sets, saves the current actor, then takes an update. W
 
 ### Six-hour research run
 
-The native wrapper keeps the upstream six-hour budget, starting after initialization. Its outer observer measures elapsed seconds from process launch and stops the job after 22,800 seconds if necessary. Allow extra time for the store and cache verification before launch. Use the same environment variables as for the timed runs.
+The native wrapper keeps the upstream six-hour budget, starting after initialization. Its outer observer measures elapsed seconds from process launch and stops the job after 22,800 seconds if necessary. Allow extra time for the store and cache verification before launch. Use the same environment variables as for the timed runs. The optional [GPU reservation and telemetry arguments](execution.md) work here too.
 
 ```bash
 NATIVE=$PWD/runs/nabla-native6h-s1
