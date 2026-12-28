@@ -100,9 +100,12 @@ Timed passes rotate through the requested sizes. Every repeated pass at a
 given size must match its warm-up exactly. The first size is the comparison
 baseline. Throughput divides executed steps by median rollout time. The
 JSON also reports elapsed times, termination disagreements and changes in
-tracking error. Its process RSS
-peak spans all shapes and setup. These timings exclude verification, model
+tracking error. Its process RSS peak spans all shapes and setup.
+These timings exclude verification, model
 loading, worker startup, file output and other workers.
+
+The [measured CPU results](../benchmarks/cpu_replay_v1/) link each
+experiment to the corresponding development policy and solver version.
 
 Check the number of different clips even if the total number of falls is
 unchanged. Different arithmetic order in ONNX can change contact timing.
