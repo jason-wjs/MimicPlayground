@@ -77,7 +77,7 @@ seed=0
 .venv/bin/mplay train xmimic --python "$PY_TRAIN" --store "$STORE" --seed "$seed" --out "runs/xm-s$seed"
 ```
 
-The default is `--recipe official`. The separate `--recipe budget30` extends iteration limits or the trainer clock, with the same external cutoff. This can change schedules that depend on the iteration limit. Use new names and separate reports. Check that late checkpoints remain trainable before interpreting an extended run.
+The default is `--recipe official`. The separate `--recipe budget30` extends iteration limits or the trainer clock, with the same external cutoff. This can change schedules that depend on the iteration limit. The extended recipe requests a save every 30 s for PartyMimic and MimicNow, or every 600 updates for XMimic. Use new names and separate reports. Check the late training logs before interpreting an extended run.
 
 ## CPU verification and scoring
 

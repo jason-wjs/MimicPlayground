@@ -69,7 +69,7 @@ def command(method, root, py, store, out, seed, smoke, recipe="official", cache=
         cfg.update(
             motion_dir=str(store),
             adaptive_actor_taxonomy=str(store / "curricula/bones_seed_categories.json"),
-            checkpoint_seconds=TIMES,
+            checkpoint_seconds=list(range(30, 1800, 30)) if extended else TIMES,
         )
         (out / "recipe.yaml").write_text(yaml.safe_dump(cfg))
         return [
@@ -104,6 +104,8 @@ def command(method, root, py, store, out, seed, smoke, recipe="official", cache=
         "1000000" if extended else "1150",
         "--max_minutes",
         "0",
+        # At the calibrated H100 rate, 600 updates give approximately one save per 30 s.
+        *(["--ckpt_every", "600"] if extended else []),
     ]
 
 

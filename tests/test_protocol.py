@@ -283,10 +283,15 @@ def test_cadence_and_recipe(tmp_path):
     assert party[party.index("--iterations") + 1] == "12000"
     xm = train.command("xmimic", *args)
     assert xm[xm.index("--iterations") + 1] == "1150"
+    assert "--ckpt_every" not in xm
+    extended = train.command("xmimic", *args, "budget30")
+    assert extended[extended.index("--ckpt_every") + 1] == "600"
     if (MN / "configs/mimicnow.yaml").exists():
         for recipe, seconds in (("official", "900"), ("budget30", "1800")):
             cmd = train.command("mimicnow", *args, recipe)
             assert cmd[cmd.index("--max-wall-seconds") + 1] == seconds
+            times = train.yaml.safe_load((tmp_path / "recipe.yaml").read_text())["checkpoint_seconds"]
+            assert times == (train.TIMES if recipe == "official" else list(range(30, 1800, 30)))
 
 
 def test_clip_weighting_and_missing_contact():
