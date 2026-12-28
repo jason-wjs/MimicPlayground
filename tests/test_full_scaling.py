@@ -174,6 +174,19 @@ def test_checkpoint_binding_rejects_corruption_and_ineligible_timing(tmp_path):
     export = record | {"policy_sha256": data.sha(policy), "check_sha256": data.sha(check)}
     (folder / "export.json").write_text(json.dumps(export))
     assert build.checkpoint(tmp_path)[-1] == {"updates": 1150, "checkpoint_s": 81.2}
+    implementations = {}
+    build.checkpoint(tmp_path, implementations=implementations)
+    (tmp_path / "run.json").write_text(json.dumps(info | {"external_adapter_sha256": "other"}))
+    with pytest.raises(ValueError, match="external adapter"):
+        build.checkpoint(tmp_path)
+    changed = info | {"full_loader_sha256": "other", "seed": 2}
+    (tmp_path / "run.json").write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="motion representation"):
+        build.checkpoint(tmp_path, implementations=implementations)
+    (tmp_path / "run.json").write_text(
+        json.dumps(changed | build.TRAINING["full323k"] | {"scope": "full323k"})
+    )
+    build.checkpoint(tmp_path, implementations=implementations)
     (tmp_path / "run.json").write_text(json.dumps(info | {"method": "nablamimic"}))
     with pytest.raises(ValueError, match="training identity"):
         build.checkpoint(tmp_path)

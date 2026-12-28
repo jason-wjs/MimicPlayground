@@ -71,7 +71,7 @@ Supply the same profiles for both sides of each pair. A single replay directory 
 .venv/bin/python benchmarks/scaling_g1_v1/build.py "$MANIFEST" --store "$HELD" --out "$OUT"
 ```
 
-The [builder](build.py) checks the training identity, checkpoint timing, last weight digest, ONNX export and parity fixture, simulator identity, action profiles, exact held-out selection, clip lengths and replay aggregates. It accepts XMimic, MimicNow and PartyMimic. The public fields omit filenames, machine identifiers, policy digests and clip-level results.
+The [builder](build.py) checks the training identity, checkpoint timing, last weight digest, ONNX export and parity fixture, simulator identity, action profiles, exact held-out selection, clip lengths and replay aggregates. Each method must use one upstream revision across both training sets and a consistent loader and motion representation within each set. The default comparison accepts XMimic, MimicNow and PartyMimic. The public fields omit filenames, machine identifiers, policy digests and clip-level results.
 
 For the recipe comparison, supply both Full-323K recipes and all three formal seeds for each included method and profile.
 

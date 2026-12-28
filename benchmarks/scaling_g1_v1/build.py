@@ -9,7 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from mimicplayground import compare, data, full
+from mimicplayground import adapter, compare, data, full
 from mimicplayground import full_breakdown as fb
 from mimicplayground import full_heldout as held
 from mimicplayground.catalog import BONES, FULL
@@ -41,7 +41,7 @@ TRAINING = {
 }
 
 
-def checkpoint(run, *, allow_nabla=False):
+def checkpoint(run, *, allow_nabla=False, implementations=None):
     """Bind the method and training set to the last observed durable checkpoint and its export."""
     info = compare.read(run / "run.json")
     scope, method, seed, recipe = (info[k] for k in ("scope", "method", "seed", "recipe"))
@@ -62,6 +62,9 @@ def checkpoint(run, *, allow_nabla=False):
         or (run / "pilot.txt").exists()
     ):
         raise ValueError("Invalid training identity, hardware or recipe")
+    # Full and BONES can require different loaders. Within each training set a
+    # change of representation or source between seeds invalidates the comparison.
+    adapter.identify(info, {} if implementations is None else implementations.setdefault(scope, {}))
     records = compare.read(run / "checkpoints.json")
     seen, previous = set(), 0
     for record in records:
@@ -113,8 +116,11 @@ def load_trials(manifest, store, *, allow_nabla=False):
     """Allow disjoint profile exports for the same policy. All trials use one simulator identity."""
     policies, runs, trials, commits = set(), set(), {}, {}
     identity = None
+    implementations = {}
     for item in compare.read(manifest):
-        key, commit, policy, training = checkpoint(manifest.parent / item["run"], allow_nabla=allow_nabla)
+        key, commit, policy, training = checkpoint(
+            manifest.parent / item["run"], allow_nabla=allow_nabla, implementations=implementations
+        )
         if key in runs or not item["replays"]:
             raise ValueError("Supply each run once with at least one held-out replay")
         if commit != commits.setdefault(key[0], commit) or policy in policies:
