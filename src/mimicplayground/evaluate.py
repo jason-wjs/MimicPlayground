@@ -100,10 +100,22 @@ def aggregate(metrics):
     return result
 
 
-def evaluate(onnx, xml, out, store=None, workers=1, split="full", profiles=PROFILES, batch=64, raw=False):
+def evaluate(
+    onnx,
+    xml,
+    out,
+    store=None,
+    workers=1,
+    split="full",
+    profiles=PROFILES,
+    batch=96,
+    raw=False,
+    *,
+    prepared=None,
+):
     if workers < 1 or batch < 1 or not profiles or not set(profiles) <= set(PROFILES):
         raise ValueError("Invalid workers, batch or profile")
-    identity, bounds = selection(store, split, raw)
+    identity, bounds = prepared or selection(store, split, raw)
     _worker.cache_clear()
     parity = Policy(onnx).parity
     out.mkdir(parents=True, exist_ok=False)

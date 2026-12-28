@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mimicplayground import boards, data, g1, sim, train
+from mimicplayground import boards, data, g1, score, sim, train
 from mimicplayground.evaluate import evaluate, save
 
 MN = Path("external/MimicNow")
@@ -174,7 +174,15 @@ def test_score_resumes_after_interrupted_replay(tmp_path, monkeypatch):
         records.append({"file": path.name, "seconds": i, "sha256": data.sha(path)})
     save(tmp_path / "checkpoints.json", records)
     args = SimpleNamespace(
-        run=tmp_path, store=None, python=Path(sys.executable), party=None, xml=XML, workers=1
+        run=tmp_path,
+        store=None,
+        python=Path(sys.executable),
+        party=None,
+        xml=tmp_path / "run.json",
+        workers=1,
+        batch=4,
+        stage="final",
+        select=None,
     )
     calls = []
 
@@ -182,22 +190,34 @@ def test_score_resumes_after_interrupted_replay(tmp_path, monkeypatch):
         calls.append(Path(cmd[3]).name)
         Path(cmd[4]).parent.mkdir()
         Path(cmd[4]).touch()
+        Path(cmd[4]).with_suffix(".check.npz").touch()
 
-    def replay(policy, xml, out, store, workers):
+    replays = []
+
+    def replay(policy, xml, out, *args, **kwargs):
         out.mkdir()
-        if len(calls) == 2:
+        replays.append(policy.parent.name)
+        if len(replays) == 2:
             raise InterruptedError
-        return {"states": "s"}
+        result = {
+            "states": "s",
+            "policy_sha256": data.sha(policy),
+            "xml_sha256": data.sha(xml),
+            "profiles": {"nominal": {"failed": 1}},
+        }
+        save(out / "summary.json", result)
+        return result
 
-    monkeypatch.setattr(boards.subprocess, "run", run)
-    monkeypatch.setattr(boards, "evaluate", replay)
+    monkeypatch.setattr(score.subprocess, "run", run)
+    monkeypatch.setattr(score, "evaluate", replay)
     with pytest.raises(InterruptedError):
-        boards.score_run(args)
-    assert boards.score_run(args)["scored"] == 2
-    assert calls == ["ckpt_1.pt", "ckpt_2.pt", "ckpt_2.pt"]
+        score.score_run(args)
+    assert score.score_run(args)["scored"] == 2
+    assert calls == ["ckpt_1.pt", "ckpt_2.pt"]
+    assert replays == ["ckpt_1.pt", "ckpt_2.pt", "ckpt_2.pt"]
     (weights / "ckpt_1.pt").write_bytes(b"modified")
     with pytest.raises(ValueError, match="digest"):
-        boards.score_run(args)
+        score.score_run(args)
 
 
 @pytest.mark.skipif(not XML.exists(), reason="fetch pinned G1 model first")
@@ -275,3 +295,64 @@ def test_clip_weighting_and_missing_contact():
     assert result["p95_mpjpe_mm"] == pytest.approx(95.5)
     assert result["contact_clips"] == 1
     assert result["foot_slide_cm_s"] == 7
+
+
+def test_partial_replay_can_rule_out_but_never_certify():
+    miss = row(10, fail=1) | {"full": False, "complete": False}
+    clean_subset = row(20) | {"full": False, "complete": False}
+    full = row(30)
+    assert boards.milestone([miss, full], 0)["seconds"] == 30
+    assert boards.milestone([miss, full], 12)["status"] == "unresolved"
+    result = boards.milestone([miss, clean_subset, full], 0)
+    assert result == {"seconds": None, "observed_s": 30, "status": "unresolved"}
+    assert boards.milestone([miss], 0)["status"] == "not_reached"
+    assert boards.boards([[miss, clean_subset, full]])["pareto"] == [full]
+
+
+def test_pairing_excludes_failed_prefixes_and_missing_contact():
+    from mimicplayground.compare import paired
+
+    def side(failed, missing):
+        return {
+            i: {
+                "nominal": {
+                    "failed": i in failed,
+                    "steps": 1,
+                    "mpjpe_mm": float(i),
+                    "foot_slide_cm_s": None if i in missing else float(i),
+                }
+            }
+            for i in range(6)
+        }
+
+    result = paired(side({1, 2}, {0}), side({2, 3}, {4}), "nominal")
+    assert (result["common_failed"], result["lost"], result["recovered"]) == ([2], [3], [1])
+    assert result["common_success"] == 3
+    for m in result["paired"].values():
+        assert m["mpjpe_mm"] == 3
+        assert m["contact_clips"] == 1
+        assert m["foot_slide_cm_s"] == 5
+
+
+def test_better_mpjpe_can_fail_quality_gate():
+    from mimicplayground.compare import regression
+
+    before = {
+        "mpjpe_mm": 32,
+        "p95_mpjpe_mm": 65,
+        "root_xy_cm": 6,
+        "saturation": 0.008,
+        "target_rate_rad_s": 1,
+        "foot_slide_cm_s": 2.1,
+    }
+    after = before | {"mpjpe_mm": 25, "root_xy_cm": 19, "saturation": 0.072, "foot_slide_cm_s": 8.5}
+    nominal = {
+        "common_failed": [],
+        "lost": [],
+        "recovered": [],
+        "paired": {"baseline": before, "candidate": after},
+    }
+    issues = regression(
+        {"nominal": nominal, "delay20": nominal | {"lost": list(range(85))}, "dr": nominal}, 1000
+    )
+    assert set(issues) == {"root_xy_cm", "foot_slide_cm_s", "saturation", "delay20_failure_rate"}

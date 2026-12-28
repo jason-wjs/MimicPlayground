@@ -1,0 +1,110 @@
+"""Paired, clip-level comparisons. Never average errors from different success sets."""
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import yaml
+
+from .evaluate import PROTOCOL, aggregate, save
+from .sim import PROFILES
+
+RULES = yaml.safe_load(Path("configs/protocols/boneseed_g1_h100_v1.yaml").read_text())
+IDENTITY = ("protocol", "revision", "states", "fixture_sha256", "init", "xml_sha256", "mujoco", "ort")
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def replay(path):
+    """Rebuild the metrics from private evidence, checking the saved aggregate."""
+    summary = read(path / "summary.json")
+    rows = {}
+    with (path / "clips.jsonl").open() as f:
+        for line in f:
+            row = json.loads(line)
+            i = row.pop("id")
+            if i in rows or set(row) != set(summary["profiles"]):
+                raise ValueError("Duplicate ID or missing profile")
+            rows[i] = row
+    if len(rows) != summary["count"] or summary["protocol"] != PROTOCOL:
+        raise ValueError("Invalid replay scope or protocol")
+    for key, reported in summary["profiles"].items():
+        actual = aggregate([row[key] for row in rows.values()])
+        for metric, value in actual.items():
+            if reported[metric] != value and (
+                value is None
+                or reported[metric] is None
+                or not math.isclose(reported[metric], value, rel_tol=1e-10)
+            ):
+                raise ValueError(f"Aggregate differs for {key} {metric}")
+    return summary, rows
+
+
+def paired(a, b, profile):
+    sets = [{i for i in rows if rows[i][profile]["failed"]} for rows in (a, b)]
+    before, after = sets
+    ids = sorted(a.keys() - before - after)
+    contact = [i for i in ids if all(rows[i][profile]["foot_slide_cm_s"] is not None for rows in (a, b))]
+    means = {}
+    if ids:
+        for label, rows in zip(("baseline", "candidate"), (a, b)):
+            measured = aggregate([rows[i][profile] for i in ids])
+            measured["foot_slide_cm_s"] = (
+                float(np.mean([rows[i][profile]["foot_slide_cm_s"] for i in contact])) if contact else None
+            )
+            measured["contact_clips"] = len(contact)
+            means[label] = measured
+    return {
+        "common_success": len(ids),
+        "common_failed": sorted(before & after),
+        "recovered": sorted(before - after),
+        "lost": sorted(after - before),
+        "paired": means,
+    }
+
+
+def regression(profiles, count):
+    issues = []
+    nominal = profiles["nominal"]
+    if not nominal["common_failed"] and not nominal["recovered"] and nominal["lost"]:
+        issues.append("lost_full_coverage")
+    if not nominal["paired"]:
+        return issues + ["no_common_success"]
+    before, after = (nominal["paired"][k] for k in ("baseline", "candidate"))
+    for key, margin in RULES["max_relative_increase"].items():
+        if before[key] is None or after[key] is None or after[key] > before[key] * (1 + margin):
+            issues.append(key)
+    for key, margin in RULES["max_absolute_increase"].items():
+        if key == "saturation":
+            delta = after[key] - before[key]
+        else:
+            p = profiles[key.removesuffix("_failure_rate")]
+            delta = (len(p["lost"]) - len(p["recovered"])) / count
+        if delta > margin:
+            issues.append(key)
+    return issues
+
+
+def compare(baseline, candidate, out):
+    lhs, a = replay(baseline)
+    rhs, b = replay(candidate)
+    keys = (*IDENTITY, "scope", "split", "ids_sha256")
+    if any(lhs.get(k) != rhs.get(k) for k in keys) or a.keys() != b.keys():
+        raise ValueError("Different protocol or motion selection")
+    if any(set(side["profiles"]) != set(PROFILES) for side in (lhs, rhs)):
+        raise ValueError("Paired regression requires all three profiles")
+    details = {p: paired(a, b, p) for p in PROFILES}
+    result = {
+        "scope": lhs["scope"],
+        "count": len(a),
+        "baseline_sha256": lhs["policy_sha256"],
+        "candidate_sha256": rhs["policy_sha256"],
+        "regressions": regression(details, len(a)),
+        "profiles": details,
+    }
+    out.parent.mkdir(exist_ok=True, parents=True)
+    save(out, result)
+    return {k: v for k, v in result.items() if k != "profiles"}

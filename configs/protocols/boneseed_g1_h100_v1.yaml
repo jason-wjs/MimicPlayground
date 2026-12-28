@@ -1,0 +1,31 @@
+protocol: boneseed-g1-h100-v1
+calibration_seed: 0
+formal_seeds: [1, 2, 3]
+budget_s: 1800
+milestones:
+  "99": 1295
+  "99.9": 129
+  "99.99": 12
+  "100": 0
+# Relative increases are fractions. Absolute increases use the units of the metric.
+max_relative_increase:
+  mpjpe_mm: 0.03
+  p95_mpjpe_mm: 0.05
+  root_xy_cm: 0.05
+  target_rate_rad_s: 0.10
+  foot_slide_cm_s: 0.10
+max_absolute_increase:
+  saturation: 0.005
+  delay20_failure_rate: 0.005
+  dr_failure_rate: 0.005
+latency_limit_ms: 20
+min_improvement:
+  failure_count: 5
+  failure_fraction: 0.20
+  speed_fraction: 0.10
+  mpjpe_fraction: 0.05
+  mpjpe_mm: 1.0
+  robust_success: 0.01
+  robust_failure_fraction: 0.20
+  target_rate_fraction: 0.10
+  foot_slide_fraction: 0.10

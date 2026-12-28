@@ -3,9 +3,11 @@ import json
 import math
 from pathlib import Path
 
-from .boards import boards, load_runs, read, score_run
+from .boards import boards, load_runs
+from .compare import compare, read
 from .data import check_index, library
 from .evaluate import SIZES, evaluate
+from .score import STAGES, score_run
 from .sim import PROFILES
 from .train import METHODS, train
 
@@ -29,11 +31,13 @@ def main():
             c.add_argument("--split", choices=(*SIZES, "changed"), default="full")
             c.add_argument("--raw", action="store_true")
             c.add_argument("--profiles", choices=PROFILES, nargs="+", default=PROFILES)
-            c.add_argument("--batch", type=int, default=64)
         else:
             c.add_argument("run", type=Path)
             c.add_argument("--python", type=Path, required=True)
             c.add_argument("--party", type=Path)
+            c.add_argument("--stage", choices=STAGES, default="final")
+            c.add_argument("--select", nargs="+", help="last, all or explicit checkpoint filenames")
+        c.add_argument("--batch", type=int, default=96)
         c.add_argument("--workers", type=int, default=1)
         c.add_argument("--xml", type=Path, default=MN / "data/g1_description/g1_29dof.xml")
         mode = c.add_mutually_exclusive_group(required=True)
@@ -50,6 +54,10 @@ def main():
     mode = c.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--store", type=Path)
+    c = sub.add_parser("compare", help="Compare paired replay directories with a common motion selection")
+    c.add_argument("baseline", type=Path)
+    c.add_argument("candidate", type=Path)
+    c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("report", help="Build both leaderboards and the Pareto frontier")
     c.add_argument("runs", nargs="+", type=Path)
     c.add_argument("--smoke", action="store_true")
@@ -62,6 +70,8 @@ def main():
             result.update(states_sha256=meta["states_sha256"], frames=meta["num_frames"])
     elif a.cmd == "evaluate":
         result = evaluate(a.onnx, a.xml, a.out, a.store, a.workers, a.split, a.profiles, a.batch, a.raw)
+    elif a.cmd == "compare":
+        result = compare(a.baseline, a.candidate, a.out)
     elif a.cmd == "train":
         result = train(a)
     elif a.cmd == "score-run":
