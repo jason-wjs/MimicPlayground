@@ -100,12 +100,12 @@ SCORE=(.venv/bin/mplay score-run "$RUN" --store "$STORE" --python "$EXPORT")
 "${SCORE[@]}" --stage dev --workers 16
 "${SCORE[@]}" --stage tail --select all --failures-from runs/b0 --workers 8
 "${SCORE[@]}" --stage screen --select ckpt_000600.npz ckpt_001100.npz --workers 40
-"${SCORE[@]}" --stage nominal --select ckpt_001100.npz --workers 40
 "${SCORE[@]}" --stage final --workers 40
 taskset -c 0 "${SCORE[@]}" --stage latency
+"${SCORE[@]}" --stage nominal --certify 100 --workers 40
 ```
 
-Check **every earlier save** that could change the time of first success. A witnessed nominal failure rules out a zero-failure claim. Run the full nominal stage on any unresolved candidate. Final and latency stages default to the last eligible save. A report requires both for every training run. Inspect `eval/<checkpoint>/<stage>/summary.json` and keep `clips.jsonl` and `latency_ms.npy` private.
+Final and latency stages default to the last eligible save. A report requires both for every training run. After these stages, `--certify 100` checks earlier saves in timestamp order, skipping proven failures and stopping at the first full pass. The same command accepts `99`, `99.9` and `99.99`. Lower thresholds may require many additional full replays. Inspect `eval/<checkpoint>/<stage>/summary.json` and keep `clips.jsonl` and `latency_ms.npy` private.
 
 For native diagnostics, run MimicNow's `scripts/evaluate.py` with `--start-gap 0.01`. XMimic uses its upstream NPZ converter and `tools/mimicnow_actor.py` in the same Newton evaluator. This checks the published scoring path. It does not measure direct transfer from NablaEngine. PartyMimic's native evaluator allocates one simulation per motion, so `tools/party_train.py --dev-eval` uses the 512-motion dev set.
 

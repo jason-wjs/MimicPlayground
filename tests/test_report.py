@@ -89,3 +89,31 @@ def test_public_release_does_not_copy_run_paths_or_clip_ids(tmp_path, monkeypatc
         assert next(csv.DictReader(f))["t100_status"] == "unresolved"
     with pytest.raises(ValueError, match="fresh"):
         report.release(out, roots, data, "a")
+
+
+def test_certification_uses_earliest_missing_evidence_and_stops(tmp_path, monkeypatch):
+    from argparse import Namespace
+
+    from mimicplayground import cli
+
+    rows = [
+        {"file": str(i), "seconds": i, "failed": n, "full": i == 5} for i, n in enumerate((1, 0, 0, 0, 0), 1)
+    ]
+    calls = []
+
+    def score(args):
+        (name,) = args.select
+        calls.append(name)
+        count = 1 if name == "2" else 0
+        folder = args.run / "eval" / name / "nominal"
+        folder.mkdir(parents=True)
+        save(folder / "summary.json", {"profiles": {"nominal": {"failed": count}}})
+        rows[int(name) - 1].update(full=True, failed=count)
+
+    monkeypatch.setattr(cli, "load_runs", lambda *a: [[r.copy() for r in rows]])
+    monkeypatch.setattr(cli, "score_run", score)
+    args = Namespace(run=tmp_path, certify="100", select=None)
+    assert cli.certify(args)["seconds"] == 3
+    assert cli.certify(args)["status"] == "certified"
+    assert calls == ["2", "3"]
+    assert args.select is None

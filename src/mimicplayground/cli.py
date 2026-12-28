@@ -3,8 +3,8 @@ import json
 import math
 from pathlib import Path
 
-from .boards import boards, load_runs
-from .compare import compare, read
+from .boards import boards, load_runs, milestone
+from .compare import RULES, compare, read
 from .data import check_index, library
 from .evaluate import SIZES, evaluate
 from .report import release
@@ -13,6 +13,26 @@ from .sim import PROFILES
 from .train import METHODS, train
 
 MN = Path("external/MimicNow")
+
+
+def certify(args):
+    """Replay unresolved saves in time order, stopping at the first proven pass."""
+    allowed = RULES["milestones"][args.certify]
+    (rows,) = load_runs([args.run], False)
+    scored = False
+    for row in rows:
+        if row["failed"] > allowed:
+            continue
+        if row["full"]:
+            break
+        score_run(argparse.Namespace(**(vars(args) | {"select": [row["file"]]})))
+        scored = True
+        result = read(args.run / "eval" / row["file"] / "nominal/summary.json")
+        if result["profiles"]["nominal"]["failed"] <= allowed:
+            break
+    if scored:
+        (rows,) = load_runs([args.run], False)
+    return milestone(rows, allowed)
 
 
 def main():
@@ -38,7 +58,9 @@ def main():
             c.add_argument("--party", type=Path)
             c.add_argument("--stage", choices=STAGES, default="final")
             c.add_argument("--failures-from", type=Path, help="Full baseline replay for the tail stage")
-            c.add_argument("--select", nargs="+", help="last, all or explicit checkpoint filenames")
+            saves = c.add_mutually_exclusive_group()
+            saves.add_argument("--select", nargs="+", help="last, all or explicit checkpoint filenames")
+            saves.add_argument("--certify", choices=RULES["milestones"], help="Resolve a nominal milestone")
         c.add_argument("--batch", type=int, default=96)
         c.add_argument("--workers", type=int, default=1)
         c.add_argument("--xml", type=Path, default=MN / "data/g1_description/g1_29dof.xml")
@@ -79,7 +101,9 @@ def main():
     elif a.cmd == "train":
         result = train(a)
     elif a.cmd == "score-run":
-        result = score_run(a)
+        if a.certify and (a.stage != "nominal" or a.smoke):
+            p.error("--certify requires --stage nominal and --store")
+        result = certify(a) if a.certify else score_run(a)
     else:
         gates = read(a.gates) if a.gates else None
         if a.gates and (
