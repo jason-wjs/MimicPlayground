@@ -17,7 +17,9 @@ timed leaderboard.
 
 The hard-moment arm keeps the initial 30% schedule and the separate 15% posture
 share. It changes one phase of `practice_moments`, using XMimic’s own training
-annotations. It never reads benchmark failures to resample training data.
+annotations. The unchanged simulator pass can replace a further 10% of starts
+with difficult examples. The percentages in the table therefore describe
+requested sampling probabilities. Training never reads benchmark failures.
 
 The upstream `bones1` world model with body features and the fused rollout chain
 require zero delay. The generic rollout omits the decoder body features as well.
@@ -33,6 +35,24 @@ Use seed 0 to check the setup. Before comparing seeds 1, 2 and 3, choose the
 intervention, checkpoint and evaluation split. Report every paired seed, including
 regressions. A development subset drawn from the training library measures tracking
 on those motions. It cannot certify full coverage or performance on a real robot.
+
+## Repetition plan for G1
+
+Use the same seed on both sides of each comparison, repeated for 1, 2 and 3.
+Check the 512 development motions under all three conditions at each point.
+The latest checkpoint is the primary comparison. Earlier saves show whether
+an effect persists as training continues.
+
+| Comparison | Training updates | Replay updates | Main question |
+| --- | ---: | --- | --- |
+| Additional training on `control` | 72,000 | 6,000 → 36,000 → 72,000 | How much does each extension reduce MPJPE? |
+| `control` and `joint` | 72,000 | 6,000, 36,000, 72,000 | Does better joint-angle tracking reduce Cartesian error? |
+| `control` and `hard-moments` | 72,000 | 6,000, 36,000, 72,000 | Do more difficult starts reduce the P95 of per-motion MPJPE? |
+| `delay-control` and `delay` | 18,000 | 6,000, 12,000, 18,000 | Does the 20 ms perturbation add less error without losing nominal accuracy? |
+
+Report both absolute error and the change from nominal with delay. A lower
+penalty alone can result from higher nominal error. Inspect failure counts
+before comparing errors and retain all three seeds, including regressions.
 
 ## Train
 
