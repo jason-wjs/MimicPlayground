@@ -104,6 +104,27 @@ On one H100 80 GB with four CPU cores and the async allocator, all three formal 
 
 Save times come from `checkpoints.json`. Startup estimates subtract the last logged trainer time from the elapsed time between process launch and the final log write. Exchange totals sum the upstream trainer's rounded per-exchange durations. Across the formal seeds, CPU prefetch waits accounted for 0.09–0.12 seconds per run after the first load. Exchanges occupied 1.3–1.4% of the logged training loop. Sampled GPU memory reached 61,655 MiB and the largest observed training-process RSS was 31.4 GiB. Budget for additional memory in the controller and concurrent CPU replay processes.
 
+### Allocator and memory experiments
+
+On a dedicated H100, preallocating a single BFC pool at fraction 0.90 passed two separate seed 0 stress tests. Both used the full eight-shard working set and the same 1,000-row replay. The short run completed 352 updates with five exchanges every 64 updates. The longer run completed 2,592 updates with eight exchanges every 320 updates and reached all 65 shards. For the latter, sampled device memory reached 75,635 MiB, JAX peak live memory reached 62.52 GB and peak host RSS reached 33.53 GiB. Check available memory before choosing this option.
+
+At update 2,560 the observer recorded 1,127.737 seconds with preallocated BFC and 1,424.193 seconds in the async calibration run. These are single-run measurements with different cache histories and instrumentation. Both used seed 0, the same shard order and the same upstream training graph. Timing included startup and saves. Excluding the first exchange, an instrumented BFC exchange averaged 1.79 seconds. Python garbage collection took 0.69 seconds, the prepared CPU set took 0.01 seconds to hand over, and submitting the tables took 0.99 seconds. Those host timings introduce no extra synchronization with the device.
+
+The optional [probe binding experiment](../tools/nabla_probe_binding.py) checks a separate source of memory pressure. In the pinned trainer, initialization makes a shallow environment copy for a one-time reset probe. That copy holds the first working set after training has moved on. The experiment lets the probe view the live environment only for its first identity binding. Every later binding and every transformed table still follows the upstream implementation. Run the two variants in separate processes from the same warm cache.
+
+```bash
+(
+  cd "$REPO"
+  export XLA_PYTHON_CLIENT_ALLOCATOR=bfc XLA_PYTHON_CLIENT_PREALLOCATE=true XLA_CLIENT_MEM_FRACTION=0.90
+  for tool in nabla_train nabla_probe_binding; do
+    "$NB" -u "$ROOT/tools/$tool.py" --config configs/bones.args --motion-lib "$CACHE" \
+      --seed 0 --iters 352 --ws-swap 64 --ckpt-every 64 --out "$ROOT/runs/$tool-s0/weights"
+  done
+)
+```
+
+Compare `gpu_mem_gb` in each `weights/log.jsonl`. In the five-exchange test, JAX peak live memory fell from 62.32 to 56.28 GB. Both processes reserved about 75,600 MiB on the device. Steady updates took about 0.393 seconds in both variants. They matched on all six working sets, five persistent compilation cache hits by key, the initialization mask (67 of 92 leaves) and the first loss. Real-history ONNX and JAX actions for each final actor agreed to within 1e-6. The experiment stays outside both the benchmark and the six-hour entry point.
+
 ## Policy contract
 
 - The actor receives the same 10 observed history rows as other methods. It scales joint velocities by 0.2 and body angular velocities by 0.5, keeps the previous raw residual, and reconstructs relative torso orientation from the shared pelvis rotation error and waist joints. The first row is repeated with zero previous residual.
