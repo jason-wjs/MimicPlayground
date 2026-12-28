@@ -95,3 +95,11 @@ CUDA_VISIBLE_DEVICES="" "$MN" tools/full_heldout.py build --raw "$G1_RAW" --full
 ```
 
 The held-out tool uses the same CPU MuJoCo evaluator and 1 cm initialization rule. It uses its own `full323k-heldout-g1-v1` protocol, corpus checksums and replay directories. Supply the exported ONNX policy and its adjacent parity-check archive. For comparisons, keep the policy, model, split and profile identities explicit. Report seen and held-out results separately.
+
+For two policies measured on the same held-out split, compare the intersection of successful clips.
+
+```bash
+.venv/bin/python tools/full_breakdown.py "$CANDIDATE" --store "$HELD" --baseline "$BASELINE"
+```
+
+The paired report counts recoveries, losses and shared failures over all selected IDs. It computes errors on common successes and foot slide on clips with measured contact for both policies. It also shows how the shared-success errors change when each source path or each distinct trajectory has equal weight. These groups can lose members when a policy fails. Read the coverage counts alongside the error means.

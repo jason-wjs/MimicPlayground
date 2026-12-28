@@ -94,6 +94,9 @@ def measurements(failed, error):
         "mpjpe_mm": error,
         "root_xy_cm": error / 2,
         "joint_mae_deg": 1.0,
+        "saturation": 0.0,
+        "contact_pairs": 0,
+        "foot_slide_cm_s": None,
     }
 
 
@@ -124,3 +127,51 @@ def test_heldout_evidence_rejects_missing_or_altered_rows(tmp_path):
     summary["profiles"]["nominal"]["failed"] = 1
     with pytest.raises(ValueError, match="aggregate"):
         full_breakdown.heldout_rows(tmp_path, summary, [1])
+    m["contact_pairs"] = 1
+    (tmp_path / "clips.jsonl").write_text(json.dumps(row) + "\n")
+    with pytest.raises(ValueError, match="measurements"):
+        full_breakdown.heldout_rows(tmp_path, summary, [1])
+
+
+def test_heldout_pair_uses_common_success_and_distinct_keys(monkeypatch):
+    motions = [
+        {"subset": "motion_decode", "source_sha256": "x", "qpos_sha256": "a"},
+        {"subset": "motion_decode", "source_sha256": "y", "qpos_sha256": "a"},
+        {"subset": "motion_decode", "source_sha256": "y", "qpos_sha256": "b"},
+        {"subset": "100style", "source_sha256": "z", "qpos_sha256": "c"},
+        {"subset": "100style", "source_sha256": "z", "qpos_sha256": "d"},
+    ]
+    a = {i: {"nominal": measurements(i == 3, e)} for i, e in enumerate((3, 6, 9, 1000, 2000))}
+    b = {i: {"nominal": measurements(i == 4, e)} for i, e in enumerate((1, 3, 5, 2000, 1000))}
+    identity = {k: "same" for k in full_breakdown.compare.IDENTITY}
+    lhs = identity | {
+        "protocol": held.PROTOCOL,
+        "scope": held.SCOPE,
+        "count": 5,
+        "split": "all296",
+        "ids_sha256": "ids",
+        "selection_sha256": held.SELECTION_SHA,
+        "policy_sha256": "before",
+        "profiles": {"nominal": {}},
+    }
+    rhs = lhs | {"policy_sha256": "after"}
+    monkeypatch.setattr(
+        full_breakdown,
+        "evidence",
+        lambda store, path: (lhs, motions, a) if path == "before" else (rhs, motions, b),
+    )
+    result = full_breakdown.paired_heldout(None, "before", "after")
+    p = result["profiles"]["nominal"]
+    assert result["diagnostic_only"] and result["baseline_sha256"] == "before"
+    assert p["common_success"] == 3 and p["common_failed"] == 0
+    assert p["recovered"] == p["lost"] == 1
+    assert p["paired"]["baseline"]["mpjpe_mm"] == 6
+    assert p["paired"]["candidate"]["mpjpe_mm"] == 3
+    assert p["paired_qpos_macro"]["baseline"]["mpjpe_mm"] == 6.75
+    assert p["paired_source_macro"]["baseline"]["mpjpe_mm"] == 5.25
+    assert p["by_subset"]["100style"]["paired"] == {}
+    for field in ("xml_sha256", "ort", "ids_sha256", "split", "protocol"):
+        rhs[field] = "different"
+        with pytest.raises(ValueError, match="identical"):
+            full_breakdown.paired_heldout(None, "before", "after")
+        rhs[field] = lhs[field]

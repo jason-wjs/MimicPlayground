@@ -11,6 +11,7 @@ import numpy as np
 from . import compare, full
 from . import full_heldout as held
 from .evaluate import SIZES, aggregate
+from .sim import PROFILES
 
 METRICS = ("success", "mpjpe_mm", "root_xy_cm", "joint_mae_deg")
 
@@ -77,6 +78,10 @@ def heldout_rows(folder, summary, ids):
                     or not 0 < m["progress"] <= 1
                     or not m["failed"]
                     and m["progress"] != 1
+                    or not 0 <= m["saturation"] <= 1
+                    or type(m["contact_pairs"]) is not int
+                    or m["contact_pairs"] < 0
+                    or (m["contact_pairs"] == 0) != (m["foot_slide_cm_s"] is None)
                     or any(v is not None and not math.isfinite(v) for v in m.values())
                 ):
                     raise ValueError("Bad held-out replay measurements")
@@ -90,7 +95,7 @@ def heldout_rows(folder, summary, ids):
     return rows
 
 
-def breakdown(store, folder):
+def evidence(store, folder):
     store, folder = Path(store), Path(folder)
     summary = compare.read(folder / "summary.json")
     if summary["protocol"] == held.PROTOCOL:
@@ -135,17 +140,72 @@ def breakdown(store, folder):
     required["ids_sha256"] = hashlib.sha256(ids.astype("<i8").tobytes()).hexdigest()
     if any(summary.get(k) != v for k, v in required.items()) or set(rows) != set(ids.tolist()):
         raise ValueError("Replay does not match this motion selection")
-    if not summary["profiles"]:
-        raise ValueError("Expected at least one measured profile")
+    if not summary["profiles"] or not set(summary["profiles"]) <= set(PROFILES):
+        raise ValueError("Expected known measured profiles")
     for i, measures in rows.items():
         valid = meta["motions"][i]["resampled_frames"] - 1
-        if any(m["steps"] > valid or not m["failed"] and m["steps"] != valid for m in measures.values()):
+        if any(m["progress"] != m["steps"] / valid for m in measures.values()):
             raise ValueError("Replay steps do not match the clip length")
+    return summary, meta["motions"], rows
+
+
+def breakdown(store, folder):
+    summary, motions, rows = evidence(store, folder)
     return {
         **{
             k: summary[k]
             for k in ("protocol", "split", "policy_sha256", "states", "ids_sha256", "count", "init")
         },
         "diagnostic_only": True,
-        "profiles": {p: summarize(meta["motions"], rows, p) for p in summary["profiles"]},
+        "profiles": {p: summarize(motions, rows, p) for p in summary["profiles"]},
+    }
+
+
+def paired_coverage(a, b, profile):
+    """Keep the standard paired success and contact sets. Suppress private clip IDs."""
+    result = compare.paired(a, b, profile)
+    for key in ("common_failed", "recovered", "lost"):
+        result[key] = len(result[key])
+    return result
+
+
+def paired_heldout(store, baseline, candidate):
+    """Compare the same held-out IDs with the same simulator and initialization."""
+    lhs, motions, a = evidence(store, baseline)
+    rhs, _, b = evidence(store, candidate)
+    keys = (*compare.IDENTITY, "scope", "split", "ids_sha256", "selection_sha256")
+    if (
+        lhs["protocol"] != held.PROTOCOL
+        or any(lhs[k] != rhs[k] for k in keys)
+        or a.keys() != b.keys()
+        or lhs["profiles"].keys() != rhs["profiles"].keys()
+    ):
+        raise ValueError("Paired held-out diagnostics require identical splits, profiles and simulator")
+    subsets = defaultdict(list)
+    for i in sorted(a):
+        subsets[motions[i]["subset"]].append(i)
+    profiles = {}
+    for p in lhs["profiles"]:
+        result = paired_coverage(a, b, p)
+        result["by_subset"] = {
+            k: paired_coverage({i: a[i] for i in ids}, {i: b[i] for i in ids}, p)
+            for k, ids in subsets.items()
+        }
+        common = [i for i in sorted(a) if not a[i][p]["failed"] and not b[i][p]["failed"]]
+        if common:
+            for group, field in (
+                ("paired_source_macro", "source_sha256"),
+                ("paired_qpos_macro", "qpos_sha256"),
+            ):
+                result[group] = {
+                    name: group_mean(common, rows, p, lambda i, field=field: motions[i][field])
+                    for name, rows in (("baseline", a), ("candidate", b))
+                }
+        profiles[p] = result
+    return {
+        **{k: lhs[k] for k in (*keys, "count")},
+        "diagnostic_only": True,
+        "baseline_sha256": lhs["policy_sha256"],
+        "candidate_sha256": rhs["policy_sha256"],
+        "profiles": profiles,
     }
