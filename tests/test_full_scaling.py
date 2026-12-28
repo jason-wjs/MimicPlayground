@@ -301,6 +301,13 @@ def test_published_cohorts_cover_the_same_policies_per_profile():
         assert not four or result["training_set"] == "bones129k"
         assert path.stem == f"{result['training_set']}-{result['recipe']}" + ("-four" if four else "")
         assert len(result["rows"]) == 9 * len(methods) and len(result["matched"]) == 3 * len(methods)
+        if four:
+            original = json.loads(path.with_name(path.name.replace("-four", "")).read_text())
+            rows = {(r["profile"], r["method"], r["seed"]): r for r in result["rows"]}
+            for source in original["rows"]:
+                row = rows[source["profile"], source["method"], source["seed"]]
+                assert row["shared_clips"] <= source["shared_clips"]
+                assert all(row[k] == v for k, v in source.items() if not k.startswith("shared_"))
         for profile in build.PROFILES:
             rows = [r for r in result["rows"] if r["profile"] == profile]
             assert len({r["shared_clips"] for r in rows}) == 1

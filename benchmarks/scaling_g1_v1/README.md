@@ -57,6 +57,23 @@ The [BONES-SEED official cohort](cohorts/bones129k-official.json) compares XMimi
 
 PartyMimic had the lowest nominal error on common successes and the most nominal failures. The official recipes also use different training budgets. Each cohort file records the failures, checkpoint and shared-set errors for every seed so readers can examine the trade-off.
 
+### Four trackers at 30 minutes on BONES-SEED
+
+The [four-tracker comparison](cohorts/bones129k-budget30-four.json) uses all twelve policies from seeds 1–3. The [three-tracker comparison](cohorts/bones129k-budget30.json) retains XMimic, MimicNow and PartyMimic on 291, 293 and 295 shared successes. Adding NablaMimic changes the set averaged for every method. Compare errors within a single cohort and profile.
+
+Each cell below gives MPJPE in millimetres on the common set, followed by failures out of all 888 rollouts for that tracker and profile.
+
+| Tracker | Median checkpoint, s | Nominal (269) | 20 ms delay (256) | DR (259) |
+|---|---:|---:|---:|---:|
+| XMimic | 1,793.75 | 10.614 / 0 | 12.009 / 0 | 13.096 / 1 |
+| MimicNow | 1,792.89 | 19.456 / 2 | 20.134 / 3 | 20.238 / 0 |
+| PartyMimic | 1,782.23 | 10.538 / 9 | 10.118 / 4 | 10.293 / 3 |
+| NablaMimic | 1,770.91 | 24.314 / 37 | 25.638 / 63 | 25.073 / 53 |
+
+PartyMimic and XMimic differed by 0.076 mm in the nominal mean. XMimic had lower nominal error for seeds 1 and 3, and PartyMimic for seed 2. With a fixed command delay or randomized dynamics, PartyMimic had lower common-set error for all three seeds.
+
+For NablaMimic, all 65 working-set shards had been loaded before each measured checkpoint. The final saves captured 2,880, 2,880 and 2,816 updates. Loading a shard does not imply that every motion contributed to a gradient. On eight reserved sources per seed, the largest absolute difference between the ONNX and pinned JAX outputs was below 0.000002 for both the raw residual and normalized action.
+
 ## Reading the [summary](summary.json)
 
 - Each `rows` record describes a method, recipe, seed, training set and profile. `updates` is the method's outer iteration count from its numbered checkpoint or MimicNow's final timing record. It is null when no exact count is available. Iterations can include different work across methods. `checkpoint_s` measures the latest eligible save. Timing information repeats for profiles measured on the same policy.
