@@ -56,7 +56,22 @@ Use `status` for a cheaper job listing.
   preparation and final aggregation. An interrupted process can leave a
   stale running state. Check `last_write_age_s` before using a projection.
 
-Subsets, resumes and changing part counts do not receive a time projection.
+One snapshot provides a rate only on the first uninterrupted attempt.
+For a resumed job or a more recent rate, save a snapshot outside the queue,
+allow several new batches to finish, then measure the interval.
+
+```sh
+.venv/bin/mplay queue progress "$Q" > progress-before.json
+# After more batches have been saved
+.venv/bin/mplay queue progress "$Q" --since progress-before.json
+```
+
+An interval estimate uses the increase in executed steps divided by the
+increase in active time. Inspect `measured_s` and `measured_steps` before
+using a short interval. Both readings must cover the same running job,
+checkpoint, inputs, worker count, dispatcher and replay attempt. The number
+of recovered clips must stay fixed. If any of these change, take another
+baseline. Subsets never receive a time projection.
 If a batch cannot be verified or publication races a scan, the affected
 snapshot is unavailable. Recheck the queue and its logs. Only the complete
 replay is evidence of coverage.

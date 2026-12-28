@@ -98,3 +98,75 @@ def test_restarting_dispatcher_does_not_show_old_rate_while_verifying_inputs(tmp
     obs = result["jobs"][0]["partial"][0]
     assert obs["work_fraction"] > 0
     assert "steps_per_s" not in obs and obs["projected_remaining_s"] is None
+
+
+def _resumed_pair(tmp_path, monkeypatch):
+    path = pending(tmp_path, monkeypatch)
+    job = tmp_path / ("a" * 64 + ".json")
+    item = json.loads(job.read_text())
+    save(job, item | {"attempts": 2, "started": 123.0})
+    args = SimpleNamespace(directory=tmp_path, operation="progress", since=None)
+    data = json.loads((path / "progress.json").read_text())
+    save(path / "progress.json", data | {"attempt": 2, "resumed_clips": 1})
+    previous = queue(args)
+    args.since = tmp_path / "baseline-snapshot.json"
+    save(args.since, previous)
+    # This name is distinct from the job ID pattern.
+    journal = Journal(path, json.loads((path / "inputs.json").read_text())["inputs"], 1, 1)
+    journal.seal(2, [{"id": 2, "nominal": {"steps": 3, "progress": 0.5}}])
+    save(
+        path / "progress.json",
+        data | {"attempt": 2, "resumed_clips": 1, "parts": 3, "clips": 3, "active_s": 71.5},
+    )
+    return args, path, job
+
+
+def test_since_uses_only_measured_work_within_one_restart(tmp_path, monkeypatch):
+    args, _, _ = _resumed_pair(tmp_path, monkeypatch)
+    obs = queue(args)["jobs"][0]["partial"][0]
+    assert obs["rate_basis"] == "interval"
+    assert obs["measured_s"] == 1.5 and obs["measured_steps"] == 3
+    assert obs["steps_per_s"] == 2 and obs["projected_remaining_s"] == 1.5
+    snapshot = queue(args)
+    save(args.since, snapshot)
+    assert queue(args)["jobs"][0]["partial"][0]["projected_remaining_s"] is None
+
+
+@pytest.mark.parametrize(
+    "change", ["attempt", "resumed_clips", "workers", "dispatcher", "clock", "stale", "input"]
+)
+def test_no_interval_estimate_across_discontinuous_work(tmp_path, monkeypatch, change):
+    args, path, job = _resumed_pair(tmp_path, monkeypatch)
+    if change in ("dispatcher", "stale"):
+        status = json.loads(job.read_text())
+        save(job, status | ({"started": 130.1} if change == "dispatcher" else {"state": "blocked"}))
+    elif change == "input":
+        snap = json.loads(args.since.read_text())
+        snap["jobs"][0]["partial"][0]["window_sha256"] = "0" * 64
+        save(args.since, snap)
+    else:
+        data = json.loads((path / "progress.json").read_text())
+        data["active_s" if change == "clock" else change] += -5 if change == "clock" else 1
+        save(path / "progress.json", data)
+    obs = queue(args)["jobs"][0]["partial"][0]
+    assert obs["projected_remaining_s"] is None and "steps_per_s" not in obs
+
+
+def test_sealing_another_part_during_checksum_scan_preserves_the_snapshot(tmp_path, monkeypatch):
+    path = pending(tmp_path, monkeypatch)
+    completed = progress._completed
+    data = json.loads((path / "progress.json").read_text())
+
+    def concurrent_seal(*args):
+        # A writer publishes a new part after the coherent file listing.
+        journal = Journal(path, json.loads((path / "inputs.json").read_text())["inputs"], 1, 1)
+        journal.seal(2, [{"id": 2, "nominal": {"steps": 3, "progress": 0.5}}])
+        save(path / "progress.json", data | {"parts": 3, "clips": 3, "active_s": 72})
+        return completed(*args)
+
+    monkeypatch.setattr(progress, "_completed", concurrent_seal)
+    obs = progress.inspect(path)
+    assert obs["completed_clips"] == 2
+    assert obs["active_s"] == 70 and obs["executed_steps"] == 140
+    monkeypatch.setattr(progress, "_completed", completed)
+    assert progress.inspect(path)["completed_clips"] == 3

@@ -39,8 +39,8 @@ def _completed(files, token, profiles, count):
     return len(seen), scheduled, executed
 
 
-def inspect(path):
-    """Use committed parts only. Restrict time projections to coherent first attempts."""
+def inspect(path, *, dispatcher=None):
+    """Use committed parts only. A single reading can project only a coherent first attempt."""
     manifest = (path / "inputs.json").read_bytes()
     inputs = json.loads(manifest)["inputs"]
     progress = path / "progress.json"
@@ -65,15 +65,21 @@ def inspect(path):
         return info
     dataset = for_evidence(inputs["scope"], inputs["protocol"])
     files = list(path.glob("[0-9]" * 8 + ".part"))
-    if len(files) != state["parts"]:
+    # Check the short directory listing. Reading all completed batches can
+    # take longer than the interval between two seals on a busy machine.
+    if len(files) != state["parts"] or read(progress) != state:
         return info
     if not profiles or inputs["clips"] != dataset.clips or not math.isfinite(active):
         raise ValueError("Invalid full replay")
     count, scheduled, executed = _completed(files, hashlib.sha256(manifest).digest(), profiles, dataset.clips)
     total = (dataset.frames - dataset.clips) * len(profiles)
-    if count != clips or scheduled > total:
+    if count != clips or scheduled > total or read(progress)["attempt"] != state["attempt"]:
         raise ValueError("Journal coverage mismatch")
+    # Recovery can rediscover saved parts after the first new seal. Never count
+    # them as additional throughput. Bind both readings to a single worker pool.
+    stamp = (dispatcher, path.parent.name, state["attempt"], state["workers"], state["resumed_clips"])
     info.update(
+        window_sha256=hashlib.sha256(manifest + json.dumps(stamp).encode()).hexdigest(),
         completed_steps=scheduled,
         executed_steps=executed,
         total_steps=total,
@@ -81,13 +87,38 @@ def inspect(path):
     )
     if state["attempt"] == 1 and not state["resumed_clips"] and active > 0 and executed:
         rate = executed / active
-        info.update(steps_per_s=rate, projected_remaining_s=(total - scheduled) / rate)
+        info.update(steps_per_s=rate, projected_remaining_s=(total - scheduled) / rate, rate_basis="attempt")
     return info
 
 
-def brief(data):
+def _interval(obs, previous):
+    if previous is None or obs["completed_clips"] <= previous["completed_clips"]:
+        return
+    elapsed = obs["active_s"] - previous["active_s"]
+    steps = obs["executed_steps"] - previous["executed_steps"]
+    scheduled = obs["completed_steps"] - previous["completed_steps"]
+    if not math.isfinite(elapsed) or elapsed <= 0 or not 0 < steps <= scheduled <= obs["total_steps"]:
+        return
+    rate = steps / elapsed
+    obs.update(
+        steps_per_s=rate,
+        rate_basis="interval",
+        measured_s=elapsed,
+        measured_steps=steps,
+        projected_remaining_s=(obs["total_steps"] - obs["completed_steps"]) / rate,
+    )
+
+
+def brief(data, previous=None):
     """Expose short local names, leaving motion IDs, directories and commands private."""
     jobs = []
+    snapshots = {
+        p["window_sha256"]: p
+        for job in (previous["jobs"] if previous is not None else [])
+        if job["state"] == "running"
+        for p in job["partial"]
+        if "window_sha256" in p
+    }
     for item in data["jobs"]:
         if item["state"] == "done":
             continue
@@ -103,10 +134,14 @@ def brief(data):
                 selected = [read(run / "checkpoints.json")[-1]["file"]]
             for path in sorted((run / "eval").glob(f"*/.{stage}.partial")):
                 if selected == ["all"] or path.parent.name in selected:
-                    obs = inspect(path)
-                    if item["state"] != "running" or item.get("attempts", 1) != 1:
+                    attempt = item.get("attempts", 1)
+                    obs = inspect(path, dispatcher=(item["id"], attempt, item.get("started")))
+                    if previous is not None or item["state"] != "running" or attempt != 1:
                         obs.pop("steps_per_s", None)
+                        obs.pop("rate_basis", None)
                         obs["projected_remaining_s"] = None
+                    if previous is not None and item["state"] == "running":
+                        _interval(obs, snapshots.get(obs.get("window_sha256")))
                     partial.append(obs)
         except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError):
             # Publication removes the journal immediately. Do not interfere with the writer.
