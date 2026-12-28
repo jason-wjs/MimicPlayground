@@ -1,0 +1,171 @@
+{
+  "schema": "g1-study-v1",
+  "diagnostic_only": true,
+  "contrast": "training_duration",
+  "protocol": "full323k-g1-h100-v1",
+  "split": "dev",
+  "ids_sha256": "615b5bec57782e768c00d08c64c4e152b707683381a7e80f9e1a68916348fd03",
+  "fixture_sha256": "c6a90cbcfd8dfee76665f4d978ba6d180ae23634155ac18605df35f08a0e429e",
+  "clips": 512,
+  "method": "partymimic",
+  "recipe": "study",
+  "scope": "full323k",
+  "budget_s": 900,
+  "implementation": {
+    "commit": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+    "adapter_sha256": "f39d21f1ab2592b49cebeb4c5f15aa776ee47c3abf3c6801a591482877fa69ba",
+    "execution_sha256": "b6bef0ca6cd9ca33f7f6e2ef01394cb8e54eb384dcb40331f0d124ae902d90cd",
+    "party_loader_sha256": "88a2ae9548ab3108d117b3c63f59dcce9040d356cd57af92ab7afe68eb3346d7"
+  },
+  "training_reference": "stream-fp32",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "pairs": [
+    {
+      "seed": 0,
+      "metrics": {
+        "last_logged_iteration": 4400,
+        "logged_steps": 45318144,
+        "median_iters_s": 8.0607,
+        "gpu": {
+          "interval_s": 3,
+          "samples": 301,
+          "invalid_samples": 0,
+          "utilization_mean_pct": 64.20598006644518,
+          "peak_sampled_mib": 78561
+        },
+        "saves": 29
+      },
+      "prefixes": [
+        {
+          "cut_s": 600,
+          "baseline": {
+            "checkpoint_s": 599.3220002092421,
+            "checkpoint_sha256": "2ee85ffe3978d8222af5e1ed25a01a8e4a917d7ca861a815c406e880523e820f",
+            "policy_sha256": "8ecfdc80ebbc8d4a5ba00b9f9b0e1bbb9c4d2bcf10d3caa715371b1691d94ecd",
+            "onnx_max_abs_error": 9.5367431640625e-07,
+            "update": 2000
+          },
+          "candidate": {
+            "checkpoint_s": 880.1725839115679,
+            "checkpoint_sha256": "7af0b7a08e8f8b061608b47d5243f65b5850842b65e3ea27746c38241513169b",
+            "policy_sha256": "5643c5dbd8c898441591c4256a92ffc616688050224eb97b41419d33b989bac0",
+            "onnx_max_abs_error": 1.430511474609375e-06,
+            "update": 4271
+          },
+          "profiles": {
+            "nominal": {
+              "common_success": 505,
+              "common_failed": 1,
+              "recovered": 6,
+              "lost": 0,
+              "paired": {
+                "baseline": {
+                  "failed": 0,
+                  "steps": 335120,
+                  "mpjpe_mm": 13.980870524929875,
+                  "joint_mae_deg": 1.8257130510844861,
+                  "root_xy_cm": 28.416434391834105,
+                  "progress": 1.0,
+                  "saturation": 0.0003429422259741702,
+                  "target_rate_rad_s": 2.125978601060543,
+                  "p95_mpjpe_mm": 25.405529344930194,
+                  "foot_slide_cm_s": 1.4347707335399291,
+                  "contact_clips": 503,
+                  "end_effector_mm": 26.034410168517343
+                },
+                "candidate": {
+                  "failed": 0,
+                  "steps": 335120,
+                  "mpjpe_mm": 13.000666786584752,
+                  "joint_mae_deg": 1.8101284614446604,
+                  "root_xy_cm": 25.966746727530815,
+                  "progress": 1.0,
+                  "saturation": 0.0003290998311342458,
+                  "target_rate_rad_s": 2.036497383038972,
+                  "p95_mpjpe_mm": 23.781616378532416,
+                  "foot_slide_cm_s": 1.4660439474487919,
+                  "contact_clips": 503,
+                  "end_effector_mm": 24.225009644481027
+                }
+              }
+            },
+            "delay20": {
+              "common_success": 506,
+              "common_failed": 3,
+              "recovered": 3,
+              "lost": 0,
+              "paired": {
+                "baseline": {
+                  "failed": 0,
+                  "steps": 335808,
+                  "mpjpe_mm": 14.415132488887142,
+                  "joint_mae_deg": 1.9605939459955743,
+                  "root_xy_cm": 21.24983559358675,
+                  "progress": 1.0,
+                  "saturation": 0.00043071049490596224,
+                  "target_rate_rad_s": 2.274813755314761,
+                  "p95_mpjpe_mm": 28.51784145865463,
+                  "foot_slide_cm_s": 1.6103219196390701,
+                  "contact_clips": 505,
+                  "end_effector_mm": 25.99647678230308
+                },
+                "candidate": {
+                  "failed": 0,
+                  "steps": 335808,
+                  "mpjpe_mm": 13.14225337507709,
+                  "joint_mae_deg": 1.937750690474325,
+                  "root_xy_cm": 20.269631946528985,
+                  "progress": 1.0,
+                  "saturation": 0.00035880115784778607,
+                  "target_rate_rad_s": 2.2262629769586932,
+                  "p95_mpjpe_mm": 25.433266274782827,
+                  "foot_slide_cm_s": 1.6036310712377662,
+                  "contact_clips": 505,
+                  "end_effector_mm": 23.729227329902585
+                }
+              }
+            },
+            "dr": {
+              "common_success": 508,
+              "common_failed": 0,
+              "recovered": 4,
+              "lost": 0,
+              "paired": {
+                "baseline": {
+                  "failed": 0,
+                  "steps": 337042,
+                  "mpjpe_mm": 14.244132100929031,
+                  "joint_mae_deg": 1.9076273581731638,
+                  "root_xy_cm": 24.401086321072704,
+                  "progress": 1.0,
+                  "saturation": 0.00037348190672071945,
+                  "target_rate_rad_s": 2.098512897937881,
+                  "p95_mpjpe_mm": 26.909831350232896,
+                  "foot_slide_cm_s": 1.8916265569453936,
+                  "contact_clips": 507,
+                  "end_effector_mm": 25.94813704709888
+                },
+                "candidate": {
+                  "failed": 0,
+                  "steps": 337042,
+                  "mpjpe_mm": 13.250127511750701,
+                  "joint_mae_deg": 1.8923824861654437,
+                  "root_xy_cm": 22.786610047917776,
+                  "progress": 1.0,
+                  "saturation": 0.00033771961535608585,
+                  "target_rate_rad_s": 2.0822123612347507,
+                  "p95_mpjpe_mm": 24.773761337369717,
+                  "foot_slide_cm_s": 1.9551215835378621,
+                  "contact_clips": 507,
+                  "end_effector_mm": 23.99627664221869
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

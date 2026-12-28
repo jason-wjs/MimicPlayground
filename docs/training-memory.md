@@ -26,6 +26,10 @@ Only the second layout rounds joint velocity to FP16. Its state payload is
 58 bytes smaller per frame, about 11.69 GiB less across Full. Whole-device
 memory savings depend on simulator allocations and compilation.
 
+The first [FP32 duration calibration](../benchmarks/g1_studies_v1/)
+records the observed device high-water mark during policy updates and
+the paired quality measurements at two checkpoints.
+
 The following check uses the actual kinematics of the pinned G1 robot on
 the fixed 512-clip development selection. It compares all the streamed
 FP32 reference states, contact flags, sampling features and 10-step goals
