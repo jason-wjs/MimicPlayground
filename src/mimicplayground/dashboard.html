@@ -277,7 +277,8 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <h2>Training studies</h2>
     <p>Compare two checkpoints on 512 motions. Count every failure. Measure tracking errors on motions completed by both policies.</p>
     <div class="axis">
-      <label class="stacked">Experiment and seed<select id="studyCase"></select></label>
+      <label class="stacked">Experiment<select id="studyGroup"></select></label>
+      <label class="stacked">Seed and checkpoints<select id="studyCase"></select></label>
       <label class="stacked">Conditions<select id="studyProfile"></select></label>
       <label class="stacked">Measure<select id="studyMetric"></select></label>
     </div>
@@ -829,15 +830,31 @@ if(studies.length){
     root_xy_cm:["Root drift"," cm",2],saturation:["Saturation","%",3],
     target_rate_rad_s:["Target rate"," rad/s",2],checkpoint_s:["Checkpoint time"," s",2]
   };
-  const contrast=s=>s.kind==="duration"?"Cut at "+fmt(s.cut)+" s":
-    s.kind==="fixed_update"?"Update "+fmt(s.points[0].update):"Last saves";
-  options("studyCase",studies.map((s,i)=>[i,[s.title,display(s.method),"s"+s.seed,fmt(s.budget)+" s",s.layout,contrast(s)].filter(Boolean).join(" · ")]));
+  const researchNames={joint_reward:"Joint reward",hard_moments:"Difficult motions",delay_randomization:"Delay training",training_duration:"More updates"};
+  const variants={control:"Control",joint:"Joint reward","hard-moments":"Difficult motions","delay-control":"Delay control",delay:"Delay training","delay-joint":"Delay and joint reward"};
+  function groupName(s){
+    const kind=s.contrast?researchNames[s.contrast]:s.kind==="duration"?"Duration":"Velocity precision";
+    return [s.title,display(s.method),kind,s.layout].filter(Boolean).join(" · ");
+  }
+  function comparison(s){
+    const [a,b]=s.points;
+    if(s.contrast==="training_duration")return variants[a.variant]+" · "+fmt(a.update)+" to "+fmt(b.update)+" updates";
+    if(s.contrast)return fmt(a.update)+" updates";
+    const cut=s.kind==="duration"?"Cut at "+fmt(s.cut)+" s":s.kind==="fixed_update"?"Update "+fmt(a.update):"Last saves";
+    return fmt(s.budget)+" s · "+cut;
+  }
+  const titles=Array.from(new Set(studies.map(groupName)));
+  options("studyGroup",titles.map((t,i)=>[i,t]));
   options("studyProfile",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized"]]);
   options("studyMetric",Object.entries(measures).map(([k,v])=>[k,v[0]]));
   function studyView(){
     const s=studies[Number(get("studyCase").value)], p=s.profiles[get("studyProfile").value], k=get("studyMetric").value;
-    const duration=s.kind==="duration", labels=duration?["Earlier","Last save"]:["FP32 velocity","FP16 velocity"];
-    const question=duration?"Compare the last save within "+fmt(s.cut)+" seconds with the final save of the same run.":
+    const duration=s.kind==="duration"||s.contrast==="training_duration";
+    const labels=s.contrast?s.points.map(r=>duration?fmt(r.update)+" updates":variants[r.variant]):
+      duration?["Earlier","Last save"]:["FP32 velocity","FP16 velocity"];
+    const question=s.contrast?(duration?"Compare two saves from the same "+variants[s.points[0].variant]+" run.":
+      "Both policies trained for "+fmt(s.points[0].update)+" updates. The measured times can differ."):
+      duration?"Compare the last save within "+fmt(s.cut)+" seconds with the final save of the same run.":
       "Compare FP32 and half-precision joint velocities "+(s.kind==="fixed_update"?"at update "+fmt(s.points[0].update)+".":"at the last save within "+fmt(s.budget)+" seconds.");
     text("studyQuestion",question+(s.method==="nablamimic"?" The six-hour training clock starts after initialization. Cuts and saves use elapsed time from process launch.":"")+(s.seed===0?" Seed 0 is a calibration run.":""));
     const bars=get("studyBars"),body=get("studyRows"),counts=get("outcomes");
@@ -855,16 +872,24 @@ if(studies.length){
       for(const item of [fmt(r.update),fmt(r.checkpoint_s,2),fmt(r.failed),fmt(r.mpjpe_mm,2),
         fmt(r.joint_mae_deg,2),fmt(r.root_xy_cm,2),value(r,"saturation"),fmt(r.target_rate_rad_s,2)])node("td",tr,item);
     }
-    for(const [label,n] of [["Both completed",p.common_success],["Only "+labels[1],p.recovered],["Only "+labels[0],p.lost],["Both failed",p.common_failed]]){
+    for(const [label,n] of [["Both completed",p.common_success],[labels[1]+" only",p.recovered],[labels[0]+" only",p.lost],["Both failed",p.common_failed]]){
       const cell=node("div",counts);node("span",cell,label);node("strong",cell,fmt(n));
     }
-    text("studyNote",(duration?"Sampled GPU peak for this run was "+fmt(s.peaks[0])+" MiB.":
+    const info=s.contrast?"Research recipe. This comparison does not enter the ranked cohort.":
+      (duration?"Sampled GPU peak for this run was "+fmt(s.peaks[0])+" MiB.":
       "Sampled GPU peaks were "+s.peaks.map(x=>fmt(x)).join(" and ")+" MiB. Loader peaks were "+
       s.loader_mib.map(x=>fmt(x,1)).join(" and ")+" MiB, in the same order.")+
-      " Samples can miss short spikes."+(p.common_success?" Shared successes may differ across comparisons.":" No shared successes. Paired errors are unavailable."));
+      " Samples can miss short spikes.";
+    text("studyNote",info+(p.common_success?" Shared successes may differ across comparisons.":" No shared successes. Paired errors are unavailable."));
+  }
+  function studyGroup(){
+    const selected=titles[Number(get("studyGroup").value)];
+    options("studyCase",studies.flatMap((s,i)=>groupName(s)===selected?[[i,"s"+s.seed+" · "+comparison(s)]]:[]));
+    studyView();
   }
   for(const id of ["studyCase","studyProfile","studyMetric"])get(id).onchange=studyView;
-  studyView();
+  get("studyGroup").onchange=studyGroup;
+  studyGroup();
 }
 </script>
 </body>

@@ -89,6 +89,13 @@ The four possible motion outcomes always add up to 512. Errors use only
 shared successes. Device memory comes from sampled high-water marks and
 can miss short peaks. Training studies stay out of all rankings.
 
+Use `--research` with one or more public [XMimic research
+comparisons](research.md) to add experiments to this panel. Each comparison
+uses the same seeds under both settings. Check the selected update and
+actual save time. Changing a training reward can change the throughput
+as well as the errors. A comparison at the same update does not fix the
+elapsed time.
+
 The **Motion scaling** panel compares two training libraries within
 each method. Its six-policy intersection can differ from one method
 to another. Use the unseen motions panel for cross-method comparisons.

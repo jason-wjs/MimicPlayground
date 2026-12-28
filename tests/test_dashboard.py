@@ -7,6 +7,29 @@ from mimicplayground.catalog import BONES
 from mimicplayground.evaluate import save
 
 
+def test_research_comparisons_go_through_the_validator_and_cannot_change_ranking(tmp_path, monkeypatch):
+    from mimicplayground import dashboard, research_view
+
+    report = tmp_path / "official.json"
+    save(report, sample())
+    study = tmp_path / "intervention.json"
+    save(study, {"internal_only": "NEVER_INCLUDE"})
+    checked = [{"kind": "fixed_updates", "seed": 2, "contrast": "joint_reward"}]
+
+    def verify(paths):
+        assert paths == [study]
+        return checked
+
+    monkeypatch.setattr(research_view, "series", verify)
+    out = tmp_path / "studies.html"
+    dashboard.build([report], out, research=[study])
+    html = out.read_text()
+    data = json.loads(html.split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
+    assert data["groups"] == [dashboard.load_group(report)]
+    assert data["studies"] == checked
+    assert "NEVER_INCLUDE" not in html
+
+
 def test_dev_observations_never_join_ranked_groups_or_publish_private_keys(tmp_path):
     from mimicplayground.dashboard import build
     from mimicplayground.diagnostics import MEASURES
