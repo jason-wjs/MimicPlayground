@@ -90,7 +90,7 @@ git -C external/PartyMimic show HEAD:checkpoints/g1_mlp.pt > runs/party.pt
 .venv/bin/mplay evaluate runs/v2/party.onnx --store "$STORE" --profiles nominal --workers 40 --out runs/b0
 ```
 
-Choose a CPU count and an available core in your allocation. Repeat these steps for each run. Use `--select` with filenames from `checkpoints.json` to sample a learning curve. Repeating an identical command reuses finished stages. A partial checkpoint replay restarts from the beginning.
+Choose a CPU count and an available core in your allocation. Repeat these steps for each run. Use `--select` with filenames from `checkpoints.json` to sample a learning curve. Repeating an identical command reuses finished stages. Add [`--resume`](queue.md) before starting a long replay to preserve completed batches across interruptions.
 
 ```bash
 RUN=runs/xm-s0

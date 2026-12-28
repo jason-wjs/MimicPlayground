@@ -16,6 +16,7 @@ including changes in the per-motion errors.
 | Policy, seed 1 | Batch 96 | Batch 32 | Batch 192 | Changed motions, 32 / 192 |
 |---|---:|---:|---:|---:|
 | [MimicNow Official](batches/mimicnow-official-s1-nominal.json) | 1,203 | 1,124 | 1,217 | 0 / 0 |
+| [XMimic Official](batches/xmimic-official-s1-nominal.json) | 1,155 | 1,021 | 1,193 | 0 / 0 |
 
 Rates are control steps per second. Each control step spans
 four physics steps. The timer includes observation construction, policy
@@ -28,3 +29,20 @@ Use [the CPU benchmark commands](../../docs/queue.md) with
 ONNX policy for each run. Worker throughput can vary with memory locality,
 host load and policy size. Do not multiply a single-worker result by the
 host core count to predict a full run.
+
+## Four physics steps per control interval
+
+The [step probe](../../docs/queue.md) compares the reference loop with one
+compiled call for each four-step interval. Both paths use batch 96 and the
+same CPU MuJoCo library. Each path gets a warm-up pass followed by two
+measured passes in alternating order. The checks compare every reported
+motion metric, including termination and contact. A mismatch stops the
+probe. These timings come from a separate run from the batch sweep.
+
+| Policy, seed 1 | Condition | Reference steps/s | Compiled steps/s | Change | Changed motions |
+|---|---|---:|---:|---:|---:|
+| [MimicNow Official](step/mimicnow-official-s1-nominal.json) | Nominal | 1,159 | 1,253 | +8.1% | 0 |
+
+Use `--step-probe 96 --repeats 2` with the corresponding `--profile`.
+Agreement on this sample does not guarantee identical results on other
+motions, policies or machines. All published scores use the reference loop.

@@ -6,7 +6,7 @@ MimicPlayground is an open benchmark and research platform for large-scale human
 
 [Interactive leaderboard](benchmarks/index.html) · [Full-library results](benchmarks/official_g1_v1/) · [Motion scaling](benchmarks/scaling_g1_v1/) · [Add a tracker](docs/adapters.md) · [Run experiments](docs/running.md)
 
-Open the leaderboard locally in a browser. It includes the aggregate results and works offline. Select a training protocol and seed cohort, compare checkpoints and inspect the Pareto frontier. The held-out panels compare trackers on motions all selected policies completed. The [development results](docs/results.md) show how new checkpoints perform on fixed 512-clip samples while full replays run. Use [training studies](benchmarks/g1_studies_v1/) to see which motions a longer run recovers or loses and how errors change on shared successes.
+Open the leaderboard locally in a browser. It includes the aggregate results and works offline. Select a training protocol and seed cohort, compare checkpoints and inspect the Pareto frontier. The held-out panels compare trackers on motions all selected policies completed. The [development results](docs/results.md) show how new checkpoints perform on fixed 512-clip samples while full replays run. Use [training studies](benchmarks/g1_studies_v1/) to see how many motions a longer run recovers or loses and how errors change on shared successes.
 
 ## One H100 · 30 minutes · 129,514 motions
 
@@ -28,7 +28,7 @@ The minimum ranked dataset is the complete [MimicNow selection](https://github.c
 | [Paired-304K](docs/paired304k.md) | 303,789 per robot | Matched source intervals retargeted to Unitree G1, Unitree H2 and AgiBot A3 |
 | [Held-out](benchmarks/scaling_g1_v1/) | 296 | Transfer to unseen recordings, reported separately from library coverage |
 
-The [GPU runner](docs/execution.md) records saved checkpoints and training costs. The [CPU queue](docs/queue.md) verifies and resumes replay batches independently. The [research recipes](docs/research.md) preserve the published baselines. See also [memory layouts](docs/training-memory.md) and [robot definitions](src/mimicplayground/robots.py).
+The [GPU runner](docs/execution.md) records saved checkpoints and training costs. The [CPU queue](docs/queue.md) verifies and resumes replay batches independently. [Replay measurements](benchmarks/cpu_replay_v1/) compare CPU throughput and check per-motion agreement. The [research recipes](docs/research.md) preserve the published baselines. See also [memory layouts](docs/training-memory.md) and [robot definitions](src/mimicplayground/robots.py).
 
 ## Start on CPU
 
