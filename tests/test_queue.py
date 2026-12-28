@@ -31,7 +31,10 @@ def test_limits_account_for_quota_affinity_and_reclaimable_pages(tmp_path):
         capacity(free, workers=12, reserve_cpus=2, reserve_mib=10240, worker_mib=1024)
 
 
-def test_queue_prioritizes_ready_runs_and_retries_without_duplicates(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("pending_status", ["ready", "running", "validating"])
+def test_queue_prioritizes_ready_runs_and_retries_without_duplicates(
+    tmp_path, monkeypatch, capsys, pending_status
+):
     from mimicplayground import replay_queue as q
 
     spool = tmp_path / "spool"
@@ -48,7 +51,7 @@ def test_queue_prioritizes_ready_runs_and_retries_without_duplicates(tmp_path, m
     a = enqueue("low", 50, "completed")
     assert a["id"] == enqueue("low", 50, "completed")["id"]
     enqueue("urgent", 1, "completed")
-    enqueue("later", 0, "running")
+    enqueue("later", 0, pending_status)
     calls = []
 
     def score(args):

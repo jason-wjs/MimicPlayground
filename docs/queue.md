@@ -27,7 +27,7 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 .venv/bin/mplay queue status "$Q"
 ```
 
-A training manifest must exist before submission. Specify the same export environment as `score-run`, including `--party` if required. Use an absolute path to the actual virtual environment interpreter. Submit trusted local runs only. A queue entry can load checkpoint data and execute the selected exporter.
+A training manifest must exist before submission. Jobs waiting for GPU admission (`ready`), training (`running`) or passing native checks (`validating`) stay in the waiting state until a later drain sees `completed`. Specify the same export environment as `score-run`, including `--party` if required. Use an absolute path to the actual virtual environment interpreter. Submit trusted local runs only. A queue entry can load checkpoint data and execute the selected exporter.
 
 - Lower priority numbers run first. Duplicate submissions share a job ID. One dispatcher runs one checkpoint stage at a time and rechecks the queue between jobs. A submitted training process can keep running independently.
 - Each invocation visits each job at most once. It exits after draining ready work. Re-run after waiting jobs finish training or after memory pressure subsides. Add `--retry` to reconsider failed jobs. Inspect `counts` and each error in the JSON output, including after a successful dispatcher exit.
@@ -36,3 +36,7 @@ A training manifest must exist before submission. Specify the same export enviro
 - A latency job uses one specified CPU, one environment and a fresh uninterrupted measurement. Keep the chosen CPU and its SMT sibling free of other work. The dispatcher restores its affinity afterwards.
 
 Use the same filesystem for an output and its private working directory. It must support exclusive file locks, atomic rename and hard links. Keep raw policies, journal files, job metadata and clip results out of public reports.
+
+## Complete a previously scored nominal checkpoint
+
+Add `--reuse-nominal` to the `final` stage of `queue add` or `score-run` after the same checkpoint has a full nominal replay. Use the original batch size. The reader rebuilds all metrics from the per-clip evidence and checks the motion IDs, policy, parity checks, model, input library, simulator version, implementation and batching. Only delay and dynamics rollouts then consume simulation time. The new final summary records the original nominal evidence digests. A missing or incompatible source fails this explicit reuse request.

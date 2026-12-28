@@ -163,7 +163,7 @@ def _args(item):
 def _execute(item, options, path):
     args = _args(item)
     train = read(args.run / "run.json")
-    if train["status"] in ("running", "validating"):
+    if train["status"] in ("ready", "running", "validating"):
         item["state"] = "waiting"
         return
     if train["status"] != "completed":
@@ -242,7 +242,7 @@ def drain(options):
 def configure(sub, default_xml):
     q = sub.add_parser("queue", help="Queue, prioritize and resume CPU replays of timed checkpoints")
     commands = q.add_subparsers(dest="operation", required=True)
-    c = commands.add_parser("add", help="Submit a running or completed training job")
+    c = commands.add_parser("add", help="Submit a training job after its manifest is ready")
     c.add_argument("directory", type=Path)
     c.add_argument("run", type=Path)
     c.add_argument("--python", type=Path, required=True)
