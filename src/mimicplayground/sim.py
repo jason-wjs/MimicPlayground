@@ -9,6 +9,7 @@ import numpy as np
 import onnxruntime as ort
 
 from .g1 import ARMATURE, JOINTS, KD, KP, LIMIT, Q0, SCALE, TRACKED, goal, heading
+from .nabla import reference
 
 PROFILES = ("nominal", "delay20", "dr")
 DT = 0.02
@@ -57,25 +58,33 @@ class Policy:
         options.intra_op_num_threads = options.inter_op_num_threads = 1
         self.session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
         names = {i.name for i in self.session.get_inputs()}
-        if names not in ({"history", "goal"}, {"history", "goal", "pose"}):
+        if names not in ({"history", "goal"}, {"history", "goal", "pose"}, {"history", "reference"}):
             raise ValueError(f"Unsupported ONNX inputs {names}")
         self.pose = "pose" in names
+        self.residual = "reference" in names
+        self.outputs = ["action", "residual"] if self.residual else ["action"]
         with np.load(Path(path).with_suffix(".check.npz"), allow_pickle=False) as checks:
-            ref = checks["action"]
-            if ref.shape != (8, 29) or not np.isfinite(ref).all():
-                raise ValueError("Invalid parity fixture")
             inputs = {k: checks[k] for k in names}
-            batch = self.run(inputs)
-            single = np.vstack([self.run({k: x[i : i + 1] for k, x in inputs.items()}) for i in range(8)])
-            for pred in (single, batch):
-                np.testing.assert_allclose(pred, ref, atol=1e-4, rtol=1e-5)
-            self.parity = max(float(np.max(abs(pred - ref))) for pred in (single, batch))
+            batch = self.predict(inputs)
+            single = [self.predict({k: x[i : i + 1] for k, x in inputs.items()}) for i in range(8)]
+            self.parity = 0.0
+            for j, name in enumerate(self.outputs):
+                ref = checks[name]
+                if ref.shape != (8, 29) or not np.isfinite(ref).all():
+                    raise ValueError("Invalid parity fixture")
+                for pred in (np.vstack([p[j] for p in single]), batch[j]):
+                    np.testing.assert_allclose(pred, ref, atol=1e-4, rtol=1e-5)
+                    self.parity = max(self.parity, float(np.max(abs(pred - ref))))
+
+    def predict(self, inputs):
+        outputs = self.session.run(self.outputs, inputs)
+        for a in outputs:
+            if a.shape != (len(inputs["history"]), 29) or not np.isfinite(a).all():
+                raise ValueError("Invalid policy output")
+        return outputs
 
     def run(self, inputs):
-        a = self.session.run(["action"], inputs)[0]
-        if a.shape != (len(inputs["history"]), 29) or not np.isfinite(a).all():
-            raise ValueError("Invalid policy output")
-        return a
+        return self.predict(inputs)[0]
 
 
 class Episode:
@@ -196,18 +205,21 @@ def rollouts(model, policy, clips, profile, timings=None):
         pose = np.empty((len(active), 47), np.float32) if policy.pose else None
         for i, ep in enumerate(active):
             ep.observe(t, None if pose is None else pose[i])
-        inputs = {
-            "history": np.stack([ep.hist for ep in active]),
-            "goal": goal(np.stack([ep.x[t : t + 11] for ep in active])),
-        }
-        if pose is not None:
-            inputs["pose"] = pose
-        actions = policy.run(inputs)
+        inputs = {"history": np.stack([ep.hist for ep in active])}
+        if getattr(policy, "residual", False):
+            # Only the reference is new. Store raw residuals in history, delay the physical setpoints.
+            inputs["reference"] = reference(np.stack([ep.x[t : t + 10] for ep in active]))
+            actions, previous = policy.predict(inputs)
+        else:
+            inputs["goal"] = goal(np.stack([ep.x[t : t + 11] for ep in active]))
+            if pose is not None:
+                inputs["pose"] = pose
+            actions = previous = policy.run(inputs)
         targets = Q0 + SCALE * actions
         if timings is not None:
             timings.append((time.perf_counter_ns() - start) * 1e-6)
         continuing = []
-        for ep, action, target in zip(active, actions, targets, strict=True):
+        for ep, action, target in zip(active, previous, targets, strict=True):
             stopped = ep.step(t, model, ref, ids, feet, action, target)
             if stopped or t + 1 == len(ep.targets):
                 results[ep.clip_id] = ep.metrics(t + 1, stopped)

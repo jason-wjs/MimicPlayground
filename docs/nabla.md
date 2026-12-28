@@ -1,0 +1,54 @@
+# NablaMimic on BONES-129514
+
+[NablaMimic](https://github.com/sailab-ai/NablaMimic/tree/bfbb2a6773b4776c17402a34a93ec7589d9c7c18) trains the G1 tracker by differentiating through NablaEngine. This adapter uses the full shared 50 Hz reference store, the upstream BONES residual actor and the independent CPU MuJoCo evaluator. The adapter supports the G1 BONES-129514 protocol only. Its results use a different selection and preprocessing from the 129,418-clip upstream paper run.
+
+## Prepare the environments and cache
+
+Follow [the run guide](running.md) to prepare the common evaluator, an authorized BONES store including the evaluation fixture, and an export environment with PyTorch and ONNX. The examples below assume `STORE` is the absolute store path and `MN` is the path to that export environment's Python. The training environment uses Python 3.12, CUDA 12.8 nvcc and the upstream dependencies including JAX 0.12.0.1, MuJoCo 3.17.0 and NablaEngine commit `c61a6fe7f5ec47c7f4f9b0a4c055d60cbe40807c`.
+
+```bash
+umask 077
+bash tools/upstreams.sh nabla
+ROOT=$PWD
+REPO=$PWD/external/NablaMimic
+NB=$REPO/.venv/bin/python
+CACHE=$PWD/runs/nabla-lib50
+(cd "$REPO" && PYTHON=python3.12 bash scripts/setup_env.sh)
+.venv/bin/python -m mimicplayground.nabla_cache --store "$STORE" --cache "$CACHE" --workers 4
+```
+
+Use a new cache directory on local SSD and allow about 45 GiB for the 65 uncompressed shards. All 47,333,530 frames keep the common clip boundaries, heights, joint positions and velocities. The converter transforms root angular velocity into the pelvis frame and computes world poses and velocities for the 14 tracked bodies using the pinned Menagerie G1. There is no second resampling or feasibility filter. A final `index.json` records the source digest and shard checksums. Timed runs verify these before starting the external clock. During training each working set loads directly into padded arrays. Padding repeats the last frame and disables starts in padded rows.
+
+## Train and score
+
+Warm the compilation cache once on the same GPU architecture. Keep the warmup duration separate. Start each benchmark from fresh weights and a fresh replay buffer. The short warmup below exercises a working-set swap on the full store.
+
+```bash
+export CUDA_VISIBLE_DEVICES=0 XLA_PYTHON_CLIENT_PREALLOCATE=false XLA_CLIENT_MEM_FRACTION=0.90
+export DK_CACHE_DIR=$ROOT/runs/nabla-compiler/engine
+export JAX_COMPILATION_CACHE_DIR=$ROOT/runs/nabla-compiler/jax
+(
+  cd "$REPO"
+  "$NB" -u "$ROOT/tools/nabla_train.py" --config configs/bones.args \
+    --motion-lib "$CACHE" --seed 0 --out "$ROOT/runs/nabla-warm/weights" \
+    --iters 96 --ws-swap 64 --ckpt-every 32
+)
+RUN=$PWD/runs/nabla-budget30-s1
+.venv/bin/mplay train nablamimic --store "$STORE" --cache "$CACHE" --python "$NB" \
+  --recipe budget30 --seed 1 --out "$RUN"
+CUDA_VISIBLE_DEVICES="" .venv/bin/mplay score-run "$RUN" --store "$STORE" \
+  --python "$MN" --stage quick --workers 2
+FILE=$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.argv[1]))[-1]["file"])' "$RUN/checkpoints.json")
+"$NB" tools/nabla_parity.py "$RUN/weights/$FILE" "$RUN/eval/$FILE/policy.check.npz"
+```
+
+The common observer enforces 1,800 seconds for both recipes. The external clock includes imports, working-set loads, remaining compilation, training and saves. `official` preserves the upstream 2,000-update working-set period and 250-update checkpoint interval. `budget30` uses 320 and 64 updates respectively. The faster rotation changes how often the upstream collector, replay and sampling statistics restart. Both recipes keep eight active shards, a 64-step horizon and the upstream 52,000-update learning-rate schedule. `weights/working_sets.jsonl` records load times and per-shard clip counts. The reported unique loaded clips measure availability to the sampler. A loaded clip may receive no samples.
+
+A native six-hour experiment uses the same warmup command with a new output directory and the three final overrides removed. Its upstream time budget starts after initialization. Keep such runs out of the timed leaderboard. Follow the [evaluation protocol](protocol.md) for the required full replays and independent seeds. Quick replays are for debugging.
+
+## Policy contract
+
+- The actor receives the same 10 observed history rows as other methods. It scales joint velocities by 0.2 and body angular velocities by 0.5, keeps the previous raw residual, and reconstructs relative torso orientation from the shared pelvis rotation error and waist joints. The first row is repeated with zero previous residual.
+- Each 68-dimensional reference frame includes joint offsets and scaled velocities, gravity, local angular velocity, heading-frame linear velocity and reference height. The ten frames span the current frame through nine frames ahead, with final-frame padding. The actor gets no simulated global position, root linear velocity, contact state, critic inputs or extra simulator measurements.
+- The setpoint adds the scaled residual to the next reference joint angles and clips to the training model's control range. ONNX returns this target in the common action units and a separate raw residual for the next observation. The physical command follows the same nominal, delay and randomization paths as other methods.
+- Training writes the original upstream checkpoints plus atomic NumPy actor snapshots after nonzero updates. Exports read only numeric arrays. The evaluator checks scalar and batched ONNX against eight PyTorch probes for both outputs. The separate parity command reconstructs those probes using the upstream JAX environment, network and clipped controller. Both checks use `atol=1e-4` and `rtol=1e-5`.
