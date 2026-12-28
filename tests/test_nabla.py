@@ -265,3 +265,16 @@ def test_prefetch_checks_order_and_activates_only_requested_shards(tmp_path, mon
         sets.goals(ws, Q0)
         with pytest.raises(ValueError, match="order"):
             sets.load(lib, order[:2], 101)
+
+
+def test_nabla_allocator_defaults_are_scoped_and_auditable(monkeypatch):
+    from mimicplayground.train import process_environment
+
+    for key in ("XLA_PYTHON_CLIENT_ALLOCATOR", "XLA_PYTHON_CLIENT_PREALLOCATE"):
+        monkeypatch.delenv(key, raising=False)
+    env = process_environment("nablamimic")
+    assert env["XLA_PYTHON_CLIENT_ALLOCATOR"] == "cuda_async"
+    assert env["XLA_PYTHON_CLIENT_PREALLOCATE"] == "false"
+    assert "XLA_PYTHON_CLIENT_ALLOCATOR" not in process_environment("xmimic")
+    monkeypatch.setenv("XLA_PYTHON_CLIENT_ALLOCATOR", "platform")
+    assert process_environment("nablamimic")["XLA_PYTHON_CLIENT_ALLOCATOR"] == "platform"

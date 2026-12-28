@@ -192,6 +192,7 @@ print(json.dumps({"python": sys.version, "packages": packages}))
         "JAX_USE_SIMPLIFIED_JAXPR_CONSTANTS",
         "JAX_EMBEDDED_CONSTANTS_MAX_BYTES",
         "XLA_PYTHON_CLIENT_PREALLOCATE",
+        "XLA_PYTHON_CLIENT_ALLOCATOR",
         "XLA_CLIENT_MEM_FRACTION",
         "DK_CACHE_DIR",
         "JAX_COMPILATION_CACHE_DIR",
@@ -241,6 +242,16 @@ def training_metrics(root, method):
     }
 
 
+def process_environment(method):
+    env = os.environ.copy()
+    env.setdefault("CUDA_VISIBLE_DEVICES", "0")
+    if method == "nablamimic":
+        # Keep the incoming 8-shard set allocatable during a working-set change.
+        env.setdefault("XLA_PYTHON_CLIENT_ALLOCATOR", "cuda_async")
+        env.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
+    return env
+
+
 def train(args):
     out = args.out.resolve()
     root = (args.repo or Path("external") / METHODS[args.method]).resolve()
@@ -250,8 +261,7 @@ def train(args):
         raise ValueError("GPU smoke uses PartyMimic")
     if not smoke and not args.store:
         raise ValueError("Pass --store for a full run")
-    env = os.environ.copy()
-    env.setdefault("CUDA_VISIBLE_DEVICES", "0")
+    env = process_environment(args.method)
     if not env["CUDA_VISIBLE_DEVICES"] or "," in env["CUDA_VISIBLE_DEVICES"]:
         raise ValueError("Expose exactly one GPU")
     gpu = subprocess.check_output(
