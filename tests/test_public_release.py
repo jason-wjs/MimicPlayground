@@ -85,6 +85,12 @@ def test_public_aggregates_can_rebuild_the_offline_leaderboard(tmp_path):
     assert [p["shared"] for p in held["profiles"]] == [291, 293, 293]
     assert all(len(p["rows"]) == 3 for p in held["profiles"])
     assert all(len(row["seeds"]) == 3 for row in held["profiles"][0]["rows"])
+    full = next(c for c in payload["cohorts"] if c["scope"] == "full323k" and c["recipe"] == "official")
+    assert full["policies"] == 9
+    assert [p["shared"] for p in full["profiles"]] == [296, 295, 295]
+    for profile, failures in zip(full["profiles"], [0, 1, 1], strict=True):
+        assert sum(s["failed"] for row in profile["rows"] for s in row["seeds"]) == failures
+    assert "Time, pose and drift" in html
     assert not any(x in html for x in ("/home/", "/tmp/", "/data_", ".onnx", "source_motion"))
     assert "matchedSeeds" in html and "comparison" in html
 

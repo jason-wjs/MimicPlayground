@@ -90,6 +90,22 @@ def check(page, source, width):
         if selector.is_visible():
             for i in range(selector.locator("option").count()):
                 selector.select_option(index=i)
+                if pick == "heldGroup":
+                    panel = payload["cohorts"][i]
+                    measure = page.locator("#heldMetric")
+                    for mode in ("joint", "shared_mpjpe_mm", "shared_root_xy_cm"):
+                        measure.select_option(mode)
+                        count = len(panel["profiles"][0]["rows"])
+                        assert page.locator("#heldBars .devBar").count() == count * (
+                            3 if mode == "joint" else 1
+                        )
+                    measure.select_option("joint")
+                    for index, profile in enumerate(panel["profiles"]):
+                        page.locator("#heldProfile").select_option(index=index)
+                        assert page.locator("#heldNote").inner_text().startswith(f"{profile['shared']} of ")
+                    page.locator("#heldSeed").select_option("1")
+                    assert "±" not in page.locator("#heldRows").inner_text()
+                    page.locator("#heldSeed").select_option("all")
                 if pick == "studyGroup":
                     page.locator("#studyMetric").select_option("p95_mpjpe_mm")
                     index = int(page.locator("#studyCase").input_value())

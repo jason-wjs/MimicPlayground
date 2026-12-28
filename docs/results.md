@@ -178,6 +178,11 @@ methods require nine policies. Adding NablaMimic to the BONES comparison
 requires twelve and can change the intersection. The set stays fixed
 when switching seeds. Each failure still counts against the full 296
 motions per seed. For a three-seed row the denominator is 888.
+The default **Time, pose and drift** view compares the median time to
+the final eligible save with the mean local pose error and the mean
+horizontal root error across those seeds. Each chart starts at zero and
+has its own scale. Subtracting the root position before measuring local
+pose removes whole-body displacement. Read the drift chart alongside it.
 
 The **Training studies** panel uses [paired development
 replays](execution.md#compare-training-studies) for each seed and condition.
