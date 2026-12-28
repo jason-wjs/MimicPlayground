@@ -28,7 +28,11 @@ def test_public_aggregates_can_rebuild_the_offline_leaderboard(tmp_path):
         assert all(row["count"] == group["clips"] for row in group["fixed"])
         assert group["baseline"] == "partymimic"
     assert len(payload["dev"]) == 2
-    held = next(c for c in payload["cohorts"] if c["scope"] == "bones129k" and c["recipe"] == "official")
+    held = next(
+        c
+        for c in payload["cohorts"]
+        if c["scope"] == "bones129k" and c["recipe"] == "official" and c["policies"] == 9
+    )
     assert [p["shared"] for p in held["profiles"]] == [291, 293, 293]
     assert all(len(p["rows"]) == 3 for p in held["profiles"])
     assert all(len(row["seeds"]) == 3 for row in held["profiles"][0]["rows"])
@@ -61,3 +65,21 @@ def test_cross_method_view_requires_the_same_nine_policies_and_motion_selection(
     else:
         with pytest.raises(ValueError):
             dashboard.cohort_series([path])
+
+
+def test_wider_method_intersection_stays_separate_and_requires_all_seeds(tmp_path):
+    original = COHORTS / "bones129k-official.json"
+    d = json.loads(original.read_text())
+    d["methods"].append("nablamimic")
+    for key in ("rows", "matched"):
+        extra = [r | {"method": "nablamimic"} for r in d[key] if r["method"] == "mimicnow"]
+        d[key].extend(extra)
+    path = tmp_path / "wider.json"
+    path.write_text(json.dumps(d))
+    panels = dashboard.cohort_series([path, original])
+    assert [p["policies"] for p in panels] == [9, 12]
+    assert len(panels[1]["profiles"][0]["rows"]) == 4
+    d["rows"].pop()
+    path.write_text(json.dumps(d))
+    with pytest.raises(ValueError):
+        dashboard.cohort_series([original, path])

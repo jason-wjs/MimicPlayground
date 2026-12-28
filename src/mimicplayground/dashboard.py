@@ -328,15 +328,17 @@ def _held_row(seeds, reported, n):
 def cohort_series(paths):
     """Use a single intersection across methods as well as seeds for each condition."""
     from . import full_heldout as held
+    from .catalog import BONES
     from .sim import PROFILES
 
     panels = {}
     seeds = RULES["formal_seeds"]
-    methods = ["xmimic", "mimicnow", "partymimic"]
+    reference = ["xmimic", "mimicnow", "partymimic"]
     for path in paths:
         d = read(path)
         spec, recipe = for_scope(d["training_set"]), d["recipe"]
-        key = spec.scope, recipe
+        methods = d["methods"]
+        key = spec.scope, recipe, len(methods)
         if (
             key in panels
             or recipe not in ("official", "budget30")
@@ -346,11 +348,12 @@ def cohort_series(paths):
             or d["protocol"] != held.PROTOCOL
             or d["split"] != "all296"
             or d["selection_sha256"] != held.SELECTION_SHA
-            or d["methods"] != methods
+            or methods != reference
+            and (spec is not BONES or methods != [*reference, "nablamimic"])
             or d["seeds"] != seeds
             or d["profiles"] != list(PROFILES)
         ):
-            raise ValueError("Expected one matched held-out cohort per training set and recipe")
+            raise ValueError("Expected one held-out cohort per training set, recipe and method group")
         rows = {(r["profile"], r["method"], r["seed"]): r for r in d["rows"]}
         summaries = {(r["profile"], r["method"]): r for r in d["matched"]}
         if (
@@ -358,7 +361,7 @@ def cohort_series(paths):
             or len(summaries) != len(d["matched"])
             or summaries.keys() != {(p, m) for p in PROFILES for m in methods}
             or rows.keys() != {(p, m, s) for p, m in summaries for s in seeds}
-            or any((r["training_set"], r["recipe"]) != key for r in (*d["rows"], *d["matched"]))
+            or any((r["training_set"], r["recipe"]) != key[:2] for r in (*d["rows"], *d["matched"]))
             or any(
                 len({rows[p, m, s]["checkpoint_s"] for p in PROFILES}) != 1 for m in methods for s in seeds
             )
@@ -372,7 +375,7 @@ def cohort_series(paths):
             if any(r["shared_clips"] != shared for r in (*records, *matched)) or shared < held.CLIPS - sum(
                 r["heldout_failed"] for r in records
             ):
-                raise ValueError("Inconsistent intersection across nine policies")
+                raise ValueError("Inconsistent intersection across policies")
             observed = [
                 _held_row([rows[profile, m, s] for s in seeds], summaries[profile, m], held.CLIPS)
                 for m in methods
@@ -383,9 +386,10 @@ def cohort_series(paths):
             "title": spec.title,
             "recipe": recipe,
             "clips": held.CLIPS,
+            "policies": len(methods) * len(seeds),
             "profiles": profiles,
         }
-    return [panels[k] for k in sorted(panels, key=lambda k: (k[0], k[1] != "official"))]
+    return [panels[k] for k in sorted(panels, key=lambda k: (k[0], k[1] != "official", k[2]))]
 
 
 def dev_groups(paths):

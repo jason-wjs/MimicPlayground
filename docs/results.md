@@ -72,15 +72,17 @@ saves can still change a speed record. The scaling panel shows only the matched
 three-seed comparisons in [the 296-motion transfer study](../benchmarks/scaling_g1_v1/).
 
 The **Tracking unseen motions** panel compares methods trained on the
-same dataset with one recipe. Choose a condition and inspect seeds 1–3
-together or separately. The error calculation uses motions completed
-by all nine policies under that condition. The common set stays fixed
+same dataset with one recipe. Choose a group and condition, then inspect
+seeds 1–3 together or separately. The error calculation uses motions
+completed by every policy in that group under the same condition. Three
+methods require nine policies. Adding NablaMimic to the BONES comparison
+requires twelve and can change the intersection. The set stays fixed
 when switching seeds. Each failure still counts against the full 296
 motions per seed. For a three-seed row the denominator is 888.
 
 The **Motion scaling** panel compares two training libraries within
 each method. Its six-policy intersection can differ from one method
-to another. Use the nine-policy panel for cross-method comparisons.
+to another. Use the unseen motions panel for cross-method comparisons.
 The [overlap audit](../benchmarks/scaling_g1_v1/overlap.json) checks
 exact matches of entire held-out joint sequences, including matches
 inside longer training clips. It cannot rule out near duplicates.

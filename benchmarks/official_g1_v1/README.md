@@ -36,6 +36,7 @@ next to each JSON file. Raw policies and motion data are unnecessary.
 ```bash
 .venv/bin/mplay dashboard benchmarks/official_g1_v1/{comparison,calibration}.json \
   --scaling benchmarks/scaling_g1_v1/summary.json \
+  --cohorts benchmarks/scaling_g1_v1/cohorts/*.json \
   --diagnostics benchmarks/g1_dev_v1/{bones129k,full323k}.json \
   --out runs/official-results.html
 ```
