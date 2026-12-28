@@ -1,0 +1,144 @@
+# Paired-304K
+
+This research track asks how one Sparse5 training recipe transfers between
+three robot designs. Train a separate controller for each robot. Keep the
+same recording and source-frame interval at each clip ID. Use the target
+robot's own kinematics, motor order, retargeted poses and MuJoCo model.
+The resulting controllers and measurements have their own protocol IDs and
+stay outside the full-joint G1 leaderboard.
+
+| Robot | Alias | Protocol | CPU replay model |
+|---|---|---|---|
+| Unitree G1 | `g1` | `paired304k-g1-sparse5-v1` | G1 |
+| Unitree H2 | `h2` | `paired304k-h2-sparse5-v1` | H2 |
+| AgiBot A3 | `a3` | `paired304k-a3-sparse5-v1` | A3 closed chain |
+
+## Data and interpretation
+
+Training contains 126,803 BONES-SEED, 173,266 Motion Decode and 3,720
+100STYLE source intervals. The held-out set contains 247 Motion Decode and
+49 100STYLE intervals from 110 recordings. Construction removes 105
+overlapping BONES entries from 101 sources. Validation checks the ordered
+source keys, file content, retargeting bindings, clip bounds, floating-base
+coordinates, joint order and exact trajectory collisions. Distinct source
+intervals can still produce repeated poses. Clip-weighted metrics retain
+those intervals. Exact hashes cannot rule out near-duplicates.
+
+Retargeting changes the actual time needed to perform an interval. Report
+the number of control intervals separately from the stored frame count.
+Every 50 Hz training clip of length `n` contains `n - 1` transitions.
+Training for equal update counts can expose the policies to different
+fractions of their libraries.
+
+The [published data audit](../benchmarks/paired304k_v1/data.json) covers
+911,367 training trajectories and 888 held-out trajectories across the
+three robots. Each split is positional. A clip ID has the same source
+interval on all three robots. Identical trajectories on all three targets
+reduce the training set to 300,086 distinct triples and the held-out set
+to 290. The training and held-out sets have zero exact pose collisions
+within each robot.
+
+| Robot | Distinct training trajectories | Training steps | Training hours | Held-out steps |
+|---|---:|---:|---:|---:|
+| G1 | 300,081 | 203,276,616 | 1,129.31 | 269,480 |
+| H2 | 300,080 | 239,344,459 | 1,329.69 | 317,290 |
+| A3 | 300,080 | 232,864,336 | 1,293.69 | 308,684 |
+
+Every H2 and A3 training and held-out interval has a different duration
+from its G1 counterpart. H2 contributes 17.74% more control time than G1.
+A3 contributes 14.56% more. These step counts use the intervals between
+poses. S0 replay issues one target per stored pose, so its denominator
+includes one additional target for every clip.
+
+The held-out test uses six tracked body poses for the Sparse5 interface.
+The reference comes from the serial kinematics model, including for A3.
+Replay uses CPU MuJoCo at 500 Hz and controls at 50 Hz, with zero wrist
+payload and the first reference pose at zero velocity. The S0 preset
+determines the training payload and domain randomization. These assumptions
+differ from the G1 benchmark's full-joint inputs and initialization.
+
+Measure two conditions on the same checkpoint.
+
+- **Native duration** uses each retargeted sequence directly.
+- **G1 duration** matches H2 and A3 to each G1 clip's frame count. Interpolate
+  positions linearly and use shortest-arc SLERP for orientations at equal
+  normalized phase. The endpoints stay fixed. G1 is its own control.
+
+The difference estimates sensitivity to playback speed for that trained
+policy. It cannot separate all effects of training duration, dynamics,
+retargeting and morphology. No hardware performance follows from this test.
+
+## Reproduce on an authorized host
+
+Use a private S0 checkout and its environment with the pinned assets and
+the three authorized retargeted libraries. Set `S0` to the checkout, `ROOT`
+to the parent of the robot data directories and `BONES` to the verified
+local-v003 store. Run from the MimicPlayground root. Keep the work directory,
+manifests, training artifacts, data caches and per-motion results private.
+The registry command without `--assets` also works without S0.
+
+```bash
+umask 077
+WORK=$PWD/runs/paired
+PY=$PWD/.venv/bin/python
+S0PY=$S0/.venv/bin/python
+export PYTHONPATH="$PWD/src:$S0"
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+.venv/bin/mplay robots --assets "$S0/s0_assets"
+"$PY" -m mimicplayground.paired --root "$ROOT" --bones "$BONES" \
+  --assets "$S0/s0_assets" --out "$WORK/paired"
+for ROBOT in g1 h2 a3; do
+  CUDA_VISIBLE_DEVICES='' "$S0PY" -m mimicplayground.paired_verify \
+    --index "$WORK/paired" --robot "$ROBOT" --out "$WORK/$ROBOT-verified" --pack --workers 3
+  CUDA_VISIBLE_DEVICES='' "$S0PY" -m mimicplayground.paired_cache \
+    --index "$WORK/paired" --robot "$ROBOT" --verified "$WORK/$ROBOT-verified" \
+    --cache "$WORK/$ROBOT-cache" --stat-workers 6
+  CUDA_VISIBLE_DEVICES='' "$S0PY" -m mimicplayground.paired_goals \
+    --index "$WORK/paired" --robot "$ROBOT" --verified "$WORK/$ROBOT-verified" \
+    --out "$WORK/$ROBOT-goals"
+done
+"$PY" -m mimicplayground.paired_audit --work "$WORK" --out "$WORK/aggregate.json"
+```
+
+The cache writer streams verified FP32 shards. A read-back verifies all
+three arrays and their checksums before publication. The lookup key matches
+S0 cache version 2 and includes size and modification time for each source.
+The optional parallel file checks reduce metadata stalls on network storage.
+Reissuing the verifier reuses valid shards with matching inputs and code.
+Use a new directory after any source changes.
+
+## Train and replay
+
+The example uses stage 1 from scratch. A dry run validates the full manifest,
+reads all cache bytes and asks the S0 interpreter to resolve the preset. The
+runner refuses a fallback to building a library on the training device.
+Set `DEVICE` to the physical GPU number and `RELEASE_ISO` to an expiry with
+timezone. All jobs on that GPU must cooperate on the [same lock](execution.md).
+
+```bash
+ROBOT=h2
+SEED=1
+RUN=$WORK/training/$ROBOT-s$SEED
+mkdir -p "$WORK/locks"
+"$PY" -m mimicplayground.paired_train --work "$WORK" --s0 "$S0" \
+  --robot "$ROBOT" --out "$RUN-dry" --seed "$SEED" --dry-run
+CUDA_VISIBLE_DEVICES="$DEVICE" "$PY" -m mimicplayground.paired_train \
+  --work "$WORK" --s0 "$S0" --robot "$ROBOT" --seed "$SEED" --out "$RUN" \
+  --gpu-lock "$WORK/locks/gpu$DEVICE.lock" --release-by "$RELEASE_ISO" --sample-gpu 3
+CUDA_VISIBLE_DEVICES='' "$S0PY" -m mimicplayground.paired_replay \
+  --work "$WORK" --robot "$ROBOT" --run "$RUN" --g1-duration --workers 3 \
+  --out "$WORK/replay/$ROBOT-s$SEED"
+```
+
+The standard run requires the final 12,000-update checkpoint and a complete
+training log. `--debug` uses the smaller 80-update S0 preset for integration
+tests. Use unique output directories for each. For a standing PD control
+run, replace `--run "$RUN"` with `--pd-only` and choose a fresh output path.
+Such controls never represent learned policies.
+
+Replay checks export parity, joint names, model hashes, control frequency
+and reference lengths. It reports completion count, mean per-clip completion,
+fraction of total steps, pose and orientation errors, foot slip and torque
+saturation. Prefix means include executed portions of failed clips. Complete
+means average only trajectories that reach the end. Compare errors across
+policies on the same completed trajectory IDs.

@@ -1,0 +1,269 @@
+{
+  "version": "paired304k-v1",
+  "selection_sha256": "e9dc7580455b64161f29fb5c667ca9da53162593d215eee11c4ad476c93afc68",
+  "heldout_sha256": "0de70974864b7e896b9e0c1c2e0ec6ab065446a5c98392c2cf814d61bb2e54b7",
+  "excluded_seen_bones": 105,
+  "excluded_seen_bones_sources": 101,
+  "control_hz": 50,
+  "robots": {
+    "g1": {
+      "robot": "unitree_g1",
+      "protocol": "paired304k-g1-sparse5-v1",
+      "closed_chain": false,
+      "train": {
+        "clips": 303789,
+        "distinct_poses": 300081,
+        "frames_30hz": 122335099,
+        "frames_50hz": 203580405,
+        "steps": 203276616,
+        "hours": 1129.3145333333334,
+        "same_steps_as_g1": 303789,
+        "relative_to_g1": 1.0,
+        "median_clip_ratio": 1.0,
+        "p10_clip_ratio": 1.0,
+        "p90_clip_ratio": 1.0,
+        "subsets": {
+          "bones_seed": {
+            "steps": 44453661,
+            "hours": 246.96478333333334,
+            "same_steps_as_g1": 126803,
+            "relative_to_g1": 1.0,
+            "median_clip_ratio": 1.0,
+            "p10_clip_ratio": 1.0,
+            "p90_clip_ratio": 1.0
+          },
+          "motion_decode": {
+            "steps": 155325160,
+            "hours": 862.9175555555555,
+            "same_steps_as_g1": 173266,
+            "relative_to_g1": 1.0,
+            "median_clip_ratio": 1.0,
+            "p10_clip_ratio": 1.0,
+            "p90_clip_ratio": 1.0
+          },
+          "100style": {
+            "steps": 3497795,
+            "hours": 19.432194444444445,
+            "same_steps_as_g1": 3720,
+            "relative_to_g1": 1.0,
+            "median_clip_ratio": 1.0,
+            "p10_clip_ratio": 1.0,
+            "p90_clip_ratio": 1.0
+          }
+        }
+      },
+      "heldout": {
+        "clips": 296,
+        "distinct_poses": 290,
+        "frames_30hz": 162047,
+        "frames_50hz": 269776,
+        "steps": 269480,
+        "hours": 1.497111111111111,
+        "same_steps_as_g1": 296,
+        "relative_to_g1": 1.0,
+        "median_clip_ratio": 1.0,
+        "p10_clip_ratio": 1.0,
+        "p90_clip_ratio": 1.0,
+        "subsets": {
+          "motion_decode": {
+            "steps": 224823,
+            "hours": 1.2490166666666667,
+            "same_steps_as_g1": 247,
+            "relative_to_g1": 1.0,
+            "median_clip_ratio": 1.0,
+            "p10_clip_ratio": 1.0,
+            "p90_clip_ratio": 1.0
+          },
+          "100style": {
+            "steps": 44657,
+            "hours": 0.24809444444444445,
+            "same_steps_as_g1": 49,
+            "relative_to_g1": 1.0,
+            "median_clip_ratio": 1.0,
+            "p10_clip_ratio": 1.0,
+            "p90_clip_ratio": 1.0
+          }
+        }
+      }
+    },
+    "h2": {
+      "robot": "unitree_h2",
+      "protocol": "paired304k-h2-sparse5-v1",
+      "closed_chain": false,
+      "train": {
+        "clips": 303789,
+        "distinct_poses": 300080,
+        "frames_30hz": 143953678,
+        "frames_50hz": 239648248,
+        "steps": 239344459,
+        "hours": 1329.6914388888888,
+        "same_steps_as_g1": 0,
+        "relative_to_g1": 1.177432326992299,
+        "median_clip_ratio": 1.1773547094188377,
+        "p10_clip_ratio": 1.1746987951807228,
+        "p90_clip_ratio": 1.1800391389432485,
+        "subsets": {
+          "bones_seed": {
+            "steps": 52337969,
+            "hours": 290.76649444444445,
+            "same_steps_as_g1": 0,
+            "relative_to_g1": 1.1773601503822149,
+            "median_clip_ratio": 1.1773547094188377,
+            "p10_clip_ratio": 1.1726027397260275,
+            "p90_clip_ratio": 1.1818181818181819
+          },
+          "motion_decode": {
+            "steps": 182888863,
+            "hours": 1016.0492388888889,
+            "same_steps_as_g1": 0,
+            "relative_to_g1": 1.1774580692529144,
+            "median_clip_ratio": 1.1773547094188377,
+            "p10_clip_ratio": 1.176678445229682,
+            "p90_clip_ratio": 1.1785714285714286
+          },
+          "100style": {
+            "steps": 4117627,
+            "hours": 22.875705555555555,
+            "same_steps_as_g1": 0,
+            "relative_to_g1": 1.1772064972361158,
+            "median_clip_ratio": 1.1773547094188377,
+            "p10_clip_ratio": 1.17625,
+            "p90_clip_ratio": 1.1773547094188377
+          }
+        }
+      },
+      "heldout": {
+        "clips": 296,
+        "distinct_poses": 290,
+        "frames_30hz": 190694,
+        "frames_50hz": 317586,
+        "steps": 317290,
+        "hours": 1.7627222222222223,
+        "same_steps_as_g1": 0,
+        "relative_to_g1": 1.1774157636930385,
+        "median_clip_ratio": 1.1773547094188377,
+        "p10_clip_ratio": 1.176781628439087,
+        "p90_clip_ratio": 1.1782803759547946,
+        "subsets": {
+          "motion_decode": {
+            "steps": 264718,
+            "hours": 1.4706555555555556,
+            "same_steps_as_g1": 0,
+            "relative_to_g1": 1.177450705666235,
+            "median_clip_ratio": 1.1773547094188377,
+            "p10_clip_ratio": 1.1768422310556506,
+            "p90_clip_ratio": 1.1783722417079452
+          },
+          "100style": {
+            "steps": 52572,
+            "hours": 0.29206666666666664,
+            "same_steps_as_g1": 0,
+            "relative_to_g1": 1.1772398504153885,
+            "median_clip_ratio": 1.1773547094188377,
+            "p10_clip_ratio": 1.1758106108645108,
+            "p90_clip_ratio": 1.1773547094188377
+          }
+        }
+      }
+    },
+    "a3": {
+      "robot": "agibot_a3",
+      "protocol": "paired304k-a3-sparse5-v1",
+      "closed_chain": true,
+      "train": {
+        "clips": 303789,
+        "distinct_poses": 300080,
+        "frames_30hz": 140086231,
+        "frames_50hz": 233168125,
+        "steps": 232864336,
+        "hours": 1293.6907555555556,
+        "same_steps_as_g1": 0,
+        "relative_to_g1": 1.1455539775416175,
+        "median_clip_ratio": 1.1452905811623246,
+        "p10_clip_ratio": 1.14320987654321,
+        "p90_clip_ratio": 1.1482479784366577,
+        "subsets": {
+          "bones_seed": {
+            "steps": 50928065,
+            "hours": 282.9336944444444,
+            "same_steps_as_g1": 0,
+            "relative_to_g1": 1.145643887462947,
+            "median_clip_ratio": 1.145631067961165,
+            "p10_clip_ratio": 1.1409090909090909,
+            "p90_clip_ratio": 1.150273224043716
+          },
+          "motion_decode": {
+            "steps": 177930688,
+            "hours": 988.5038222222222,
+            "same_steps_as_g1": 0,
+            "relative_to_g1": 1.1455368080741073,
+            "median_clip_ratio": 1.1452905811623246,
+            "p10_clip_ratio": 1.1450189155107189,
+            "p90_clip_ratio": 1.1468189233278956
+          },
+          "100style": {
+            "steps": 4005583,
+            "hours": 22.253238888888887,
+            "same_steps_as_g1": 0,
+            "relative_to_g1": 1.1451737451737452,
+            "median_clip_ratio": 1.1452905811623246,
+            "p10_clip_ratio": 1.1445026178010471,
+            "p90_clip_ratio": 1.1452905811623246
+          }
+        }
+      },
+      "heldout": {
+        "clips": 296,
+        "distinct_poses": 290,
+        "frames_30hz": 185566,
+        "frames_50hz": 308980,
+        "steps": 308684,
+        "hours": 1.714911111111111,
+        "same_steps_as_g1": 0,
+        "relative_to_g1": 1.145480184058186,
+        "median_clip_ratio": 1.1452905811623246,
+        "p10_clip_ratio": 1.145218898302979,
+        "p90_clip_ratio": 1.1465923714159327,
+        "subsets": {
+          "motion_decode": {
+            "steps": 257546,
+            "hours": 1.430811111111111,
+            "same_steps_as_g1": 0,
+            "relative_to_g1": 1.145550054932102,
+            "median_clip_ratio": 1.1452905811623246,
+            "p10_clip_ratio": 1.1452508193809838,
+            "p90_clip_ratio": 1.1467425777805282
+          },
+          "100style": {
+            "steps": 51138,
+            "hours": 0.2841,
+            "same_steps_as_g1": 0,
+            "relative_to_g1": 1.1451284233154937,
+            "median_clip_ratio": 1.1452905811623246,
+            "p10_clip_ratio": 1.144286503813419,
+            "p90_clip_ratio": 1.1452905811623246
+          }
+        }
+      }
+    }
+  },
+  "train": {
+    "subsets": {
+      "bones_seed": 126803,
+      "motion_decode": 173266,
+      "100style": 3720
+    },
+    "clips": 303789,
+    "recordings": 197280,
+    "distinct_joint_trajectories": 300086
+  },
+  "heldout": {
+    "subsets": {
+      "motion_decode": 247,
+      "100style": 49
+    },
+    "clips": 296,
+    "recordings": 110,
+    "distinct_joint_trajectories": 290
+  }
+}
