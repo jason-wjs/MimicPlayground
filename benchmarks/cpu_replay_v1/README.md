@@ -16,6 +16,7 @@ including changes in the per-motion errors.
 | Policy, seed 1 | Batch 96 | Batch 32 | Batch 192 | Changed motions, 32 / 192 |
 |---|---:|---:|---:|---:|
 | [MimicNow Official](batches/mimicnow-official-s1-nominal.json) | 1,203 | 1,124 | 1,217 | 0 / 0 |
+| [PartyMimic Official](batches/partymimic-official-s1-nominal.json) | 1,366 | 1,178 | 1,404 | 0 / 0 |
 | [XMimic Official](batches/xmimic-official-s1-nominal.json) | 1,155 | 1,021 | 1,193 | 0 / 0 |
 
 Rates are control steps per second. Each control step spans
@@ -42,6 +43,7 @@ probe. These timings come from a separate run from the batch sweep.
 | Policy, seed 1 | Condition | Reference steps/s | Compiled steps/s | Change | Changed motions |
 |---|---|---:|---:|---:|---:|
 | [MimicNow Official](step/mimicnow-official-s1-nominal.json) | Nominal | 1,159 | 1,253 | +8.1% | 0 |
+| [PartyMimic Official](step/partymimic-official-s1-nominal.json) | Nominal | 1,295 | 1,458 | +12.6% | 0 |
 | [XMimic Official](step/xmimic-official-s1-nominal.json) | Nominal | 1,179 | 1,262 | +7.1% | 0 |
 
 Use `--step-probe 96 --repeats 2` with the corresponding `--profile`.
