@@ -2,7 +2,7 @@
 
 **Training better humanoid controllers, faster.**
 
-Inspired by [SuperMimic](https://github.com/HybridRobotics/supermimic) and its growing ecosystem, MimicPlayground measures the trade-off between training time and controller quality in large-scale humanoid motion tracking.
+Inspired by [SuperMimic](https://github.com/HybridRobotics/supermimic) and [its growing ecosystem](https://github.com/miao-org/awesome-supermimic), MimicPlayground measures the trade-off between training time and controller quality in large-scale humanoid motion tracking.
 
 **One H100 · 30 minutes · 129,514 motions**
 
