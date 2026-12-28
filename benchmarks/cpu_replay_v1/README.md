@@ -1,12 +1,52 @@
 # CPU MuJoCo replay measurements
 
-These measurements use a single pinned thread on an Intel Xeon Platinum 8468.
-The host was also running training and other CPU jobs. For each policy, use
-the 512 BONES-SEED development motions and the corrected initial states.
-The identities and control-step totals for the reference batches match
-the [published development replays](../g1_dev_v1/bones129k.json).
+These measurements use an Intel Xeon Platinum 8468 on a shared host
+running training and other CPU jobs. Each replay uses one pinned thread
+and corrected initial states. The policy identities match the
+[published development replays](../g1_dev_v1/bones129k.json).
+
+## Repeat a 50 Hz controller on two physical cores
+
+The [paired timing audit](latency-bones-budget30.json) covers every
+formal BONES Budget30 policy. On the same 32 quick motions, each policy
+produced identical per-motion results on both cores. There were 225,546
+timed calls in total. None took 20 ms or longer. A fall shortens the
+measured rollout, so sample counts can differ by policy.
+
+| Method | Seed | Calls per trial | A P99 ms | B P99 ms | Largest call across trials ms |
+|---|---:|---:|---:|---:|---:|
+| MimicNow | 1 | 9,413 | 2.383 | 3.003 | 12.696 |
+| MimicNow | 2 | 9,413 | 2.434 | 2.928 | 10.109 |
+| MimicNow | 3 | 9,413 | 2.354 | 2.760 | 7.617 |
+| NablaMimic | 1 | 9,413 | 2.207 | 2.636 | 6.516 |
+| NablaMimic | 2 | 9,413 | 2.191 | 2.412 | 12.321 |
+| NablaMimic | 3 | 9,230 | 2.173 | 2.292 | 10.649 |
+| PartyMimic | 1 | 9,413 | 2.258 | 2.428 | 7.615 |
+| PartyMimic | 2 | 9,413 | 2.180 | 2.517 | 7.075 |
+| PartyMimic | 3 | 9,413 | 2.100 | 2.431 | 10.735 |
+| XMimic | 1 | 9,413 | 4.685 | 9.368 | 15.242 |
+| XMimic | 2 | 9,413 | 4.443 | 6.725 | 15.430 |
+| XMimic | 3 | 9,413 | 4.446 | 5.959 | 15.071 |
+
+Each call times observation construction, ONNX inference and the joint
+target calculation. Simulation and hardware communication are excluded.
+Trial B used a different physical core and reversed the order of policies.
+All twelve P99 measurements increased in B. The core, timing and host load
+changed together. The experiment cannot identify which caused the increase.
+Use the interval against the control period, and avoid ranking methods by
+small latency differences. Two trials cannot establish a worst-case bound.
+
+Both trials required the [physical-core guard](../../docs/queue.md#check-whether-latency-holds-on-a-second-core).
+The largest measured share of other activity was 5.42%. The largest
+fraction of time off CPU was 6.61%. An earlier measurement attempt shared
+a core with another task and was excluded before this paired experiment.
+Keep both guarded trials separate from the original official-recipe rankings.
 
 ## Batch size
+
+The throughput studies below use all 512 BONES-SEED development motions.
+The reference batches executed the same number of control steps as the
+published development results.
 
 Each rate is the number of executed control steps divided by the median
 time of two full passes after warm-up. Compare rates within the same row.

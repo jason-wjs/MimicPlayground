@@ -133,6 +133,10 @@ def main():
     c.add_argument("--gpu-period", type=int, default=15, help="Seconds between GPU samples")
     c.add_argument("--coverage-from", nargs="+", type=Path, help="Audit earlier saves in these original runs")
     c.add_argument("--out", required=True, type=Path)
+    c = sub.add_parser("latency-study", help="Compare two guarded CPU replays for each G1 policy")
+    c.add_argument("--pair", nargs=2, type=Path, action="append", required=True, metavar=("RUN", "REPEAT"))
+    c.add_argument("--store", required=True, type=Path)
+    c.add_argument("--out", required=True, type=Path)
     c = sub.add_parser(
         "study", help="Pair unranked G1 dev replays by training duration or velocity precision"
     )
@@ -169,22 +173,24 @@ def main():
                 raise ValueError("Use --benchmarks on its own or specify individual report inputs")
             inputs = release_inputs(a.benchmarks)
         result = build(out=a.out, **inputs)
-    elif a.cmd in {"diagnostics", "study"}:
-        from . import diagnostics, study
+    elif a.cmd in {"diagnostics", "study", "latency-study"}:
+        from . import diagnostics, latency_study, study
         from .evaluate import save
 
         if a.out.exists():
             raise FileExistsError(a.out)
-        summary = (
-            diagnostics.collect(
+        if a.cmd == "diagnostics":
+            summary = diagnostics.collect(
                 a.runs, a.store, gpu_log=a.gpu_log, period=a.gpu_period, coverage_from=a.coverage_from
             )
-            if a.cmd == "diagnostics"
-            else study.collect(a.runs, a.store, before=a.before, update=a.update)
-        )
+        elif a.cmd == "latency-study":
+            summary = latency_study.collect(a.pair, a.store)
+        else:
+            summary = study.collect(a.runs, a.store, before=a.before, update=a.update)
         a.out.parent.mkdir(exist_ok=True, parents=True)
         save(a.out, summary)
-        result = {"runs": len(a.runs), "clips": summary["clips"], "out": str(a.out)}
+        count = len(a.pair) if a.cmd == "latency-study" else len(a.runs)
+        result = {"runs": count, "clips": summary["clips"], "out": str(a.out)}
     elif a.cmd == "coverage":
         result = coverage(a.run)
     elif a.cmd == "robots":

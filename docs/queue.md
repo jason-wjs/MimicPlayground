@@ -74,6 +74,44 @@ Completed queue entries are skipped. To replace an earlier unguarded
 measurement, retain the old latency directory outside the run and submit
 the job to a new queue. Never merge latency samples across attempts.
 
+### Check whether latency holds on a second core
+
+Choose two physical cores on the same host before measuring. Run the
+guarded queue above on the first core for each policy. Keep that result for
+the benchmark, including when the second run is faster. Run the policies
+in reverse order on the second core. Keep each core fixed across policies.
+Both runs must have limits of at most 10% on other activity and off-CPU
+time. Let `REPEAT` be a fresh private directory. This Bash example copies
+only the final save and its verified export for one policy.
+
+```bash
+set -eu
+umask 077
+last=$(.venv/bin/python -c 'import json,sys
+print(json.load(open(sys.argv[1]))[-1]["file"])' "$RUN/checkpoints.json")
+mkdir "$REPEAT"
+mkdir -p "$REPEAT/weights" "$REPEAT/eval/$last"
+cp "$RUN"/{run,checkpoints}.json "$REPEAT/"
+cp "$RUN/weights/$last" "$REPEAT/weights/"
+cp "$RUN/eval/$last"/{policy.onnx,policy.check.npz,export.json} "$REPEAT/eval/$last/"
+.venv/bin/mplay queue add "$Q2" "$REPEAT" --stage latency --select last \
+  --store "$STORE" --python "$EXPORT_PY"
+taskset -c "$CPU2" .venv/bin/mplay queue run "$Q2" --latency-cpu "$CPU2" \
+  --latency-lock-dir "$LOCKS" --workers 1
+.venv/bin/mplay latency-study --store "$STORE" --pair "$RUN" "$REPEAT" \
+  --out runs/timing-pair.json
+```
+
+Repeat `--pair` to include more policies from the same recipe and seed
+cohort. The audit requires matching training provenance, evaluation code,
+model, clip order and per-motion results. It verifies the isolation records,
+checks the raw timings and rejects copies of the same timing trace. Use
+the same XML and thread settings for both runs. The output keeps the two
+distributions separate. Each has its own P99 and count of controller
+calls taking at least 20 ms. A passing P99 permits occasional overruns.
+These measurements exclude physics, transport and real hardware I/O.
+The comparison cannot certify real-time operation or change the rankings.
+
 ## Rule out earlier checkpoints
 
 A single nominal failure rules out 100% coverage. To find likely failures
