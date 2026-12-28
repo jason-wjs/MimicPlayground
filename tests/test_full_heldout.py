@@ -1,0 +1,126 @@
+"""Small, non-private checks for source order, identical references and diagnostic weights."""
+
+import hashlib
+import json
+
+import numpy as np
+import pytest
+
+from mimicplayground import catalog, data, full, full_breakdown
+from mimicplayground import full_heldout as held
+
+
+def test_key_digest_and_scope_isolation():
+    keys = [("motion_decode", "样本", 1000, 1500), ("100style", "b", 0, 1000)]
+    canonical = '["100style","b",0,1000]\n["motion_decode","样本",1000,1500]'
+    assert held.selection_sha(keys) == hashlib.sha256(canonical.encode()).hexdigest()
+    assert held.selection_sha(keys[::-1]) == held.selection_sha(keys)
+    with pytest.raises(ValueError, match="scope or protocol"):
+        catalog.for_evidence(held.SCOPE, held.PROTOCOL)
+
+
+def test_heldout_order_bounds_and_identity(tmp_path, monkeypatch):
+    keys = [("motion_decode", s, 0, 4) for s in ("a", "b", "c")]
+    for name, value in {
+        "SELECTION_SHA": held.selection_sha(keys),
+        "CLIPS": 3,
+        "UNIQUE": 2,
+        "FRAMES": 6,
+    }.items():
+        monkeypatch.setattr(held, name, value)
+    rows = []
+    for i, key in enumerate(keys):
+        rows.append(
+            {
+                "source_key": key,
+                "source_sha256": full.digest(key[1]),
+                "subset": key[0],
+                "source_interval": [0, 4],
+                "qpos_sha256": str(i % 2),
+                "start": 2 * i,
+                "end_inclusive": 2 * i + 1,
+                "source_frames": 2,
+                "resampled_frames": 2,
+            }
+        )
+    monkeypatch.setattr(full, "HELD_QPOS_SHA", full.digest("0\n0\n1"))
+    states = np.zeros((6, 76), np.float32)
+    states[2:4] = 1
+    ids, copies = held.validate(rows, states)
+    assert ids.tolist() == [0, 1]
+    assert copies == [
+        {"id": 2, "same_as": 0, "frames_inclusive": [4, 5], "original_frames_inclusive": [0, 1]}
+    ]
+    with pytest.raises(ValueError, match="order"):
+        held.validate(rows[::-1], states)
+    bad = states.copy()
+    bad[4, 0] = 1
+    with pytest.raises(ValueError, match="different control"):
+        held.validate(rows, bad)
+    np.save(tmp_path / "states.npy", states)
+    monkeypatch.setattr(held, "STATES_SHA", data.sha(tmp_path / "states.npy"))
+    meta = {
+        "states_sha256": held.STATES_SHA,
+        "revision": held.REVISION,
+        "selection_sha256": held.SELECTION_SHA,
+        "training_index_sha256": full.INDEX_SHA,
+        "motions": rows,
+        "duplicates": copies,
+    }
+    (tmp_path / "library.json").write_text(json.dumps(meta))
+    monkeypatch.setattr(held, "LIBRARY_SHA", data.sha(tmp_path / "library.json"))
+    np.savez(
+        tmp_path / "evaluation.npz",
+        states=held.STATES_SHA,
+        unique_ids=ids,
+        initial=np.zeros((3, 29), np.float32),
+    )
+    monkeypatch.setattr(held, "FIXTURE_SHA", data.sha(tmp_path / "evaluation.npz"))
+    all_rows, bounds = held.selection(tmp_path)
+    unique, unique_bounds = held.selection(tmp_path, True)
+    assert len(bounds) == 3 and len(unique_bounds) == 2
+    assert unique["ids_sha256"] != all_rows["ids_sha256"]
+    assert bounds[2][:3] == (2, 4, 6)
+    (tmp_path / "evaluation.npz").write_bytes(b"bad")
+    with pytest.raises(ValueError, match="evaluation.npz"):
+        held.library(tmp_path)
+
+
+def measurements(failed, error):
+    return {
+        "failed": failed,
+        "steps": 2,
+        "progress": 1.0,
+        "mpjpe_mm": error,
+        "root_xy_cm": error / 2,
+        "joint_mae_deg": 1.0,
+    }
+
+
+def test_diagnostic_means_do_not_count_duplicates_twice():
+    clips = [
+        {},
+        {"subset": "motion_decode", "source_sha256": "a", "qpos_sha256": "x"},
+        {"subset": "motion_decode", "source_sha256": "b", "qpos_sha256": "x"},
+        {"subset": "motion_decode", "source_sha256": "b", "qpos_sha256": "y"},
+    ]
+    rows = {i: {"nominal": measurements(i == 1, error)} for i, error in enumerate([10, 20, 30, 40])}
+    result = full_breakdown.summarize(clips, rows, "nominal")
+    assert result["by_subset"]["motion_decode"]["success"] == pytest.approx(2 / 3)
+    assert result["observed_subset_macro"]["success"] == pytest.approx((1 + 2 / 3) / 2)
+    assert result["extension_source_macro"]["mpjpe_mm"] == pytest.approx((20 + (30 + 40) / 2) / 2)
+    assert result["extension_qpos_macro"]["mpjpe_mm"] == pytest.approx(((20 + 30) / 2 + 40) / 2)
+    assert result["extension_qpos_macro"]["groups"] == 2
+
+
+def test_heldout_evidence_rejects_missing_or_altered_rows(tmp_path):
+    m = measurements(False, 12.0)
+    summary = {"profiles": {"nominal": full_breakdown.aggregate([m])}, "count": 1}
+    row = {"id": 1, "nominal": m}
+    (tmp_path / "clips.jsonl").write_text(json.dumps(row) + "\n")
+    assert full_breakdown.heldout_rows(tmp_path, summary, [1])[1]["nominal"]["steps"] == 2
+    with pytest.raises(ValueError, match="Incomplete"):
+        full_breakdown.heldout_rows(tmp_path, summary, [1, 2])
+    summary["profiles"]["nominal"]["failed"] = 1
+    with pytest.raises(ValueError, match="aggregate"):
+        full_breakdown.heldout_rows(tmp_path, summary, [1])
