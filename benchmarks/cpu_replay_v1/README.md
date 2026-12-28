@@ -54,7 +54,9 @@ probe. These timings come from a separate run from the batch sweep.
 | [PartyMimic Official](step/partymimic-official-s1-nominal.json) | Nominal | 1,295 | 1,458 | +12.6% | 0 |
 | [XMimic Official](step/xmimic-official-s1-nominal.json) | Nominal | 1,179 | 1,262 | +7.1% | 0 |
 | [MimicNow Official](step/mimicnow-official-s1-delay20.json) | 20 ms delay | 1,036 | 1,154 | +11.4% | 0 |
+| [XMimic Official](step/xmimic-official-s1-delay20.json) | 20 ms delay | 1,184 | 1,232 | +4.1% | 0 |
 | [MimicNow Official](step/mimicnow-official-s1-dr.json) | Randomized | 1,134 | 1,262 | +11.2% | 0 |
+| [XMimic Official](step/xmimic-official-s1-dr.json) | Randomized | 1,143 | 1,176 | +2.8% | 0 |
 
 Use `--step-probe 96 --repeats 2` with the corresponding `--profile`.
 Agreement on this sample does not guarantee identical results on other
