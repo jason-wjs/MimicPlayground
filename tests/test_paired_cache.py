@@ -8,6 +8,35 @@ from mimicplayground.data import sha
 from mimicplayground.robots import robot
 
 
+@pytest.mark.parametrize("threads", [2, 4])
+def test_live_key_preserves_s0_order_across_parallel_stat_batches(tmp_path, threads):
+    from mimicplayground.paired_cache import live_key
+
+    model = robot("h2")
+    files = [tmp_path / f"{i}.npz" for i in range(5)]
+    for i, f in enumerate(files):
+        f.write_bytes(bytes(i + 3))
+    rows = [{"path": str(f), "format": "roto_npz"} for f in (files * 241)[::-1]]
+    h = hashlib.sha256(f"v=2|dt=0.02|robot={model.name}|J={list(model.joints)}|n=1205\n".encode())
+    for f in (files * 241)[::-1]:
+        st = f.stat()
+        h.update(f"{f}|roto_npz|{st.st_size}|{st.st_mtime_ns}|sha256:\n".encode())
+    assert live_key(model, rows, threads) == h.hexdigest()
+    rows[0], rows[-1] = rows[-1], rows[0]
+    assert live_key(model, rows, threads) != h.hexdigest()
+    files[-1].unlink()
+    with pytest.raises(FileNotFoundError):
+        live_key(model, rows, threads)
+
+
+@pytest.mark.parametrize("n", [-1, 0, 33])
+def test_invalid_stat_concurrency(n):
+    from mimicplayground.paired_cache import live_key
+
+    with pytest.raises(ValueError):
+        live_key(robot("a3"), [], n)
+
+
 def sample(tmp_path):
     model = robot("h2")
     rows = []

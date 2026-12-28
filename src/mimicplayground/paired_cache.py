@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import os
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -22,6 +24,29 @@ def _read(path):
         return json.load(f)
 
 
+def _start_key(model, count):
+    spec = f"v=2|dt=0.02|robot={model.name}|J={list(model.joints)}|n={count}\n"
+    return hashlib.sha256(spec.encode())
+
+
+def live_key(model, rows, workers):
+    """Overlap network metadata lookups. Reduce in manifest order, exactly as S0 v2."""
+    if not 1 <= workers <= 32:
+        raise ValueError("Choose between 1 and 32 concurrent file lookups")
+    fp = _start_key(model, len(rows))
+
+    def token(row):
+        st = os.stat(row["path"])
+        return f"{row['path']}|{row['format']}|{st.st_size}|{st.st_mtime_ns}|sha256:\n".encode()
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for start in range(0, len(rows), 1024):
+            # Bound the number of pending futures, even on large manifests.
+            for line in pool.map(token, rows[start : start + 1024]):
+                fp.update(line)
+    return fp.hexdigest()
+
+
 def verify_generation(folder, meta):
     """S0 checks sizes on open. Independently read back and check every byte before use."""
     audit = _read(folder / "audit.json")
@@ -39,8 +64,7 @@ def assemble(verified, cache, model, rows, proof, *, expected=None):
     tag = proof["train"]
     if not tag["pack"] or tag["batch"] < 1 or proof["train_clips"] != len(rows) or not rows:
         raise ValueError("Expected a completed validation with packed training data")
-    spec = f"v=2|dt=0.02|robot={model.name}|J={list(model.joints)}|n={len(rows)}\n"
-    fp = hashlib.sha256(spec.encode())
+    fp = _start_key(model, len(rows))
     source_hash = hashlib.sha256()
     data_hashes = {k: hashlib.sha256() for k in COLUMNS}
     lens = []
@@ -117,7 +141,7 @@ def assemble(verified, cache, model, rows, proof, *, expected=None):
     return meta
 
 
-def build(index, verified, cache, model):
+def build(index, verified, cache, model, *, stat_workers=1):
     from s0_train.engines.partymimic import motion
 
     rows, manifest_sha = manifest(index, model, "train")
@@ -143,9 +167,12 @@ def build(index, verified, cache, model):
             raise ValueError("Engine resolved a different trajectory, format or weighting")
         row["name"] = entry["name"]
     del entries
-    expected = motion._cache_fingerprint(
-        [r["path"] for r in rows], [r["format"] for r in rows], model.name, model.joints
-    )
+    if stat_workers == 1:
+        expected = motion._cache_fingerprint(
+            [r["path"] for r in rows], [r["format"] for r in rows], model.name, model.joints
+        )
+    else:
+        expected = live_key(model, rows, stat_workers)
     meta = assemble(verified / "train", cache, model, rows, proof, expected=expected)
     found = motion._resolve_existing_cache_gen(cache, expected)
     if found is None or found[1] != meta:
@@ -159,8 +186,10 @@ def main():
     p.add_argument("--robot", required=True)
     p.add_argument("--verified", required=True, type=Path)
     p.add_argument("--cache", required=True, type=Path)
+    p.add_argument("--stat-workers", type=int, default=1, help="Parallel path checks on network storage")
     a = p.parse_args()
-    print(json.dumps(build(a.index, a.verified, a.cache, robot(a.robot)), indent=2))
+    result = build(a.index, a.verified, a.cache, robot(a.robot), stat_workers=a.stat_workers)
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":
