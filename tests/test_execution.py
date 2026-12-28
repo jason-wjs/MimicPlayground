@@ -2,12 +2,40 @@
 
 import json
 import time
+from argparse import ArgumentParser
 from types import SimpleNamespace
 
 import pytest
 
 from mimicplayground import execution, train
 from mimicplayground.catalog import FULL
+
+
+def test_shared_cli_and_driver_release_grace(tmp_path, monkeypatch):
+    parser = ArgumentParser()
+    execution.configure(parser)
+    defaults = parser.parse_args([])
+    assert defaults.wait_seconds == 0
+    assert defaults.gpu_lock is defaults.release_by is defaults.sample_gpu is None
+    args = parser.parse_args(
+        [
+            "--gpu-lock",
+            str(tmp_path / "gpu"),
+            "--wait-seconds",
+            "7",
+            "--sample-gpu",
+            "3",
+            "--release-by",
+            "2031-07-28T12:00:00+08:00",
+        ]
+    )
+    assert args.sample_gpu == 3 and args.gpu_lock == tmp_path / "gpu"
+    assert args.release_by == execution.timestamp("2031-07-28T04:00:00Z")
+    usage = iter((74000, 310, 0))
+    monkeypatch.setattr(execution, "device_mib", lambda gpu: next(usage))
+    monkeypatch.setattr(execution.time, "sleep", lambda s: None)
+    with execution.reserve("2", 120, lock=args.gpu_lock, wait=args.wait_seconds):
+        assert next(usage, None) is None
 
 
 def test_lock_is_held_across_observation_and_released_on_failure(tmp_path, monkeypatch):

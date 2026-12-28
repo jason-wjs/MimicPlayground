@@ -7,7 +7,15 @@ import subprocess
 import time
 from contextlib import ExitStack, contextmanager
 from datetime import datetime
+from pathlib import Path
 from statistics import mean
+
+
+def configure(parser):
+    parser.add_argument("--gpu-lock", type=Path, help="Advisory lock shared by jobs on this physical GPU")
+    parser.add_argument("--wait-seconds", type=int, default=0, help="Maximum time to wait after data checks")
+    parser.add_argument("--release-by", type=timestamp, help="ISO 8601 expiry including timezone")
+    parser.add_argument("--sample-gpu", type=int, help="Record nvidia-smi at this interval in seconds (1–60)")
 
 
 def timestamp(value):
@@ -59,9 +67,15 @@ def reserve(gpu, budget, *, lock=None, wait=0, deadline=None):
                         raise TimeoutError("Timed out waiting for a GPU lock") from None
                     time.sleep(min(remaining, 0.5))
             # Protect against a concurrent process not using the advisory lock.
-            used = device_mib(gpu)
-            if used >= 64:
-                raise RuntimeError(f"GPU {gpu} still has {used} MiB in use")
+            # The driver may release the previous process's allocations just
+            # after the observer unlocks. Only use the existing wait allowance.
+            end = min(until, time.monotonic() + 10)
+            while (used := device_mib(gpu)) >= 64:
+                remaining = end - time.monotonic()
+                if remaining <= 0:
+                    raise RuntimeError(f"GPU {gpu} still has {used} MiB in use")
+                time.sleep(min(remaining, 0.5))
+                check_window()
             check_window()
         yield time.monotonic() - entered
 
