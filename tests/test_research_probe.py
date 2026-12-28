@@ -60,3 +60,30 @@ def test_probe_rejects_unpublished_checkpoints(probe_run):
     probe_run.update = 12000
     with pytest.raises(ValueError, match="published"):
         research_probe.probe(probe_run)
+
+
+def test_export_all_needs_complete_series_and_records_parity(probe_run, monkeypatch):
+    with pytest.raises(ValueError, match="Complete"):
+        research_probe.export_all(probe_run)
+    run = probe_run.run
+    info = research_probe.read(run / "run.json")
+    save(run / "run.json", info | {"status": "completed", "iterations": 12000})
+    (run / "weights").mkdir()
+    save(run / "weights/args.json", {"ckpt_every": 6000})
+    with pytest.raises(ValueError, match="sequence"):
+        research_probe.export_all(probe_run)
+    assert not (run / "research-exports.json").exists()
+    records = [{"file": "ckpt_006000.npz"}, {"file": "ckpt_012000.npz"}]
+    save(run / "checkpoints.json", records)
+
+    def export(_, __, record):
+        folder = run / "eval" / record["file"]
+        folder.mkdir(parents=True)
+        save(folder / "export.json", record)
+        return folder / "policy.onnx"
+
+    monkeypatch.setattr(research_probe, "policy_for", export)
+    monkeypatch.setattr(research_probe, "Policy", lambda path: SimpleNamespace(parity=1e-6))
+    result = research_probe.export_all(probe_run)
+    assert result == [r | {"onnx_max_abs_error": 1e-6} for r in records]
+    assert result == research_probe.read(run / "research-exports.json")

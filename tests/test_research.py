@@ -17,6 +17,7 @@ def test_matched_changes(tmp_path):
     base, env = command("control")
     assert base[3:7] == ["--form", "bones1", "--bones_store", "data"]
     assert command("joint") == (base + ["--w_q_track", "0.3"], env)
+    assert command("hard-moments") == (base + ["--practice_moments", "0:0.3,850:0.4"], env)
     generic, overrides = command("delay-control")
     assert generic == base + [
         "--wm_body",

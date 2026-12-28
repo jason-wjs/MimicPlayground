@@ -121,3 +121,12 @@ def test_stress_cost_uses_intersection_across_policies_and_profiles(tmp_path):
     item = paired_trial(baseline, candidate)["profiles"]["delay20"]
     assert item["common_success"] == 2
     assert item["excess_mpjpe_mm"] == {"common_success": 1, "baseline": 3.0, "candidate": 4.0, "delta": 1.0}
+
+
+def test_pair_accepts_matched_hard_start_curriculum(tmp_path):
+    runs = [trial(tmp_path / name, 6000, 0.0) for name in ("control", "hard")]
+    phases = ["0:0.3,850:0.2", "0:0.3,850:0.4"]
+    for path, phase in zip(runs, phases, strict=True):
+        cfg = path.parents[2] / "weights/args.json"
+        save(cfg, json.loads(cfg.read_text()) | {"practice_moments": phase})
+    assert paired_trial(*runs)["change"] == {"practice_moments": phases}

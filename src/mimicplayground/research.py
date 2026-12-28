@@ -27,6 +27,7 @@ DELAY = ("--delay_max_substeps", "4")
 VARIANTS = {
     "control": (),
     "joint": JOINT,
+    "hard-moments": ("--practice_moments", "0:0.3,850:0.4"),
     "delay-control": GENERIC,
     "delay": GENERIC + DELAY,
     "delay-joint": GENERIC + DELAY + JOINT,

@@ -69,7 +69,7 @@ def stress_penalty(baseline, candidate, trial, profile):
 
 
 def paired_trial(baseline, candidate):
-    """Only one scalar training flag may change, or compare two saves of a single training run."""
+    """Only one training flag may change, or compare two saves of a single training run."""
     lhs, a, old, before = evidence(baseline)
     rhs, b, new, after = evidence(candidate)
     if any(a[k] != b[k] for k in ("seed", "commit", "gpu")) or a.get("overrides", {}) != b.get(
@@ -83,7 +83,7 @@ def paired_trial(baseline, candidate):
         before == after
         and set(old) == set(new)
         and len(changed) == 1
-        and changed <= {"w_q_track", "delay_max_substeps"}
+        and changed <= {"w_q_track", "delay_max_substeps", "practice_moments"}
     ):
         intervention = {k: [old[k], new[k]] for k in changed}
     else:

@@ -11,8 +11,13 @@ timed leaderboard.
 | Baseline | Candidate | Only changed setting |
 | --- | --- | --- |
 | `control` | `joint` | Add the joint-position reward with `w_q_track=0.3` |
+| `control` | `hard-moments` | From update 850, raise the requested share of starts near difficult moments from 20% to 40% |
 | `delay-control` | `delay` | Randomize action delay over 0, 5, 10, 15 and 20 ms per episode |
 | `delay` | `delay-joint` | Add the same joint-position reward with delay randomization enabled |
+
+The hard-moment arm keeps the initial 30% schedule and the separate 15% posture
+share. It changes one phase of `practice_moments`, using XMimic’s own training
+annotations. It never reads benchmark failures to resample training data.
 
 The upstream `bones1` world model with body features and the fused rollout chain
 require zero delay. The generic rollout omits the decoder body features as well.
@@ -76,6 +81,16 @@ once, then runs one CPU worker on the same 32 motions for all three profiles.
 Results appear under `eval/ckpt_006000.npz/probe32`. This check does not change
 the training status. Treat these small samples as diagnostics and wait for
 completed runs to compare interventions.
+
+Once training finishes, retain every saved actor without running more physics.
+The exporter checks each checkpoint digest, validates single and batched ONNX
+outputs against the model and writes `research-exports.json` after the complete
+series passes. Existing exports are verified and reused.
+
+```bash
+.venv/bin/python -m mimicplayground.research_probe runs/research/joint-s1 \
+  --python "$MN" --export-all
+```
 
 ## Replay and audit
 
