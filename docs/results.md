@@ -38,6 +38,19 @@ With Playwright for Python and Firefox already installed, run
 file offline at phone and desktop widths. It checks the embedded cohorts
 and display filters and rejects requests for external resources.
 
+In **Training studies**, select a measure, a checkpoint comparison and
+a control condition. When a single study contains the same comparison
+for seeds 1, 2 and 3, **Does the change repeat?** shows all three
+differences and their median. Click a seed to check which policy
+recovered or lost more motions. Differences subtract the first column
+from the second. Saturation uses percentage points. Missing values
+leave the median blank. A smaller error on one seed may apply to a
+different set of shared successes than on another.
+
+The panel matches time cuts for duration experiments and update counts
+for fixed-update experiments. Final saves in a time-limited precision
+study can have different update counts. Seed 0 stays separate.
+
 ## Check development results while full replays run
 
 First score the final checkpoint of each run on the development split, either

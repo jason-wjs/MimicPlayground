@@ -8,7 +8,7 @@ from .compare import read
 from .evaluate import SIZES
 from .research import PROTOCOL, VARIANTS
 from .sim import PROFILES
-from .study_view import SIDES, profile
+from .study_view import SIDES, mark_repeats, profile
 
 HEADER = {
     "schema": "g1-research-v1",
@@ -158,8 +158,10 @@ def rows(data):
 
 def series(paths):
     result, seen = [], set()
-    for path in paths:
-        for row in rows(read(path)):
+    for i, path in enumerate(paths):
+        report = rows(read(path))
+        mark_repeats(report, f"research-{i}")
+        for row in report:
             key = (row["seed"], tuple((p["variant"], p["update"]) for p in row["points"]))
             if key in seen:
                 raise ValueError("Duplicate published research pair")

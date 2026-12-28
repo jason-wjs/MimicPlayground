@@ -56,12 +56,25 @@ def test_research_series_retains_seed_and_keeps_the_view_unranked(tmp_path):
     save(path, study())
     results = series([path])
     assert [r["seed"] for r in results] == [1, 2]
+    assert all("repeat" not in row for row in results)
     assert results[0]["contrast"] == "joint_reward"
     assert results[0]["kind"] == "fixed_updates"
     assert results[0]["points"][1] == {"variant": "joint", "update": 6000, "checkpoint_s": 270.0}
     assert results[0]["profiles"]["nominal"]["rows"][1]["failed"] == 0
     with pytest.raises(ValueError):
         series([path, path])
+
+
+def test_research_repeat_view_keeps_variants_and_update_pairs_separate(tmp_path):
+    path = tmp_path / "joint.json"
+    data = study()
+    data["pairs"].append(data["pairs"][0] | {"seed": 3})
+    later = []
+    for pair in data["pairs"]:
+        later.append(pair | {k: pair[k] | {"update": 36000} for k in ("baseline", "candidate")})
+    save(path, data | {"pairs": data["pairs"] + later})
+    tags = [r["repeat"] for r in series([path])]
+    assert tags[0] == tags[1] == tags[2] != tags[3] == tags[4] == tags[5]
 
 
 @pytest.mark.parametrize(

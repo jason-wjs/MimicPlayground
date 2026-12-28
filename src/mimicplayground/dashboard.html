@@ -102,6 +102,10 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #scaling h2{margin:5px 0}
 #scaling .axis{margin:17px 0}
 #scalingBlock,#studyBars{display:grid;gap:14px}
+.changeAxis{display:block;position:relative;height:12px;min-width:108px;border-radius:3px;background:var(--fog)}
+.changeAxis::after{content:"";position:absolute;left:50%;height:100%;border-left:1px solid var(--muted)}
+.changeAxis i{display:block;position:absolute;height:100%;border-radius:2px;background:var(--c3)}
+.changeAxis i[data-left=true]{background:var(--c2)}
 .measure{border-radius:6px;background:var(--fog);height:16px;margin-top:4px;overflow:hidden}
 .measure div{height:100%;background:var(--c2);border-radius:6px}
 .bar:last-child .measure div{background:var(--c1)}
@@ -447,6 +451,17 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </table>
     </div>
     <p id="studyNote"></p>
+    <div id="repeats" hidden>
+      <h3>Does the change repeat?</h3>
+      <p id="repeatSummary" aria-live="polite"></p>
+      <div class="grid" role="region" aria-label="Changes by training seed" tabindex="0">
+        <table>
+          <thead><tr><th>Seed</th><th>Shared successes</th><th id="repeatA"></th><th id="repeatB"></th><th>Change</th><th>Lower &nbsp; | &nbsp; Higher</th></tr></thead>
+          <tbody id="repeatRows"></tbody>
+        </table>
+      </div>
+      <p id="repeatNote"></p>
+    </div>
   </section>
   <section id="morph" hidden>
     <span class="pill warn">Paired-304K · Sparse5 · Separate experiment</span>
@@ -1208,11 +1223,46 @@ if(studies.length){
   options("studyGroup",titles.map((t,i)=>[i,t]));
   options("studyProfile",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized"]]);
   options("studyMetric",Object.entries(measures).map(([k,v])=>[k,v[0]]));
+  function showRepeats(s,labels,k){
+    const panel=get("repeats"), body=get("repeatRows"), profile=get("studyProfile").value;
+    panel.hidden=!s.repeat;body.replaceChildren();
+    if(panel.hidden)return;
+    const peers=studies.filter(x=>x.repeat===s.repeat).sort((a,b)=>a.seed-b.seed);
+    const pairs=peers.map(x=>{
+      const p=x.profiles[profile], [a,b]=p.rows.map((r,i)=>val({...r,...x.points[i]},k));
+      return {x,a,b,count:p.common_success,d:a===null||b===null?null:b-a};
+    });
+    const changes=pairs.map(r=>r.d).filter(Number.isFinite).sort((a,b)=>a-b);
+    const max=Math.max(0,...changes.map(Math.abs)), [name,unit,digits]=measures[k];
+    const precision=k==="failed"?0:digits+1, suffix=k==="saturation"?" pp":unit;
+    const delta=n=>Number.isFinite(n)?(n>0?"+":"")+fmt(n,precision)+suffix:"—";
+    text("repeatA",labels[0]);text("repeatB",labels[1]);
+    for(const {x,a,b,count,d} of pairs){
+      const tr=node("tr",body);tr.dataset.selected=String(x===s);
+      const button=node("button",node("th",tr),"Seed "+x.seed);
+      button.onclick=()=>{get("studyCase").value=String(studies.indexOf(x));studyView();get("studyCase").focus()};
+      node("td",tr,fmt(count));
+      for(const v of [a,b])node("td",tr,Number.isFinite(v)?fmt(v,digits)+unit:"—");
+      node("td",tr,delta(d));
+      const cell=node("td",tr);
+      if(d===null)continue;
+      const axis=node("span",cell,undefined,"changeAxis"), bar=node("i",axis);
+      axis.setAttribute("aria-hidden","true");
+      const w=max?50*Math.abs(d)/max:0;
+      bar.dataset.left=String(d<0);bar.style.left=(d<0?50-w:50)+"%";bar.style.width=w+"%";
+    }
+    text("repeatSummary",name+" · "+labels[1]+" minus "+labels[0]+". "+
+      (changes.length===3?"Median change "+delta(changes[1])+" across seeds 1–3.":"Three comparable values are required for a median."));
+    const sample=k==="failed"?"Failures count all 512 motions.":k==="checkpoint_s"?"Times include setup and compilation.":
+      "Each seed uses its own shared successes. The motion sets can differ across seeds.";
+    text("repeatNote",sample+" Select a seed for the paired outcomes. The median describes these three runs only.");
+  }
   function studyView(){
     const s=studies[Number(get("studyCase").value)], p=s.profiles[get("studyProfile").value], k=get("studyMetric").value;
     const duration=s.kind==="duration"||s.contrast==="training_duration";
     const labels=s.contrast?s.points.map(r=>duration?fmt(r.update)+" updates":variants[r.variant]):
       duration?["Earlier","Last save"]:["FP32 velocity","FP16 velocity"];
+    showRepeats(s,labels,k);
     const question=s.contrast?(duration?"Compare two saves from the same "+variants[s.points[0].variant]+" run.":
       "Both policies trained for "+fmt(s.points[0].update)+" updates. The measured times can differ."):
       duration?"Compare the last save within "+fmt(s.cut)+" seconds with the final save of the same run.":

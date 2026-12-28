@@ -39,6 +39,25 @@ def test_duration_conserves_outcomes_and_excludes_private_metadata(tmp_path):
     assert "sha256" not in json.dumps(row)
 
 
+def test_repeat_view_requires_the_same_budget_cut_and_three_seeds_in_one_report(tmp_path):
+    data = sample()
+    pair = data["pairs"][0]
+    data["pairs"] = [deepcopy(pair) | {"seed": seed} for seed in range(4)]
+    data["pairs"][2]["prefixes"][0]["baseline"]["update"] += 50
+    first, *formal = view(data, tmp_path)
+    assert "repeat" not in first
+    assert len({row["repeat"] for row in formal}) == 1
+    data["pairs"][-1]["prefixes"][0]["cut_s"] += 10
+    assert all("repeat" not in row for row in view(data, tmp_path))
+    data["pairs"][-1]["prefixes"][0]["cut_s"] -= 10
+    files = []
+    for n, pairs in enumerate((data["pairs"][:2], data["pairs"][2:])):
+        path = tmp_path / f"private-{n}.json"
+        path.write_text(json.dumps(data | {"pairs": pairs}))
+        files.append(path)
+    assert all("repeat" not in row for row in series(files))
+
+
 def test_percentile_can_be_absent_from_both_runs_but_never_just_one(tmp_path):
     data = sample()
     pair = data["pairs"][0]["prefixes"][0]["profiles"]["nominal"]["paired"]

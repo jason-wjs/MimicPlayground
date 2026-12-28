@@ -132,6 +132,31 @@ def check(page, source, width):
                         assert page.locator("#studyRows tr").nth(j).locator("td").nth(4).inner_text() == value
                         bar = page.locator("#studyBars .bar").nth(j)
                         assert bar.inner_text().endswith(value if x is None else value + " mm")
+                    tag = payload["studies"][index].get("repeat")
+                    assert page.locator("#repeats").is_visible() == bool(tag)
+                    if tag:
+                        measure = page.locator("#studyMetric")
+                        measure.select_option("failed")
+                        peers = sorted(
+                            (r for r in payload["studies"] if r.get("repeat") == tag),
+                            key=lambda r: r["seed"],
+                        )
+                        assert [p["seed"] for p in peers] == [1, 2, 3]
+                        deltas = []
+                        for row in peers:
+                            a, b = row["profiles"][profile]["rows"]
+                            deltas.append(b["failed"] - a["failed"])
+                        changes = page.locator("#repeatRows tr td:nth-child(5)").all_text_contents()
+                        assert changes == [f"{d:+d}" if d else "0" for d in deltas]
+                        middle = sorted(changes, key=int)[1]
+                        assert f"Median change {middle} " in page.locator("#repeatSummary").inner_text()
+                        page.locator("#repeatRows button").last.click()
+                        active = int(page.locator("#studyCase").input_value())
+                        assert payload["studies"][active] == peers[-1]
+                        assert (
+                            page.locator("#repeatRows tr[data-selected=true] button").inner_text() == "Seed 3"
+                        )
+                        measure.select_option("mpjpe_mm")
                 assert not any(
                     s in page.locator("#" + area).inner_text() for s in ("undefined", "NaN", "Infinity")
                 )

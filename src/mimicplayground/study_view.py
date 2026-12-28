@@ -1,4 +1,4 @@
-"""Reduce unranked G1 studies to public, single-seed comparisons for offline use."""
+"""Reduce unranked G1 studies to paired comparisons and matched repeats for offline use."""
 
 import math
 
@@ -113,9 +113,28 @@ def _comparisons(pair, precision, limit):
         }
 
 
+def mark_repeats(rows, source):
+    """Link the three comparison seeds only within a single validated report."""
+    groups = {}
+    for row in rows:
+        if row["seed"] not in (1, 2, 3):
+            continue
+        kind = row["kind"]
+        if kind in ("fixed_update", "fixed_updates"):
+            target = tuple((point.get("variant"), point["update"]) for point in row["points"])
+        else:
+            target = row["cut"]
+        groups.setdefault((kind, target), []).append(row)
+    for i, matches in enumerate(groups.values()):
+        if sorted(r["seed"] for r in matches) == [1, 2, 3]:
+            for row in matches:
+                row["repeat"] = f"{source}-{i}"
+
+
 def series(paths):
     rows, seen = [], set()
-    for path in paths:
+    for i, path in enumerate(paths):
+        start = len(rows)
         data = read(path)
         spec = for_scope(data["scope"])
         method, recipe, budget = data["method"], data["recipe"], _integer(data["budget_s"], 60)
@@ -158,4 +177,5 @@ def series(paths):
                         **case,
                     }
                 )
+        mark_repeats(rows[start:], f"study-{i}")
     return rows
