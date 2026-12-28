@@ -11,7 +11,7 @@ from .score import STAGES, verified_policy
 from .train import training_metrics
 
 
-def evidence(folder, stage, ck, info):
+def evidence(folder, stage, ck, info, *, expected_ids=None):
     path = folder / stage
     d, clips = replay(path)
     smoke = info["scope"] == "smoke"
@@ -39,6 +39,7 @@ def evidence(folder, stage, ck, info):
     if (
         min(clips) < 0
         or max(clips) >= dataset.clips
+        or (expected_ids is not None and clips.keys() != expected_ids)
         or (full and set(clips) != set(range(4 if smoke else dataset.clips)))
     ):
         raise ValueError("Incomplete motion coverage")

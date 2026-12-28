@@ -45,6 +45,8 @@ METRICS = [
     "latency_samples",
     "clips_loaded",
     "shards_loaded",
+    "first_all_shards_update",
+    "first_all_shards_save_s",
     "onnx_max_abs_error",
 ]
 SPEED = ("time_to_coverage_s", "resolution_s", "time_to_quality_s")
@@ -284,11 +286,89 @@ def scaling_series(path):
     )
 
 
-def render(groups, *, release=False, scaling=None):
+def dev_groups(paths):
+    """Subset observations stay outside all leaderboard filters and frontier calculations."""
+    from .diagnostics import MEASURES
+    from .evaluate import SIZES
+    from .sim import PROFILES
+
+    datasets = {}
+    for path in paths:
+        data = read(path)
+        spec = for_scope(data["scope"])
+        n = SIZES["dev"]
+        if (
+            data.get("diagnostic_only") is not True
+            or data["schema"] != "g1-dev-v1"
+            or data["split"] != "dev"
+            or data["protocol"] != spec.protocol
+            or data["clips"] != n
+            or not data["runs"]
+            or spec.scope in datasets
+        ):
+            raise ValueError("Provide one dev diagnostic per dataset")
+        rows, seen = [], set()
+        for row in data["runs"]:
+            key = row["method"], row["recipe"], row["seed"]
+            if (
+                not re.fullmatch("[a-z][a-z0-9_-]{0,47}", row["method"])
+                or row["recipe"] not in ("budget30", "official")
+                or type(row["seed"]) is not int
+                or row["seed"] < 0
+                or key in seen
+                or not 0 < row["checkpoint_s"] <= RULES["budget_s"]
+                or type(row["saved"]) is not int
+                or row["saved"] < 1
+                or set(row["profiles"]) != set(PROFILES)
+            ):
+                raise ValueError("Invalid or duplicate dev run")
+            seen.add(key)
+            profiles = {}
+            for p, obs in row["profiles"].items():
+                fields = _numbers(obs, MEASURES)
+                if (
+                    set(fields) != set(MEASURES)
+                    or type(fields["failed"]) is not int
+                    or not 0 <= fields["failed"] <= n
+                    or type(fields["steps"]) is not int
+                    or fields["steps"] < n
+                    or not 0 < fields["progress"] <= 1
+                    or not 0 <= fields["saturation"] <= 1
+                    or any(v is not None and v < 0 for v in fields.values())
+                ):
+                    raise ValueError("Invalid dev profile")
+                profiles[p] = fields
+            rows.append(
+                {
+                    "method": key[0],
+                    "recipe": key[1],
+                    "seed": key[2],
+                    "profiles": profiles,
+                    **_numbers(
+                        row,
+                        (
+                            "checkpoint_s",
+                            "saved",
+                            "last_logged_iteration",
+                            "clips_loaded",
+                            "shards_loaded",
+                            "first_all_shards_update",
+                            "first_all_shards_save_s",
+                        ),
+                    ),
+                }
+            )
+        datasets[spec.scope] = {"title": spec.title, "scope": spec.scope, "clips": n, "runs": rows}
+    return list(datasets.values())
+
+
+def render(groups, *, release=False, scaling=None, dev=None):
     """The only dynamic HTML is safe JSON plus a fixed set of relative download links."""
     if not groups:
         raise ValueError("At least one result group is required")
     payload = {"version": 1, "groups": groups, "scaling": scaling or []}
+    if dev:
+        payload["dev"] = dev
     data = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     for s in ("<", ">", "&"):
         data = data.replace(s, f"\\u{ord(s):04x}")
@@ -297,12 +377,14 @@ def render(groups, *, release=False, scaling=None):
     return template.replace("@@DOWNLOADS@@", links).replace("@@DATA@@", data)
 
 
-def build(paths, out, *, scaling=None):
+def build(paths, out, *, scaling=None, diagnostics=None):
     groups = [load_group(path) for path in paths]
     labels = {(g["scope"], g["recipe"], g["cohort"]) for g in groups}
     if len(groups) != len(labels):
         raise ValueError("Build a single report for each dataset, recipe and cohort")
-    doc = render(groups, scaling=scaling_series(scaling) if scaling else None)
+    doc = render(
+        groups, scaling=scaling_series(scaling) if scaling else None, dev=dev_groups(diagnostics or [])
+    )
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x") as f:
         f.write(doc)

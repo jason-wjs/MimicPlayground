@@ -1,0 +1,74 @@
+# Publish tracker results
+
+Keep the run tree on authorized storage. Only aggregate reporting artifacts
+belong under `benchmarks/`. The [offline explorer](../benchmarks/index.html)
+requires no server, external assets or credentials.
+
+## Check development results while full replays run
+
+First score the final checkpoint of each run on the development split, either
+directly or through the [CPU queue](queue.md). Use the corresponding export
+environment and add `--adapter` for an external trainer.
+
+```bash
+.venv/bin/mplay score-run "$RUN" --stage dev --store "$BONES" --python "$EXPORT_PY" \
+  --workers 8 --resume
+.venv/bin/mplay diagnostics "$RUN" --store "$BONES" --out runs/dev-bones.json
+```
+
+Pass multiple completed run directories to `diagnostics` for one dataset.
+The command validates the store, the timed checkpoint and its ONNX export.
+It re-reads each 512-clip evidence file, verifies the exact clip IDs and
+all three conditions, recomputes the aggregates and checks the training log.
+Comparisons require the same G1 model and runtime versions. The output includes
+the number of durable saves, the final checkpoint time and the last logged
+update. Those times and update numbers can refer to different events.
+
+Download the public aggregates for [BONES](../benchmarks/g1_dev_v1/bones129k.json)
+and [Full](../benchmarks/g1_dev_v1/full323k.json). Each file identifies the
+evaluated policies and the fixed selection. Missing seeds or methods have
+no observation in that release. The files can be combined with the public
+scaling summary using the example below.
+
+These data appear only in the **Development results** section. The section
+shows complete and failed motions with equal clip weight, including the
+executed portion of any interrupted motion. A lower average error can reflect
+earlier failures. Review the failure count, completed steps and average
+progress before comparing tracking metrics. For a paired accuracy claim use
+only the shared successful motions. BONES and Full have independent selections.
+
+## Release a cohort
+
+For the ranked sections, each final checkpoint needs a complete three-profile
+replay and an isolated latency measurement. Use one dataset, recipe and seed
+cohort per report. Seed 0 calibrates the protocol. Seeds 1, 2 and 3 support
+paired comparisons. For example, in Bash with `OFFICIAL` pointing to the run
+directory for a single dataset, use the following commands after full replay.
+
+```bash
+mkdir -p runs/reports
+.venv/bin/mplay report "$OFFICIAL"/{xm,mn,party}-s{1,2,3} --baseline xmimic \
+  --out runs/reports/official > runs/reports/official.json
+.venv/bin/mplay dashboard runs/reports/official.json \
+  --scaling benchmarks/scaling_g1_v1/summary.json \
+  --diagnostics benchmarks/g1_dev_v1/{bones129k,full323k}.json \
+  --out runs/tracker-results.html
+```
+
+Omit `--baseline` for an unpaired report. A paired report needs the selected
+baseline for every presented seed. To compare separate protocols in the
+explorer, supply multiple report JSON files or current release directories.
+An older release that predates the embedded data needs its original report
+JSON. Use fresh output paths. Pass one development file per dataset after
+`--diagnostics`. Omit any optional panels without data.
+
+The main explorer displays fixed-budget points, robustness, screened learning
+curves and the [seven-objective frontier](protocol.md). The speedrun panel
+distinguishes a full pass from a certified earliest pass. Unresolved earlier
+saves can still change a speed record. The scaling panel shows only the matched
+three-seed comparisons in [the 296-motion transfer study](../benchmarks/scaling_g1_v1/).
+
+Before publication, check the experiment provenance, data permissions and the
+versioned protocol. Preserve the full-precision CSV and JSON exports. Keep
+private policies, motion names, device IDs, per-clip metrics and host paths
+out of the release.

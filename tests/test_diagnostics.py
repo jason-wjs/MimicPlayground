@@ -1,0 +1,107 @@
+import json
+
+import pytest
+
+from mimicplayground import diagnostics as diag
+from mimicplayground.catalog import BONES
+from mimicplayground.data import sha
+from mimicplayground.evaluate import save
+
+
+def fixture(tmp_path, monkeypatch):
+    run = tmp_path / "secret-rig"
+    (run / "weights").mkdir(parents=True)
+    ck = run / "weights/ckpt_000003.pt"
+    ck.write_bytes(b"example")
+    info = {
+        "scope": BONES.scope,
+        "recipe": "budget30",
+        "method": "mimicnow",
+        "seed": 1,
+        "protocol": BONES.protocol,
+        "gpu": "NVIDIA H100, 81559, GPU-private",
+        "budget_s": 1800,
+        "status": "completed",
+        "states": "b" * 64,
+        "fixture_sha256": "c" * 64,
+        "revision": "local-v003",
+        "commit": "d" * 40,
+        "adapter_sha256": "e" * 64,
+        "command": ["/private/trainer.py"],
+    }
+    identity = {k: info[k] for k in ("states", "revision", "fixture_sha256", "protocol")}
+    identity.update(scope="subset", init="p_init", ids_sha256="f" * 64, split="dev")
+    save(run / "run.json", info)
+    save(run / "checkpoints.json", [{"file": ck.name, "seconds": 130.1, "sha256": sha(ck)}])
+    (run / "weights/train_log.csv").write_text(
+        "iteration,sim_steps,wm_loss,wm_err8,pi_loss,v_loss,pi_gradnorm,sim_rew,it_per_s\n3,10,2.2,3.4,0,0,0,0.599,0.5\n"
+    )
+    summary = dict(
+        **identity,
+        count=512,
+        policy_sha256="3" * 64,
+        xml_sha256="4" * 64,
+        mujoco="3.7.0",
+        ort="1.20",
+        onnx_max_abs_error=1e-6,
+        profiles={
+            k: {
+                "failed": 2,
+                "steps": 192500,
+                "mpjpe_mm": 20.2,
+                "joint_mae_deg": 3,
+                "root_xy_cm": 4,
+                "progress": 0.98,
+                "saturation": 0.2,
+                "target_rate_rad_s": 0.53,
+                "extra": "/private/path",
+            }
+            for k in ["nominal", "delay20", "dr"]
+        },
+    )
+    monkeypatch.setattr(diag, "evidence", lambda *args, **kwargs: summary)
+    monkeypatch.setattr(diag, "selection", lambda *args: (identity, [(i, 0, 2, None) for i in range(512)]))
+    return run, info, summary
+
+
+def test_complete_dev_evidence_is_explicitly_unranked_and_private_details_stay_local(tmp_path, monkeypatch):
+    run, _, _ = fixture(tmp_path, monkeypatch)
+    result = diag.collect([run], tmp_path)
+    assert result["diagnostic_only"] is True and result["clips"] == 512
+    assert result["scope"] == BONES.scope
+    (row,) = result["runs"]
+    assert row["checkpoint_s"] == 130.1 and row["profiles"]["nominal"]["failed"] == 2
+    assert row["last_logged_iteration"] == 3 and row["saved"] == 1
+    assert not any(s in json.dumps(result) for s in ("private", "secret-rig", "ckpt_", "pareto"))
+    with pytest.raises(ValueError):
+        diag.collect([run, run], tmp_path)
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("protocol", "other"),
+        ("status", "running"),
+        ("seed", -1),
+        ("scope", "smoke"),
+        ("states", "other"),
+        ("budget_s", 2000),
+        ("timing_eligible", False),
+    ],
+)
+def test_rejects_incompatible_or_incomplete_run(tmp_path, monkeypatch, key, value):
+    run, info, _ = fixture(tmp_path, monkeypatch)
+    save(run / "run.json", info | {key: value})
+    with pytest.raises(ValueError):
+        diag.collect([run], tmp_path)
+
+
+def test_rejects_changed_checkpoint_or_selection(tmp_path, monkeypatch):
+    run, _, record = fixture(tmp_path, monkeypatch)
+    record["ids_sha256"] = "a" * 64
+    with pytest.raises(ValueError):
+        diag.collect([run], tmp_path)
+    record["ids_sha256"] = "f" * 64
+    (run / "weights/ckpt_000003.pt").write_bytes(b"tampered")
+    with pytest.raises(ValueError):
+        diag.collect([run], tmp_path)

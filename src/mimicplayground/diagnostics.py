@@ -1,0 +1,120 @@
+"""Publish comparable 512-clip diagnostics while full CPU replays are pending."""
+
+import re
+
+from .adapter import identify
+from .boards import evidence
+from .catalog import for_scope
+from .compare import RULES, read
+from .data import sha
+from .evaluate import SIZES, selection
+from .sim import PROFILES
+from .train import CKPT, training_metrics
+
+MEASURES = (
+    "failed",
+    "steps",
+    "mpjpe_mm",
+    "joint_mae_deg",
+    "root_xy_cm",
+    "progress",
+    "saturation",
+    "target_rate_rad_s",
+)
+
+
+def _last(run, budget):
+    saves, seen = read(run / "checkpoints.json"), set()
+    previous = 0
+    for ck in saves:
+        file = ck["file"]
+        if (
+            file in seen
+            or not CKPT.fullmatch(file)
+            or not previous < ck["seconds"] <= budget
+            or not re.fullmatch("[a-f0-9]{64}", ck["sha256"])
+        ):
+            raise ValueError("Invalid checkpoint ledger")
+        previous = ck["seconds"]
+        seen.add(file)
+    if not saves or sha(run / "weights" / saves[-1]["file"]) != saves[-1]["sha256"]:
+        raise ValueError("Missing or changed final checkpoint")
+    return saves[-1], len(saves)
+
+
+def collect(runs, store):
+    """Recompute the last-save dev observations. Publish no trajectories or run paths."""
+    identity, bounds = selection(store, "dev", False)
+    ids = {b[0] for b in bounds}
+    if len(ids) != SIZES["dev"] or identity["init"] != "p_init":
+        raise ValueError("Expected the pinned development split")
+    methods, seen = {}, set()
+    dataset = runtime = None
+    rows = []
+    for run in runs:
+        info = read(run / "run.json")
+        spec = for_scope(info["scope"])
+        recipe, seed, method = info["recipe"], info["seed"], info["method"]
+        if (
+            spec.protocol != identity["protocol"]
+            or (dataset and spec != dataset)
+            or info["protocol"] != spec.protocol
+            or recipe not in ("budget30", "official")
+            or type(seed) is not int
+            or seed < 0
+            or info["status"] != "completed"
+            or info["budget_s"] != RULES["budget_s"]
+            or info.get("timing_eligible") is False
+            or (run / "pilot.txt").exists()
+            or "H100" not in info["gpu"]
+            or not re.fullmatch("[a-f0-9]{40,64}", info["commit"])
+            or not re.fullmatch("[a-f0-9]{64}", info["adapter_sha256"])
+            or any(info.get(k) != identity[k] for k in ("revision", "states", "fixture_sha256"))
+            or (method, recipe, seed) in seen
+        ):
+            raise ValueError("Duplicate or incompatible training run")
+        identify(info, methods)
+        dataset = spec
+        seen.add((method, recipe, seed))
+        ck, n = _last(run, info["budget_s"])
+        d = evidence(run / "eval" / ck["file"], "dev", ck, info, expected_ids=ids)
+        actual = {k: d[k] for k in ("mujoco", "ort", "xml_sha256")}
+        if (
+            any(d.get(k) != v for k, v in identity.items())
+            or any(info.get(k) != identity.get(k) for k in ("index_sha256", "names_sha256") if k in identity)
+            or (runtime and runtime != actual)
+        ):
+            raise ValueError("Different replay selections or solver versions")
+        runtime = actual
+        metrics = training_metrics(run, method)
+        rows.append(
+            {
+                "method": method,
+                "seed": seed,
+                "recipe": recipe,
+                "saved": n,
+                "checkpoint_s": ck["seconds"],
+                "checkpoint_sha256": ck["sha256"],
+                "policy_sha256": d["policy_sha256"],
+                "onnx_max_abs_error": d["onnx_max_abs_error"],
+                "upstream": info["commit"],
+                "adapter_sha256": info["adapter_sha256"],
+                **{k: info[k] for k in ("external_adapter_sha256", "adapter_contract_sha256") if k in info},
+                **metrics,
+                "profiles": {p: {k: d["profiles"][p][k] for k in MEASURES} for p in PROFILES},
+            }
+        )
+    if not rows:
+        raise ValueError("Provide at least one run")
+    return {
+        "schema": "g1-dev-v1",
+        "diagnostic_only": True,
+        "scope": dataset.scope,
+        "protocol": dataset.protocol,
+        "split": "dev",
+        "clips": len(ids),
+        "fixture_sha256": identity["fixture_sha256"],
+        "ids_sha256": identity["ids_sha256"],
+        **runtime,
+        "runs": sorted(rows, key=lambda r: (r["recipe"], r["method"], r["seed"])),
+    }

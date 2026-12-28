@@ -107,6 +107,11 @@ def main():
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")
     c.add_argument("reports", type=Path, nargs="+", help="Release directories or aggregate report JSON files")
     c.add_argument("--scaling", type=Path, help="G1 matched held-out diagnostic summary")
+    c.add_argument("--diagnostics", type=Path, nargs="+", help="One audited dev file per G1 dataset")
+    c.add_argument("--out", required=True, type=Path)
+    c = sub.add_parser("diagnostics", help="Audit and summarize the final 512-clip dev replay of each run")
+    c.add_argument("runs", nargs="+", type=Path)
+    c.add_argument("--store", required=True, type=Path)
     c.add_argument("--out", required=True, type=Path)
     c = sub.add_parser("report", help="Build both leaderboards and the Pareto frontier")
     c.add_argument("runs", nargs="+", type=Path)
@@ -124,7 +129,17 @@ def main():
     elif a.cmd == "dashboard":
         from .dashboard import build
 
-        result = build(a.reports, a.out, scaling=a.scaling)
+        result = build(a.reports, a.out, scaling=a.scaling, diagnostics=a.diagnostics)
+    elif a.cmd == "diagnostics":
+        from .diagnostics import collect
+        from .evaluate import save
+
+        if a.out.exists():
+            raise FileExistsError(a.out)
+        summary = collect(a.runs, a.store)
+        a.out.parent.mkdir(exist_ok=True, parents=True)
+        save(a.out, summary)
+        result = {"runs": len(summary["runs"]), "clips": summary["clips"], "out": str(a.out)}
     elif a.cmd == "robots":
         result = [r.describe(a.assets) for r in ROBOTS]
     elif a.cmd == "verify":

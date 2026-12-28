@@ -7,6 +7,64 @@ from mimicplayground.catalog import BONES
 from mimicplayground.evaluate import save
 
 
+def test_dev_observations_never_join_ranked_groups_or_publish_private_keys(tmp_path):
+    from mimicplayground.dashboard import build
+    from mimicplayground.diagnostics import MEASURES
+
+    path = tmp_path / "official.json"
+    source = tmp_path / "dev.json"
+    save(path, sample())
+    measure = dict.fromkeys(MEASURES, 0) | {
+        "mpjpe_mm": 19.56,
+        "steps": 155500,
+        "progress": 1,
+        "path": "PRIVATE_TEXT",
+    }
+    row = {
+        "method": "nablamimic",
+        "seed": 1,
+        "recipe": "budget30",
+        "checkpoint_s": 1770,
+        "saved": 45,
+        "last_logged_iteration": 2900,
+        "first_all_shards_save_s": 1640.0,
+        "file": "PRIVATE_TEXT",
+        "profiles": {p: measure for p in ("nominal", "delay20", "dr")},
+    }
+    d = {
+        "diagnostic_only": True,
+        "schema": "g1-dev-v1",
+        "split": "dev",
+        "scope": BONES.scope,
+        "protocol": BONES.protocol,
+        "clips": 512,
+        "runs": [row],
+    }
+    save(source, d)
+    out = tmp_path / "index.html"
+    build([path], out, diagnostics=[source])
+    doc = out.read_text()
+    assert "PRIVATE_TEXT" not in doc
+    record = json.loads(re.search(r'<script type="application/json" id="mplay-data">(.*?)</script>', doc)[1])
+    assert record["dev"][0]["runs"][0]["profiles"]["nominal"]["mpjpe_mm"] == 19.56
+    assert record["dev"][0]["runs"][0]["first_all_shards_save_s"] == 1640
+    assert {r["method"] for r in record["groups"][0]["fixed"]} == {"alpha"}
+    with pytest.raises(ValueError):
+        build([path], tmp_path / "duplicate", diagnostics=[source, source])
+    for change in (
+        {"diagnostic_only": False},
+        {"runs": [row, row]},
+        {"clips": 32},
+        {"protocol": "other"},
+        {"runs": [row | {"checkpoint_s": 1801}]},
+        {"runs": [row | {"method": "</script>"}]},
+        {"runs": [row | {"profiles": {"nominal": measure}}]},
+    ):
+        save(source, d | change)
+        with pytest.raises(ValueError):
+            build([path], tmp_path / "bad.html", diagnostics=[source])
+
+
 def sample():
     row = {
         "run": "alpha-official-s0",

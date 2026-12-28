@@ -6,7 +6,7 @@ MimicPlayground is an open benchmark and research platform for large-scale human
 
 [Interactive leaderboard](benchmarks/index.html) · [Motion scaling](benchmarks/scaling_g1_v1/) · [Add a tracker](docs/adapters.md) · [Run experiments](docs/running.md)
 
-Open the leaderboard locally in a browser. It includes the underlying aggregate results and works offline. Select a training protocol and seed cohort, compare saved checkpoints and inspect the Pareto frontier. The scaling section uses a separate held-out evaluation.
+Open the leaderboard locally in a browser. It includes the underlying aggregate results and works offline. Select a training protocol and seed cohort, compare saved checkpoints and inspect the Pareto frontier. The scaling section uses a separate held-out evaluation. The [development results](docs/results.md) show how new checkpoints perform on fixed 512-clip samples while full replays run.
 
 ## One H100 · 30 minutes · 129,514 motions
 
@@ -67,7 +67,7 @@ The [adapter tutorial](docs/adapters.md) exercises training, export, replay and 
 
 One from-scratch run can earn a checkpoint result after complete replay and latency checks. Seed 0 is calibration. Formal method comparisons pair seeds 1, 2 and 3. Keep official stopping rules, the extended `budget30` recipes and exploratory studies separate. Subsets and incomplete jobs cannot certify full coverage.
 
-[Run a benchmark](docs/running.md) · [Protocol and metrics](docs/protocol.md) · [Thresholds](configs/protocols/boneseed_g1_h100_v1.yaml)
+[Run a benchmark](docs/running.md) · [Protocol and metrics](docs/protocol.md) · [Publish results](docs/results.md) · [Thresholds](configs/protocols/boneseed_g1_h100_v1.yaml)
 
 ## Scope and data
 
