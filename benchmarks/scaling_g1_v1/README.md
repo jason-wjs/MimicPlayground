@@ -42,6 +42,9 @@ Each row pairs BONES-SEED and Full-323K in that order. The clip count is the com
 | MimicNow official | Nominal | 295 | 2 → 0 | 20.47 → 17.44 | 16.19 → 14.40 |
 | MimicNow official | 20 ms delay | 294 | 3 → 1 | 21.14 → 18.32 | 20.57 → 22.36 |
 | MimicNow official | DR | 295 | 3 → 0 | 21.13 → 18.32 | 19.18 → 18.19 |
+| PartyMimic official | Nominal | 291 | 8 → 0 | 11.23 → 9.91 | 30.40 → 27.53 |
+| PartyMimic official | 20 ms delay | 294 | 4 → 0 | 11.03 → 9.39 | 23.52 → 17.67 |
+| PartyMimic official | DR | 293 | 4 → 1 | 11.12 → 9.71 | 27.31 → 21.75 |
 
 With MimicNow's official recipe, median update counts fell from 4,465 to 3,688 as median checkpoint time stayed near 893 seconds. MPJPE fell on all three profiles. Under the 20 ms delay the root position error rose by 1.79 cm, so the improvement in local pose tracking did not extend to global position tracking in that condition.
 
@@ -57,6 +60,8 @@ The [recipe comparison](recipes.json) keeps the training set fixed. On each prof
 
 The longer recipe lowered nominal and delayed error in every seed. Domain randomization gave mixed results. Seed 3 accounted for most of the increase in mean error. Each comparison above uses its own shared success set, so the official Full-323K means can differ from the training-set comparison.
 
+PartyMimic completed 12,000 updates on both sets. Median time rose from 1,506.93 to 1,556.19 seconds. Full-323K training recovered all eight nominal failures and lowered MPJPE by 11.74% on the 291 clips completed by all six policies.
+
 ## Comparing trackers on unseen sources
 
 The [BONES-SEED official cohort](cohorts/bones129k-official.json) compares XMimic, MimicNow and PartyMimic at seeds 1–3. Each profile uses the IDs completed by all nine policies. Failures count every held-out rollout, including IDs excluded from the error means. The table shows MPJPE in millimetres and the number of shared clips in parentheses.
@@ -68,6 +73,18 @@ The [BONES-SEED official cohort](cohorts/bones129k-official.json) compares XMimi
 | PartyMimic | 1,506.93 | 8 | 11.23 | 11.01 | 11.12 |
 
 PartyMimic had the lowest nominal error on common successes and the most nominal failures. The official recipes also use different training budgets. Each cohort file records the failures, checkpoint and shared-set errors for every seed so readers can examine the trade-off.
+
+### Three official recipes on Full-323K
+
+All nine policies in the [Full-323K official cohort](cohorts/full323k-official.json) completed all 296 nominal clips. The single delayed failure was from MimicNow and the single randomized failure from PartyMimic. MPJPE is in millimetres and root position error in centimetres.
+
+| Tracker | Median checkpoint, s | Nominal MPJPE (296) | Nominal root XY | Delayed MPJPE (295) | DR MPJPE (295) |
+|---|---:|---:|---:|---:|---:|
+| XMimic | 86.23 | 10.864 | 7.81 | 12.283 | 12.093 |
+| MimicNow | 892.79 | 17.842 | 14.69 | 18.763 | 18.317 |
+| PartyMimic | 1,556.19 | 10.347 | 28.52 | 9.697 | 9.750 |
+
+PartyMimic had the lowest local MPJPE on all three profiles. XMimic had the lowest root XY error on each profile and reached its official checkpoint in about one eighteenth of PartyMimic's time. MPJPE measures joint positions relative to the root, so a policy can match a pose closely while drifting from its intended path.
 
 ### Four trackers at 30 minutes on BONES-SEED
 
