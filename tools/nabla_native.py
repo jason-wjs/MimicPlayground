@@ -8,7 +8,7 @@ from pathlib import Path
 from mimicplayground import execution
 from mimicplayground.data import sha
 from mimicplayground.evaluate import save
-from mimicplayground.nabla import training_metrics
+from mimicplayground.nabla_audit import training_metrics
 from mimicplayground.train import train
 
 REVISION = "bfbb2a6773b4776c17402a34a93ec7589d9c7c18"

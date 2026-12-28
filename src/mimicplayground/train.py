@@ -251,7 +251,7 @@ print(json.dumps({"python": sys.version, "packages": packages}))
 def training_metrics(root, method):
     """Audit measured loss, gradient and speed columns, including early warmup rows."""
     if method == "nablamimic":
-        from .nabla import training_metrics as audit
+        from .nabla_audit import training_metrics as audit
 
         return audit(root)
     with (root / "weights/train_log.csv").open() as f:

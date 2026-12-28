@@ -59,7 +59,9 @@ For a second parity check, replay the exported ONNX policy in CPU MuJoCo and cap
 
 The common observer enforces 1,800 seconds for both recipes. The external clock includes imports, working-set loads, remaining compilation, training and saves. `official` preserves the upstream 2,000-update working-set period and 250-update checkpoint interval. `budget30` uses 320 and 64 updates respectively. The faster rotation changes how often the upstream collector, replay and sampling statistics restart. Both recipes keep eight active shards, a 64-step horizon and the upstream 52,000-update learning-rate schedule. `weights/working_sets.jsonl` records load times and per-shard clip counts. The reported unique loaded clips measure availability to the sampler. A loaded clip may receive no samples.
 
-The upstream loop changes sets, saves the current actor, then takes an update. With `budget30`, the ninth working set loads the last of 65 distinct shards at update 2,560. The snapshot numbered 2,560 therefore predates any updates on that set. The first scheduled snapshot trained on the ninth set is 2,624. Use `checkpoints.json` to check whether it landed inside the budget.
+The upstream loop changes sets, saves the current actor, then takes an update. With `budget30`, the ninth working set loads the last of 65 distinct shards at update 2,560. The snapshot numbered 2,560 therefore predates any updates on that set. The first scheduled snapshot trained on the ninth set is 2,624. The corresponding updates for `official` are 16,000 and 16,250.
+
+The training audit checks the seed-specific working-set order, per-shard clip counts and the engine's replay mismatch counter. In a configured run, `first_all_shards_update` gives the exchange that completes the first pass through the shard list. `first_all_shards_save_s` is the observer time of the first accepted checkpoint with a strictly larger update count. Either field can be null if the run ends too early. These fields establish when training could have used all shards. Individual clip sampling remains unknown.
 
 ### Six-hour research run
 
