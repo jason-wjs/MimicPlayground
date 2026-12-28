@@ -1,96 +1,121 @@
-# Running MimicPlayground
+# Reproducing a run
 
-Run the commands below from the repository root. Use Linux, Git, uv and Python 3.12. Use an unused run name for each launch. Keep the benchmark environment and each upstream trainer in separate virtual environments.
+Start with Linux x86-64, Python 3.12, uv, Git, a C++ toolchain and one H100 80 GB with a CUDA 13-capable driver. The independent evaluator runs on CPU. Use separate environments and a fresh output name per run. Keep large files on local SSD during timing and copy the run tree to persistent storage afterwards.
 
 ```bash
-uv sync --locked
+umask 077
+uv sync --locked --python 3.12
 bash tools/upstreams.sh all
-.venv/bin/mplay verify
 mkdir -p runs
+.venv/bin/mplay verify
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export TORCHINDUCTOR_COMPILE_THREADS=4
 ```
 
-The first verification only checks the official index. Fetching the pinned checkouts and running synthetic tests requires no BONES-SEED access. To check an existing installation, pass its repository root via `train --repo` and the matching Python executable via `--python`. Use the pinned revisions in `tools/upstreams.sh` for comparable results.
+## Trainers
 
-## Local GPU smoke test
-
-Set up the baseline and run three iterations on four synthetic motions. A cold PyTorch compile can take several minutes. This checks the training process, checkpoint observer, ONNX export, CPU replay, and report even when the policy fails to track.
+**PartyMimic** uses its frozen dependencies plus ONNX. The adapter imports the upstream source directly. Test the full pipeline on four synthetic references before using motion data.
 
 ```bash
-(cd external/PartyMimic && uv sync --frozen && uv pip install onnx)
+(cd external/PartyMimic && uv sync --python 3.12 --frozen --no-dev --no-install-project)
 PARTY=$PWD/external/PartyMimic/.venv/bin/python
-.venv/bin/mplay train partymimic --smoke --python "$PARTY" --out runs/pipeline
-.venv/bin/mplay score-run runs/pipeline --smoke --python "$PARTY" --workers 2
-.venv/bin/mplay report --smoke runs/pipeline > runs/pipeline/report.json
+uv pip install --python "$PARTY" onnx==1.23.2
+.venv/bin/mplay train partymimic --python "$PARTY" --smoke --out runs/smoke
+.venv/bin/mplay score-run runs/smoke --python "$PARTY" --smoke --workers 2
+.venv/bin/mplay report --smoke runs/smoke
 ```
 
-For a trained controller, reuse the public G1 MLP from the baseline.
+**MimicNow** uses the kit-less Isaac Lab source, including its `apps` directory. The pinned upstream lock contains incompatible dependency declarations. To reproduce the tested environment, install the complete list of pins without dependency resolution in an isolated environment.
 
 ```bash
-git -C external/PartyMimic show HEAD:checkpoints/g1_mlp.pt > runs/g1_mlp.pt
-"$PARTY" tools/export.py partymimic runs/g1_mlp.pt runs/party.onnx
-.venv/bin/mplay evaluate runs/party.onnx --smoke --out runs/party-check --workers 2
-```
-
-The [README](../README.md) has the corresponding MimicNow instructions and CPU export environment. To exercise the XMimic bridge with random weights after that setup, run `.export/bin/python tests/xmimic_fixture.py`, then `.export/bin/python tools/export.py xmimic runs/synthetic-xmimic.npz runs/synthetic-xmimic.onnx`. The fixture is only a conversion test.
-
-## Prepare the fixed library once
-
-Obtain access under the [BONES-SEED license](https://huggingface.co/datasets/bones-studio/seed) and use the cluster's Hugging Face credential mechanism. Keep the data and per-clip results on private storage. The G1 archive takes about 23.5 GB and the 50 Hz motion array takes another 14.4 GB. Reserve additional space for metadata, compiled kernels, XMimic caches and run outputs.
-
-The pinned MimicNow setup requires CUDA 13 compatible drivers, a C compiler and Python development headers. Skip the download if the pinned archive and metadata are already available.
-
-```bash
-(cd external/MimicNow && bash tools/setup_env.sh)
+(
+  cd external/MimicNow
+  git clone --filter=blob:none https://github.com/isaac-sim/IsaacLab.git
+  git -C IsaacLab checkout --detach 46d6cc3d7b115906fad12efd372fbf69f4e3d3ed
+  uv venv --python 3.12 .venv
+  uv pip install --python .venv/bin/python --no-deps --index-strategy unsafe-best-match \
+    --extra-index-url https://download.pytorch.org/whl/cu130 -r requirements.lock.txt
+)
 MN=$PWD/external/MimicNow/.venv/bin/python
-STORE=$PWD/data/g1_50hz
-"$MN" external/MimicNow/tools/download_bones_seed.py --output-dir "$PWD/data/raw"
-WORKERS=8 bash tools/prepare.sh data/raw "$STORE"
-.venv/bin/mplay verify --store "$STORE"
 ```
 
-The raw directory must contain `g1.tar.gz` and `metadata/seed_metadata_v004.parquet`. The preparation script uses the MimicNow paper indices, builds the curriculum and runs XMimic's independent mask verification. It expects 129,514 clips and 47,333,530 frames. The same library serves training and evaluation. Retain the store and its checksum unchanged across methods and seeds.
+The tested lock has 249 distributions and eight `uv pip check` conflicts involving NumPy, the USD tools, MuJoCo and packaging. The headless training and Newton evaluation paths run on this stack. Keep it isolated from the CPU evaluator. If the node cannot fetch the default ground plane, mirror [the Isaac 6.2 asset](https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/default_ground_plane.usda) and its two referenced textures under `$ISAACSIM_ASSET_ROOT/Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/`, preserving the relative paths.
 
-For XMimic, prepare its native libraries and compact cache once. Source the environment again in each new XMimic training shell. The upstream script installs its toolchain under `$XM_FAST` or `~/.xm_fast`.
+**XMimic** uses Python 3.12, NablaEngine 1.0.5 and nvcc 12.8. Source the upstream helper in each training shell. It installs under `$XM_FAST` or `~/.xm_fast`.
 
 ```bash
 source external/xmimic/tools/fast_env.sh
-XM_PREFIX=$("$PY_TRAIN" -c 'import sys; print(sys.prefix)')
-(cd external/xmimic && bash native/build_xmk.sh "$XM_PREFIX")
+bash external/xmimic/native/build_xmk.sh "$("$PY_TRAIN" -c 'import sys; print(sys.prefix)')"
+```
+
+## Data
+
+Use an authorized copy of [BONES-SEED](https://huggingface.co/datasets/bones-studio/seed). For v003, set `RAW` to the extracted root containing `metadata/seed_metadata_v003.csv` and the G1 paths listed there. Use an isolated conversion environment with the same PyTorch and MuJoCo versions as PartyMimic. Do not change the training environment.
+
+```bash
+STORE=$PWD/data/g1-v003
+uv venv --python 3.12 environments/convert
+PREP=$PWD/environments/convert/bin/python
+uv pip install --python "$PREP" torch==2.9.0 --index-url https://download.pytorch.org/whl/cu128
+uv pip install --python "$PREP" numpy==2.5.1 scipy==1.17.0 pandas==3.0.5 mujoco==3.11.0
+"$PREP" tools/prepare_csv.py "$RAW" "$STORE" --workers 14
+"$PREP" tools/prepare_eval.py "$STORE"
+.venv/bin/mplay verify --store "$STORE"
 "$PY_TRAIN" external/xmimic/tools/pack_bones.py "$STORE"
 ```
 
-## Train on one H100 80 GB
+The v003 build selected 129,514 clips, 47,333,530 frames and 1,007,534 motion bins. The motion array takes 14.4 GB. Budget another 8 GB for the compact cache, plus space for run outputs. Compare SHA-256 values with the released manifest. For a separate v004 build, use `MPY="$MN" bash tools/prepare.sh "$RAW" "$STORE"` on a fresh store with the pinned archive and parquet metadata, then pack it for XMimic.
 
-Run each command in its own single-GPU allocation, restoring the paths above in that shell. Respect the scheduler's `CUDA_VISIBLE_DEVICES`. Record the node, driver and compiler cache state with each experiment. Compare cold starts together or warm starts together. For a warm MimicNow run with outputs under `runs/`, its optional cache command is `(cd external/MimicNow && .venv/bin/python scripts/warm_cache.py --cache-dir ../../runs/mn_cache)`.
+## Train
 
-```bash
-.venv/bin/mplay train partymimic --python "$PARTY" --store "$STORE" --seed 0 --out runs/party-s0
-.venv/bin/mplay train mimicnow --python "$MN" --store "$STORE" --seed 0 --out runs/mn-s0
-.venv/bin/mplay train xmimic --python "$PY_TRAIN" --store "$STORE" --seed 0 --out runs/xm-s0
-```
-
-The external timer begins immediately before process launch, after hardware and store verification. It polls for published checkpoints every 50 ms and stops the training process group at the 1,800 s limit. Only observed, fully published policy checkpoints count. A run needs at least one such checkpoint. Inspect `run.json`, `train.log`, `checkpoints.json` and `weights/` before scoring. The trainer's internal time can differ from the external time.
-
-PartyMimic requests timed saves every 30 seconds. MimicNow requests hand-ins at selected elapsed times plus its final save. XMimic uses the single-GPU bones1 recipe with 1,150 iterations and saves every 50 iterations. A run that finishes early keeps its last observed policy. An early finish does not measure what an extended recipe could achieve.
-
-## Score on CPU
-
-Release the training allocation first. Use the PartyMimic Python environment for its export and the README's CPU export environment for the other methods. Each CPU worker loads one ONNX Runtime session and one MuJoCo model and memory-maps the store.
-
-Start by checking a small sample with a previously exported policy. This produces a subset result that cannot enter the leaderboards.
+Set `CUDA_VISIBLE_DEVICES` to one allocated GPU. Warm compiler caches with independent throwaway runs. Record cold and warm times separately. Keep the cache directories unchanged across seeds. Each invocation creates a fresh process, weights, replay and curriculum. Check `run.json`, `environment.json`, `train.log` and `checkpoints.json`. For XMimic's lean collection mode, the reward and return columns are intentionally unavailable. The log audit checks losses, gradients, throughput and the nonfinite counter.
 
 ```bash
-.venv/bin/mplay evaluate runs/mimicnow.onnx --store "$STORE" --limit 32 --workers 4 --out runs/subset
+seed=0
+.venv/bin/mplay train partymimic --python "$PARTY" --store "$STORE" --seed "$seed" --out "runs/party-s$seed"
+.venv/bin/mplay train mimicnow --python "$MN" --store "$STORE" --seed "$seed" --out "runs/mn-s$seed" --cache runs/mn-cache
+.venv/bin/mplay train xmimic --python "$PY_TRAIN" --store "$STORE" --seed "$seed" --out "runs/xm-s$seed"
 ```
 
-A full checkpoint requires 388,542 rollouts across three profiles. Budget CPU time separately and set the worker count to match the allocation. Repeating a score command resumes at the first unfinished checkpoint. A partial replay of that checkpoint starts over.
+The default is `--recipe official`. The separate `--recipe budget30` extends iteration limits or the trainer clock, with the same external cutoff. This can change schedules that depend on the iteration limit. Use new names and separate reports. Check that late checkpoints remain trainable before interpreting an extended run.
+
+## CPU verification and scoring
+
+The [README](../README.md) shows how to export the public MimicNow policy. Export PartyMimic and replay its failures as a regression set. Use the PartyMimic environment for its own exports and the MimicNow environment for MimicNow and XMimic. The score command verifies the checkpoint digest, exports it once, then uses the independent CPU environment for all physics and inference.
 
 ```bash
-EXPORT=$PWD/.export/bin/python
-.venv/bin/mplay score-run runs/party-s0 --python "$PARTY" --store "$STORE" --workers 16
-.venv/bin/mplay score-run runs/mn-s0 --python "$EXPORT" --store "$STORE" --workers 16
-.venv/bin/mplay score-run runs/xm-s0 --python "$EXPORT" --store "$STORE" --workers 16
-.venv/bin/mplay report runs/party-s0 runs/mn-s0 runs/xm-s0 > runs/report.json
+mkdir -p runs/v2
+git -C external/PartyMimic show HEAD:checkpoints/g1_mlp.pt > runs/party.pt
+"$PARTY" tools/export.py partymimic runs/party.pt runs/v2/party.onnx
+.venv/bin/mplay evaluate runs/v2/party.onnx --store "$STORE" --profiles nominal --workers 40 --out runs/b0
 ```
 
-Each checkpoint has an `eval/<filename>/result.json` with the timing and digest, plus the exported policy, parity fixture and `replay/` details. The report requires scores for every timed checkpoint. Use `report --gates gates.json` for an optional time-to-quality target. Supply a nonempty JSON object of upper bounds on any of `mpjpe_mm`, `joint_deg`, `dr_failed`, `dr_mpjpe_mm`, `saturation` and `rate`. The last two are randomized-profile torque saturation fraction and RMS target rate in rad/s. Freeze thresholds before comparing methods. Always retain nominal coverage, raw quality metrics and actual times.
+Choose a CPU count and an available core in your allocation. Repeat these steps for each run. Use `--select` with filenames from `checkpoints.json` to sample a learning curve. Repeating an identical command reuses finished stages. A partial checkpoint replay restarts from the beginning.
+
+```bash
+RUN=runs/xm-s0
+EXPORT=$MN
+SCORE=(.venv/bin/mplay score-run "$RUN" --store "$STORE" --python "$EXPORT")
+"${SCORE[@]}" --stage quick --workers 4
+"${SCORE[@]}" --stage dev --workers 16
+"${SCORE[@]}" --stage tail --select all --failures-from runs/b0 --workers 8
+"${SCORE[@]}" --stage screen --select ckpt_000600.npz ckpt_001100.npz --workers 40
+"${SCORE[@]}" --stage nominal --select ckpt_001100.npz --workers 40
+"${SCORE[@]}" --stage final --workers 40
+taskset -c 0 "${SCORE[@]}" --stage latency
+```
+
+Check **every earlier save** that could change the time of first success. A witnessed nominal failure rules out a zero-failure claim. Run the full nominal stage on any unresolved candidate. Final and latency stages default to the last eligible save. A report requires both for every training run. Inspect `eval/<checkpoint>/<stage>/summary.json` and keep `clips.jsonl` and `latency_ms.npy` private.
+
+For native diagnostics, run MimicNow's `scripts/evaluate.py` with `--start-gap 0.01`. XMimic uses its upstream NPZ converter and `tools/mimicnow_actor.py` in the same Newton evaluator. This checks the published scoring path. It does not measure direct transfer from NablaEngine. PartyMimic's native evaluator allocates one simulation per motion, so `tools/party_train.py --dev-eval` uses the 512-motion dev set.
+
+## Compare and publish
+
+Repeat training and scoring with seeds 1, 2 and 3. The private compare command takes two completed replay directories with identical scopes. The release command computes numeric aggregates from the individual rollouts. It checks save hashes, step counts, profile coverage, ONNX metadata, the training logs and raw latency samples. See the [protocol](protocol.md) for the decision rules.
+
+```bash
+.venv/bin/mplay compare "$BASELINE_REPLAY" "$CANDIDATE_REPLAY" --out runs/regression.json
+.venv/bin/mplay report runs/{party,mn,xm}-s{1,2,3} --baseline partymimic --out runs/release
+```
+
+Open `runs/release/report.html` locally. Only the six aggregate files in that directory are intended for publication. A release is regenerated into a fresh directory. Optional `--gates` accepts a JSON file of numeric upper bounds on `mpjpe_mm`, `joint_deg`, `dr_failed`, `dr_mpjpe_mm`, `saturation` or `rate`. Freeze those bounds before comparing runs.
