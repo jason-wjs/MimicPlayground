@@ -1,0 +1,39 @@
+# G1 development replays
+
+Open [Development results](../index.html#dev) to compare policies while the
+full-library CPU replays are in progress. Each row describes the **last
+eligible save** of one training run. These results are outside the
+[full-library leaderboard](../official_g1_v1/).
+
+| Training set | Aggregate | Evaluation |
+|---|---|---|
+| BONES-SEED | [bones129k.json](bones129k.json) | 512 of 129,514 training motions |
+| Full-323K | [full323k.json](full323k.json) | 512 of 323,439 training motions |
+
+Each library has its own fixed selection. For comparisons across training
+sets, use [the 296 reserved motions](../scaling_g1_v1/). For comparisons
+on these development sets, match the library, recipe, seed and condition.
+Seed 0 is calibration. The official recipe uses each method's stopping
+rule. Budget30 gives each trainer 1,800 seconds including initialization
+and compilation. The last logged update can be later than the last save
+written within budget.
+
+## What the numbers mean
+
+- `saved` counts durable checkpoints, and `checkpoint_s` is the observer
+  time of the one evaluated. The checkpoint and ONNX digests let you locate
+  the same policy in other reports without publishing its weights.
+- `nominal`, `delay20` and `dr` use the same controller, CPU MuJoCo model
+  and motion IDs. Each condition starts a new rollout. See the [G1 protocol](../../docs/protocol.md).
+- `failed` counts terminated motions. `steps` counts executed control steps.
+  `progress` averages each motion's executed fraction with equal clip weight.
+- A failure rules out a perfect score on that save. A 512-motion pass
+  cannot certify coverage. Use [the coverage audit](../../docs/queue.md)
+  to check which earlier saves still need evidence.
+- Error means include the executed portions of interrupted clips. A lower
+  error can coincide with more early falls. Use the [paired studies](../g1_studies_v1/)
+  to analyze changes in error on shared successes.
+
+The [publication guide](../../docs/results.md) explains how to regenerate
+the summaries from the private training ledger, policy export and replay
+evidence. Missing runs have no result in the current snapshot.

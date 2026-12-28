@@ -23,6 +23,19 @@ comparisons and paired robot results when present. Keep drafts outside
 the public directories. To select specific inputs, use the individual
 options below in place of `--benchmarks`.
 
+In **Trade-offs**, **Robustness** or **Pareto frontier**, expand
+**Checkpoint limits** to filter by training seconds, local MPJPE, P99
+latency and failures under delay or randomization. A time limit here
+filters saved policies. To find the first successful save, use **Speedrun**.
+Limits apply together to unrounded measurements. A missing measurement
+cannot satisfy a limit. Changing a limit leaves the original Pareto set,
+method summaries and readiness for recommendation unchanged.
+
+With Playwright for Python and Firefox already installed, run
+`python tools/check_explorer.py runs/results.html` to test the generated
+file offline at phone and desktop widths. It checks the embedded cohorts
+and display filters and rejects requests for external resources.
+
 ## Check development results while full replays run
 
 First score the final checkpoint of each run on the development split, either

@@ -58,6 +58,12 @@ nav button:focus-visible{outline-offset:-3px}
 #methods{display:flex;gap:6px;flex-wrap:wrap}
 #methods button{white-space:nowrap;font-size:13px}
 #methods button[aria-pressed=false]{color:var(--muted);text-decoration:line-through;background:none}
+#limits{border:0;padding:0 0 13px}
+#limits summary{display:list-item;width:fit-content;color:var(--accent);font-size:13px}
+.caps{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:10px;padding-top:10px}
+.caps input{width:100%;min-width:0;background:var(--surface);color:var(--ink);cursor:text;padding:8px 10px;border:1px solid var(--rule);border-radius:7px}
+.caps input:invalid{border-color:var(--alert)}
+#limits small{display:block;line-height:1.5;margin-top:9px}
 .visual{display:grid;grid-template-columns:minmax(0,1fr) 295px;background:var(--surface);border:1px solid var(--rule);border-radius:13px;overflow:hidden}
 .chart{padding:19px 22px;min-width:0}
 #plot{display:block;width:100%;height:312px;overflow:visible;margin-top:5px}
@@ -199,6 +205,18 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       <button id="reset">Reset</button>
     </div>
   </div>
+  <details id="limits">
+    <summary>Checkpoint limits<span id="limitCount"></span></summary>
+    <div class="caps">
+      <label class="stacked">Save time (s)<input data-limit="seconds" type="number" min="0" step="any" placeholder="Any"></label>
+      <label class="stacked">Local MPJPE (mm)<input data-limit="mpjpe_mm" type="number" min="0" step="any" placeholder="Any"></label>
+      <label class="stacked">P99 inference (ms)<input data-limit="p99_ms" type="number" min="0" step="any" placeholder="Any"></label>
+      <label class="stacked">20 ms failures<input data-limit="delay20_failed" type="number" min="0" step="1" placeholder="Any"></label>
+      <label class="stacked">DR failures<input data-limit="dr_failed" type="number" min="0" step="1" placeholder="Any"></label>
+    </div>
+    <small>Enter inclusive upper bounds. Filters use unrounded values and omit saves missing a requested measure. The published frontier and method medians stay fixed.</small>
+    <small id="limitError" class="warn" role="alert" hidden>Use nonnegative limits and whole numbers for failures.</small>
+  </details>
   <div class="visual">
     <div class="chart">
       <div class="axis">
@@ -397,6 +415,20 @@ const isFront = row => current().pareto.some(p=>keyOf(p)===keyOf(row));
 const runSpeed = row => current().speed.find(s=>s.run===row.run);
 const visible = r => !state.hidden.has(r.method) && (get("seed").value==="all" || +get("seed").value===r.seed);
 const level = () => get("level").value;
+const caps=Array.from(document.querySelectorAll("[data-limit]"));
+function limited(points){
+  const invalid=caps.some(c=>!c.validity.valid);
+  const active=caps.filter(c=>c.value!=="");
+  text("limitCount",invalid?" · Invalid limit":active.length?" · "+active.length+" active":"");
+  get("limitError").hidden=!invalid;
+  if(invalid)return [];
+  return points.filter(r=>active.every(c=>{
+    const value=r[c.dataset.limit];
+    // Parse the original decimal as precisely as the embedded JSON. Some
+    // browsers round valueAsNumber even with step="any".
+    return Number.isFinite(value)&&value<=Number(c.value);
+  }));
+}
 function source(){
   const g=current();
   let points = state.view==="pareto" ? g.pareto : g.fixed;
@@ -418,7 +450,7 @@ function source(){
         resolution:level()==="100"?speed.resolution_s:null};
     });
   }
-  return points;
+  return limited(points);
 }
 function setView(view){
   state.view=view;
@@ -431,6 +463,7 @@ function setView(view){
   get("levelLabel").hidden=!speed;
   get("frontKey").hidden=speed||curve;
   get("coverageLabel").hidden=speed||curve||view==="pareto";
+  get("limits").hidden=speed||curve;
   const fields=curve?["screenError","screenFailures"]:tradeKeys;
   options("x",(curve?["seconds"]:tradeKeys).map(k=>[k,label(k)]),robust?"delay20_failed":"seconds");
   options("y",fields.map(k=>[k,label(k)]),curve?"screenError":robust?"dr_failed":"mpjpe_mm");
@@ -439,6 +472,8 @@ function setView(view){
 function reset(){
   const g=current();
   state.hidden.clear();get("covered").checked=false;
+  get("limits").open=false;
+  for(const c of caps)c.value="";
   options("seed",[["all","All"],...Array.from(new Set(g.fixed.map(r=>r.seed))).sort((a,b)=>a-b).map(v=>[v,"s"+v])],"all");
   const levels=["100","99.99","99.9","99"].filter(k=>g.speed.some(r=>r.milestones[k]));
   options("level",levels.map(k=>[k,k+"%"]),"100");
@@ -710,6 +745,7 @@ function draw(){
 options("group",groups.map((g,i)=>[String(i),g.title+" · "+recipeName(g.recipe)+" · "+cohortLabel(g)]),"0");
 for(const btn of document.querySelectorAll("[data-view]"))btn.onclick=()=>setView(btn.dataset.view);
 for(const id of ["seed","covered","x","y","level"])get(id).onchange=draw;
+for(const c of caps)c.oninput=draw;
 get("group").onchange=reset;get("reset").onclick=reset;
 reset();
 new ResizeObserver(()=>plot(source())).observe(get("plot"));
