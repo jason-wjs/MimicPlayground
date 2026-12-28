@@ -71,7 +71,7 @@ def load_runs(roots, smoke):
             }
             rows.append(row)
             folder = root / "eval" / ck["file"]
-            for stage in ("final", "nominal", "screen", "dev", "tail", "quick"):
+            for stage in ("screen", "final", "nominal", "dev", "tail", "quick"):
                 if not (folder / stage / "summary.json").exists():
                     continue
                 d = evidence(folder, stage, ck, info)
@@ -80,6 +80,12 @@ def load_runs(roots, smoke):
                     raise ValueError("Incompatible protocols, recipes or calibration seeds")
                 identity = tag
                 n = d["profiles"]["nominal"]
+                if stage == "screen":
+                    row["screen"] = {
+                        "seconds": ck["seconds"],
+                        "failed": n["failed"],
+                        "mpjpe_mm": n["mpjpe_mm"],
+                    }
                 if stage not in ("final", "nominal"):
                     # Subsets may overlap. The largest witnessed count is a conservative lower bound.
                     row["failed"] = max(row["failed"], n["failed"])
@@ -153,6 +159,8 @@ def dominates(a, b):
 def boards(runs, gates=None):
     speed, fixed, passed = [], [], []
     for rows in runs:
+        rows = [row.copy() for row in rows]
+        curve = [row.pop("screen") for row in rows if "screen" in row]
         last = rows[-1]
         fixed.append(last)
         passed.extend(r for r in rows if r["failed"] == 0 and r.get("complete", True))
@@ -171,6 +179,7 @@ def boards(runs, gates=None):
                 else None,
                 "time_to_quality_s": milestone(rows, 0, gates)["seconds"] if gates else None,
                 "milestones": times,
+                "screen": curve,
             }
         )
     speed.sort(key=lambda x: x["time_to_quality_s" if gates else "time_to_coverage_s"] or math.inf)

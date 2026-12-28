@@ -315,6 +315,12 @@ def test_partial_replay_can_rule_out_but_never_certify():
     assert result == {"seconds": None, "observed_s": 30, "status": "unresolved"}
     assert boards.milestone([miss], 0)["status"] == "not_reached"
     assert boards.boards([[miss, clean_subset, full]])["pareto"] == [full]
+    observed = {"seconds": 20, "failed": 0, "mpjpe_mm": 17}
+    entries = [miss, clean_subset | {"screen": observed}, full]
+    ranking = boards.boards([entries])
+    assert ranking["speedrun"][0]["screen"] == [observed]
+    assert ranking["speedrun"][0]["time_to_coverage_s"] is None
+    assert boards.boards([entries]) == ranking
 
 
 def test_evidence_recomputed_from_steps_and_latency(tmp_path):

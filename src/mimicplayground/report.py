@@ -20,7 +20,7 @@ def write_csv(path, rows):
 
 
 def speed_row(row):
-    flat = {k: v for k, v in row.items() if k != "milestones"}
+    flat = {k: v for k, v in row.items() if k not in ("milestones", "screen")}
     for level, metrics in row["milestones"].items():
         flat.update({f"t{level}_{k}": v for k, v in metrics.items()})
     return flat
@@ -96,6 +96,13 @@ def report_html(fixed, speeds, comparisons):
             f"<tr><th>{escape(method)}</th><td>{certified}/{len(times)}</td><td>{time}</td>"
             f"{cells}<td>{decision}</td></tr>"
         )
+    screens = []
+    for name, run in sorted(speeds.items()):
+        curve = " → ".join(
+            f"{p['seconds']:.1f}s / {p['failed']} / {p['mpjpe_mm']:.1f}mm" for p in run.get("screen", [])
+        )
+        if curve:
+            screens.append(f"<li><strong>{escape(name)}</strong> &nbsp; {curve}</li>")
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MimicPlayground · BONES-SEED</title>
@@ -117,6 +124,8 @@ Last s is the time of the last eligible save. Errors include executed prefixes o
 Check common successes in the paired results before comparing errors.</p>
 <p>Eligibility requires full coverage, every regression check and a material improvement on a majority
 of matched seeds. A dash indicates a baseline, an incomplete comparison or an uncertified time.</p>
+<details><summary>Screen · 4,096 motions · time / failed / local MPJPE</summary>
+<ul>{"".join(screens) or "<li>No screening runs</li>"}</ul></details>
 <p><a href="speedrun.csv">Speedrun</a> · <a href="fixed_budget.csv">Fixed budget</a> ·
 <a href="pareto.json">Pareto frontier</a> · <a href="paired.json">Paired results</a> ·
 <a href="dataset_manifest.json">Manifest</a></p></html>
