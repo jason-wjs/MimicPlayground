@@ -188,6 +188,63 @@ def test_coverage_audit_distinguishes_no_pass_from_no_measurements(tmp_path, mon
         boards.coverage(tmp_path)
 
 
+def test_subset_costs_only_credit_unique_exclusions_before_observed_passes(tmp_path, monkeypatch):
+    states = [
+        {"witness": 3, "dev": 2},
+        {"witness": 2},
+        {"witness": 0},
+        {"screen": 13},
+        {"nominal": 0},
+        {"witness": 1},
+    ]
+    _saves(tmp_path, monkeypatch, states)
+    verify = boards.evidence
+
+    def timed(*args):
+        d = verify(*args)
+        d["profiles"]["nominal"]["steps"] = d["count"] * 120
+        d["profiles"]["nominal"]["mpjpe_mm"] = 14
+        if args[1] == "dev":
+            d["profiles"].update(dr={"steps": 55}, delay20={"steps": 19})
+        return d | {"replay_s": 3.25, "workers": 1}
+
+    monkeypatch.setattr(boards, "evidence", timed)
+    original = boards.coverage(tmp_path)
+    measured = boards.coverage(tmp_path, costs=True)
+    assert measured["milestones"] == original["milestones"]
+    assert "subset_costs" not in original
+    costs = measured["subset_costs"]
+    assert set(costs) == {"witness", "dev", "screen"}
+    assert costs["witness"] == {
+        "saves": 4,
+        "clip_replays": 32,
+        "steps": 3840,
+        "replay_s": 13,
+        "min_workers": 1,
+        "max_workers": 1,
+        "unique_exclusions": {"99": 0, "99.9": 0, "99.99": 0, "100": 1},
+    }
+    assert costs["screen"]["unique_exclusions"]["99.99"] == 1
+    assert costs["dev"]["unique_exclusions"]["100"] == 0
+    assert costs["dev"]["clip_replays"] == 24 and costs["dev"]["steps"] == 1034
+    assert str(tmp_path) not in str(costs)
+
+
+@pytest.mark.parametrize("field,value", [("replay_s", float("nan")), ("replay_s", -1), ("workers", False)])
+def test_subset_cost_audit_rejects_bad_timing(tmp_path, monkeypatch, field, value):
+    _saves(tmp_path, monkeypatch, [{"quick": 2}])
+    verify = boards.evidence
+
+    def timed(*args):
+        d = verify(*args)
+        d["profiles"]["nominal"]["steps"] = 100
+        return d | {"replay_s": 3.25, "workers": 1} | {field: value}
+
+    monkeypatch.setattr(boards, "evidence", timed)
+    with pytest.raises(ValueError, match="cost"):
+        boards.coverage(tmp_path, costs=True)
+
+
 def test_a_first_full_pass_ignores_missing_later_observations(tmp_path, monkeypatch):
     _saves(tmp_path, monkeypatch, [{"witness": 1}, {"nominal": 0}, {}])
     mark = boards.coverage(tmp_path)["milestones"]["100"]

@@ -51,6 +51,7 @@ def main():
     c.add_argument("--limit", type=int, default=32)
     c = sub.add_parser("coverage", help="Audit nominal speedrun evidence without starting a replay")
     c.add_argument("run", type=Path)
+    c.add_argument("--costs", action="store_true", help="Include measured subset work and unique exclusions")
     replay_benchmark.configure(sub, xml)
     c = sub.add_parser("archive", help="Copy a completed training run to private storage or verify a copy")
     c.add_argument("run", type=Path)
@@ -203,7 +204,7 @@ def main():
         count = len(a.pair) if a.cmd == "latency-study" else len(a.runs)
         result = {"runs": count, "clips": summary["clips"], "out": str(a.out)}
     elif a.cmd == "coverage":
-        result = coverage(a.run)
+        result = coverage(a.run, costs=a.costs)
     elif a.cmd == "robots":
         result = [r.describe(a.assets) for r in ROBOTS]
     elif a.cmd == "verify":

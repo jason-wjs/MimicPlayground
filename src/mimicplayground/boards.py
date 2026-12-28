@@ -64,7 +64,7 @@ def load_runs(roots, smoke):
     yield from _load(roots, smoke, require_final=True)
 
 
-def _load(roots, smoke, *, require_final, reference=None):
+def _load(roots, smoke, *, require_final, reference=None, costs=False):
     identity = None
     implementations = {}
     seen = set()
@@ -112,7 +112,12 @@ def _load(roots, smoke, *, require_final, reference=None):
             }
             rows.append(row)
             folder = root / "eval" / ck["file"]
-            for stage in ("screen", "final", "nominal", "dev", "tail", "witness", "quick"):
+            stages = ("screen", "final", "nominal", "dev", "tail", "witness", "quick")
+            if costs:
+                # Count already-spent subset work even if a complete replay supersedes it.
+                stages = ("screen", "dev", "tail", "witness", "quick", "final", "nominal")
+                row["costs"] = {}
+            for stage in stages:
                 if not (folder / stage / "summary.json").exists():
                     continue
                 d = evidence(folder, stage, ck, info)
@@ -130,6 +135,8 @@ def _load(roots, smoke, *, require_final, reference=None):
                         "mpjpe_mm": n["mpjpe_mm"],
                     }
                 if stage not in ("final", "nominal"):
+                    if costs:
+                        row["costs"][stage] = _cost(d)
                     # Subsets may overlap. The largest witnessed count is a conservative lower bound.
                     row["failed"] = max(row["failed"], n["failed"])
                     continue
@@ -244,11 +251,55 @@ def _levels(rows, spec):
     return levels
 
 
-def coverage(root):
+def _cost(result):
+    duration, workers = result["replay_s"], result["workers"]
+    if (
+        type(workers) is not int
+        or workers < 1
+        or type(duration) not in (int, float)
+        or not math.isfinite(duration)
+        or duration <= 0
+    ):
+        raise ValueError("Invalid subset replay cost")
+    profiles = result["profiles"]
+    return {
+        "failed": profiles["nominal"]["failed"],
+        "clip_replays": result["count"] * len(profiles),
+        "steps": sum(p["steps"] for p in profiles.values()),
+        "replay_s": duration,
+        "workers": workers,
+    }
+
+
+def _subset_costs(rows, levels):
+    """Count observed work and exclusions that no other stage could establish alone."""
+    result = {}
+    for stage in sorted({k for row in rows for k in row["costs"]}):
+        trials = [row["costs"][stage] for row in rows if stage in row["costs"]]
+        exclusive = {}
+        for name, mark in levels.items():
+            allowed, stop = mark["allowed_failures"], mark["observed_s"]
+            exclusive[name] = sum(
+                {k for k, v in row["costs"].items() if v["failed"] > allowed} == {stage}
+                for row in rows
+                if not row["full"] and (stop is None or row["seconds"] < stop)
+            )
+        result[stage] = {
+            "saves": len(trials),
+            **{k: sum(t[k] for t in trials) for k in ("clip_replays", "steps", "replay_s")},
+            "min_workers": min(t["workers"] for t in trials),
+            "max_workers": max(t["workers"] for t in trials),
+            "unique_exclusions": exclusive,
+        }
+    return result
+
+
+def coverage(root, *, costs=False):
     """Count only earlier saves that can still change the first observed nominal pass."""
-    (rows,) = _load([root], False, require_final=False)
+    (rows,) = _load([root], False, require_final=False, costs=costs)
     first = rows[0]
     spec = for_scope(first["scope"])
+    levels = _levels(rows, spec)
     return {
         "schema": "g1-coverage-audit-v1",
         "diagnostic_only": True,
@@ -256,7 +307,8 @@ def coverage(root):
         **{key: first[key] for key in ("scope", "method", "recipe", "seed")},
         "saves": len(rows),
         "full_nominal": sum(row["full"] for row in rows),
-        "milestones": _levels(rows, spec),
+        "milestones": levels,
+        **({"subset_costs": _subset_costs(rows, levels)} if costs else {}),
     }
 
 

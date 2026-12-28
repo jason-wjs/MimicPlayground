@@ -173,6 +173,22 @@ if no failures are available, or if publication removes a batch during
 the scan. Once a full replay has completed, use its `tail` stage instead.
 Only independent replays of the selected checkpoints supply evidence.
 
+### Measure which checks helped
+
+Run `.venv/bin/mplay coverage "$RUN" --costs` to audit completed subsets.
+For each stage, `clip_replays` counts a motion once per condition and
+`steps` counts executed control steps, including interrupted rollouts.
+`replay_s` sums recorded replay durations across saves. It excludes
+checkpoint export and initial store verification. Worker counts can vary,
+so this sum does not measure CPU core time or overall job duration.
+
+At each threshold, `unique_exclusions` counts saves that only this stage
+can rule out with the available evidence. A full nominal replay supersedes
+subset evidence. Saves after a verified pass do not affect its first-pass
+time. Their measurements still contribute to the observed cost. If two
+subsets can both rule out a checkpoint, neither earns a unique exclusion.
+The audit cannot predict how long an alternative queue would take.
+
 ### Filter a queue at dispatch time
 
 Use `--unresolved 100` to test only saves that can still change the first
