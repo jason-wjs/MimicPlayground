@@ -113,6 +113,7 @@ def main():
         "--cohorts", type=Path, nargs="+", help="Matched transfer results across G1 methods and seeds"
     )
     c.add_argument("--diagnostics", type=Path, nargs="+", help="One audited dev file per G1 dataset")
+    c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
     c.add_argument("--out", required=True, type=Path)
     c = sub.add_parser("diagnostics", help="Audit and summarize the final 512-clip dev replay of each run")
     c.add_argument("runs", nargs="+", type=Path)
@@ -147,7 +148,14 @@ def main():
     elif a.cmd == "dashboard":
         from .dashboard import build
 
-        result = build(a.reports, a.out, scaling=a.scaling, diagnostics=a.diagnostics, cohorts=a.cohorts)
+        result = build(
+            a.reports,
+            a.out,
+            scaling=a.scaling,
+            diagnostics=a.diagnostics,
+            cohorts=a.cohorts,
+            studies=a.studies,
+        )
     elif a.cmd in {"diagnostics", "study"}:
         from . import diagnostics, study
         from .evaluate import save

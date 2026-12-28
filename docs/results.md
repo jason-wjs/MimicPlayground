@@ -55,6 +55,7 @@ mkdir -p runs/reports
   --scaling benchmarks/scaling_g1_v1/summary.json \
   --cohorts benchmarks/scaling_g1_v1/cohorts/*.json \
   --diagnostics benchmarks/g1_dev_v1/{bones129k,full323k}.json \
+  --studies benchmarks/g1_studies_v1/*.json \
   --out runs/tracker-results.html
 ```
 
@@ -79,6 +80,14 @@ methods require nine policies. Adding NablaMimic to the BONES comparison
 requires twelve and can change the intersection. The set stays fixed
 when switching seeds. Each failure still counts against the full 296
 motions per seed. For a three-seed row the denominator is 888.
+
+The **Training studies** panel uses [paired development
+replays](execution.md#compare-training-studies) for each seed and condition.
+Compare a clock cut to a later save from the same run, or compare two
+PartyMimic velocity layouts at a fixed update and at their last saves.
+The four possible motion outcomes always add up to 512. Errors use only
+shared successes. Device memory comes from sampled high-water marks and
+can miss short peaks. Training studies stay out of all rankings.
 
 The **Motion scaling** panel compares two training libraries within
 each method. Its six-policy intersection can differ from one method

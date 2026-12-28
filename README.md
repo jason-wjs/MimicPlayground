@@ -6,7 +6,7 @@ MimicPlayground is an open benchmark and research platform for large-scale human
 
 [Interactive leaderboard](benchmarks/index.html) · [Full-library results](benchmarks/official_g1_v1/) · [Motion scaling](benchmarks/scaling_g1_v1/) · [Add a tracker](docs/adapters.md) · [Run experiments](docs/running.md)
 
-Open the leaderboard locally in a browser. It includes the underlying aggregate results and works offline. Select a training protocol and seed cohort, compare saved checkpoints and inspect the Pareto frontier. Use the held-out panels to study motion scaling or compare three trackers on the motions all nine seeded policies completed. The [development results](docs/results.md) show how new checkpoints perform on fixed 512-clip samples while full replays run.
+Open the leaderboard locally in a browser. It includes the aggregate results and works offline. Select a training protocol and seed cohort, compare checkpoints and inspect the Pareto frontier. The held-out panels compare trackers on motions all selected policies completed. The [development results](docs/results.md) show how new checkpoints perform on fixed 512-clip samples while full replays run. Use [training studies](benchmarks/g1_studies_v1/) to see which motions a longer run recovers or loses and how errors change on shared successes.
 
 ## One H100 · 30 minutes · 129,514 motions
 

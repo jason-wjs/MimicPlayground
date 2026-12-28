@@ -1,0 +1,156 @@
+"""Reduce unranked G1 studies to public, single-seed comparisons for offline use."""
+
+import math
+
+from .catalog import FULL, for_scope
+from .compare import read
+from .evaluate import SIZES
+from .sim import PROFILES
+from .study import LAYOUTS
+
+SIDES = ("baseline", "candidate")
+MEASURES = ("mpjpe_mm", "joint_mae_deg", "root_xy_cm", "target_rate_rad_s", "saturation")
+OUTCOMES = ("common_success", "common_failed", "recovered", "lost")
+
+
+def _integer(n, minimum=0):
+    if type(n) is not int or n < minimum:
+        raise ValueError("Invalid study count")
+    return n
+
+
+def _value(x):
+    if type(x) not in (float, int) or not math.isfinite(x) or x < 0:
+        raise ValueError("Invalid study measurement")
+    return x
+
+
+def _profile(p):
+    counts = {key: _integer(p[key]) for key in OUTCOMES}
+    common = counts["common_success"]
+    if sum(counts.values()) != SIZES["dev"] or set(p["paired"]) != (set(SIDES) if common else set()):
+        raise ValueError("Study outcomes disagree with the paired sample")
+    rows = [{"failed": counts["common_failed"] + counts[key]} for key in ("recovered", "lost")]
+    if common:
+        steps = set()
+        for row, side in zip(rows, SIDES, strict=True):
+            data = p["paired"][side]
+            steps.add(_integer(data["steps"], common))
+            row.update({k: _value(data[k]) for k in MEASURES})
+            if data["failed"] or data["progress"] != 1 or row["saturation"] > 1:
+                raise ValueError("Invalid shared-success measurements")
+        if len(steps) != 1:
+            raise ValueError("Paired successes must have equal control lengths")
+    return {**counts, "rows": rows}
+
+
+def _checkpoint(row, limit):
+    point = {"checkpoint_s": _value(row["checkpoint_s"])}
+    if not 0 < point["checkpoint_s"] <= limit:
+        raise ValueError("Study checkpoint outside the observer window")
+    if "update" in row:
+        point["update"] = _integer(row["update"])
+    return point
+
+
+def _comparisons(pair, precision, limit):
+    if precision:
+        stats = [pair["layouts"][side] for side in LAYOUTS]
+        update = _integer(pair["update"], 1)
+    else:
+        stats = [pair["metrics"]]
+    peaks = [_integer(r["gpu"]["peak_sampled_mib"], 1) for r in stats]
+    if precision:
+        if peaks[0] - peaks[1] != pair["sampled_mib_saved"]:
+            raise ValueError("Study memory difference does not match observed peaks")
+        loader = [_integer(r["loader_peak_bytes"], 1) / 2**20 for r in stats]
+        cases = [(key, pair[key]) for key in ("fixed_update", "last_save")]
+    else:
+        loader = []
+        cases = [("duration", p) for p in pair["prefixes"]]
+    if not cases:
+        raise ValueError("Missing comparison")
+    last, prior = None, 0
+    for kind, case in cases:
+        points = [_checkpoint(case[s], limit) for s in SIDES]
+        cut = None
+        if precision:
+            if kind == "fixed_update":
+                if any(p.get("update") != update for p in points):
+                    raise ValueError("Unmatched updates in fixed-update view")
+                fixed = points
+            elif any(
+                p["checkpoint_s"] < f["checkpoint_s"]
+                or p.get("update", -1) < update
+                or (p["checkpoint_s"] == f["checkpoint_s"]) != (p["update"] == update)
+                for p, f in zip(points, fixed, strict=True)
+            ):
+                raise ValueError("Final save predates the fixed update")
+        else:
+            cut = _integer(case["cut_s"], 1)
+            a, b = points
+            if (
+                not prior < a["checkpoint_s"] <= cut < b["checkpoint_s"]
+                or last is not None
+                and last != case["candidate"]
+            ):
+                raise ValueError("Inconsistent training duration checkpoints")
+            prior, last = cut, case["candidate"]
+        if set(case["profiles"]) != set(PROFILES):
+            raise ValueError("Missing study condition")
+        yield {
+            "kind": kind,
+            "cut": cut,
+            "peaks": peaks,
+            "loader_mib": loader,
+            "points": points,
+            "profiles": {p: _profile(case["profiles"][p]) for p in PROFILES},
+        }
+
+
+def series(paths):
+    rows, seen = [], set()
+    for path in paths:
+        data = read(path)
+        spec = for_scope(data["scope"])
+        method, recipe, budget = data["method"], data["recipe"], _integer(data["budget_s"], 60)
+        native = recipe == "native6h" and method == "nablamimic" and budget == 21600
+        precision = data["contrast"] == "joint_velocity_precision"
+        layout = data.get("training_reference")
+        if (
+            data["schema"] != "g1-study-v1"
+            or data["diagnostic_only"] is not True
+            or data["clips"] != SIZES["dev"]
+            or data["split"] != "dev"
+            or not data["pairs"]
+            or data["protocol"] != spec.protocol
+            or budget > 86400
+            or not native
+            and (recipe != "study" or method not in ("partymimic", "mimicnow", "xmimic"))
+            or precision
+            and (method != "partymimic" or spec is not FULL)
+            or not precision
+            and data["contrast"] != "training_duration"
+            or layout not in (None, "stream", *LAYOUTS)
+            or precision
+            and layout is not None
+        ):
+            raise ValueError("Expected an unranked G1 training study")
+        for group in data["pairs"]:
+            seed = _integer(group["seed"])
+            for case in _comparisons(group, precision, 22800 if native else budget):
+                key = (spec.scope, method, seed, budget, layout, case["kind"], case["cut"])
+                if key in seen:
+                    raise ValueError("Duplicate study comparison")
+                seen.add(key)
+                rows.append(
+                    {
+                        "title": spec.title,
+                        "method": method,
+                        "seed": seed,
+                        "budget": budget,
+                        "layout": layout,
+                        **case,
+                    }
+                )
+    return rows

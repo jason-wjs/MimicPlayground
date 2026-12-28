@@ -95,16 +95,20 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #scaling{padding-top:25px;border-top:1px solid var(--rule)}
 #scaling h2{margin:5px 0}
 #scaling .axis{margin:17px 0}
-#scalingBlock{display:grid;gap:14px}
+#scalingBlock,#studyBars{display:grid;gap:14px}
 .measure{border-radius:6px;background:var(--fog);height:16px;margin-top:4px;overflow:hidden}
 .measure div{height:100%;background:var(--c2);border-radius:6px}
 .bar:last-child .measure div{background:var(--c1)}
 .bar strong{font-size:15px}
 #scalingNote{max-width:90ch}
-#dev,#held{padding-top:25px;border-top:1px solid var(--rule)}
-#dev h2,#held h2{margin:5px 0}
-#dev .axis,#held .axis{margin:17px 0}
-#dev .axis label,#held .axis label{min-width:138px}
+#dev,#held,#studies{padding-top:25px;border-top:1px solid var(--rule)}
+#dev h2,#held h2,#studies h2{margin:5px 0}
+#dev .axis,#held .axis,#studies .axis{margin:17px 0}
+#dev .axis label,#held .axis label,#studies .axis label{min-width:138px}
+#studies .axis label:first-child{flex-basis:min(100%,355px)}
+#outcomes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:18px 0}
+#outcomes div{display:grid;background:var(--fog);padding:10px 14px;border-radius:9px;font-size:14px}
+#outcomes strong{font-size:21px}
 #held .axis label:first-child{flex-basis:210px}
 #devBars,#heldBars{display:grid;gap:11px;padding:12px 0}
 .devBar{display:grid;align-items:center;gap:9px;grid-template-columns:144px minmax(44px,1fr) 88px;font-size:14px}
@@ -178,6 +182,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <a href="#scaling" class="jump" hidden id="jump">Motion scaling ↓</a>
     <a href="#held" hidden id="heldJump">Unseen motions ↓</a>
     <a href="#dev" hidden id="devJump">Dev results ↓</a>
+    <a href="#studies" hidden id="studyJump">Training studies ↓</a>
   </nav>
   <div class="filters">
     <div id="methods" aria-label="Visible methods"></div>
@@ -267,6 +272,26 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <p id="devNote"></p>
     <p id="shardNote"></p>
   </section>
+  <section id="studies" hidden>
+    <span class="pill warn">Unranked · Paired development replays</span>
+    <h2>Training studies</h2>
+    <p>Compare two checkpoints on 512 motions. Count every failure. Measure tracking errors on motions completed by both policies.</p>
+    <div class="axis">
+      <label class="stacked">Experiment and seed<select id="studyCase"></select></label>
+      <label class="stacked">Conditions<select id="studyProfile"></select></label>
+      <label class="stacked">Measure<select id="studyMetric"></select></label>
+    </div>
+    <p id="studyQuestion"></p>
+    <div id="studyBars" aria-live="polite"></div>
+    <div id="outcomes"></div>
+    <div class="grid" role="region" aria-label="Training study checkpoints" tabindex="0">
+      <table>
+        <thead><tr><th>Policy</th><th>Update</th><th>Save s</th><th>Failures</th><th>MPJPE mm</th><th>Joint MAE °</th><th>Drift cm</th><th>Saturation</th><th>Target rad/s</th></tr></thead>
+        <tbody id="studyRows"></tbody>
+      </table>
+    </div>
+    <p id="studyNote"></p>
+  </section>
   <details>
     <summary>How to read the experiment</summary>
     <p>Training starts from scratch on a single H100 80 GB. The timer includes initialization, compilation inside the run, simulation, updates and durable saves. Official recipes may stop early. Budget30 gives every method up to 1,800 seconds.</p>
@@ -282,7 +307,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
 <script>
 "use strict";
 const get = id => document.getElementById(id);
-const {groups,scaling,dev=[],cohorts=[]} = JSON.parse(get("mplay-data").textContent);
+const {groups,scaling,dev=[],cohorts=[],studies=[]} = JSON.parse(get("mplay-data").textContent);
 const names = {xmimic:"XMimic",mimicnow:"MimicNow",partymimic:"PartyMimic",nablamimic:"NablaMimic"};
 const display = id => Object.hasOwn(names,id) ? names[id] : id;
 const colors = Array.from(new Set([...groups.flatMap(g=>g.fixed.map(r=>r.method)),...dev.flatMap(g=>g.runs.map(r=>r.method)),
@@ -796,6 +821,50 @@ if(dev.length){
   get("devDataset").onchange=devRecipes;get("devRecipe").onchange=devSeeds;
   get("devSeed").onchange=get("devProfile").onchange=get("devMetric").onchange=devView;
   devRecipes();
+}
+if(studies.length){
+  get("studies").hidden=get("studyJump").hidden=false;
+  const measures={
+    mpjpe_mm:["Local MPJPE"," mm",2],failed:["Failures","",0],joint_mae_deg:["Joint MAE","°",2],
+    root_xy_cm:["Root drift"," cm",2],saturation:["Saturation","%",3],
+    target_rate_rad_s:["Target rate"," rad/s",2],checkpoint_s:["Checkpoint time"," s",2]
+  };
+  const contrast=s=>s.kind==="duration"?"Cut at "+fmt(s.cut)+" s":
+    s.kind==="fixed_update"?"Update "+fmt(s.points[0].update):"Last saves";
+  options("studyCase",studies.map((s,i)=>[i,[s.title,display(s.method),"s"+s.seed,fmt(s.budget)+" s",s.layout,contrast(s)].filter(Boolean).join(" · ")]));
+  options("studyProfile",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized"]]);
+  options("studyMetric",Object.entries(measures).map(([k,v])=>[k,v[0]]));
+  function studyView(){
+    const s=studies[Number(get("studyCase").value)], p=s.profiles[get("studyProfile").value], k=get("studyMetric").value;
+    const duration=s.kind==="duration", labels=duration?["Earlier","Last save"]:["FP32 velocity","FP16 velocity"];
+    const question=duration?"Compare the last save within "+fmt(s.cut)+" seconds with the final save of the same run.":
+      "Compare FP32 and half-precision joint velocities "+(s.kind==="fixed_update"?"at update "+fmt(s.points[0].update)+".":"at the last save within "+fmt(s.budget)+" seconds.");
+    text("studyQuestion",question+(s.method==="nablamimic"?" The six-hour training clock starts after initialization. Cuts and saves use elapsed time from process launch.":"")+(s.seed===0?" Seed 0 is a calibration run.":""));
+    const bars=get("studyBars"),body=get("studyRows"),counts=get("outcomes");
+    bars.replaceChildren();body.replaceChildren();counts.replaceChildren();
+    const rows=p.rows.map((r,i)=>({...r,...s.points[i]}));
+    const max=Math.max(0,...rows.map(r=>val(r,k)||0));
+    for(const [i,r] of rows.entries()){
+      const bar=node("div",bars,undefined,"bar"),line=node("div",bar,undefined,"row");
+      node("strong",line,labels[i]+" · "+fmt(r.checkpoint_s,2)+" s");
+      const x=val(r,k);
+      node("strong",line,x===null?"—":fmt(x,measures[k][2])+measures[k][1]);
+      node("div",node("div",bar,undefined,"measure")).style.width=(max&&x?100*x/max:0)+"%";
+      const tr=node("tr",body);
+      node("th",tr,labels[i]);
+      for(const item of [fmt(r.update),fmt(r.checkpoint_s,2),fmt(r.failed),fmt(r.mpjpe_mm,2),
+        fmt(r.joint_mae_deg,2),fmt(r.root_xy_cm,2),value(r,"saturation"),fmt(r.target_rate_rad_s,2)])node("td",tr,item);
+    }
+    for(const [label,n] of [["Both completed",p.common_success],["Only "+labels[1],p.recovered],["Only "+labels[0],p.lost],["Both failed",p.common_failed]]){
+      const cell=node("div",counts);node("span",cell,label);node("strong",cell,fmt(n));
+    }
+    text("studyNote",(duration?"Sampled GPU peak for this run was "+fmt(s.peaks[0])+" MiB.":
+      "Sampled GPU peaks were "+s.peaks.map(x=>fmt(x)).join(" and ")+" MiB. Loader peaks were "+
+      s.loader_mib.map(x=>fmt(x,1)).join(" and ")+" MiB, in the same order.")+
+      " Samples can miss short spikes."+(p.common_success?" Shared successes may differ across comparisons.":" No shared successes. Paired errors are unavailable."));
+  }
+  for(const id of ["studyCase","studyProfile","studyMetric"])get(id).onchange=studyView;
+  studyView();
 }
 </script>
 </body>

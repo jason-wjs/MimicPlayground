@@ -468,7 +468,7 @@ def dev_groups(paths):
     return list(datasets.values())
 
 
-def render(groups, *, release=False, scaling=None, dev=None, cohorts=None):
+def render(groups, *, release=False, scaling=None, dev=None, cohorts=None, studies=None):
     """The only dynamic HTML is safe JSON plus a fixed set of relative download links."""
     if not groups:
         raise ValueError("At least one result group is required")
@@ -477,6 +477,8 @@ def render(groups, *, release=False, scaling=None, dev=None, cohorts=None):
         payload["dev"] = dev
     if cohorts:
         payload["cohorts"] = cohorts
+    if studies:
+        payload["studies"] = studies
     data = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     for s in ("<", ">", "&"):
         data = data.replace(s, f"\\u{ord(s):04x}")
@@ -485,7 +487,9 @@ def render(groups, *, release=False, scaling=None, dev=None, cohorts=None):
     return template.replace("@@DOWNLOADS@@", links).replace("@@DATA@@", data)
 
 
-def build(paths, out, *, scaling=None, diagnostics=None, cohorts=None):
+def build(paths, out, *, scaling=None, diagnostics=None, cohorts=None, studies=None):
+    from .study_view import series
+
     groups = [load_group(path) for path in paths]
     labels = {(g["scope"], g["recipe"], g["cohort"]) for g in groups}
     if len(groups) != len(labels):
@@ -495,6 +499,7 @@ def build(paths, out, *, scaling=None, diagnostics=None, cohorts=None):
         scaling=scaling_series(scaling) if scaling else None,
         dev=dev_groups(diagnostics or []),
         cohorts=cohort_series(cohorts or []),
+        studies=series(studies or []),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x") as f:
