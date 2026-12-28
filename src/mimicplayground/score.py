@@ -146,7 +146,7 @@ def score_run(args):
             raise ValueError("Specify --failures-from for the tail stage")
         prepared = tail_selection(args.store, args.failures_from, args.xml)
     else:
-        prepared = selection(args.store, split, False)
+        prepared = getattr(args, "selection", selection)(args.store, split, False)
     # A separate research training recipe can use the same replay protocol.
     if not smoke and prepared[0]["protocol"] != for_scope(info["scope"]).protocol:
         raise ValueError("Store differs from the training scope")

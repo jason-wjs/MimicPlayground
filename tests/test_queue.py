@@ -8,6 +8,56 @@ from mimicplayground import cli
 from mimicplayground.evaluate import save
 
 
+def test_dispatcher_reuses_only_unchanged_verified_inputs(tmp_path, monkeypatch):
+    from mimicplayground import replay_queue as q
+
+    calls = []
+
+    def read(store, split, raw):
+        calls.append((store, split, raw))
+        return {"split": split}, [(0, 0, 10, None), (1, 10, 20, None)]
+
+    monkeypatch.setattr(q, "selection", read)
+    store = tmp_path / "store"
+    store.mkdir()
+    for name in ("library.json", "states.npy", "evaluation.npz"):
+        (store / name).write_bytes(b"v1")
+    cached = q.verified_selections()
+    identity, rows = cached(store, "dev", False)
+    rows.reverse()
+    identity["split"] = "other"
+    assert cached(store, "dev", False) == ({"split": "dev"}, [(0, 0, 10, None), (1, 10, 20, None)])
+    assert len(calls) == 1
+    cached(store, "quick", False)
+    assert len(calls) == 2
+    for i, file in enumerate(q.SELECTION_FILES):
+        path = store / file
+        path.parent.mkdir(exist_ok=True)
+        tmp = path.with_suffix(".new")
+        tmp.write_bytes(b"v2")
+        if path.is_file():
+            st = path.stat()
+            os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns))
+        tmp.replace(path)
+        cached(store, "dev", False)
+        cached(store, "dev", False)
+        assert len(calls) == 3 + i
+    q.verified_selections()(store, "dev", False)
+    assert len(calls) == 3 + len(q.SELECTION_FILES)
+
+
+def test_dispatcher_rejects_a_store_changed_during_the_initial_scan(tmp_path, monkeypatch):
+    from mimicplayground import replay_queue as q
+
+    def read(store, split, raw):
+        (store / "states.npy").write_bytes(b"modified")
+        return {}, []
+
+    monkeypatch.setattr(q, "selection", read)
+    with pytest.raises(ValueError, match="changed"):
+        q.verified_selections()(tmp_path, "dev", False)
+
+
 def mplay(monkeypatch, capsys, *args):
     monkeypatch.setattr(sys, "argv", ["mplay", "queue", *map(str, args)])
     cli.main()

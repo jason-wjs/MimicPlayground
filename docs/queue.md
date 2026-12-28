@@ -37,6 +37,17 @@ A training manifest must exist before submission. Jobs waiting for GPU admission
 
 Use the same filesystem for an output and its private working directory. It must support exclusive file locks, atomic rename and hard links. Keep raw policies, journal files, job metadata and clip results out of public reports.
 
+## Reuse a verified local store
+
+For a read-only local SSD store, add `--cache-selections` to `queue run` to
+share the initial verification across jobs using the same split. The
+dispatcher retains two selections in memory. It checks the device, inode,
+size, modification time and change time of each input before reuse. A change
+forces verification from scratch. No cache survives a dispatcher restart.
+The queue still checks the run identity, checkpoint, export and XML for each
+job. Leave this option off on mutable stores or filesystems with unreliable
+metadata coherence. The default performs full input verification for every job.
+
 ## Complete a previously scored nominal checkpoint
 
 Add `--reuse-nominal` to the `final` stage of `queue add` or `score-run` after the same checkpoint has a full nominal replay. Use the original batch size. The reader rebuilds all metrics from the per-clip evidence and checks the motion IDs, policy, parity checks, model, input library, simulator version, implementation and batching. Only delay and dynamics rollouts then consume simulation time. The new final summary records the original nominal evidence digests. A missing or incompatible source fails this explicit reuse request.

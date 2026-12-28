@@ -8,14 +8,50 @@ import os
 import time
 from collections import Counter
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 
 from .compare import read
-from .evaluate import save
+from .evaluate import save, selection
+from .full import TAXONOMY
 from .score import STAGES, score_run
 
 CGROUP = Path("/sys/fs/cgroup")
 PATHS = ("run", "store", "python", "party", "xml", "failures_from", "adapter")
+SELECTION_FILES = ("library.json", "states.npy", "evaluation.npz", "selection.json", "index.json", TAXONOMY)
+
+
+def _store_stamp(store):
+    tokens = []
+    for name in SELECTION_FILES:
+        try:
+            st = (store / name).stat()
+        except FileNotFoundError:
+            tokens.append(None)
+        else:
+            tokens.append((st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns))
+    return tuple(tokens)
+
+
+def verified_selections():
+    """Reuse at most two verified views during one drain of a trusted, immutable store."""
+
+    @lru_cache(maxsize=2)
+    def checked(store, split, raw, stamp):
+        result = selection(store, split, raw)
+        if _store_stamp(store) != stamp:
+            raise ValueError("Motion store changed during validation")
+        return result
+
+    def select(store, split, raw):
+        if store is None:
+            return selection(None, split, raw)
+        store = store.resolve()
+        identity, bounds = checked(store, split, raw, _store_stamp(store))
+        # The evaluator sorts by clip length. Never change future jobs' input order.
+        return dict(identity), list(bounds)
+
+    return select
 
 
 class MemoryPressure(RuntimeError):
@@ -160,8 +196,9 @@ def _args(item):
     return argparse.Namespace(**(job | paths))
 
 
-def _execute(item, options, path):
+def _execute(item, options, path, select):
     args = _args(item)
+    args.selection = select
     train = read(args.run / "run.json")
     if train["status"] in ("ready", "running", "validating"):
         item["state"] = "waiting"
@@ -210,6 +247,7 @@ def _execute(item, options, path):
 
 def drain(options):
     attempted = set()
+    select = verified_selections() if getattr(options, "cache_selections", False) else selection
     with _lock(options.directory):
         while not options.limit or len(attempted) < options.limit:
             # A prior running record is safe to retry once its dispatcher lock is gone.
@@ -228,7 +266,7 @@ def drain(options):
             attempted.add(item["id"])
             path = options.directory / f"{item['id']}.json"
             try:
-                _execute(item, options, path)
+                _execute(item, options, path, select)
             except MemoryPressure as e:
                 item.update(state="blocked", error=str(e))
                 save(path, item)
@@ -266,6 +304,7 @@ def configure(sub, default_xml):
     c.add_argument("--worker-mib", type=int, default=1536)
     c.add_argument("--latency-cpu", type=int)
     c.add_argument("--retry", action="store_true")
+    c.add_argument("--cache-selections", action="store_true", help="Reuse verified immutable local stores")
     c.add_argument("--limit", type=int, default=0, help="Maximum jobs to inspect, 0 drains all ready jobs")
     c = commands.add_parser("status")
     c.add_argument("directory", type=Path)
