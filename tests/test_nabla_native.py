@@ -1,0 +1,85 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from mimicplayground.data import sha
+from mimicplayground.evaluate import save
+
+
+@pytest.fixture
+def native(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path("tools").resolve()))
+    import nabla_native
+
+    weights = tmp_path / "weights"
+    (weights / "ckpt").mkdir(parents=True)
+    save(
+        tmp_path / "run.json",
+        {
+            "status": "validating",
+            "recipe": "native6h",
+            "seed": 2,
+            "timing_eligible": False,
+            "budget_s": 21600,
+            "observer_limit_s": 22800,
+            "commit": nabla_native.REVISION,
+        },
+    )
+    save(
+        weights / "config.json",
+        {
+            "git_commit": nabla_native.REVISION,
+            "git_dirty": False,
+            "seed": 2,
+            "hours": 6,
+            "ws_shards": 8,
+            "ws_swap": 2000,
+            "ckpt_every": 250,
+            "lr_decay_steps": 52000,
+            "resume": None,
+        },
+    )
+    actor = weights / "ckpt_041234.npz"
+    actor.write_bytes(b"actor")
+    (weights / "ckpt/it_041234.pkl").write_bytes(b"opaque")
+    (weights / "DONE").write_text("41234")
+    save(tmp_path / "checkpoints.json", [{"file": actor.name, "sha256": sha(actor), "seconds": 21760}])
+    monkeypatch.setattr(nabla_native, "training_metrics", lambda out: {"last_logged_iteration": 41230})
+    return nabla_native
+
+
+def test_native_requires_validation_for_publication(tmp_path, native):
+    metrics = native.finish(tmp_path)
+    info = json.loads((tmp_path / "run.json").read_text())
+    assert info["training_metrics"] == metrics
+    assert info["native_updates"] == 41234
+    assert info["status"] == "completed"
+    assert info["timing_eligible"] is False
+    with pytest.raises(ValueError, match="pending"):
+        native.finish(tmp_path)
+
+
+@pytest.mark.parametrize("failure", ["timeout", "short", "checksum", "recipe", "iteration", "diverged"])
+def test_native_rejects_incomplete_results(tmp_path, native, failure, monkeypatch):
+    w = tmp_path / "weights"
+    if failure == "timeout":
+        (w / "DONE").unlink()
+    elif failure == "short":
+        path = tmp_path / "checkpoints.json"
+        save(path, [json.loads(path.read_text())[0] | {"seconds": 1800}])
+    elif failure == "checksum":
+        (w / "ckpt_041234.npz").write_bytes(b"changed")
+    elif failure == "recipe":
+        path = w / "config.json"
+        save(path, json.loads(path.read_text()) | {"ws_swap": 320})
+    elif failure == "iteration":
+        (w / "DONE").write_text("41230")
+    elif failure == "diverged":
+        from mimicplayground.nabla import training_metrics
+
+        (w / "DIVERGED").touch()
+        monkeypatch.setattr(native, "training_metrics", training_metrics)
+    with pytest.raises((ValueError, FileNotFoundError)):
+        native.finish(tmp_path)
+    assert json.loads((tmp_path / "run.json").read_text())["status"] == "failed"

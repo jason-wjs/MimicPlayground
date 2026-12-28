@@ -53,7 +53,19 @@ For a second parity check, replay the exported ONNX policy in CPU MuJoCo and cap
 
 The common observer enforces 1,800 seconds for both recipes. The external clock includes imports, working-set loads, remaining compilation, training and saves. `official` preserves the upstream 2,000-update working-set period and 250-update checkpoint interval. `budget30` uses 320 and 64 updates respectively. The faster rotation changes how often the upstream collector, replay and sampling statistics restart. Both recipes keep eight active shards, a 64-step horizon and the upstream 52,000-update learning-rate schedule. `weights/working_sets.jsonl` records load times and per-shard clip counts. The reported unique loaded clips measure availability to the sampler. A loaded clip may receive no samples.
 
-A native six-hour experiment uses the same warmup command with a new output directory and the three final overrides removed. Its upstream time budget starts after initialization. Keep such runs out of the timed leaderboard. Follow the [evaluation protocol](protocol.md) for the required full replays and independent seeds. Quick replays are for debugging.
+### Six-hour research run
+
+The native wrapper keeps the upstream six-hour budget, starting after initialization. Its outer observer measures elapsed seconds from process launch and stops the job after 22,800 seconds if necessary. Allow extra time for the store and cache verification before launch. Use the same environment variables as for the timed runs.
+
+```bash
+NATIVE=$PWD/runs/nabla-native6h-s1
+.venv/bin/python tools/nabla_native.py --repo "$REPO" --store "$STORE" --cache "$CACHE" \
+  --python "$NB" --seed 1 --out "$NATIVE"
+CUDA_VISIBLE_DEVICES="" .venv/bin/mplay score-run "$NATIVE" --store "$STORE" \
+  --python "$MN" --stage quick --workers 2
+```
+
+The wrapper verifies the upstream configuration, the `DONE` iteration, the final checkpoint digest and the numerical training audit before publishing a completed run. A timeout without the final save fails validation. The research manifest sets `timing_eligible=false` to exclude these runs from the fixed-budget leaderboard. Follow the [evaluation protocol](protocol.md) for the required full replays and independent seeds. Quick replays are for debugging.
 
 ## Memory and reproducibility checks
 
