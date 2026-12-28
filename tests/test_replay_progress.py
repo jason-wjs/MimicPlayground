@@ -89,6 +89,25 @@ def test_no_result_in_progress_if_other_checkpoint_is_selected(tmp_path, monkeyp
     assert result["jobs"][0]["partial"] == []
 
 
+def test_progress_only_counts_the_current_frozen_failure_list(tmp_path, monkeypatch):
+    path = pending(tmp_path, monkeypatch)
+    token = "b" * 64
+    job = tmp_path / ("a" * 64 + ".json")
+    item = json.loads(job.read_bytes())
+    item["job"].update(stage="witness", nomination_sha256=token)
+    save(job, item)
+    manifest = json.loads((path / "inputs.json").read_bytes())
+    manifest["inputs"].update(split="witness", scope="subset", nomination_sha256=token)
+    save(path / "inputs.json", manifest)
+    path.rename(path.parent / f".witness-{token}.partial")
+    args = SimpleNamespace(directory=tmp_path, operation="progress")
+    (obs,) = queue(args)["jobs"][0]["partial"]
+    assert obs["completed_clips"] == 2 and obs["work_fraction"] is None
+    item["job"]["nomination_sha256"] = "c" * 64
+    save(job, item)
+    assert queue(args)["jobs"][0]["partial"] == []
+
+
 def test_restarting_dispatcher_does_not_show_old_rate_while_verifying_inputs(tmp_path, monkeypatch):
     pending(tmp_path, monkeypatch)
     path = tmp_path / ("a" * 64 + ".json")

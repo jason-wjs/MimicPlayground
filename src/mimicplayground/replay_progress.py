@@ -138,7 +138,14 @@ def brief(data, previous=None):
             selected = job["select"]
             if selected == ["last"]:
                 selected = [read(run / "checkpoints.json")[-1]["file"]]
-            for path in sorted((run / "eval").glob(f"*/.{stage}.partial")):
+            pattern = "*/.witness*.partial" if stage == "witness" else f"*/.{stage}.partial"
+            for path in sorted((run / "eval").glob(pattern)):
+                if stage == "witness":
+                    token = job.get("nomination_sha256")
+                    if path.name not in (".witness.partial", f".witness-{token}.partial"):
+                        continue
+                    if read(path / "inputs.json")["inputs"].get("nomination_sha256") != token:
+                        continue
                 if selected == ["all"] or path.parent.name in selected:
                     attempt = item.get("attempts", 1)
                     obs = inspect(path, dispatcher=(item["id"], attempt, item.get("started")))

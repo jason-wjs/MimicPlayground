@@ -148,6 +148,29 @@ def test_evidence_hashes_policy_once_and_rechecks_on_the_next_call(tmp_path, mon
         boards.evidence(tmp_path, "witness", ck, info)
 
 
+def test_additional_witness_is_bound_to_its_private_list(tmp_path, monkeypatch):
+    xml, base, _, select = source(tmp_path, monkeypatch)
+    data, bounds = score.witness_selection(tmp_path, tmp_path, xml, select)
+    d = data | {
+        "count": len(bounds),
+        "policy_sha256": sha(xml),
+        "profiles": {"nominal": {"failed": 1}},
+        "witness_split": "candidates",
+        "nomination_sha256": "d" * 64,
+    }
+    monkeypatch.setattr(boards, "replay", lambda _: (d, {b[0]: {} for b in bounds}))
+    monkeypatch.setattr(boards, "verified_digest", lambda *_: sha(xml))
+    info = base | {"scope": "bones129k"}
+    stage = "witness-" + "d" * 64
+    assert boards.evidence(tmp_path, stage, {}, info) == d
+    for bad in ["witness-other", "witness-" + "e" * 64, "witness-"]:
+        with pytest.raises(ValueError, match="witness"):
+            boards.evidence(tmp_path, bad, {}, info)
+    d["witness_split"] = "dev"
+    with pytest.raises(ValueError, match="witness"):
+        boards.evidence(tmp_path, stage, {}, info)
+
+
 def _saves(run, monkeypatch, states):
     save(
         run / "run.json",
@@ -259,6 +282,35 @@ def test_subset_costs_only_credit_unique_exclusions_before_observed_passes(tmp_p
     assert costs["dev"]["unique_exclusions"]["100"] == 0
     assert costs["dev"]["clip_replays"] == 24 and costs["dev"]["steps"] == 1034
     assert str(tmp_path) not in str(costs)
+
+
+def test_repeated_witness_costs_count_work_but_not_overlapping_failures_twice(tmp_path, monkeypatch):
+    second, third = ["witness-" + c * 64 for c in "bc"]
+    states = [{"witness": 0, second: 3, third: 2}, {"witness": 0, second: 0}, {"witness": 1}]
+    _saves(tmp_path, monkeypatch, states)
+    verify = boards.evidence
+
+    def timed(*args):
+        d = verify(*args)
+        d["profiles"]["nominal"]["steps"] = 80
+        return d | {"replay_s": 2.5, "workers": 3 if args[1] == third else 1}
+
+    monkeypatch.setattr(boards, "evidence", timed)
+    assert [r["failure_floor"] for r in boards.nominal_trace(tmp_path)] == [3, 0, 1]
+    assert boards.unresolved(tmp_path, "100") == (["ckpt_000002.npz"], 0)
+    data = boards.coverage(tmp_path, costs=True)
+    assert data["milestones"] == boards.coverage(tmp_path)["milestones"]
+    assert data["subset_costs"]["witness"] == {
+        "saves": 3,
+        "replays": 6,
+        "clip_replays": 48,
+        "steps": 480,
+        "replay_s": 15,
+        "min_workers": 1,
+        "max_workers": 3,
+        "unique_exclusions": {"99": 0, "99.9": 0, "99.99": 0, "100": 2},
+    }
+    assert second not in str(data)
 
 
 @pytest.mark.parametrize("field,value", [("replay_s", float("nan")), ("replay_s", -1), ("workers", False)])

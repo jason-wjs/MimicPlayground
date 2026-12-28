@@ -12,7 +12,7 @@ from .catalog import FULL, for_scope
 from .compare import read, replay
 from .data import sha
 from .evaluate import evaluate, save, selection
-from .nominations import candidates, selection_digest
+from .nominations import candidates, selection_digest, valid_digest
 from .sim import PROFILES
 
 STAGES = {
@@ -158,6 +158,22 @@ def tail_selection(store, source, xml):
     return identity, [bounds[i] for i in ids]
 
 
+def _replay_folder(root, stage, inputs):
+    folder = root / stage
+    if stage != "witness" or inputs.get("witness_split") != "candidates":
+        return folder
+    digest = inputs["nomination_sha256"]
+    if not valid_digest(digest):
+        raise ValueError("Invalid witness list digest")
+    # Preserve the original published witness and every subsequent frozen selection.
+    extra = root / ("witness-" + digest)
+    if extra.exists():
+        return extra
+    if folder.exists() and read(folder / "summary.json").get("nomination_sha256") != digest:
+        return extra
+    return folder
+
+
 def score_run(args):
     info = read(args.run / "run.json")
     smoke = args.store is None
@@ -218,7 +234,7 @@ def score_run(args):
     isolation = getattr(args, "isolation", None) if args.stage == "latency" else None
     for scored, record in enumerate(records, 1):
         policy = policy_for(args, info, record)
-        folder = policy.parent / args.stage
+        folder = _replay_folder(policy.parent, args.stage, prepared[0])
         if folder.exists():
             saved = read(folder / "summary.json")
             if isolation is not None:

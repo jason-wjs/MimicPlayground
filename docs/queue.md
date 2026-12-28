@@ -176,7 +176,8 @@ an external algorithm. The source supplies global motion IDs only. The
 evaluator checks the store, XML, split, initial-state fixture and clip set,
 then reruns the selected policies from frame zero. One small failure set
 usually needs only one worker. The new evidence lives in each checkpoint's
-private `witness/` directory. Use one source per checkpoint.
+private `witness/` directory. Keep that first result intact. Additional
+frozen lists have their own directories as described below.
 
 The board uses the largest failure count recorded by any one subset.
 Overlapping failures never add up. Passing every witness leaves coverage
@@ -231,6 +232,14 @@ no nominal failures are available, if a completed source changes or if
 publication removes a batch during the scan. Only fresh replays of the
 selected checkpoints supply evidence.
 
+To challenge a remaining candidate with new evidence, submit another
+`witness` job with a different frozen file and `--unresolved 100`. The
+queue skips saves already ruled out. If a checkpoint already has a
+witness replay, the new result goes to `witness-<list digest>/` beside
+it. Rerunning either list reuses its verified result. The board checks
+the digest in the folder name and takes the largest observed failure
+count across rounds. Lists may overlap, so their counts never add up.
+
 ### Measure which checks helped
 
 Run `.venv/bin/mplay coverage "$RUN" --costs` to audit completed subsets.
@@ -239,6 +248,9 @@ For each stage, `clip_replays` counts a motion once per condition and
 `replay_s` sums recorded replay durations across saves. It excludes
 checkpoint export and initial store verification. Worker counts can vary,
 so this sum does not measure CPU core time or overall job duration.
+When one stage tests a checkpoint more than once, `saves` counts distinct
+checkpoints and the additional `replays` field counts all rounds. Every
+round contributes to steps, clip replays and time.
 
 At each threshold, `unique_exclusions` counts saves that only this stage
 can rule out with the available evidence. A full nominal replay supersedes

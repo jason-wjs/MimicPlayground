@@ -346,3 +346,51 @@ def test_dispatch_pins_the_nominations_file(fixture, tmp_path, monkeypatch, caps
     out.write_bytes(out.read_bytes() + b"\n")
     with pytest.raises(ValueError, match="changed"):
         score.score_run(args)
+
+
+def test_scoring_a_second_list_preserves_both_results_and_reuses_each(tmp_path, monkeypatch, fixture):
+    from types import SimpleNamespace
+
+    xml, select, journal, first = fixture
+    second = tmp_path / "fresh.json"
+    nominations.freeze(tmp_path, xml, [journal("a", [2]).path], first, 1)
+    nominations.freeze(tmp_path, xml, [journal("b", [3]).path], second, 1)
+    identity, _ = select(tmp_path, "full", False)
+    save(tmp_path / "run.json", identity | {"status": "completed"})
+    save(tmp_path / "checkpoints.json", [{"file": "one"}])
+    policy = tmp_path / "eval" / "one" / "policy.onnx"
+    policy.parent.mkdir(parents=True)
+    policy.write_bytes(b"policy")
+    monkeypatch.setattr(score, "policy_for", lambda *_: policy)
+    calls = []
+
+    def simulate(onnx, xml, pending, *args, prepared, **kwargs):
+        data, bounds = prepared
+        calls.append(bounds[0][0])
+        pending.mkdir()
+        result = data | {
+            "policy_sha256": sha(onnx),
+            "xml_sha256": sha(xml),
+            "profiles": {"nominal": {"failed": 1}},
+        }
+        save(pending / "summary.json", result)
+        return result
+
+    monkeypatch.setattr(score, "evaluate", simulate)
+    for source in (first, second, first, second):
+        args = SimpleNamespace(
+            run=tmp_path,
+            store=tmp_path,
+            select=None,
+            stage="witness",
+            failures_from=source,
+            xml=xml,
+            workers=1,
+            batch=96,
+            selection=select,
+        )
+        score.score_run(args)
+    assert calls == [2, 3]
+    for name, path in [("witness", first), ("witness-" + sha(second), second)]:
+        result = json.loads((policy.parent / name / "summary.json").read_bytes())
+        assert result["nomination_sha256"] == sha(path)

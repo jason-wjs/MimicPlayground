@@ -15,6 +15,15 @@ from .train import training_metrics
 def evidence(folder, stage, ck, info, *, expected_ids=None):
     path = folder / stage
     d, clips = replay(path)
+    if stage.startswith("witness-"):
+        digest = stage.removeprefix("witness-")
+        if (
+            not valid_digest(digest)
+            or d.get("witness_split") != "candidates"
+            or d.get("nomination_sha256") != digest
+        ):
+            raise ValueError("Additional witness differs from the frozen selection")
+        stage = "witness"
     if stage == "latency" and (path / "isolation.json").exists():
         from .latency_guard import verify
 
@@ -62,6 +71,15 @@ def evidence(folder, stage, ck, info, *, expected_ids=None):
 def load_runs(roots, smoke):
     """Read complete leaderboard entries, including the last save and its latency test."""
     yield from _load(roots, smoke, require_final=True)
+
+
+def _submissions(folder, stages):
+    for stage in stages:
+        if (folder / stage / "summary.json").exists():
+            yield stage, stage
+        if stage == "witness":
+            for path in sorted(folder.glob("witness-*/summary.json")):
+                yield stage, path.parent.name
 
 
 def _load(roots, smoke, *, require_final, reference=None, costs=False):
@@ -117,10 +135,8 @@ def _load(roots, smoke, *, require_final, reference=None, costs=False):
                 # Count already-spent subset work even if a complete replay supersedes it.
                 stages = ("screen", "dev", "tail", "witness", "quick", "final", "nominal")
                 row["costs"] = {}
-            for stage in stages:
-                if not (folder / stage / "summary.json").exists():
-                    continue
-                d = evidence(folder, stage, ck, info)
+            for stage, name in _submissions(folder, stages):
+                d = evidence(folder, name, ck, info)
                 if reference is not None and any(d.get(k) != reference.get(k) for k in IDENTITY):
                     raise ValueError("Incompatible nominal and development replay environments")
                 tag = (recipe, seed == RULES["calibration_seed"], *(d.get(k) for k in IDENTITY))
@@ -136,7 +152,7 @@ def _load(roots, smoke, *, require_final, reference=None, costs=False):
                     }
                 if stage not in ("final", "nominal"):
                     if costs:
-                        row["costs"][stage] = _cost(d)
+                        row["costs"].setdefault(stage, []).append(_cost(d))
                     # Subsets may overlap. The largest witnessed count is a conservative lower bound.
                     row["failed"] = max(row["failed"], n["failed"])
                     continue
@@ -275,17 +291,20 @@ def _subset_costs(rows, levels):
     """Count observed work and exclusions that no other stage could establish alone."""
     result = {}
     for stage in sorted({k for row in rows for k in row["costs"]}):
-        trials = [row["costs"][stage] for row in rows if stage in row["costs"]]
+        saves = [row["costs"][stage] for row in rows if stage in row["costs"]]
+        trials = [trial for group in saves for trial in group]
         exclusive = {}
         for name, mark in levels.items():
             allowed, stop = mark["allowed_failures"], mark["observed_s"]
             exclusive[name] = sum(
-                {k for k, v in row["costs"].items() if v["failed"] > allowed} == {stage}
+                {k for k, group in row["costs"].items() if any(v["failed"] > allowed for v in group)}
+                == {stage}
                 for row in rows
                 if not row["full"] and (stop is None or row["seconds"] < stop)
             )
         result[stage] = {
-            "saves": len(trials),
+            "saves": len(saves),
+            **({"replays": len(trials)} if len(trials) != len(saves) else {}),
             **{k: sum(t[k] for t in trials) for k in ("clip_replays", "steps", "replay_s")},
             "min_workers": min(t["workers"] for t in trials),
             "max_workers": max(t["workers"] for t in trials),
