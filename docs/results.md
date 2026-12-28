@@ -68,6 +68,17 @@ randomized control. Highlighted counts flag policies that passed all 512
 motions but failed during full replay. A dash means there is no matching
 release. The bars and other error metrics still use the 512 motions.
 
+To check early terminations at different start heights, select
+**Full-323K**, **Nominal** and a comparison seed. Open **Paired starts**
+if a cohort is available for the selected recipe. This separate diagnostic
+uses matched segments from each source recording. Select the time horizon
+and check how often just one side of a pair fails. The view for seeds
+1–3 also shows the number of recordings with a failure in all three
+seeds. See the [pair construction and exclusions](start-height.md).
+The builder reads `g1_starts_v1/*.json` or explicit `--start-studies`
+files with the matching `--diagnostics`. It rejects missing seeds,
+different policy digests or inconsistent failure counts.
+
 For runs on the same host and within the same reservation, pass the
 [timestamped GPU log](execution.md#check-utilization-across-a-reservation)
 to attach device measurements to the verified final checkpoint.

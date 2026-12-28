@@ -133,6 +133,33 @@ def check(page, source, width):
                 if r["recipe"] == recipe.input_value()
                 and (1 <= r["seed"] <= 3 if selected == "comparison" else str(r["seed"]) == selected)
             ]
+            starts = dataset.get("starts", {}).get(recipe.input_value())
+            assert bool(starts) == page.locator("#starts").is_visible()
+            if starts:
+                page.locator("#starts summary").click()
+                for horizon in ("25", "50", "100"):
+                    page.locator("#startTime").select_option(horizon)
+                    outcomes = [
+                        trial["steps"][horizon]
+                        for series in starts["methods"].values()
+                        for trial in series["trials"]
+                    ]
+                    expected = [
+                        f"{p['low_only'] + p['both']:,} / {p['reference_only'] + p['both']:,}"
+                        for p in outcomes
+                    ]
+                    assert page.locator("#startBars strong").all_text_contents() == expected
+                    assert page.locator("#startRows tr").count() == len(outcomes)
+                    assert page.locator("#startConsistent").is_visible()
+                    layout()
+                page.locator("#devSeed").select_option("2")
+                assert page.locator("#startRows tr").count() == 3
+                assert page.locator("#startConsistent").is_hidden()
+                page.locator("#devProfile").select_option("dr")
+                assert page.locator("#starts").is_hidden()
+                page.locator("#devProfile").select_option("nominal")
+                page.locator("#devSeed").select_option(selected)
+                page.locator("#starts summary").click()
             linked = [r for r in selected_rows if r.get("matched_full")]
             assert bool(linked) == page.locator("#devCrossCheck").is_visible()
             if linked:

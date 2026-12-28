@@ -145,8 +145,11 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #auditStrip i[aria-current=true]{box-shadow:inset 0 -5px var(--ink)}
 #auditStep{width:100%;margin:7px 0 2px}
 #auditCaption{display:block;font-size:14px}
-#timings .axis{margin:10px 0}
-#timingBars{display:grid;gap:7px;padding:8px 0 3px}
+:is(#timings,#starts) .axis{margin:10px 0}
+#timingBars,#startBars{display:grid;gap:7px;padding:8px 0 3px}
+#startBars{margin-bottom:14px}
+#startBars .timingTrack::after{display:none}
+#starts .legend{gap:7px 15px}
 #timingBars .devBar{grid-template-columns:145px minmax(40px,1fr) 113px}
 .timingTrack{position:relative;background:var(--fog);border-radius:4px}
 .timingTrack i{display:block;height:6px;background:var(--c1);border-radius:4px}
@@ -328,6 +331,30 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     </div>
     <p id="devNote"></p>
     <p id="shardNote"></p>
+    <details id="starts" hidden>
+      <summary id="startTitle">Paired starts</summary>
+      <p>Each Motion Decode recording contributes two nonoverlapping segments with similar starting speeds. We compare terminations from low and reference pelvis heights. These extra nominal replays use a separate selection from the 512 development motions.</p>
+      <div class="axis">
+        <label class="stacked">Count failures by<select id="startTime">
+          <option value="100">2 seconds</option>
+          <option value="50">1 second</option>
+          <option value="25">0.5 seconds</option>
+        </select></label>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--c1)"></i>Low · below 0.55 m</span>
+          <span><i class="dot" style="background:var(--c2)"></i>Reference · 0.75 to 0.85 m</span>
+        </div>
+      </div>
+      <div id="startBars" aria-live="polite"></div>
+      <div class="grid" role="region" aria-label="Paired start outcomes" tabindex="0">
+        <table>
+          <thead><tr><th>Policy</th><th>Low failed only</th><th>Reference failed only</th><th>Both failed</th><th>Neither failed</th></tr></thead>
+          <tbody id="startRows"></tbody>
+        </table>
+      </div>
+      <p id="startNote"></p>
+      <p id="startConsistent"></p>
+    </details>
     <details id="timings" hidden>
       <summary>Controller latency on two CPU cores</summary>
       <p>Each policy ran on 32 nominal motions with one environment at a time. These timings are independent of the condition selected above. They include observation, inference and joint targets. Physics and communication are excluded.</p>
@@ -940,6 +967,42 @@ if(dev.length){
   options("devDataset",dev.map((g,i)=>[i,g.title]));
   options("devProfile",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized"]]);
   options("devMetric",Object.entries(measures).map(([k,v])=>[k,v[0]]));
+  function startView(seed,profile){
+    const d=dataset().starts?.[get("devRecipe").value],time=get("startTime");
+    const bars=get("startBars"),body=get("startRows");
+    bars.replaceChildren();body.replaceChildren();
+    const open=!!d&&profile==="nominal"&&["comparison","1","2","3"].includes(seed);
+    get("starts").hidden=!open;
+    if(!open)return;
+    text("startTitle","Paired starts · "+fmt(d.pairs)+" source recordings");
+    function draw(){
+      const entries=Object.entries(d.methods);
+      const rows=entries.flatMap(([method,block])=>block.trials
+        .filter(t=>seed==="comparison"||String(t.seed)===seed)
+        .map(t=>({method,seed:t.seed,...t.steps[time.value]})));
+      const max=Math.max(1,...rows.map(p=>p.both+Math.max(p.low_only,p.reference_only)));
+      bars.replaceChildren();body.replaceChildren();
+      for(const r of rows){
+        const counts=[r.low_only+r.both,r.reference_only+r.both];
+        const bar=node("div",bars,undefined,"devBar");
+        node("span",bar,title(r));
+        const track=node("div",bar,undefined,"timingTrack");
+        for(const x of counts)node("i",track).style.width=(100*x/max)+"%";
+        node("strong",bar,counts.map(n=>fmt(n)).join(" / "));
+        const tr=node("tr",body);
+        node("th",tr,title(r));
+        for(const x of [r.low_only,r.reference_only,r.both,r.neither])node("td",tr,fmt(x));
+      }
+      text("startNote","Each bar counts failures out of "+fmt(d.pairs)+" starts at that height. The axis runs from 0 to "+fmt(max)+". The segments contain different movements, so the comparison cannot isolate the effect of height.");
+      get("startConsistent").hidden=seed!=="comparison";
+      const summary=entries.map(([method,block])=>{
+        const x=block.consistent[time.value];
+        return display(method)+" "+fmt(x.low)+" / "+fmt(x.reference);
+      });
+      text("startConsistent","Recordings that failed in all three seeds (low / reference) · "+summary.join(" · "));
+    }
+    time.onchange=draw;draw();
+  }
   function timingView(rows){
     const paired=rows.filter(r=>r.latency_trials),bars=get("timingBars"),metric=get("timingMetric");
     get("timings").hidden=!paired.length;
@@ -1044,6 +1107,7 @@ if(dev.length){
     }
     const sharded=rows.filter(r=>Number.isFinite(r.shards_loaded));
     text("shardNote",sharded.length?sharded.map(sampler).join(" ")+" Actual sampling can cover fewer motions.":"");
+    startView(seed,profile);
     timingView(rows);
     auditView(rows);
   }

@@ -473,14 +473,14 @@ def _matched_full(ranked, data, row):
     return {"matched_full": full}
 
 
-def dev_groups(paths, latency_studies=(), *, ranked=None):
+def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=()):
     """Subset observations stay outside all leaderboard filters and frontier calculations."""
-    from . import latency_view
+    from . import latency_view, start_view
     from .diagnostics import MEASURES
     from .evaluate import SIZES
     from .sim import PROFILES
 
-    datasets = {}
+    datasets, sources = {}, {}
     trials = latency_view.index(latency_studies)
     for path in paths:
         data = read(path)
@@ -552,8 +552,10 @@ def dev_groups(paths, latency_studies=(), *, ranked=None):
                 }
             )
         datasets[spec.scope] = {"title": spec.title, "scope": spec.scope, "clips": n, "runs": rows}
+        sources[spec.scope] = data
     if trials:
         raise ValueError("A timing study references an unknown development policy")
+    start_view.attach(start_studies, datasets, sources)
     return list(datasets.values())
 
 
@@ -598,6 +600,7 @@ def release_inputs(root):
         "cohorts": sorted((scaling.parent / "cohorts").glob("*.json")),
         "diagnostics": sorted((root / "g1_dev_v1").glob("*.json")),
         "latency_studies": sorted((root / "cpu_replay_v1").glob("latency-*.json")),
+        "start_studies": sorted((root / "g1_starts_v1").glob("*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
         "research": sorted((root / "g1_research_v1").glob("*.json")),
         "paired": sorted(paired.glob("*.json"), key=lambda p: (p != audit, p.name)),
@@ -615,6 +618,7 @@ def build(
     research=None,
     paired=None,
     latency_studies=None,
+    start_studies=None,
 ):
     from . import paired_view, research_view, study_view
 
@@ -626,7 +630,9 @@ def build(
     doc = render(
         groups,
         scaling=scaling_series(scaling) if scaling else None,
-        dev=dev_groups(diagnostics or [], latency_studies or [], ranked=ranked),
+        dev=dev_groups(
+            diagnostics or [], latency_studies or [], ranked=ranked, start_studies=start_studies or []
+        ),
         cohorts=cohort_series(cohorts or []),
         studies=study_view.series(studies or []) + research_view.series(research or []),
         paired=paired_view.series(paired or []),
