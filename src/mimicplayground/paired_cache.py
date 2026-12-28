@@ -50,7 +50,11 @@ def live_key(model, rows, workers):
 def verify_generation(folder, meta):
     """S0 checks sizes on open. Independently read back and check every byte before use."""
     audit = _read(folder / "audit.json")
-    if _read(folder / "meta.json") != meta or audit["fingerprint"] != meta["fingerprint"]:
+    if (
+        _read(folder / "meta.json") != meta
+        or audit["fingerprint"] != meta["fingerprint"]
+        or set(audit["sha256"]) != set(COLUMNS)
+    ):
         raise ValueError("Unexpected S0 generation metadata")
     for k, width in COLUMNS.items():
         f = folder / f"{k}.f32"
