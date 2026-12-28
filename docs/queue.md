@@ -207,10 +207,29 @@ The default limit is 32 and the maximum is 4,096. The output path must be
 new. Keep the file private. A queue pins its digest at submission, so the
 source journals can finish and disappear before dispatch.
 
-This command never publishes a score or updates a source journal. It fails
-if no failures are available, or if publication removes a batch during
-the scan. Once a full replay has completed, use its `tail` stage instead.
-Only independent replays of the selected checkpoints supply evidence.
+The same command can combine an ongoing full replay with completed
+`quick`, `dev`, `screen`, `nominal` or `final` replay directories.
+For example, build a list from three different official policies, then
+use the list to screen a later time-budget run.
+
+```bash
+.venv/bin/mplay nominate-failures --store "$STORE" --out "$PRIVATE/official-ids.json" \
+  "$FIRST/eval/$CK1/.nominal.partial" \
+  "$SECOND/eval/$CK2/dev" "$THIRD/eval/$CK3/dev"
+```
+
+Pass one source per policy. For completed sources the reader rebuilds
+all aggregates, checks the exact selection and nominal durations, and
+records digests of the summary and the per-motion file. A policy with no
+nominal failures contributes no votes. The `parts` count refers only to
+sealed batches from live journals. When a journal finishes, use the
+published directory for future lists. A single full baseline is also
+available directly through the `tail` stage.
+
+The command never publishes a score or updates a source. It fails if
+no nominal failures are available, if a completed source changes or if
+publication removes a batch during the scan. Only fresh replays of the
+selected checkpoints supply evidence.
 
 ### Measure which checks helped
 

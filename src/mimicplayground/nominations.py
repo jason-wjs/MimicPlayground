@@ -5,16 +5,24 @@ import json
 import os
 import re
 from collections import Counter
+from functools import cache
 from tempfile import NamedTemporaryFile
 
 import numpy as np
 
+from .compare import replay
 from .data import sha
 from .evaluate import SIZES, selection
 from .replay_progress import read_part
 from .sim import PROFILES
 
 SCHEMA = "mplay-witness-candidates-v1"
+PUBLISHED_PROFILES = {
+    "quick": ({"nominal"},),
+    "screen": ({"nominal"},),
+    "dev": (set(PROFILES),),
+    "full": ({"nominal"}, set(PROFILES)),
+}
 
 
 def valid_digest(value):
@@ -23,6 +31,46 @@ def valid_digest(value):
 
 def selection_digest(ids):
     return hashlib.sha256(np.asarray(ids, dtype="<i8").tobytes()).hexdigest()
+
+
+def _failure(sample, length):
+    steps = sample["steps"]
+    if (
+        type(sample["failed"]) is not bool
+        or type(steps) is not int
+        or not 1 <= steps <= length
+        or sample["progress"] != steps / length
+        or not sample["failed"]
+        and steps != length
+    ):
+        raise ValueError("Invalid nominal outcome")
+    return sample["failed"]
+
+
+def _completed(folder, view, xml_digest):
+    """Accept only published, re-aggregated observations on an exact standard selection."""
+    manifest, clips = folder / "summary.json", folder / "clips.jsonl"
+    hashes = sha(manifest), sha(clips)
+    data, rows = replay(folder)
+    split, policy = data.get("split"), data.get("policy_sha256")
+    if (
+        set(data["profiles"]) not in PUBLISHED_PROFILES.get(split, ())
+        or data["xml_sha256"] != xml_digest
+        or not valid_digest(policy)
+        or (sha(manifest), sha(clips)) != hashes
+    ):
+        raise ValueError("Expected a stable nominal replay with matching selection and XML")
+    identity, bounds = view(split)
+    if any(data.get(k) != v for k, v in identity.items()) or rows.keys() != {i for i, *_ in bounds}:
+        raise ValueError("Different store, fixture or clip IDs in completed replay")
+    failed = {i for i, start, end, _ in bounds if _failure(rows[i]["nominal"], end - start - 1)}
+    return {
+        "policy_sha256": policy,
+        "summary_sha256": hashes[0],
+        "clips_sha256": hashes[1],
+        "split": split,
+        "parts": 0,
+    }, failed
 
 
 def _source(folder, identity, ordered, xml_digest):
@@ -55,18 +103,7 @@ def _source(folder, identity, ordered, xml_digest):
         for row, (i, start, end, _) in zip(rows, expected, strict=True):
             if set(row) != {"id", *profiles} or type(row["id"]) is not int or row["id"] != i:
                 raise ValueError("Replay part differs from the evaluation order")
-            sample = row["nominal"]
-            steps, length = sample["steps"], end - start - 1
-            if (
-                type(sample["failed"]) is not bool
-                or type(steps) is not int
-                or not 1 <= steps <= length
-                or sample["progress"] != steps / length
-                or not sample["failed"]
-                and steps != length
-            ):
-                raise ValueError("Invalid nominal outcome")
-            if sample["failed"]:
+            if _failure(row["nominal"], end - start - 1):
                 failed.add(i)
     if not files or (folder / "inputs.json").read_bytes() != manifest:
         raise ValueError("Expected a stable journal with at least one sealed batch")
@@ -83,18 +120,33 @@ def freeze(store, xml, sources, out, limit):
     if not 1 <= limit <= SIZES["screen"]:
         raise ValueError("Limit must be between 1 and 4096")
     identity, bounds = selection(store, "full", False)
+
+    @cache
+    def view(split):
+        if split == "full":
+            return identity, bounds
+        selected, entries = selection(store, split, False)
+        if any(
+            selected.get(k) != v for k, v in identity.items() if k not in ("scope", "split", "ids_sha256")
+        ):
+            raise ValueError("Store changed between selections")
+        return selected, entries
+
     ordered = sorted(bounds, key=lambda b: b[1] - b[2])
     xml_digest = sha(xml)
     votes, policies = Counter(), {}
     for source in sources:
-        audit, failed = _source(source, identity, ordered, xml_digest)
+        if (source / "summary.json").is_file():
+            audit, failed = _completed(source, view, xml_digest)
+        else:
+            audit, failed = _source(source, identity, ordered, xml_digest)
         key = audit["policy_sha256"]
         if key in policies:
             raise ValueError("Use distinct source policies")
         policies[key] = audit
         votes.update(failed)
     if not votes:
-        raise ValueError("No nominal failures in sealed parts")
+        raise ValueError("No nominal failures in verified sources")
     lengths = {i: end - start for i, start, end, _ in bounds if i in votes}
     ids = sorted(sorted(votes, key=lambda i: (-votes[i], lengths[i], i))[:limit])
     payload = {

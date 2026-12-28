@@ -2,12 +2,14 @@
 
 import json
 import sys
+from dataclasses import replace
 
 import pytest
 
-from mimicplayground import boards, cli, nominations, replay_queue, score
+from mimicplayground import boards, cli, compare, nominations, replay_queue, score
+from mimicplayground.catalog import BONES
 from mimicplayground.data import sha
-from mimicplayground.evaluate import save
+from mimicplayground.evaluate import aggregate, save
 from mimicplayground.shards import Journal
 from mimicplayground.sim import PROFILES
 
@@ -29,8 +31,16 @@ def fixture(tmp_path, monkeypatch):
     bounds = [(i, 10 * i, 10 * i + n + 1, object()) for i, n in enumerate([2, 4, 8, 5, 5])]
 
     def select(store, split, raw):
-        assert store == tmp_path and split == "full" and raw is False
-        return identity.copy(), bounds.copy()
+        assert store == tmp_path and raw is False
+        if split == "full":
+            return identity.copy(), bounds.copy()
+        assert split in ("quick", "dev", "screen")
+        ids = [4, 2, 1]
+        return identity | {
+            "scope": "subset",
+            "split": split,
+            "ids_sha256": score.selection_digest(ids),
+        }, [bounds[i] for i in ids]
 
     monkeypatch.setattr(nominations, "selection", select)
 
@@ -62,6 +72,130 @@ def fixture(tmp_path, monkeypatch):
         return j
 
     return xml, select, journal, tmp_path / "private.json"
+
+
+def completed(fixture, root, key="b", failures=(1, 2), split="dev", **extra):
+    xml, select, _, _ = fixture
+    folder = root / key / split
+    folder.mkdir(parents=True)
+    identity, bounds = select(root, split, False)
+    profiles = PROFILES if split == "dev" else ("nominal",)
+    rows = []
+    for i, lo, hi, _ in bounds:
+        row = {"id": i}
+        for profile in profiles:
+            failed = i in failures or profile != "nominal"
+            steps = 1 if failed else hi - lo - 1
+            row[profile] = {
+                "steps": steps,
+                "failed": failed,
+                "progress": steps / (hi - lo - 1),
+                "saturation": 0,
+                "contact_pairs": 0,
+                "foot_slide_cm_s": None,
+            }
+        rows.append(row)
+    (folder / "clips.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    data = identity | {
+        "count": len(rows),
+        "profiles": {p: aggregate([r[p] for r in rows]) for p in profiles},
+        "policy_sha256": key * 64,
+        "xml_sha256": sha(xml),
+    }
+    save(folder / "summary.json", data | extra)
+    return folder
+
+
+def test_mix_verified_completed_and_partial_sources_without_double_voting(fixture, tmp_path):
+    xml, select, journal, out = fixture
+    live = journal("a", [0, 2])
+    source = completed(fixture, tmp_path)
+    empty = completed(fixture, tmp_path, "c", (), "quick")
+    result = nominations.freeze(tmp_path, xml, [live.path, source, empty], out, 2)
+    assert result == {"policies": 3, "parts": 2, "candidates": 2, "nomination_sha256": sha(out)}
+    private = json.loads(out.read_bytes())
+    assert private["ids"] == [0, 2]  # repeated failure, then the shorter single vote
+    assert private["sources"][1]["clips_sha256"] == sha(source / "clips.jsonl")
+    assert private["sources"][1]["summary_sha256"] == sha(source / "summary.json")
+    other = tmp_path / "second.json"
+    nominations.freeze(tmp_path, xml, [source, empty, live.path], other, 2)
+    assert other.read_bytes() == out.read_bytes()
+    with pytest.raises(ValueError, match="distinct"):
+        nominations.freeze(tmp_path, xml, [source, source], tmp_path / "bad.json", 4)
+    _, bounds = score.witness_selection(tmp_path, out, xml, select, expected=sha(out))
+    assert [item[0] for item in bounds] == [0, 2]
+
+
+@pytest.mark.parametrize("split", ["dev", "quick", "screen"])
+def test_only_nominal_failures_from_finished_replays_can_be_nominated(fixture, tmp_path, split):
+    xml, _, _, out = fixture
+    source = completed(fixture, tmp_path, split=split)
+    assert nominations.freeze(tmp_path, xml, [source], out, 32)["parts"] == 0
+    assert json.loads(out.read_bytes())["ids"] == [1, 2]
+    with pytest.raises(ValueError, match="No nominal"):
+        nominations.freeze(tmp_path, xml, [completed(fixture, tmp_path, "c", ())], out, 32)
+
+
+def test_finished_full_and_live_sources_are_interchangeable(fixture, tmp_path, monkeypatch):
+    xml, _, journal, out = fixture
+    monkeypatch.setattr(compare, "for_evidence", lambda *_: replace(BONES, clips=5, frames=29))
+    sources = [journal("a", [0, 2]).path, completed(fixture, tmp_path, failures=(2, 4), split="full")]
+    nominations.freeze(tmp_path, xml, sources, out, 1)
+    assert json.loads(out.read_bytes())["ids"] == [2]
+
+
+def test_nominating_from_different_fixture_revisions_is_rejected(fixture, tmp_path, monkeypatch):
+    xml, select, _, out = fixture
+    source = completed(fixture, tmp_path, fixture_sha256="changed")
+
+    def changing(store, split, raw):
+        identity, bounds = select(store, split, raw)
+        if split != "full":
+            identity["fixture_sha256"] = "changed"
+        return identity, bounds
+
+    monkeypatch.setattr(nominations, "selection", changing)
+    with pytest.raises(ValueError, match="Store changed"):
+        nominations.freeze(tmp_path, xml, [source], out, 32)
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    "fault", ["xml", "raw", "summary", "manifest", "policy", "split", "profiles", "id", "steps", "mixed"]
+)
+def test_bad_completed_replays_cannot_nominate(fixture, tmp_path, fault):
+    xml, _, journal, out = fixture
+    source = completed(fixture, tmp_path)
+    manifest = source / "summary.json"
+    raw = source / "clips.jsonl"
+    data = json.loads(manifest.read_bytes())
+    if fault == "summary":
+        data["profiles"]["nominal"]["failed"] += 1
+    elif fault == "profiles":
+        data["split"] = "screen"
+    elif fault == "mixed":
+        data["policy_sha256"] = "a" * 64
+    elif fault in ("id", "steps"):
+        rows = [json.loads(line) for line in raw.read_text().splitlines()]
+        if fault == "id":
+            rows[0]["id"] = 0
+        else:
+            rows[0]["nominal"]["steps"] += 1
+            data["profiles"]["nominal"]["steps"] += 1
+        raw.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    else:
+        field = {
+            "xml": "xml_sha256",
+            "raw": "init",
+            "manifest": "fixture_sha256",
+            "policy": "policy_sha256",
+            "split": "split",
+        }[fault]
+        data[field] = "invalid"
+    save(manifest, data)
+    with pytest.raises(ValueError):
+        nominations.freeze(tmp_path, xml, [journal("a", [2]).path, source], out, 32)
+    assert not out.exists()
 
 
 def test_candidates_are_private_frozen_and_replayed_as_a_subset(fixture, tmp_path, monkeypatch, capsys):

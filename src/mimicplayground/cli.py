@@ -43,7 +43,9 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     xml = MN / "data/g1_description/g1_29dof.xml"
     replay_queue.configure(sub, xml)
-    c = sub.add_parser("nominate-failures", help="Freeze private witness IDs from sealed full replay batches")
+    c = sub.add_parser(
+        "nominate-failures", help="Freeze private witness IDs from replays or sealed full batches"
+    )
     c.add_argument("sources", type=Path, nargs="+")
     c.add_argument("--xml", type=Path, default=xml)
     c.add_argument("--store", type=Path, required=True)
