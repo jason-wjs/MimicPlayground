@@ -49,6 +49,8 @@ FILE=$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.argv[1]))[
 "$NB" tools/nabla_parity.py "$RUN/weights/$FILE" "$RUN/eval/$FILE/policy.check.npz"
 ```
 
+For paired recipe comparisons, take a private copy of the warmed JAX directory before the first training launch for each seed. Start each recipe from a separate copy and set `JAX_COMPILATION_CACHE_DIR` to that copy. Include XLA's nested autotuning entries. Record file keys, sizes, modification times and SHA256 digests before launch. Keep the cache private because compiled constants can embed licensed reference data. A common warmup can still leave a new seed's initialization probe uncached. All remaining compilation consumes the measured budget.
+
 For a second parity check, replay the exported ONNX policy in CPU MuJoCo and capture the tenth decision in eight quick clips. These samples cycle through the nominal, delay and randomization profiles. Each contains ten sensor rows, including the nine preceding raw residuals. The capture file includes licensed BONES frames. Keep it private and exclude it from published artifacts.
 
 ```bash
@@ -85,9 +87,22 @@ On one H100 80 GB with four CPU cores, an eight-shard working set held up to 6,0
 
 In 96-update diagnostics with the original BFC allocator, switching sets at update 64 took 18.7 s with synchronous loading and 4.0 s with one set prefetched. The latter run waited about 10 ms for the prepared arrays. Host high-water RSS reached 31.9 GiB and sampled device memory reached 68,193 MiB, including allocator reservations. These are single-host observations. Compiler and file caches differed between launches. In particular, the first cold start took 391 s end to end and the repeat took 124 s, so a short run gives a poor estimate of steady-state speed.
 
-Use the CUDA async allocator for repeated swaps. With BFC, a 30-minute attempt failed to allocate a contiguous 15.06 GiB buffer after the first swap at update 320. We retained the full eight-shard capacity and 1,000-row replay, then tested the async allocator for 352 updates with swaps every 64 updates. All five swaps completed, in 4.4, 2.3, 1.8, 1.7 and 1.7 seconds. The allocator reported a peak of 61.27 GB in use, with a sampled device high of 61,445 MiB. Its reported memory limit was zero, so verify device headroom independently of the requested memory fraction. Reproduce the stress test by changing the warmup to `--iters 352 --ws-swap 64 --ckpt-every 64` and choosing a fresh output directory.
+The timed recipe defaults to the CUDA async allocator. With BFC and preallocation disabled, a 30-minute attempt failed to allocate a contiguous 15.06 GiB buffer after the first swap at update 320. We retained the full eight-shard capacity and 1,000-row replay, then tested the async allocator for 352 updates with swaps every 64 updates. All five swaps completed, in 4.4, 2.3, 1.8, 1.7 and 1.7 seconds. The allocator reported a peak of 61.27 GB in use, with a sampled device high of 61,445 MiB. Its reported memory limit was zero, so verify device headroom independently of the requested memory fraction. Reproduce the stress test by changing the warmup to `--iters 352 --ws-swap 64 --ckpt-every 64` and choosing a fresh output directory.
 
 The timed recipe keeps the pinned JAX defaults for handling closed-over constants. New seeds can compile a large initialization probe because their first sets differ. Collect `train.log` and `weights/working_sets.jsonl` alongside the timed manifest. Keep a separate compiler cache from other JAX environments and compare independent seeds. In two runs with the same seed, input order and training graph, the first logged loss agreed while actor parameters differed by up to 0.0135 after 64 updates. Export parity compares the exact same saved actor across inference implementations.
+
+### Observed 30-minute training times
+
+On one H100 80 GB with four CPU cores and the async allocator, all three formal `budget30` seeds saved an actor after the ninth handoff. The initialization probe was already cached for calibration seed 0. Each formal seed wrote a new probe cache entry of about 1.55 GB during startup. The table reports training times only. A leaderboard entry also requires full CPU replays.
+
+| Seed | Approx. startup (s) | Save after all shards, update 2,624 (s) | Last saved update | Last save (s) | Exchanges | Exchange time (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0, calibration | 74 | 1458.106 | 3264 | 1793.789 | 10 | 22.1 |
+| 1 | 218 | 1633.877 | 2880 | 1770.913 | 9 | 21.3 |
+| 2 | 222 | 1654.182 | 2880 | 1794.168 | 9 | 22.3 |
+| 3 | 254 | 1666.264 | 2816 | 1768.977 | 8 | 20.5 |
+
+Save times come from `checkpoints.json`. Startup estimates subtract the last logged trainer time from the elapsed time between process launch and the final log write. Exchange totals sum the upstream trainer's rounded per-exchange durations. Across the formal seeds, CPU prefetch waits accounted for 0.09–0.12 seconds per run after the first load. Exchanges occupied 1.3–1.4% of the logged training loop. Sampled GPU memory reached 61,655 MiB and the largest observed training-process RSS was 31.4 GiB. Budget for additional memory in the controller and concurrent CPU replay processes.
 
 ## Policy contract
 
