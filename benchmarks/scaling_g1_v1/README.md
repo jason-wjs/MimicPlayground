@@ -19,6 +19,18 @@ The table shows per-seed means averaged across seeds and, where shown, their sam
 
 The same comparison under a fixed 20 ms command delay gave 16.11 mm for BONES-SEED and 11.96 mm for Full-323K on 294 common successes. Under domain randomization all six policies completed all 296 clips, with 16.35 mm and 12.37 mm respectively.
 
+## Does more training time help on Full-323K?
+
+The [recipe comparison](recipes.json) keeps the training set fixed. On each profile, all six Full-323K XMimic policies from seeds 1–3 completed the same 296 held-out clips. Each delta is the 30-minute checkpoint's MPJPE minus the official checkpoint's MPJPE, in millimetres. Negative values indicate lower error with the 30-minute recipe.
+
+| Profile | Shared successes | Official mean | 30-minute mean | Seed 1 Δ | Seed 2 Δ | Seed 3 Δ |
+|---|---:|---:|---:|---:|---:|---:|
+| Nominal | 296 | 10.864 | 8.824 | −2.192 | −1.958 | −1.969 |
+| 20 ms delay | 296 | 12.342 | 10.837 | −1.533 | −1.689 | −1.293 |
+| Domain randomization | 296 | 12.371 | 12.521 | +0.005 | −0.093 | +0.540 |
+
+The longer recipe lowered nominal and delayed error in every seed. Domain randomization gave mixed results. Seed 3 accounted for most of the increase in mean error. Each comparison above uses its own shared success set, so the official Full-323K means can differ from the training-set comparison.
+
 ## Reading the [summary](summary.json)
 
 - Each `rows` record describes a method, recipe, seed, training set and profile. `updates` is the method's outer iteration count from its numbered checkpoint or MimicNow's final timing record. It is null when no exact count is available. Iterations can include different work across methods. `checkpoint_s` measures the latest eligible save. Timing information repeats for profiles measured on the same policy.
@@ -46,3 +58,11 @@ Supply the same profiles for both sides of each pair. A single replay directory 
 ```
 
 The [builder](build.py) checks the training identity, checkpoint timing, last weight digest, ONNX export and parity fixture, simulator identity, action profiles, exact held-out selection, clip lengths and replay aggregates. It accepts XMimic, MimicNow and PartyMimic. The public fields omit filenames, machine identifiers, policy digests and clip-level results.
+
+For the recipe comparison, supply both Full-323K recipes and all three formal seeds for each included method and profile.
+
+```bash
+.venv/bin/python benchmarks/scaling_g1_v1/build.py "$RECIPE_MANIFEST" --store "$HELD" --recipes --out "$OUT"
+```
+
+In this mode, `shared_clips` is the number of IDs completed by all six policies. All reported errors use that fixed set. The `pair_` counts retain the coverage transitions for each seed across all 296 IDs, with the official recipe as the baseline.

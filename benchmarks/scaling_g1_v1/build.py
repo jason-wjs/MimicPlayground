@@ -220,13 +220,77 @@ def summarize(motions, trials):
     }
 
 
+def recipes(motions, trials):
+    """Compare the two Full-323K recipes on one success set shared by all six policies."""
+    groups = defaultdict(dict)
+    for (method, recipe, seed, scope, profile), trial in trials.items():
+        if scope == FULL.scope and seed in SEEDS:
+            groups[method, profile][seed, recipe] = trial
+    names = ("official", "budget30")
+    expected = {(s, recipe) for s in SEEDS for recipe in names}
+    if not groups or any(group.keys() != expected for group in groups.values()):
+        raise ValueError("Recipe comparisons require both Full-323K recipes for seeds 1, 2 and 3")
+    rows, matched = [], []
+    for (method, profile), group in sorted(groups.items()):
+        common = [
+            i
+            for i in range(len(motions))
+            if all(not observations[i][profile]["failed"] for _, observations in group.values())
+        ]
+        tag = {
+            "method": method,
+            "training_set": FULL.scope,
+            "profile": profile,
+            "heldout_clips": len(motions),
+            "shared_clips": len(common),
+        }
+        seed_rows = []
+        for seed in SEEDS:
+            row = {**tag, "seed": seed}
+            a, b = (group[seed, recipe][1] for recipe in names)
+            coverage = fb.paired_coverage(a, b, profile)
+            for key in ("common_success", "common_failed", "recovered", "lost"):
+                row[f"pair_{key}"] = coverage[key]
+            for recipe in names:
+                training, observations = group[seed, recipe]
+                row[f"{recipe}_updates"] = training["updates"]
+                row[f"{recipe}_checkpoint_s"] = training["checkpoint_s"]
+                row[f"{recipe}_failed"] = sum(r[profile]["failed"] for r in observations.values())
+                row[f"{recipe}_mpjpe_mm"] = (
+                    statistics.mean(observations[i][profile]["mpjpe_mm"] for i in common) if common else None
+                )
+            row["budget30_minus_official_mpjpe_mm"] = (
+                row["budget30_mpjpe_mm"] - row["official_mpjpe_mm"] if common else None
+            )
+            seed_rows.append(row)
+        aggregate = {**tag, "seeds": list(SEEDS)}
+        for k in ("official_mpjpe_mm", "budget30_mpjpe_mm", "budget30_minus_official_mpjpe_mm"):
+            values = [r[k] for r in seed_rows]
+            aggregate[f"mean_{k}"] = statistics.mean(values) if common else None
+            aggregate[f"sd_{k}"] = statistics.stdev(values) if common else None
+        matched.append(aggregate)
+        rows.extend(seed_rows)
+    return {
+        "schema": "scaling-g1-recipes-v1",
+        "diagnostic_only": True,
+        "protocol": held.PROTOCOL,
+        "split": "all296",
+        "selection_sha256": held.SELECTION_SHA,
+        "xml_sha256": XML_SHA,
+        "rows": rows,
+        "matched": matched,
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("manifest", type=Path)
     p.add_argument("--store", required=True, type=Path)
     p.add_argument("--out", type=Path)
+    p.add_argument("--recipes", action="store_true", help="Compare official and budget30 on Full-323K")
     args = p.parse_args()
-    result = summarize(*load_trials(args.manifest, args.store))
+    summarize_trials = recipes if args.recipes else summarize
+    result = summarize_trials(*load_trials(args.manifest, args.store))
     if args.out:
         save(args.out, result)
     else:

@@ -2,6 +2,7 @@
 
 import json
 import math
+import statistics
 import sys
 from pathlib import Path
 
@@ -55,6 +56,34 @@ def test_formal_statistics_use_six_way_intersection_and_exclude_calibration():
     trials.pop(next(iter(trials)))
     with pytest.raises(ValueError, match="both training sets"):
         build.summarize(motions, trials)
+
+
+def test_full_recipe_changes_share_successes_across_all_seeds():
+    motions = [{}] * 4
+    trials = {}
+    for seed in range(4):
+        for recipe in ("official", "budget30"):
+            training, rows = make_pair(seed)["xmimic", "official", seed, "full323k", "nominal"]
+            if recipe == "official":
+                rows[seed]["nominal"]["failed"] = True
+            else:
+                rows[0]["nominal"]["mpjpe_mm"] -= seed
+                for i in (1, 2, 3):
+                    rows[i]["nominal"]["mpjpe_mm"] = 2000
+            trials["xmimic", recipe, seed, "full323k", "nominal"] = training, rows
+    result = build.recipes(motions, trials)
+    assert [r["seed"] for r in result["rows"]] == [1, 2, 3]
+    assert all(r["shared_clips"] == 1 and r["pair_common_success"] == 3 for r in result["rows"])
+    assert all(r["pair_recovered"] == 1 and r["pair_lost"] == 0 for r in result["rows"])
+    assert [r["budget30_minus_official_mpjpe_mm"] for r in result["rows"]] == [-1, -2, -3]
+    assert result["matched"][0]["mean_budget30_minus_official_mpjpe_mm"] == -2
+    assert result["matched"][0]["sd_budget30_minus_official_mpjpe_mm"] == 1
+    key = ("xmimic", "budget30", 3, "full323k", "nominal")
+    trials[key][1][0]["nominal"]["failed"] = True
+    assert build.recipes(motions, trials)["matched"][0]["mean_official_mpjpe_mm"] is None
+    trials.pop(key)
+    with pytest.raises(ValueError, match="both Full-323K recipes"):
+        build.recipes(motions, trials)
 
 
 def test_checkpoint_binding_rejects_corruption_and_ineligible_timing(tmp_path):
@@ -155,3 +184,24 @@ def test_public_artifact_is_anonymous_and_pair_counts_reconcile():
             for scope in build.SCOPES:
                 row = rows[entry["method"], entry["recipe"], seed, entry["profile"], scope]
                 assert entry["clips"] <= row["paired_clips"]
+
+
+def test_recipe_report_rebuilds_seed_deltas_without_private_artifacts():
+    text = Path(build.__file__).with_name("recipes.json").read_text()
+    assert not any(token in text for token in ("/", "\\", "@", "GPU-", "ckpt_", "policy_sha256"))
+    result = json.loads(text)
+    assert result["diagnostic_only"] and result["selection_sha256"] == build.held.SELECTION_SHA
+    assert len(result["rows"]) == 3 * len(result["matched"]) > 0
+    for item in result["matched"]:
+        rows = [r for r in result["rows"] if all(r[k] == item[k] for k in ("method", "profile"))]
+        assert [r["seed"] for r in rows] == item["seeds"] == [1, 2, 3]
+        key = "budget30_minus_official_mpjpe_mm"
+        for row in rows:
+            assert row["shared_clips"] == item["shared_clips"] <= row["pair_common_success"]
+            assert row["official_failed"] == row["pair_common_failed"] + row["pair_recovered"]
+            assert row["budget30_failed"] == row["pair_common_failed"] + row["pair_lost"]
+            if item["shared_clips"]:
+                assert row[key] == pytest.approx(row["budget30_mpjpe_mm"] - row["official_mpjpe_mm"])
+        if item["shared_clips"]:
+            assert item[f"mean_{key}"] == pytest.approx(statistics.mean(r[key] for r in rows))
+            assert item[f"sd_{key}"] == pytest.approx(statistics.stdev(r[key] for r in rows))
