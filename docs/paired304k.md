@@ -142,3 +142,45 @@ fraction of total steps, pose and orientation errors, foot slip and torque
 saturation. Prefix means include executed portions of failed clips. Complete
 means average only trajectories that reach the end. Compare errors across
 policies on the same completed trajectory IDs.
+
+## Compare results across robots
+
+The [standing PD control](../benchmarks/paired304k_v1/standing_pd.json)
+ignores the target after initialization. No control finished a full held-out
+clip. For both H2 and A3, the fall step stayed identical for all 296 pairs
+when the target duration changed. Only the denominator changed. The table
+reports the total number of executed steps divided by all available targets.
+
+| Robot | Executed steps | Native targets | Native progress | G1-duration progress |
+|---|---:|---:|---:|---:|
+| G1 | 15,405 | 269,776 | 5.71% | 5.71% |
+| H2 | 20,033 | 317,586 | 6.31% | 7.43% |
+| A3 | 19,840 | 308,980 | 6.42% | 7.35% |
+
+The release tool verifies the goal arrays, clip order, fall steps, input
+hashes and reported metrics. It checks that every robot used the same
+simulator versions. For learned runs it also verifies the training log, last
+checkpoint and ONNX evidence. Include all three robots for each seed and
+keep seed 0 separate. A debug run cannot enter the comparison.
+
+```bash
+"$PY" -m mimicplayground.paired_results --work "$WORK" \
+  --pd "$WORK"/replay/{g1,h2,a3}-pd --out "$WORK/standing_pd.json"
+
+args=()
+for robot in g1 h2 a3; do
+  for seed in 1 2 3; do
+    name=$robot-s$seed
+    args+=(--run "$WORK/training/$name" "$WORK/replay/$name")
+  done
+done
+"$PY" -m mimicplayground.paired_results --work "$WORK" \
+  "${args[@]}" --out "$WORK/stage1.json"
+```
+
+Use Bash for the array example. In each profile, `common_mean` covers the
+intersection of completed IDs across every robot, seed and duration in the
+file. In `duration_change`, a recovery is an ID completed only at G1 duration
+and a loss is the reverse. `delta_common` subtracts the native error from
+the G1-duration error on the IDs completed in both runs of that controller.
+An empty intersection yields a null error.

@@ -1,0 +1,153 @@
+{
+  "schema": "paired-results-v1",
+  "diagnostic_only": true,
+  "recipe": "standing-pd",
+  "evaluation": "paired-heldout-s0-v1",
+  "source_sha256": "0de70974864b7e896b9e0c1c2e0ec6ab065446a5c98392c2cf814d61bb2e54b7",
+  "runtime": {
+    "mujoco": "3.11.0",
+    "ort": "1.32.0",
+    "runtime_sha256": "6340e74fadd200b6107daecba986d37c81f099b4eb7dfc5cb66840aa0ff995a0",
+    "replay_sha256": "fe1062d05061331a55e3d4b7e6bc80be46fce230790ef006d96bd19d462a1060",
+    "runner_sha256": "984d8edc53dda1530ad52683c462539b23ddc6fe35a57ad337a5462f9d6a1b40"
+  },
+  "clips": 296,
+  "common_completed": 0,
+  "runs": [
+    {
+      "robot": "g1",
+      "protocol": "paired304k-g1-sparse5-v1",
+      "seed": null,
+      "profiles": {
+        "native": {
+          "clips": 296,
+          "completed": 0,
+          "fell": 296,
+          "total_steps": 269776,
+          "completed_steps": 15405,
+          "step_fraction": 0.057102929838087894,
+          "completion_macro": 0.06488447103977367,
+          "prefix_mean": {
+            "max_tilt_deg": 61.69653040540541,
+            "pelvis_pos_err_m": 0.259648581081081,
+            "torso_ori_err_deg": 23.68064864864865,
+            "wrist_pos_err_m": 0.31575523648648646,
+            "ankle_pos_err_m": 0.1597052364864865,
+            "foot_slip_mps": 0.07027236486486486,
+            "torque_sat_ratio": 0.0004454729729729729
+          },
+          "complete_mean": null,
+          "common_mean": null
+        }
+      }
+    },
+    {
+      "robot": "h2",
+      "protocol": "paired304k-h2-sparse5-v1",
+      "seed": null,
+      "profiles": {
+        "native": {
+          "clips": 296,
+          "completed": 0,
+          "fell": 296,
+          "total_steps": 317586,
+          "completed_steps": 20033,
+          "step_fraction": 0.06307897703299264,
+          "completion_macro": 0.07151252094299755,
+          "prefix_mean": {
+            "max_tilt_deg": 61.47761148648649,
+            "pelvis_pos_err_m": 0.3857515878378378,
+            "torso_ori_err_deg": 22.900763513513514,
+            "wrist_pos_err_m": 0.4583339527027027,
+            "ankle_pos_err_m": 0.21571472972972972,
+            "foot_slip_mps": 0.06034510135135135,
+            "torque_sat_ratio": 0.0001572972972972973
+          },
+          "complete_mean": null,
+          "common_mean": null
+        },
+        "g1_duration": {
+          "clips": 296,
+          "completed": 0,
+          "fell": 296,
+          "total_steps": 269776,
+          "completed_steps": 20033,
+          "step_fraction": 0.07425790285273709,
+          "completion_macro": 0.0841581904425173,
+          "prefix_mean": {
+            "max_tilt_deg": 61.47761148648649,
+            "pelvis_pos_err_m": 0.41111125,
+            "torso_ori_err_deg": 23.374108108108103,
+            "wrist_pos_err_m": 0.48413577702702704,
+            "ankle_pos_err_m": 0.2468446283783784,
+            "foot_slip_mps": 0.06034510135135135,
+            "torque_sat_ratio": 0.0001572972972972973
+          },
+          "complete_mean": null,
+          "common_mean": null
+        }
+      },
+      "duration_change": {
+        "both_completed": 0,
+        "lost": 0,
+        "recovered": 0,
+        "both_failed": 296,
+        "delta_common": null
+      }
+    },
+    {
+      "robot": "a3",
+      "protocol": "paired304k-a3-sparse5-v1",
+      "seed": null,
+      "profiles": {
+        "native": {
+          "clips": 296,
+          "completed": 0,
+          "fell": 296,
+          "total_steps": 308980,
+          "completed_steps": 19840,
+          "step_fraction": 0.06421127581073209,
+          "completion_macro": 0.07266079623127646,
+          "prefix_mean": {
+            "max_tilt_deg": 61.513989864864875,
+            "pelvis_pos_err_m": 0.3478826351351351,
+            "torso_ori_err_deg": 29.26017567567568,
+            "wrist_pos_err_m": 0.42818527027027026,
+            "ankle_pos_err_m": 0.21077408783783785,
+            "foot_slip_mps": 0.04472966216216216,
+            "torque_sat_ratio": 8.111486486486486e-05
+          },
+          "complete_mean": null,
+          "common_mean": null
+        },
+        "g1_duration": {
+          "clips": 296,
+          "completed": 0,
+          "fell": 296,
+          "total_steps": 269776,
+          "completed_steps": 19840,
+          "step_fraction": 0.07354249451396715,
+          "completion_macro": 0.08319644370937582,
+          "prefix_mean": {
+            "max_tilt_deg": 61.513989864864875,
+            "pelvis_pos_err_m": 0.3685191554054054,
+            "torso_ori_err_deg": 29.737385135135135,
+            "wrist_pos_err_m": 0.4495252027027027,
+            "ankle_pos_err_m": 0.23613847972972973,
+            "foot_slip_mps": 0.04472966216216216,
+            "torque_sat_ratio": 8.111486486486486e-05
+          },
+          "complete_mean": null,
+          "common_mean": null
+        }
+      },
+      "duration_change": {
+        "both_completed": 0,
+        "lost": 0,
+        "recovered": 0,
+        "both_failed": 296,
+        "delta_common": null
+      }
+    }
+  ]
+}

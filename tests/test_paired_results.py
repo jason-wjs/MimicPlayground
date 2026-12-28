@@ -1,0 +1,245 @@
+import json
+
+import numpy as np
+import pytest
+
+from mimicplayground import paired_replay
+from mimicplayground import paired_results as results
+from mimicplayground.data import sha
+from mimicplayground.evaluate import save
+from mimicplayground.paired import HELDOUT_SHA, TRAIN_SHA
+from mimicplayground.robots import ROBOTS
+
+
+def step(n, fell, error):
+    done = n // 2 if fell else n
+    return dict(
+        completed_steps=done,
+        total_steps=n,
+        fell=fell,
+        completion_ratio=round(done / n, 4),
+        **{k: error for k in paired_replay.MEASURES},
+    )
+
+
+def inputs(tmp_path, monkeypatch):
+    monkeypatch.setattr(results, "COUNT", 4)
+    n = {"g1": 4, "a3": 8, "h2": 6}
+    paths = []
+    runtime = {
+        "mujoco": "3.11.0",
+        "ort": "1.20.0",
+        "runtime_sha256": "3" * 64,
+        "replay_sha256": sha(paired_replay.__file__),
+    }
+    goals = {"s0_runner_sha256": "4" * 64, "mujoco": runtime["mujoco"], "fps": 50}
+    monkeypatch.setattr(results, "load", lambda path, r: (goals, None, np.arange(5) * n[r.alias], None))
+    for r in ROBOTS:
+        folder = tmp_path / ("secret-device-" + r.alias)
+        paths.append(folder)
+        folder.mkdir()
+        profiles = ["native"] + (["g1_duration"] if r.alias != "g1" else [])
+        data = dict(
+            protocol=r.protocol,
+            evaluation="paired-heldout-s0-v1",
+            source_sha256=HELDOUT_SHA,
+            robot=r.name,
+            policy={"recipe": "standing-pd"},
+            count=4,
+            profiles=profiles,
+            closed_chain=r.closed_chain,
+            physics_hz=500,
+            control_hz=50,
+            start="first-qpos-zero-velocity",
+            wrist_payload_kg=0,
+            goals=goals,
+            target_frames=[4] * 4,
+            **runtime,
+        )
+        rows = []
+        for i in range(4):
+            row = {"id": i, "native": step(n[r.alias], i == 2, 0.1 + 0.1 * i)}
+            if r.alias != "g1":
+                row["g1_duration"] = step(4, i == 3, 0.2)
+            rows.append(row)
+        write(folder, rows, data)
+    return paths
+
+
+def write(folder, rows, data):
+    save(folder / "inputs.json", data)
+    save(folder / "clips.json", rows)
+    save(
+        folder / "summary.json",
+        {
+            "profiles": {p: paired_replay.aggregate([r[p] for r in rows]) for p in data["profiles"]},
+            "clips_sha256": sha(folder / "clips.json"),
+            "inputs_sha256": sha(folder / "inputs.json"),
+        },
+    )
+
+
+def trained(tmp_path, paths, seed=1):
+    runs = []
+    for r, folder in zip(ROBOTS, paths, strict=True):
+        run = tmp_path / f"secret-{r.alias}-{seed}"
+        checkpoint = run / "weights/ckpt_012000.pt"
+        checkpoint.parent.mkdir(parents=True)
+        checkpoint.write_bytes(b"weights")
+        ck = {"file": checkpoint.name, "seconds": 60.5, "sha256": sha(checkpoint)}
+        save(run / "checkpoints.json", [ck])
+        dest = run / "eval" / ck["file"]
+        dest.mkdir(parents=True)
+        files = {}
+        for name in ("policy.yaml", "policy.onnx", "policy.check.npz"):
+            (dest / name).write_bytes(name.encode())
+            files[name] = sha(dest / name)
+        audit = {
+            "checkpoint": ck,
+            "files": files,
+            "onnx_max_abs_err": 1e-6,
+            "exporter_sha256": "5" * 64,
+        }
+        save(dest / "export.json", audit)
+        proof = {
+            "train": {"manifest": "6" * 64},
+            "packed_frames": 100,
+            "protocol": r.protocol,
+            "overlap": 0,
+        }
+        verified = tmp_path / f"{r.alias}-verified"
+        verified.mkdir(exist_ok=True)
+        save(verified / "verification.json", proof)
+        info = {
+            "seed": seed,
+            "status": "completed",
+            "method": "s0-partymimic",
+            "scope": "paired304k",
+            "recipe": "stage1",
+            "timing_eligible": False,
+            "debug": False,
+            "updates": 12000,
+            "budget_s": 3600,
+            "robot": r.name,
+            "protocol": r.protocol,
+            "source_sha256": TRAIN_SHA,
+            "spec_sha256": r.spec_sha256,
+            "manifest_sha256": "6" * 64,
+            "num_frames": 100,
+            "training_metrics": {"last_logged_iteration": 12000},
+            "adapter_sha256": "7" * 64,
+            "engine_sha256": {"source.py": "8" * 64},
+        }
+        save(run / "run.json", info)
+        data = results.read(folder / "inputs.json")
+        data["policy"] = {
+            "manifest_sha256": sha(run / "run.json"),
+            "export": audit,
+            "recipe": "stage1",
+            "seed": seed,
+        }
+        replay = run / "replay"
+        replay.mkdir()
+        write(replay, results.read(folder / "clips.json"), data)
+        runs.append((run, replay))
+    return runs
+
+
+def test_compare_durations_on_identical_completed_sources(tmp_path, monkeypatch):
+    paths = inputs(tmp_path, monkeypatch)
+    monkeypatch.setattr(results, "validate", lambda *a: {"last_logged_iteration": 12000})
+    runs = trained(tmp_path, paths)
+    result = results.summarize(tmp_path, [], runs)
+    assert result["diagnostic_only"] and result["recipe"] == "stage1"
+    assert result["common_completed"] == 2
+    assert len(result["runs"]) == 3
+    assert "secret" not in json.dumps(result)
+    for rec in result["runs"]:
+        assert rec["seed"] == 1
+        native = rec["profiles"]["native"]
+        assert native["completed"] == 3
+        assert native["complete_mean"]["wrist_pos_err_m"] == pytest.approx(0.7 / 3)
+        assert native["common_mean"]["wrist_pos_err_m"] == pytest.approx(0.15)
+        if rec["robot"] == "g1":
+            assert "duration_change" not in rec
+            continue
+        delta = rec["duration_change"]
+        assert delta["both_completed"] == 2
+        assert delta["recovered"] == delta["lost"] == 1
+        assert delta["both_failed"] == 0
+        assert delta["delta_common"]["wrist_pos_err_m"] == pytest.approx(0.05)
+    two = trained(tmp_path, paths, 2)
+    assert len(results.summarize(tmp_path, [], runs + two)["runs"]) == 6
+    with pytest.raises(ValueError):
+        results.summarize(tmp_path, [], runs + two[:1])
+    with pytest.raises(ValueError):
+        results.summarize(tmp_path, [], runs + trained(tmp_path, paths, 0))
+    (runs[1][0] / "eval/ckpt_012000.pt/policy.onnx").write_bytes(b"changed policy")
+    with pytest.raises(ValueError):
+        results.summarize(tmp_path, [], runs)
+
+
+def test_control_is_target_independent(tmp_path, monkeypatch):
+    paths = inputs(tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="standing"):
+        results.summarize(tmp_path, paths, [])
+    for folder in paths:
+        data = results.read(folder / "inputs.json")
+        rows = results.read(folder / "clips.json")
+        for row in rows:
+            for p in data["profiles"]:
+                row[p].update(
+                    fell=True, completed_steps=1, completion_ratio=round(1 / row[p]["total_steps"], 4)
+                )
+        write(folder, rows, data)
+    out = results.summarize(tmp_path, paths, [])
+    assert out["recipe"] == "standing-pd" and out["common_completed"] == 0
+    for row in out["runs"]:
+        assert row["profiles"]["native"]["common_mean"] is None and row["seed"] is None
+        if "duration_change" in row:
+            assert row["duration_change"]["delta_common"] is None
+            assert row["duration_change"]["both_failed"] == 4
+
+
+@pytest.mark.parametrize("change", ["clip", "duration", "runtime", "order", "goals", "failed", "leak"])
+def test_reject_invalid_or_inconsistent_evidence(tmp_path, monkeypatch, change):
+    paths = inputs(tmp_path, monkeypatch)
+    for path in paths:
+        data = results.read(path / "inputs.json")
+        rows = results.read(path / "clips.json")
+        for row in rows:
+            for p in data["profiles"]:
+                row[p].update(fell=False, completed_steps=row[p]["total_steps"], completion_ratio=1)
+        write(path, rows, data)
+    assert results.summarize(tmp_path, paths, [])["common_completed"] == 4
+    folder = paths[-1]
+    data = results.read(folder / "inputs.json")
+    rows = results.read(folder / "clips.json")
+    if change == "clip":
+        rows[3]["id"] = 2
+    if change == "duration":
+        rows[1]["g1_duration"] = step(3, False, 0.2)
+    if change == "runtime":
+        data["runtime_sha256"] = "f" * 64
+    if change == "order":
+        data["target_frames"] = [6, 6, 6, 6]
+    if change == "goals":
+        data["goals"]["fps"] = 60
+    if change == "leak":
+        data["source_sha256"] = TRAIN_SHA
+    write(folder, rows, data)
+    if change == "failed":
+        stats = results.read(folder / "summary.json")
+        stats["profiles"]["native"]["fell"] += 1
+        save(folder / "summary.json", stats)
+    with pytest.raises(ValueError):
+        results.summarize(tmp_path, paths, [])
+
+
+def test_no_partial_or_duplicate_cohorts(tmp_path, monkeypatch):
+    paths = inputs(tmp_path, monkeypatch)
+    for group in (paths[:2], paths + paths[:1], []):
+        with pytest.raises(ValueError):
+            results.summarize(tmp_path, group, [])
+    with pytest.raises(ValueError):
+        results.summarize(tmp_path, paths, [(tmp_path, paths[0])])
