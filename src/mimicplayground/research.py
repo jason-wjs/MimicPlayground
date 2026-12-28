@@ -21,7 +21,21 @@ PROTOCOL = "research-fixed-updates-v1"
 GENERIC_OPTS = "cbsplit4,ffiwm,ffiwmfit,elubf16,once"
 # Both delay arms step actuators and search contacts every 5 ms. Without common PD
 # randomization the no-delay arm would use a different, fused physics path.
-GENERIC = ("--wm_body", "", "--pi_body", "0", "--body_every", "1", "--body_margin", "0", "--dr_pd", "0.15")
+# Reference starts lack a_prev2 and delay_sub on this upstream revision.
+GENERIC = (
+    "--wm_body",
+    "",
+    "--pi_body",
+    "0",
+    "--body_every",
+    "1",
+    "--body_margin",
+    "0",
+    "--dr_pd",
+    "0.15",
+    "--pi_ref_share",
+    "0",
+)
 JOINT = ("--w_q_track", "0.3")
 DELAY = ("--delay_max_substeps", "4")
 VARIANTS = {

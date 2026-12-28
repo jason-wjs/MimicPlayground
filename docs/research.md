@@ -23,8 +23,10 @@ The upstream `bones1` world model with body features and the fused rollout chain
 require zero delay. The generic rollout omits the decoder body features as well.
 The three delay variants therefore share the generic rollout, disable both body
 feature inputs and keep the same kernel switches. Both arms randomize training
-PD gains by up to 15% and search for contacts at every 5 ms physics step. This
-holds the actuator update path fixed when delay is toggled. A comparison between
+PD gains by up to 15% and search for contacts at every 5 ms physics step. Both
+start imagined rollouts from the replay buffer (`pi_ref_share=0`). The reference
+sampler lacks the previous action and delay state required by this XMimic version.
+These settings hold the actuator update path fixed when delay is toggled. A comparison between
 `control` and `delay` would also change the architecture and training physics.
 
 Use seed 0 to check the setup. Before comparing seeds 1, 2 and 3, choose the

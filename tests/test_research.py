@@ -30,6 +30,8 @@ def test_matched_changes(tmp_path):
         "0",
         "--dr_pd",
         "0.15",
+        "--pi_ref_share",
+        "0",
     ]
     assert not {"chain", "native", "ffistep"}.intersection(overrides["XMIMIC_FAST_OPTS"].split(","))
     delay, same = command("delay")
