@@ -48,6 +48,31 @@ often at least 1 GiB was allocated. A process can hold memory while waiting
 for data or compiling. None of these measures proves exclusive ownership,
 training progress or FLOP efficiency. Check the training ledger as well.
 
+Add `--runs` followed by the private run directories to measure how much
+of the reservation led to saved policies. For example, add
+`--runs "$ROOT"/{mn,party,xm}-s{1,2,3}` for nine training runs. Use
+the same host, physical device numbering and clock as the sampler.
+Choose a single copy of each run. The tool rejects overlapping training
+intervals on one card. Select the experiments to include before comparing
+measurements. Keep allocation probes and debug runs separate.
+
+For each supplied run, the audit checks the times and final weight
+digest. It counts from launch through the last durable save by the
+requested end, clipped to the reservation. This includes initialization
+and compilation. It excludes time spent waiting for a lock, time after
+the last save and failed attempts. An in-progress run without a save
+contributes zero. If the cutoff precedes a completed run's final save,
+the earlier selected weight must also match its digest.
+
+In each `training` block, `completed_s` and `ongoing_s` distinguish runs
+finished by the cutoff from runs still in progress at that point.
+`covered_pct` divides their sum by the entire reserved device time,
+including sampling gaps. A run can span several windows, so use the
+overall run counts. `unaccounted_s` includes any training omitted from
+the supplied directories. It cannot be interpreted as idle time.
+The GPU activity counters and these training intervals are independent.
+Only relative times and counts are published.
+
 Optional `--host` accepts a whitespace-separated log sampled on the same
 clock with the following cgroup v2 counters in order.
 

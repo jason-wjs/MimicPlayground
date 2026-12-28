@@ -109,7 +109,7 @@ def host_stats(path, start, end):
     }
 
 
-def summarize(path, devices, *, period=15, bucket=3600, start=None, end=None, host=None):
+def summarize(path, devices, *, period=15, bucket=3600, start=None, end=None, host=None, runs=None):
     """Project each sample forward until the next reading or one period plus 1 s."""
     if not devices or len(set(devices)) != len(devices) or min(devices) < 0 or min(period, bucket) <= 0:
         raise ValueError("Expected unique GPU indices and positive sampling and reporting intervals")
@@ -152,6 +152,10 @@ def summarize(path, devices, *, period=15, bucket=3600, start=None, end=None, ho
     }
     if host:
         summary["host"] = host_stats(host, start, end)
+    if runs:
+        from .gpu_ledger import attach
+
+        attach(summary, runs, devices, start, end)
     return summary
 
 
@@ -164,6 +168,7 @@ def main():
     p.add_argument("--start", type=int, help="Inclusive Unix second")
     p.add_argument("--end", type=int, help="Exclusive Unix second")
     p.add_argument("--host", type=Path, help="Optional cgroup counter log for the same reservation")
+    p.add_argument("--runs", type=Path, nargs="+", help="Training runs on the monitored physical devices")
     print(json.dumps(summarize(**vars(p.parse_args())), indent=2, allow_nan=False))
 
 
