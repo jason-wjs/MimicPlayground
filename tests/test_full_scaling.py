@@ -86,6 +86,39 @@ def test_full_recipe_changes_share_successes_across_all_seeds():
         build.recipes(motions, trials)
 
 
+def test_cohort_requires_all_methods_and_one_shared_support_per_profile():
+    motions = [{"subset": "motion_decode", "source_sha256": "same", "qpos_sha256": str(i)} for i in range(4)]
+    trials = {}
+    for method_id, method in enumerate(build.METHODS):
+        for seed in build.SEEDS:
+            for profile in build.PROFILES:
+                training, rows = make_pair(seed)["xmimic", "official", seed, "full323k", "nominal"]
+                for i, r in rows.items():
+                    m = r.pop("nominal")
+                    m["failed"] = profile == "nominal" and i == method_id
+                    m["mpjpe_mm"] = seed + method_id if i == 3 else 1000
+                    r[profile] = m
+                trials[method, "official", seed, "bones129k", profile] = (training, rows)
+    report = build.cohort(motions, trials)
+    assert report["scope"] == "unseen_sources" and report["diagnostic_only"]
+    assert len(report["rows"]) == 27 and len(report["matched"]) == 9
+    for row in report["matched"]:
+        if row["profile"] == "nominal":
+            assert row["shared_clips"] == 1
+            assert row["mean_shared_mpjpe_mm"] == 2 + build.METHODS.index(row["method"])
+            assert row["sd_shared_mpjpe_mm"] == 1
+            assert row["heldout_failed"] == 3
+        else:
+            assert row["shared_clips"] == 4 and row["heldout_failed"] == 0
+    key = next(iter(trials))
+    trial = trials.pop(key)
+    with pytest.raises(ValueError, match="all three methods"):
+        build.cohort(motions, trials)
+    trials[key[0], "budget30", *key[2:]] = trial
+    with pytest.raises(ValueError, match="exactly one"):
+        build.cohort(motions, trials)
+
+
 def test_checkpoint_binding_rejects_corruption_and_ineligible_timing(tmp_path):
     info = {
         **build.TRAINING["bones129k"],
@@ -205,3 +238,30 @@ def test_recipe_report_rebuilds_seed_deltas_without_private_artifacts():
         if item["shared_clips"]:
             assert item[f"mean_{key}"] == pytest.approx(statistics.mean(r[key] for r in rows))
             assert item[f"sd_{key}"] == pytest.approx(statistics.stdev(r[key] for r in rows))
+
+
+def test_published_cohorts_cover_the_same_nine_policies_per_profile():
+    paths = list(Path(build.__file__).with_name("cohorts").glob("*.json"))
+    assert paths
+    for path in paths:
+        text = path.read_text()
+        assert not any(token in text for token in ("/", "\\", "@", "GPU-", "ckpt_", "policy_sha256"))
+        result = json.loads(text)
+        assert result["scope"] == "unseen_sources" and result["diagnostic_only"]
+        assert path.stem == f"{result['training_set']}-{result['recipe']}"
+        assert len(result["rows"]) == 27 and len(result["matched"]) == 9
+        for profile in build.PROFILES:
+            rows = [r for r in result["rows"] if r["profile"] == profile]
+            assert len({r["shared_clips"] for r in rows}) == 1
+            for method in build.METHODS:
+                group = [r for r in rows if r["method"] == method]
+                assert [r["seed"] for r in group] == [1, 2, 3]
+                (item,) = [r for r in result["matched"] if r["profile"] == profile and r["method"] == method]
+                assert item["heldout_rollouts"] == 888
+                assert item["heldout_failed"] == sum(r["heldout_failed"] for r in group)
+                assert item["shared_clips"] == group[0]["shared_clips"]
+                assert item["median_checkpoint_s"] == statistics.median(r["checkpoint_s"] for r in group)
+                if item["shared_clips"]:
+                    values = [r["shared_mpjpe_mm"] for r in group]
+                    assert item["mean_shared_mpjpe_mm"] == pytest.approx(statistics.mean(values))
+                    assert item["sd_shared_mpjpe_mm"] == pytest.approx(statistics.stdev(values))

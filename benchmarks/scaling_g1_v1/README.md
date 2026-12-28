@@ -33,6 +33,18 @@ The [recipe comparison](recipes.json) keeps the training set fixed. On each prof
 
 The longer recipe lowered nominal and delayed error in every seed. Domain randomization gave mixed results. Seed 3 accounted for most of the increase in mean error. Each comparison above uses its own shared success set, so the official Full-323K means can differ from the training-set comparison.
 
+## Comparing trackers on unseen sources
+
+The [BONES-SEED official cohort](cohorts/bones129k-official.json) compares XMimic, MimicNow and PartyMimic at seeds 1–3. Each profile uses the IDs completed by all nine policies. Failures count every held-out rollout, including IDs excluded from the error means. The table shows MPJPE in millimetres and the number of shared clips in parentheses.
+
+| Tracker | Median checkpoint, s | Nominal failures / 888 | Nominal (291) | 20 ms delay (293) | DR (293) |
+|---|---:|---:|---:|---:|---:|
+| XMimic | 62.50 | 2 | 14.65 | 16.04 | 15.92 |
+| MimicNow | 893.19 | 2 | 20.32 | 21.11 | 21.08 |
+| PartyMimic | 1,506.93 | 8 | 11.23 | 11.01 | 11.12 |
+
+PartyMimic had the lowest nominal error on common successes and the most nominal failures. The official recipes also use different training budgets. Each cohort file records the failures, checkpoint and shared-set errors for every seed so readers can examine the trade-off.
+
 ## Reading the [summary](summary.json)
 
 - Each `rows` record describes a method, recipe, seed, training set and profile. `updates` is the method's outer iteration count from its numbered checkpoint or MimicNow's final timing record. It is null when no exact count is available. Iterations can include different work across methods. `checkpoint_s` measures the latest eligible save. Timing information repeats for profiles measured on the same policy.
@@ -68,3 +80,9 @@ For the recipe comparison, supply both Full-323K recipes and all three formal se
 ```
 
 In this mode, `shared_clips` is the number of IDs completed by all six policies. All reported errors use that fixed set. The `pair_` counts retain the coverage transitions for each seed across all 296 IDs, with the official recipe as the baseline.
+
+For the tracker cohort, supply one training set and one recipe with all three methods, seeds 1–3 and all three profiles. The builder rejects incomplete groups. Each file represents one complete group. The `rows` array lists each seed and the `matched` array gives the mean, sample standard deviation, failure total and median checkpoint time for each method and profile.
+
+```bash
+.venv/bin/python benchmarks/scaling_g1_v1/build.py "$COHORT_MANIFEST" --store "$HELD" --cohort --out "$OUT"
+```

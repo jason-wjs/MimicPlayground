@@ -15,9 +15,11 @@ from mimicplayground import full_heldout as held
 from mimicplayground.catalog import BONES, FULL
 from mimicplayground.evaluate import save
 from mimicplayground.score import verified_policy
+from mimicplayground.sim import PROFILES
 from mimicplayground.train import CKPT
 
 SEEDS = (1, 2, 3)
+METHODS = ("xmimic", "mimicnow", "partymimic")
 SCOPES = (BONES.scope, FULL.scope)
 XML_SHA = "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737"
 TRAINING = {
@@ -45,7 +47,7 @@ def checkpoint(run):
     if (
         scope not in TRAINING
         or any(info[k] != v for k, v in TRAINING[scope].items())
-        or method not in ("xmimic", "mimicnow", "partymimic")
+        or method not in METHODS
         or type(seed) is not int
         or seed not in (0, *SEEDS)
         or recipe not in ("official", "budget30")
@@ -175,6 +177,17 @@ def matched_seeds(motions, group, profile, tag):
     return records
 
 
+def identity(schema):
+    return {
+        "schema": schema,
+        "diagnostic_only": True,
+        "protocol": held.PROTOCOL,
+        "split": "all296",
+        "selection_sha256": held.SELECTION_SHA,
+        "xml_sha256": XML_SHA,
+    }
+
+
 def summarize(motions, trials):
     rows, pairs, matched = [], [], []
     groups = defaultdict(dict)
@@ -208,12 +221,7 @@ def summarize(motions, trials):
                 rows.append(row)
         matched.extend(matched_seeds(motions, group, profile, tag))
     return {
-        "schema": "scaling-g1-v1",
-        "diagnostic_only": True,
-        "protocol": held.PROTOCOL,
-        "split": "all296",
-        "selection_sha256": held.SELECTION_SHA,
-        "xml_sha256": XML_SHA,
+        **identity("scaling-g1-v1"),
         "rows": rows,
         "pairs": pairs,
         "matched": matched,
@@ -271,12 +279,74 @@ def recipes(motions, trials):
         matched.append(aggregate)
         rows.extend(seed_rows)
     return {
-        "schema": "scaling-g1-recipes-v1",
-        "diagnostic_only": True,
-        "protocol": held.PROTOCOL,
-        "split": "all296",
-        "selection_sha256": held.SELECTION_SHA,
-        "xml_sha256": XML_SHA,
+        **identity("scaling-g1-recipes-v1"),
+        "rows": rows,
+        "matched": matched,
+    }
+
+
+def cohort(motions, trials):
+    """Compare three trackers on one per-profile intersection of nine successful policies."""
+    groups = {(scope, recipe) for _, recipe, _, scope, _ in trials}
+    if len(groups) != 1:
+        raise ValueError("Each cohort needs exactly one training set and recipe")
+    scope, recipe = groups.pop()
+    expected = {
+        (method, recipe, seed, scope, profile) for method in METHODS for seed in SEEDS for profile in PROFILES
+    }
+    if trials.keys() != expected:
+        raise ValueError("A cohort needs all three methods, seeds 1–3 and all three profiles")
+    rows, matched = [], []
+    for profile in PROFILES:
+        group = {(m, s): trials[m, recipe, s, scope, profile] for m in METHODS for s in SEEDS}
+        common = [
+            i
+            for i in range(len(motions))
+            if all(not observations[i][profile]["failed"] for _, observations in group.values())
+        ]
+        for method in METHODS:
+            tag = {"training_set": scope, "recipe": recipe, "method": method, "profile": profile}
+            seed_rows = []
+            for seed in SEEDS:
+                training, observations = group[method, seed]
+                failures = sum(r[profile]["failed"] for r in observations.values())
+                shared = means(motions, observations, profile, common)
+                seed_rows.append(
+                    {
+                        **tag,
+                        "seed": seed,
+                        **training,
+                        "heldout_clips": len(motions),
+                        "heldout_failed": failures,
+                        "heldout_success": 1 - failures / len(motions),
+                        **{f"shared_{k}": v for k, v in shared.items()},
+                    }
+                )
+            rows.extend(seed_rows)
+            total = len(motions) * len(SEEDS)
+            failed = sum(r["heldout_failed"] for r in seed_rows)
+            scores = [r["shared_mpjpe_mm"] for r in seed_rows]
+            matched.append(
+                {
+                    **tag,
+                    "seeds": list(SEEDS),
+                    "heldout_rollouts": total,
+                    "heldout_failed": failed,
+                    "heldout_success": 1 - failed / total,
+                    "shared_clips": len(common),
+                    "mean_shared_mpjpe_mm": statistics.mean(scores) if common else None,
+                    "sd_shared_mpjpe_mm": statistics.stdev(scores) if common else None,
+                    "median_checkpoint_s": statistics.median(r["checkpoint_s"] for r in seed_rows),
+                }
+            )
+    return {
+        **identity("scaling-g1-cohort-v1"),
+        "scope": "unseen_sources",
+        "training_set": scope,
+        "recipe": recipe,
+        "methods": list(METHODS),
+        "seeds": list(SEEDS),
+        "profiles": list(PROFILES),
         "rows": rows,
         "matched": matched,
     }
@@ -287,9 +357,11 @@ def main():
     p.add_argument("manifest", type=Path)
     p.add_argument("--store", required=True, type=Path)
     p.add_argument("--out", type=Path)
-    p.add_argument("--recipes", action="store_true", help="Compare official and budget30 on Full-323K")
+    views = p.add_mutually_exclusive_group()
+    views.add_argument("--recipes", action="store_true", help="Compare official and budget30 on Full-323K")
+    views.add_argument("--cohort", action="store_true", help="Compare three trackers on common successes")
     args = p.parse_args()
-    summarize_trials = recipes if args.recipes else summarize
+    summarize_trials = cohort if args.cohort else recipes if args.recipes else summarize
     result = summarize_trials(*load_trials(args.manifest, args.store))
     if args.out:
         save(args.out, result)
