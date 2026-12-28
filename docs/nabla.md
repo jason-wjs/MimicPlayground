@@ -17,7 +17,7 @@ CACHE=$PWD/runs/nabla-lib50
 .venv/bin/python -m mimicplayground.nabla_cache --store "$STORE" --cache "$CACHE" --workers 4
 ```
 
-Use a new cache directory on local SSD and allow about 45 GiB for the 65 uncompressed shards. All 47,333,530 frames keep the common clip boundaries, heights, joint positions and velocities. The converter transforms root angular velocity into the pelvis frame and computes world poses and velocities for the 14 tracked bodies using the pinned Menagerie G1. There is no second resampling or feasibility filter. A final `index.json` records the source digest and shard checksums. Timed runs verify these before starting the external clock. During training each working set loads directly into padded arrays. Padding repeats the last frame and disables starts in padded rows.
+Use a new cache directory on local SSD and allow about 45 GiB for the 65 uncompressed shards. All 47,333,530 frames keep the common clip boundaries, heights, joint positions and velocities. The converter transforms root angular velocity into the pelvis frame and computes world poses and velocities for the 14 tracked bodies using the pinned Menagerie G1. There is no second resampling or feasibility filter. A final `index.json` records the source digest and shard checksums. Timed runs verify these before starting the external clock. During training each working set loads directly into padded arrays. Padding repeats the last frame and disables starts in padded rows. A single CPU worker prepares the next set and its upstream goal features while the GPU trains. The adapter checks shard IDs, order and capacity against each request, then records only the sets handed to training.
 
 ## Train and score
 
@@ -45,6 +45,14 @@ FILE=$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.argv[1]))[
 The common observer enforces 1,800 seconds for both recipes. The external clock includes imports, working-set loads, remaining compilation, training and saves. `official` preserves the upstream 2,000-update working-set period and 250-update checkpoint interval. `budget30` uses 320 and 64 updates respectively. The faster rotation changes how often the upstream collector, replay and sampling statistics restart. Both recipes keep eight active shards, a 64-step horizon and the upstream 52,000-update learning-rate schedule. `weights/working_sets.jsonl` records load times and per-shard clip counts. The reported unique loaded clips measure availability to the sampler. A loaded clip may receive no samples.
 
 A native six-hour experiment uses the same warmup command with a new output directory and the three final overrides removed. Its upstream time budget starts after initialization. Keep such runs out of the timed leaderboard. Follow the [evaluation protocol](protocol.md) for the required full replays and independent seeds. Quick replays are for debugging.
+
+## Memory and reproducibility checks
+
+On one H100 80 GB with four CPU cores, an eight-shard working set held up to 6,053,563 frames. On the same first set, reading each array once reduced the observed loader peak RSS from 16.9 to 6.0 GiB. Two sets in seed 0 order matched the upstream SHA256 values for all six motion arrays, starts, last-frame indices, names and precomputed goal features. The prefetch worker uses its own copy of the upstream permutation logic and leaves the trainer's random number stream untouched.
+
+In 96-update diagnostics, switching sets at update 64 took 18.7 s with synchronous loading and 4.0 s with one set prefetched. The latter run waited about 10 ms for the prepared arrays. Host high-water RSS reached 31.9 GiB and sampled device memory reached 68,193 MiB, including allocator reservations. These are single-host observations. Compiler and file caches differed between launches. In particular, the first cold start took 391 s end to end and the repeat took 124 s, so a short run gives a poor estimate of steady-state speed.
+
+The timed recipe keeps the pinned JAX defaults for handling closed-over constants. New seeds can compile a large initialization probe because their first sets differ. Collect `train.log` and `weights/working_sets.jsonl` alongside the timed manifest. Keep a separate compiler cache from other JAX environments and compare independent seeds. In two runs with the same seed, input order and training graph, the first logged loss agreed while actor parameters differed by up to 0.0135 after 64 updates. Export parity compares the exact same saved actor across inference implementations.
 
 ## Policy contract
 

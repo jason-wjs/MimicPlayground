@@ -235,3 +235,33 @@ def test_actor_checkpoint_only_after_updates(tmp_path, monkeypatch):
     with np.load(tmp_path / "ckpt_000007.npz", allow_pickle=False) as arrays:
         np.testing.assert_allclose(arrays["action_scale"], [0.5])
         np.testing.assert_allclose(arrays["enc_0_weight"], [[1.0]])
+
+
+def test_prefetch_checks_order_and_activates_only_requested_shards(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.syspath_prepend(str(Path("tools").resolve()))
+    import nabla_train
+
+    shards = ["a", "b", "c"]
+    cfg = SimpleNamespace(seed=8, ws_shards=2, iters=4, ws_swap=2, out=tmp_path)
+    lib = SimpleNamespace(shards=shards, clips={k: {"shard": k} for k in shards})
+    order = [shards[i] for i in np.random.RandomState(cfg.seed).permutation(3)]
+    monkeypatch.setattr(nabla_train, "working_set", lambda library, names, cap: SimpleNamespace(names=names))
+    features = lambda ws, q0: [ws.names, q0]
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        sets = nabla_train.WorkingSets(cfg, pool, features)
+        for i in range(3):
+            names = [order[(2 * i + j) % 3] for j in range(2)]
+            ws = sets.load(lib, names, 101)
+            assert sets.goals(ws, Q0) == [names, Q0]
+            rows = (tmp_path / "working_sets.jsonl").read_text().splitlines()
+            assert len(rows) == i + 1
+            assert list(json.loads(rows[-1])["shards"]) == names
+        assert sets.pending is None
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        sets = nabla_train.WorkingSets(cfg, pool, features)
+        ws = sets.load(lib, order[:2], 101)
+        sets.goals(ws, Q0)
+        with pytest.raises(ValueError, match="order"):
+            sets.load(lib, order[:2], 101)

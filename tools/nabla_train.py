@@ -6,6 +6,7 @@ import pickle
 import sys
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -45,6 +46,56 @@ def working_set(library, shards, capacity):
     return MotionLibrary(
         **arrays, names=names, starts=np.array(starts), last=last, fps=library.fps, bodies=library.bodies
     )
+
+
+class WorkingSets:
+    """One CPU lookahead following the upstream seed permutation, checked at each handoff."""
+
+    def __init__(self, args, pool, goal_features):
+        self.args, self.pool, self.goal_features = args, pool, goal_features
+        self.index = 0
+        self.pending = self.features = None
+
+    def _prepare(self, library, shards, capacity, q0):
+        start = time.monotonic()
+        lib = working_set(library, shards, capacity)
+        features = self.goal_features(lib, q0) if q0 is not None else None
+        return lib, features, time.monotonic() - start
+
+    def load(self, library, shards, capacity):
+        start = time.monotonic()
+        if self.pending is None:
+            lib, self.features, elapsed = self._prepare(library, shards, capacity, None)
+            permutation = np.random.RandomState(self.args.seed).permutation(len(library.shards))
+            self.order = [library.shards[i] for i in permutation]
+            if self.order[: len(shards)] != shards:
+                raise ValueError("Upstream shard order changed")
+        else:
+            if self.next_request != (library, shards, capacity):
+                raise ValueError("Upstream shard order or capacity changed")
+            lib, self.features, elapsed = self.pending.result()
+            self.pending = None
+        self.index += len(shards)
+        following = [self.order[(self.index + j) % len(self.order)] for j in range(len(shards))]
+        self.next_request = library, following, capacity
+        counts = Counter(library.clips[name]["shard"] for name in lib.names)
+        with (Path(self.args.out) / "working_sets.jsonl").open("a") as f:
+            row = {
+                "loaded_utc": time.time(),
+                "prepare_s": elapsed,
+                "wait_s": time.monotonic() - start,
+                "shards": counts,
+            }
+            f.write(json.dumps(row) + "\n")
+        return lib
+
+    def goals(self, lib, q0):
+        features, self.features = self.features, None
+        if features is None:
+            features = self.goal_features(lib, q0)
+        if self.index // self.args.ws_shards * self.args.ws_swap <= self.args.iters:
+            self.pending = self.pool.submit(self._prepare, *self.next_request, q0)
+        return features
 
 
 class Checkpoints:
@@ -95,18 +146,19 @@ def main():
 
     class AuditedLibrary(motion_lib.ShardedLibrary):
         def working_set(self, shards, capacity):
-            start = time.monotonic()
-            lib = working_set(self, shards, capacity)
-            counts = Counter(self.clips[name]["shard"] for name in lib.names)
-            with (Path(args.out) / "working_sets.jsonl").open("a") as f:
-                row = {"loaded_utc": time.time(), "load_s": time.monotonic() - start, "shards": counts}
-                f.write(json.dumps(row) + "\n")
-            return lib
+            return sets.load(self, shards, capacity)
 
-    # Limit both hooks to the upstream module in this one process. No modified checkout.
+    class PrefetchedEnv(train.TrackingEnv):
+        def _goal_features(self, lib, q0):
+            return sets.goals(lib, q0)
+
+    # Keep all hooks local to the trainer process. The upstream checkout stays unchanged.
     motion_lib.ShardedLibrary = AuditedLibrary
     train.pickle = Checkpoints(*build_model(EnvConfig(residual_action=True)))
-    train.main()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        sets = WorkingSets(args, pool, train.TrackingEnv._goal_features)
+        train.TrackingEnv = PrefetchedEnv
+        train.main()
 
 
 if __name__ == "__main__":
