@@ -131,3 +131,16 @@ def test_certification_uses_earliest_missing_evidence_and_stops(tmp_path, monkey
     assert cli.certify(args)["status"] == "certified"
     assert calls == ["2", "3"]
     assert args.select is None
+
+
+def test_csv_preserves_method_specific_training_metrics(tmp_path):
+    report.write_csv(
+        tmp_path / "run.csv",
+        [
+            {"method": "xmimic", "steps": 20},
+            {"method": "nablamimic", "steps": 10, "shards_loaded": 65, "clips_loaded": 129514},
+        ],
+    )
+    with (tmp_path / "run.csv").open() as f:
+        a, b = csv.DictReader(f)
+    assert a["shards_loaded"] == "" and b["clips_loaded"] == "129514"
