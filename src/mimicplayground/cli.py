@@ -10,6 +10,7 @@ from .compare import RULES, compare, read
 from .data import check_index, library
 from .evaluate import SIZES, evaluate
 from .report import release
+from .robots import ROBOTS
 from .score import STAGES, score_run
 from .sim import PROFILES
 from .train import METHODS, train
@@ -41,6 +42,10 @@ def main():
     p = argparse.ArgumentParser(prog="mplay")
     sub = p.add_subparsers(dest="cmd", required=True)
     replay_queue.configure(sub, MN / "data/g1_description/g1_29dof.xml")
+    c = sub.add_parser(
+        "robots", help="Inspect Paired-304K robot maps and optionally verify private S0 assets"
+    )
+    c.add_argument("--assets", type=Path, help="Path to s0_assets")
     c = sub.add_parser("verify", help="Verify the official selection and optionally the motion store")
     c.add_argument("--index", type=Path, default=MN / "configs/bones_seed_paper_129514_indices.txt")
     c.add_argument("--store", type=Path)
@@ -97,6 +102,8 @@ def main():
     a = p.parse_args()
     if a.cmd == "queue":
         result = replay_queue.queue(a)
+    elif a.cmd == "robots":
+        result = [r.describe(a.assets) for r in ROBOTS]
     elif a.cmd == "verify":
         if a.store:
             meta, _ = library(a.store)

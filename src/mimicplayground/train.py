@@ -189,6 +189,8 @@ print(json.dumps({"python": sys.version, "packages": packages}))
         "NVCC",
         "DK_ENGINE",
         "JAX_PLATFORMS",
+        "JAX_USE_SIMPLIFIED_JAXPR_CONSTANTS",
+        "JAX_EMBEDDED_CONSTANTS_MAX_BYTES",
         "XLA_PYTHON_CLIENT_PREALLOCATE",
         "XLA_CLIENT_MEM_FRACTION",
         "DK_CACHE_DIR",
