@@ -1,0 +1,54 @@
+# NablaMimic working-set study on Full-323K
+
+This research recipe tests whether a G1 residual actor can train on all 162 [Full-323K](full323k.md) reference shards in 1,800 seconds on one H100 80 GB. The fixed-budget leaderboard excludes the study and its short probe. Both use `timing_eligible=false`. The [BONES recipes](nabla.md) keep their original parameters and data checks.
+
+## Estimate and build the cache
+
+Prepare the authorized Full-323K store and evaluation fixture, the [pinned upstream environment and export interpreter](nabla.md#prepare-the-environments-and-cache). Set `FULL_STORE` to that store and `MN` to the Python interpreter with PyTorch and ONNX. Run these commands from the MimicPlayground root.
+
+```bash
+umask 077
+REPO=$PWD/external/NablaMimic
+NB=$REPO/.venv/bin/python
+CACHE=$PWD/runs/nabla-full-lib50
+STUDY=tools/nabla_full_study.py
+CUDA_VISIBLE_DEVICES="" .venv/bin/python "$STUDY" plan --store "$FULL_STORE"
+CUDA_VISIBLE_DEVICES="" .venv/bin/python "$STUDY" cache --store "$FULL_STORE" \
+  --repo "$REPO" --cache "$CACHE" --workers 4
+```
+
+`plan` verifies the library metadata and uses the actual clip lengths to compute the padded capacity. It skips hashing the 61 GiB state array. Cache creation and each training launch verify the full state digest. The converter uses the original 50 Hz rows and G1 kinematics. Its fixed shuffle covers all 323,439 motions, so build a new cache even if the BONES shards are available. Allow about 210 GiB of local SSD space for the new cache plus space for compiler caches, checkpoints and exports. The six float32 motion arrays alone need 219,104,964,584 bytes.
+
+The four largest shards together hold 5,518,713 frames. Each working set uses this padded capacity. Using eight shards would require 11,005,301 frames. The same 2,000-clip shard size on BONES needs 6,053,563 frames for eight shards. These sizes describe reference tables only. Device memory also includes the engine, model, replay buffer and allocator reservations.
+
+## Run a probe and a fresh study
+
+Use private compiler caches because compiled constants may contain licensed reference frames. The example uses a preallocated BFC pool on a dedicated card. Set `CUDA_VISIBLE_DEVICES` to the allocated GPU and `GPU_LOCK` to its shared lock file. The [reservation options](execution.md) also support an absolute release deadline.
+
+```bash
+export XLA_PYTHON_CLIENT_ALLOCATOR=bfc XLA_PYTHON_CLIENT_PREALLOCATE=true XLA_CLIENT_MEM_FRACTION=0.90
+export DK_CACHE_DIR=$PWD/runs/nabla-full-compiler/engine
+export JAX_COMPILATION_CACHE_DIR=$PWD/runs/nabla-full-compiler/jax
+COMMON=(--repo "$REPO" --store "$FULL_STORE" --cache "$CACHE" --python "$NB" \
+        --gpu-lock "$GPU_LOCK" --sample-gpu 2 --workers 4)
+.venv/bin/python "$STUDY" train "${COMMON[@]}" --seed 0 --probe --out runs/nabla-full-probe
+RUN=$PWD/runs/nabla-full-s1
+.venv/bin/python "$STUDY" train "${COMMON[@]}" --seed 1 --out "$RUN"
+CUDA_VISIBLE_DEVICES="" .venv/bin/mplay score-run "$RUN" --store "$FULL_STORE" \
+  --python "$MN" --stage quick --workers 2
+FILE=$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.argv[1]))[-1]["file"])' "$RUN/checkpoints.json")
+CUDA_VISIBLE_DEVICES="" .venv/bin/python "$STUDY" capture --store "$FULL_STORE" \
+  --run "$RUN" --out "$RUN/replay.private.npz"
+"$NB" tools/nabla_parity.py "$RUN/weights/$FILE" "$RUN/eval/$FILE/policy.check.npz"
+"$NB" tools/nabla_parity.py "$RUN/weights/$FILE" "$RUN/replay.private.npz"
+```
+
+Before GPU admission, the tool checks the upstream revision, G1 XML, store, per-clip offsets, order, counts and all cache SHA256 values. The probe requires 352 updates, five working-set exchanges and a final saved actor. The study starts from scratch with the pinned BONES network, 4,096 environments, a 64-step horizon and the original 52,000-update learning-rate schedule. The external observer includes imports, remaining compilation, loading, training and durable saves.
+
+The capture command gathers eight ten-decision histories from the Full-323K quick split for the second JAX parity check. Keep `replay.private.npz` private because it includes licensed frames. Use the common Full-323K CPU MuJoCo splits for quality measurements. Keep probe and study results separate.
+
+## Interpret coverage and replay depth
+
+The study loads four shards at a time and exchanges them every 64 updates. Each exchange resets the collector, replay and reset-bin statistics. With one initial replay row and 2.5 collector steps per update, at most 161 of the 1,000 allocated rows are available per set. The BONES `budget30` recipe permits 801 rows. This difference can affect learning as well as throughput. The audit checks each logged `replay_fill` value and reports `max_logged_replay_rows`. Logging every tenth update can miss the end of a set.
+
+The 41st set contains the last two unseen shards and two repeats. At update 2,560 the trainer switches sets and then saves the actor before using the incoming set. Update 2,624 is the first scheduled save after training on that set. The audit in `run.json` reports observed `first_all_shards_update` and `first_all_shards_save_s`, with null values for milestones the run missed. `shards_loaded` and `clips_loaded` include every set handed to the trainer. `last_actor_shards_available` and `last_actor_clips_available` count only sets available for at least one update before the last durable actor. None of these counts establishes which individual motions were sampled.

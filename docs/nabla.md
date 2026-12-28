@@ -2,6 +2,8 @@
 
 [NablaMimic](https://github.com/sailab-ai/NablaMimic/tree/bfbb2a6773b4776c17402a34a93ec7589d9c7c18) trains the G1 tracker by differentiating through NablaEngine. This adapter uses the full shared 50 Hz reference store, the upstream BONES residual actor and the independent CPU MuJoCo evaluator. The adapter supports the G1 BONES-129514 protocol only. Its results use a different selection and preprocessing from the 129,418-clip upstream paper run.
 
+The separate [Full-323K working-set study](nabla-full.md) explores short rotations over four shards. It keeps its own cache and excludes its results from the timed leaderboard.
+
 ## Prepare the environments and cache
 
 Follow [the run guide](running.md) to prepare the common evaluator, an authorized BONES store including the evaluation fixture, and an export environment with PyTorch and ONNX. The examples below assume `STORE` is the absolute store path and `MN` is the path to that export environment's Python. The training environment uses Python 3.12, CUDA 12.8 nvcc and the upstream dependencies including JAX 0.12.0.1, MuJoCo 3.17.0 and NablaEngine commit `c61a6fe7f5ec47c7f4f9b0a4c055d60cbe40807c`.
