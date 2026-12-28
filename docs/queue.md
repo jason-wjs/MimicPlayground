@@ -109,6 +109,35 @@ unchanged. Different arithmetic order in ONNX can change contact timing.
 Use the actual policy and motion distribution before changing a future
 protocol. A synthetic match cannot establish equivalence on the full library.
 
+## Measure a compiled control interval
+
+The optional step probe requires a Linux installation of the pinned
+MuJoCo 3.7.0 Python wheel, a C11 compiler named `cc` and an executable
+temporary directory. Run the command in its own process. Only this
+diagnostic loads a temporary shared library. Regular evaluation and
+queue jobs always use the reference implementation.
+
+```bash
+.venv/bin/mplay replay-bench "$POLICY" --cpu "$CPU" --store "$STORE" \
+  --profile nominal --step-probe 96 --repeats 2 --out runs/step-dev.json
+```
+
+Use identical batches and initial states in both paths. The probe moves
+the four MuJoCo substeps, actuator saturation checks and body sampling
+into a single C call. It uses the wheel's own double-precision solver and
+retains substep delays, randomized gains and the original contact sample
+time. Observations, inference, terminal conditions and metric reduction
+stay in Python. The bindings check model and array layouts and the
+MuJoCo version before taking pointers to data owned by the episode.
+
+Each implementation first runs a complete untimed replay. The benchmark
+rejects any differing per-motion result, including differences between
+repeats. Timed trials alternate order. The report records the source
+hashes, reference throughput and measured speed ratio. Repeat with
+`--profile delay20` and `--profile dr` to exercise perturbations. A speedup
+on one model or host can be smaller on others, especially when policy
+inference dominates. These timings do not enter the leaderboard.
+
 ## Complete a previously scored nominal checkpoint
 
 Add `--reuse-nominal` to the `final` stage of `queue add` or `score-run` after the same checkpoint has a full nominal replay. Use the original batch size. The reader rebuilds all metrics from the per-clip evidence and checks the motion IDs, policy, parity checks, model, input library, simulator version, implementation and batching. Only delay and dynamics rollouts then consume simulation time. The new final summary records the original nominal evidence digests. A missing or incompatible source fails this explicit reuse request.

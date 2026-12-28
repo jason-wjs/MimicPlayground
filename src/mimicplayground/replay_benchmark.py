@@ -12,7 +12,7 @@ import onnxruntime
 
 from .data import examples, sha
 from .evaluate import save, selection
-from .sim import PROFILES, Policy, build_model, rollouts
+from .sim import PROFILES, Episode, Policy, build_model, rollouts
 
 
 def synthetic(count):
@@ -34,7 +34,7 @@ def difference(base, other):
     }
 
 
-def sweep(model, policy, clips, profile, batches, repeats):
+def sweep(model, policy, clips, profile, batches, repeats, *, kernel=None):
     """Warm all shapes and rotate trial order. Use the first batch size as the reference."""
     if (
         not batches
@@ -52,30 +52,52 @@ def sweep(model, policy, clips, profile, batches, repeats):
             raise ValueError("Incomplete or duplicate rollout")
         return result
 
-    reference = {batch: trial(batch) for batch in batches}
-    clock = {batch: [] for batch in batches}
+    variants = batches
+    if kernel is not None:
+        if len(batches) != 1:
+            raise ValueError("Use one identical batch size for both stepping implementations")
+        variants = ["reference", "compiled_step"]
+
+    def measured(key):
+        if kernel is None:
+            return trial(key)
+        if key == "reference":
+            return trial(batches[0])
+        # The process is a single-threaded diagnostic. The production replay code
+        # and its frozen identity never select this alternative implementation.
+        from unittest.mock import patch
+
+        with patch.object(Episode, "step", kernel):
+            return trial(batches[0])
+
+    reference = {key: measured(key) for key in variants}
+    base = reference[variants[0]]
+    if kernel is not None and base != reference["compiled_step"]:
+        raise ValueError("Compiled step differs from the reference replay")
+    clock = {key: [] for key in variants}
     for i in range(repeats):
-        shift = i % len(batches)
-        for batch in batches[shift:] + batches[:shift]:
+        shift = i % len(variants)
+        for key in variants[shift:] + variants[:shift]:
             t = time.perf_counter()
-            result = trial(batch)
-            clock[batch].append(time.perf_counter() - t)
-            if reference[batch] != result:
+            result = measured(key)
+            clock[key].append(time.perf_counter() - t)
+            if reference[key] != result:
                 raise ValueError("Identical batch and policy did not repeat exactly")
     rows = []
-    for batch in batches:
-        measured = reference[batch]
-        steps = sum(row["steps"] for row in measured.values())
-        speed = steps / median(clock[batch])
+    for key in variants:
+        output = reference[key]
+        steps = sum(row["steps"] for row in output.values())
+        speed = steps / median(clock[key])
         rows.append(
             {
-                "batch": batch,
-                "seconds": clock[batch],
+                **({"engine": key} if kernel is not None else {}),
+                "batch": batches[0] if kernel is not None else key,
+                "seconds": clock[key],
                 "steps": steps,
                 "steps_per_s": speed,
                 "relative_throughput": speed / rows[0]["steps_per_s"] if rows else 1.0,
-                "failed": sum(row["failed"] for row in measured.values()),
-                **difference(reference[batches[0]], measured),
+                "failed": sum(row["failed"] for row in output.values()),
+                **difference(base, output),
             }
         )
     return rows
@@ -98,9 +120,21 @@ def benchmark(a):
         else:
             clips = synthetic(a.synthetic)
             key = {"selection": "synthetic-v1"}
-        rows = sweep(model, policy, clips, a.profile, a.batches, a.repeats)
+        kernel = None
+        batches = a.batches
+        if a.step_probe is not None:
+            from . import step_probe
+
+            kernel = step_probe.compile_kernel()
+            batches = [a.step_probe]
+            key.update(
+                step_sha256=sha(Path(step_probe.__file__).with_suffix(".c")),
+                binding_sha256=sha(step_probe.__file__),
+                reference_sha256=sha(Path(__file__).with_name("sim.py")),
+            )
+        rows = sweep(model, policy, clips, a.profile, batches, a.repeats, kernel=kernel)
         return {
-            "schema": "g1-cpu-batch-v1",
+            "schema": "g1-cpu-step-v1" if kernel else "g1-cpu-batch-v1",
             "diagnostic_only": True,
             **key,
             "profile": a.profile,
@@ -125,7 +159,14 @@ def configure(sub, default_xml):
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument("--store", type=Path)
     source.add_argument("--synthetic", type=int, metavar="N")
-    p.add_argument("--batches", type=int, nargs="+", default=[96, 32, 192])
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--batches", type=int, nargs="+", default=[96, 32, 192])
+    mode.add_argument(
+        "--step-probe",
+        type=int,
+        metavar="BATCH",
+        help="Compile a diagnostic stepping loop and check it against the standard replay",
+    )
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--profile", choices=PROFILES, default="nominal")
     p.add_argument("--out", type=Path, required=True)
