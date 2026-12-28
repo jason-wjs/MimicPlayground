@@ -33,6 +33,9 @@ def native(tmp_path, monkeypatch):
             "git_dirty": False,
             "seed": 2,
             "hours": 6,
+            "devices": 1,
+            "num_envs": 4096,
+            "horizon": 64,
             "ws_shards": 8,
             "ws_swap": 2000,
             "ckpt_every": 250,
@@ -44,6 +47,9 @@ def native(tmp_path, monkeypatch):
     actor.write_bytes(b"actor")
     (weights / "ckpt/it_041234.pkl").write_bytes(b"opaque")
     (weights / "DONE").write_text("41234")
+    (weights / "checkpoint_clocks.jsonl").write_text(
+        json.dumps({"updates": 41234, "trainer_s": 21600.2, "env_steps": 41234 * 4096 * 64}) + "\n"
+    )
     save(tmp_path / "checkpoints.json", [{"file": actor.name, "sha256": sha(actor), "seconds": 21760}])
     monkeypatch.setattr(nabla_native, "training_metrics", lambda out: {"last_logged_iteration": 41230})
     return nabla_native
@@ -56,11 +62,32 @@ def test_native_requires_validation_for_publication(tmp_path, native):
     assert info["native_updates"] == 41234
     assert info["status"] == "completed"
     assert info["timing_eligible"] is False
+    assert sha(tmp_path / "native_timeline.json") == info["native_timeline_sha256"]
     with pytest.raises(ValueError, match="pending"):
         native.finish(tmp_path)
 
 
-@pytest.mark.parametrize("failure", ["timeout", "short", "checksum", "recipe", "iteration", "diverged"])
+def test_checkpoint_clocks_keep_separate_cutoffs(native):
+    records, stamps = [], []
+    for i, elapsed in enumerate([1740.0, 1810.0, 10810.0, 21610.0, 21651.0], 1):
+        records.append({"file": f"ckpt_{i:06d}.npz", "seconds": elapsed, "sha256": str(i)})
+        stamps.append({"updates": i, "trainer_s": elapsed - 50, "env_steps": i * 4096 * 64})
+    clocks = native.timeline(records, stamps)
+    assert clocks["timing_eligible"] is False
+    assert clocks["final"] == records[-1]["file"]
+    for i, limit in enumerate(("1800", "10800", "21600")):
+        assert clocks["last_at_or_before"]["observer_s"][limit] == records[i]["file"]
+        assert clocks["last_at_or_before"]["trainer_s"][limit] == records[i + 1]["file"]
+    with pytest.raises(ValueError):
+        native.timeline(records, stamps[:-1])
+    stamps[1]["trainer_s"] = 100
+    with pytest.raises(ValueError, match="clocks"):
+        native.timeline(records, stamps)
+
+
+@pytest.mark.parametrize(
+    "failure", ["timeout", "short", "trainer_short", "steps", "checksum", "recipe", "iteration", "diverged"]
+)
 def test_native_rejects_incomplete_results(tmp_path, native, failure, monkeypatch):
     w = tmp_path / "weights"
     if failure == "timeout":
@@ -68,6 +95,12 @@ def test_native_rejects_incomplete_results(tmp_path, native, failure, monkeypatc
     elif failure == "short":
         path = tmp_path / "checkpoints.json"
         save(path, [json.loads(path.read_text())[0] | {"seconds": 1800}])
+    elif failure == "trainer_short":
+        path = w / "checkpoint_clocks.jsonl"
+        path.write_text(json.dumps(json.loads(path.read_text()) | {"trainer_s": 21599.9}) + "\n")
+    elif failure == "steps":
+        path = w / "checkpoint_clocks.jsonl"
+        path.write_text(json.dumps(json.loads(path.read_text()) | {"env_steps": 1}) + "\n")
     elif failure == "checksum":
         (w / "ckpt_041234.npz").write_bytes(b"changed")
     elif failure == "recipe":

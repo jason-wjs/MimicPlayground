@@ -129,6 +129,11 @@ class Checkpoints:
         tmp = dest.with_suffix(".tmp")
         with tmp.open("wb") as f:
             np.savez(f, **arrays)
+        # The upstream clock is sampled before serialization. Only the common
+        # observer can certify that the file was durable inside a time budget.
+        stamp = {"updates": state["iter"], "trainer_s": state["wall_s"], "env_steps": state["env_steps"]}
+        with (dest.parent / "checkpoint_clocks.jsonl").open("a") as log:
+            log.write(json.dumps(stamp, allow_nan=False) + "\n")
         tmp.replace(dest)
 
 

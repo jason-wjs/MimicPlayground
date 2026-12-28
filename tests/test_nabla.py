@@ -230,8 +230,13 @@ def test_actor_checkpoint_only_after_updates(tmp_path, monkeypatch):
     (tmp_path / "ckpt").mkdir()
     for i in [0, 7]:
         with (tmp_path / "ckpt" / f"it_{i}.tmp").open("wb") as stream:
-            writer.dump({"iter": i, "actor": actor}, stream)
+            writer.dump({"iter": i, "actor": actor, "wall_s": i * 0.5, "env_steps": i * 10}, stream)
     assert [p.name for p in tmp_path.glob("*.npz")] == ["ckpt_000007.npz"]
+    assert json.loads((tmp_path / "checkpoint_clocks.jsonl").read_text()) == {
+        "updates": 7,
+        "trainer_s": 3.5,
+        "env_steps": 70,
+    }
     with np.load(tmp_path / "ckpt_000007.npz", allow_pickle=False) as arrays:
         np.testing.assert_allclose(arrays["action_scale"], [0.5])
         np.testing.assert_allclose(arrays["enc_0_weight"], [[1.0]])
