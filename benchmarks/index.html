@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MimicPlayground · Tracker leaderboard</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --paper:#fafbf9;--surface:#fff;--ink:#152834;--muted:#576979;--rule:#d9e1e0;--fog:#eef3f2;
+  --accent:#116450;--wash:#e4f5ed;--alert:#8c5208;
+  --c1:#0c8068;--c2:#4163c5;--c3:#bd5521;--c4:#9846a8;--c5:#69771c;--c6:#b83665;
+  font:15px/1.5 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;
+}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#10191e;--surface:#152229;--ink:#edf3f1;--muted:#abbdc5;--rule:#334751;--fog:#1e3039;
+    --accent:#78ddbd;--wash:#183c34;--alert:#ffbf6c;
+    --c1:#4fdfb6;--c2:#94aeff;--c3:#ffa676;--c4:#e195ef;--c5:#c1d774;--c6:#ff92b6}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink)}
+main,header{max-width:1260px;margin:auto;padding:0 clamp(16px,4vw,50px)}
+header,.row,.legend,nav,.brand,.filters,.switches,.section-title,.pill,.join{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,.section-title{justify-content:space-between}
+header{height:74px;border-bottom:1px solid var(--rule)}
+.brand{gap:9px;font-weight:760;letter-spacing:-.035em;font-size:19px}
+.brand svg{color:var(--accent)}
+main{padding-bottom:42px}
+section{margin:27px 0}
+h1,h2,h3,p{margin:0}
+h1{font-weight:690;letter-spacing:-.05em;font-size:clamp(30px,4vw,44px);line-height:1.15}
+h2{font-weight:680;font-size:22px;letter-spacing:-.035em}
+h3{font-size:17px;font-weight:670;letter-spacing:-.02em}
+p,small,#note,footer,.quiet,summary{color:var(--muted)}
+p{font-size:14px;margin-top:8px}
+small,footer{font-size:13px}
+a{color:var(--accent);text-underline-offset:3px}
+button,select,input{font:inherit;color:inherit;accent-color:var(--accent);cursor:pointer}
+button,select{background:var(--surface);border:1px solid var(--rule);border-radius:7px;font-size:14px;font-weight:550;padding:8px 11px}
+select{max-width:100%}
+button:hover,select:hover{border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+label{font-size:13px;font-weight:550;display:flex;gap:7px;align-items:center}
+label.stacked{display:grid;gap:4px;color:var(--muted);min-width:0}
+label.stacked select{color:var(--ink)}
+#group{min-width:min(310px,78vw)}
+nav{gap:20px;border-bottom:1px solid var(--rule);flex-wrap:nowrap;overflow:auto;padding-top:5px}
+nav button{color:var(--muted);white-space:nowrap;background:none;border:0;padding:11px 1px;border-radius:0;border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+nav button:focus-visible{outline-offset:-3px}
+#source{margin-top:12px;font-size:13px;overflow-wrap:anywhere}
+.pill{display:inline-flex;font-size:12px;gap:6px;font-weight:650;border-radius:5px;background:var(--wash);color:var(--accent);padding:4px 8px}
+.pill.warn{background:var(--fog);color:var(--alert)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;flex:none}
+.filters{justify-content:space-between;margin:16px 0}
+.switches{gap:14px}
+#methods{display:flex;gap:6px;flex-wrap:wrap}
+#methods button{white-space:nowrap;font-size:13px}
+#methods button[aria-pressed=false]{color:var(--muted);text-decoration:line-through;background:none}
+.visual{display:grid;grid-template-columns:minmax(0,1fr) 295px;background:var(--surface);border:1px solid var(--rule);border-radius:13px;overflow:hidden}
+.chart{padding:19px 22px;min-width:0}
+#plot{display:block;width:100%;height:312px;overflow:visible;margin-top:5px}
+#plot text{font-family:inherit;fill:var(--muted);font-size:12px}
+#plot .label{font-weight:650}
+#plot [role=button]{cursor:pointer;outline:none}
+#plot [role=button]:focus-visible .target,#plot [role=button]:hover .target{stroke:var(--ink);stroke-width:2}
+#plot .target{stroke:transparent;stroke-width:1;fill:transparent}
+#readout{font-size:13px;display:block;min-height:25px}
+#inspect{padding:21px;border-left:1px solid var(--rule);background:var(--fog);overflow-wrap:anywhere}
+#inspect h2{margin:5px 0;text-wrap:balance}
+dl{display:grid;grid-template-columns:1fr auto;row-gap:7px;font-size:13px}
+dt{color:var(--muted)}
+dd{margin:0;font-weight:660}
+#inspect p{font-size:13px}
+#note{font-size:13px;line-height:1.5;max-width:85ch}
+.axis{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.axis label{flex:1}
+.axis select{width:100%}
+.legend{gap:16px;font-size:13px}
+.ring{display:inline-block;height:13px;width:13px;border:2px solid var(--accent);border-radius:50%;vertical-align:-2px;margin-right:6px}
+.grid{overflow:auto;border:1px solid var(--rule);border-radius:11px;margin:14px 0 8px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;background:var(--surface);font-size:14px}
+th,td{text-align:right;padding:13px 12px;border-bottom:1px solid var(--rule)}
+thead th{font-weight:600;font-size:12px;color:var(--muted);background:var(--fog)}
+th:first-child,td:first-child{text-align:left;padding-left:18px}
+th:last-child,td:last-child{padding-right:18px}
+tbody tr:last-child td,tbody tr:last-child th{border:0}
+tbody th{font-weight:590}
+tbody button,thead button{margin:0;padding:0;background:none;border:0;color:inherit;font-weight:inherit;font-size:inherit}
+tbody button:hover,thead button:hover{text-decoration:underline;text-underline-offset:4px}
+tbody tr[data-selected=true]{background:var(--wash)}
+.good{color:var(--accent);font-weight:650}
+.warn{color:var(--alert)}
+#scaling{padding-top:25px;border-top:1px solid var(--rule)}
+#scaling h2{margin:5px 0}
+#scaling .axis{margin:17px 0}
+#scalingBlock{display:grid;gap:14px}
+.measure{border-radius:6px;background:var(--fog);height:16px;margin-top:4px;overflow:hidden}
+.measure div{height:100%;background:var(--c2);border-radius:6px}
+.bar:last-child .measure div{background:var(--c1)}
+.bar strong{font-size:15px}
+#scalingNote{max-width:90ch}
+.jump{margin-left:auto;font-size:14px;font-weight:620}
+details{border-top:1px solid var(--rule);padding:14px 0}
+summary{cursor:pointer;font-size:14px;font-weight:600}
+details p{max-width:86ch;margin:9px 0}
+footer{border-top:1px solid var(--rule);padding-top:18px}
+footer a{margin:4px 15px 4px 0;display:inline-block}
+[hidden]{display:none!important}
+@media(max-width:880px){
+  .visual{grid-template-columns:1fr}
+  #inspect{border-left:0;border-top:1px solid var(--rule)}
+  #inspect dl{grid-template-columns:1fr auto 1fr auto;column-gap:16px}
+}
+@media(max-width:560px){
+  .visual{border-radius:10px}
+  header{height:60px}
+  .brand{font-size:17px}
+  .chart,#inspect{padding:14px}
+  #inspect dl{grid-template-columns:1fr auto}
+  #plot{height:267px}
+  .row{align-items:stretch}
+  nav{flex-wrap:wrap;gap:3px 15px}
+  nav button{padding:6px 1px;font-size:13px}
+  .row label{width:100%}
+  .grid th:first-child{position:sticky;left:0;background:var(--surface);box-shadow:1px 0 var(--rule)}
+  .grid thead th:first-child{background:var(--fog)}
+  .grid tbody tr[data-selected=true] th:first-child{background:var(--wash)}
+  #group{width:100%;min-width:0}
+  .axis label{flex:1 1 125px}
+  .axis select{padding:7px 5px;font-size:13px}
+  .filters,.switches{gap:10px}
+  section{margin:21px 0}
+  #methods button{padding:6px 8px}
+  header .quiet{display:none}
+  #plot text{font-size:11px}
+}
+@media print{.filters,nav,footer{display:none}.visual,.grid{break-inside:avoid}body{background:white;color:black}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="29" height="29" viewBox="0 0 32 32" role="img" aria-label="MimicPlayground mark">
+    <path d="M3 24 11 7l6 11L24 7l5 17" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="17" cy="25" r="2.5" fill="currentColor"/>
+  </svg>MimicPlayground</div>
+  <small class="quiet">G1 motion tracking &nbsp; / &nbsp; CPU MuJoCo</small>
+</header>
+<main>
+  <noscript>Enable JavaScript to explore the results. The CSV files are available in the benchmark release.</noscript>
+  <section>
+    <div class="row">
+      <div><h1>Tracker leaderboard</h1><p id="subtitle"></p></div>
+      <label class="stacked">Experiment<select id="group"></select></label>
+    </div>
+    <p id="source"></p>
+  </section>
+  <nav aria-label="View">
+    <button data-view="trade">Trade-offs</button>
+    <button data-view="pareto">Pareto frontier</button>
+    <button data-view="robust">Robustness</button>
+    <button data-view="speed">Speedrun</button>
+    <button data-view="curve">Learning curves</button>
+    <a href="#scaling" class="jump" hidden id="jump">Motion scaling ↓</a>
+  </nav>
+  <div class="filters">
+    <div id="methods" aria-label="Visible methods"></div>
+    <div class="switches">
+      <label>Seed<select id="seed"></select></label>
+      <label id="coverageLabel"><input type="checkbox" id="covered">Zero failures</label>
+      <button id="reset">Reset</button>
+    </div>
+  </div>
+  <div class="visual">
+    <div class="chart">
+      <div class="axis">
+        <label class="stacked" id="xLabel">Horizontal axis<select id="x"></select></label>
+        <label class="stacked" id="yLabel">Vertical axis<select id="y"></select></label>
+        <label class="stacked" id="levelLabel" hidden>Success threshold<select id="level"></select></label>
+      </div>
+      <svg id="plot" role="group" aria-label="Metric chart. Select a point for details."></svg>
+      <output id="readout" aria-live="polite"></output>
+      <div class="legend"><span id="frontKey"><span class="ring"></span>Seven-metric frontier</span><small id="pointCount"></small></div>
+      <p id="note"></p>
+    </div>
+    <aside id="inspect" aria-live="polite"></aside>
+  </div>
+  <section>
+    <div class="section-title"><h2 id="tableTitle"></h2><small id="status"></small></div>
+    <div class="grid" role="region" tabindex="0" aria-label="Detailed results">
+      <table><thead id="head"></thead><tbody id="body"></tbody></table>
+    </div>
+    <p id="tableNote"></p>
+  </section>
+  <details id="medians"><summary>Method medians and paired checks</summary><div id="summary"></div></details>
+  <section id="scaling" hidden>
+    <span class="pill warn">Separate held-out diagnostic</span>
+    <h2>Motion scaling</h2>
+    <p>Train on BONES-SEED or Full-323K, then replay the same 296 reserved G1 motions. Seeds 1, 2 and 3 are paired independently of the leaderboard filters above.</p>
+    <div class="axis">
+      <label class="stacked">Method and profile<select id="scaleGroup"></select></label>
+      <label class="stacked">Measure<select id="measure"></select></label>
+    </div>
+    <div id="scalingBlock" aria-live="polite"></div>
+    <p id="delta"></p>
+    <div class="grid" role="region" aria-label="Transfer results" tabindex="0">
+      <table>
+        <thead><tr><th>Training set</th><th>Median save s</th><th>Median updates</th><th>Success / 888</th><th>MPJPE mm ± SD</th><th>Drift cm</th></tr></thead>
+        <tbody id="scaleRows"></tbody>
+      </table>
+    </div>
+    <p id="scalingNote"></p>
+  </section>
+  <details>
+    <summary>How to read the experiment</summary>
+    <p>Training starts from scratch on a single H100 80 GB. The timer includes initialization, compilation inside the run, simulation, updates and durable saves. Official recipes may stop early. Budget30 gives every method up to 1,800 seconds.</p>
+    <p>The evaluator runs one independent simulation per motion. It measures local pose error in millimetres and world-space root drift in centimetres. Errors include the executed prefix of a failed motion. Compare methods on their common successes using the paired checks.</p>
+    <p>The fixed-budget ranking uses nominal failures first, then local MPJPE. A frontier point must finish every nominal motion and have three complete profiles. Dominance considers elapsed time, MPJPE, joint MAE, DR failures, DR MPJPE, saturation and target rate. Rings retain the original seven-dimensional result when axes or filters change.</p>
+    <p>Delay adds 20 ms to the command. DR varies the gains, friction and command delay. P99 measures batch-one observation, inference and target construction on a single pinned CPU. These are simulated results.</p>
+    <p>Speedrun evidence covers every earlier checkpoint. A screening failure can rule out a pass. Only the entire library can certify one. An observed pass with missing earlier evidence is an upper bound. The learning curves use a separate 4,096-motion screen.</p>
+    <p>A recommendation needs paired seeds 1, 2 and 3, zero nominal failures, every regression check and a repeated material improvement. Seed 0 is for calibration.</p>
+  </details>
+  <footer><div id="footer"></div></footer>
+</main>
+<script type="application/json" id="mplay-data">{"version":1,"groups":[{"scope":"bones129k","protocol":"boneseed-g1-h100-v1","title":"BONES-SEED","clips":129514,"frames":47333530,"recipe":"official","cohort":"calibration","fixed":[{"run":"xmimic-official-s0","method":"xmimic","seed":0,"recipe":"official","seconds":60.762437999248505,"failed":0,"count":129514,"steps":47204016,"progress":1.0,"mpjpe_mm":15.422115678581658,"p95_mpjpe_mm":31.4142413160495,"joint_deg":2.084713975036824,"p95_joint_deg":3.740008091024038,"root_xy_cm":5.253446589405279,"p95_root_xy_cm":15.262602117310378,"end_effector_mm":26.298704226180565,"p95_end_effector_mm":49.082334889195046,"delay20_failed":34,"delay20_steps":47199590,"delay20_progress":0.9998962314188679,"delay20_mpjpe_mm":18.058967051339142,"dr_failed":16,"dr_steps":47201405,"dr_progress":0.9999225553920869,"dr_drop_pp":0.012353876800963448,"dr_mpjpe_mm":17.12701836536854,"saturation":0.000416826636928455,"rate":1.8279299206142374,"foot_slide_cm_s":1.578527516935861,"contact_clips":128911,"last_logged_iteration":1150,"logged_steps":15675400,"median_iters_s":22.9122,"p99_ms":3.398906519999996,"latency_samples":9413,"onnx_max_abs_error":2.2649765014648438e-06},{"run":"mimicnow-official-s0","method":"mimicnow","seed":0,"recipe":"official","seconds":892.9382732436061,"failed":2,"count":129514,"steps":47203671,"progress":0.9999946944362794,"mpjpe_mm":21.485745831381365,"p95_mpjpe_mm":33.23427875914827,"joint_deg":3.341142995952771,"p95_joint_deg":4.849786657323897,"root_xy_cm":6.62098650072948,"p95_root_xy_cm":18.749594392582022,"end_effector_mm":33.93685262563864,"p95_end_effector_mm":54.60072737075861,"delay20_failed":19,"delay20_steps":47201191,"delay20_progress":0.9999359882112636,"delay20_mpjpe_mm":23.040654053026728,"dr_failed":13,"dr_steps":47202503,"dr_progress":0.9999572869421616,"dr_drop_pp":0.008493290300659595,"dr_mpjpe_mm":22.620528242088703,"saturation":0.0003862081108243254,"rate":1.9244763651245531,"foot_slide_cm_s":1.7492849873338827,"contact_clips":129163,"last_logged_iteration":4400,"logged_steps":47796480,"median_iters_s":6.58536,"p99_ms":1.3909675199999993,"latency_samples":9413,"onnx_max_abs_error":1.6689300537109375e-06},{"run":"partymimic-official-s0","method":"partymimic","seed":0,"recipe":"official","seconds":1418.8329644724727,"failed":147,"count":129514,"steps":47177021,"progress":0.9994841494050924,"mpjpe_mm":12.745751271541657,"p95_mpjpe_mm":25.842765590941184,"joint_deg":1.7356467163201363,"p95_joint_deg":3.680452674767233,"root_xy_cm":15.854660105629259,"p95_root_xy_cm":52.04550583414473,"end_effector_mm":22.844306167926565,"p95_end_effector_mm":46.04278549542554,"delay20_failed":122,"delay20_steps":47179210,"delay20_progress":0.999586558195686,"delay20_mpjpe_mm":12.949869712940714,"dr_failed":97,"dr_steps":47187050,"dr_progress":0.9996739513496911,"dr_drop_pp":-0.038605865003005224,"dr_mpjpe_mm":12.865375741986522,"saturation":0.000506206405741439,"rate":2.284473631118117,"foot_slide_cm_s":1.8274048278868396,"contact_clips":128555,"last_logged_iteration":12000,"logged_steps":123142144,"median_iters_s":9.38081,"p99_ms":1.3347893999999996,"latency_samples":9413,"onnx_max_abs_error":2.384185791015625e-06}],"speed":[{"run":"xmimic-official-s0","time_to_coverage_s":60.762437999248505,"resolution_s":2.2242515347898006,"time_to_quality_s":null,"milestones":{"99":{"status":"unresolved","seconds":null,"observed_s":56.33105853199959},"99.9":{"status":"unresolved","seconds":null,"observed_s":56.33105853199959},"99.99":{"status":"unresolved","seconds":null,"observed_s":56.33105853199959},"100":{"status":"certified","seconds":60.762437999248505,"observed_s":60.762437999248505}},"screen":[{"seconds":18.754822481423616,"failed":8,"mpjpe_mm":22.32509004367649},{"seconds":31.322333615273237,"failed":2,"mpjpe_mm":18.544983368569568},{"seconds":42.604290056973696,"failed":1,"mpjpe_mm":15.907494637576379},{"seconds":56.33105853199959,"failed":0,"mpjpe_mm":15.568560683418276},{"seconds":58.538186464458704,"failed":0,"mpjpe_mm":15.485380555597558},{"seconds":60.762437999248505,"failed":0,"mpjpe_mm":15.380211610118307}]},{"run":"partymimic-official-s0","time_to_coverage_s":null,"resolution_s":null,"time_to_quality_s":null,"milestones":{"99":{"status":"unresolved","seconds":null,"observed_s":1418.8329644724727},"99.9":{"status":"unresolved","seconds":null,"observed_s":null},"99.99":{"status":"not_reached","seconds":null,"observed_s":null},"100":{"status":"not_reached","seconds":null,"observed_s":null}},"screen":[{"seconds":568.0133927427232,"failed":7,"mpjpe_mm":14.408544647484767},{"seconds":994.7973108775914,"failed":3,"mpjpe_mm":13.708637655382887},{"seconds":1418.8329644724727,"failed":3,"mpjpe_mm":12.897429381628985}]},{"run":"mimicnow-official-s0","time_to_coverage_s":null,"resolution_s":null,"time_to_quality_s":null,"milestones":{"99":{"status":"unresolved","seconds":null,"observed_s":892.9382732436061},"99.9":{"status":"unresolved","seconds":null,"observed_s":892.9382732436061},"99.99":{"status":"unresolved","seconds":null,"observed_s":892.9382732436061},"100":{"status":"not_reached","seconds":null,"observed_s":null}},"screen":[{"seconds":300.91216795518994,"failed":7,"mpjpe_mm":26.07349768719633},{"seconds":600.8856590427458,"failed":0,"mpjpe_mm":22.474181314656065},{"seconds":892.9382732436061,"failed":0,"mpjpe_mm":21.580291652876177}]}],"pareto":[{"run":"xmimic-official-s0","method":"xmimic","seed":0,"recipe":"official","seconds":60.762437999248505,"failed":0,"count":129514,"steps":47204016,"progress":1.0,"mpjpe_mm":15.422115678581658,"p95_mpjpe_mm":31.4142413160495,"joint_deg":2.084713975036824,"p95_joint_deg":3.740008091024038,"root_xy_cm":5.253446589405279,"p95_root_xy_cm":15.262602117310378,"end_effector_mm":26.298704226180565,"p95_end_effector_mm":49.082334889195046,"delay20_failed":34,"delay20_steps":47199590,"delay20_progress":0.9998962314188679,"delay20_mpjpe_mm":18.058967051339142,"dr_failed":16,"dr_steps":47201405,"dr_progress":0.9999225553920869,"dr_drop_pp":0.012353876800963448,"dr_mpjpe_mm":17.12701836536854,"saturation":0.000416826636928455,"rate":1.8279299206142374,"foot_slide_cm_s":1.578527516935861,"contact_clips":128911,"last_logged_iteration":1150,"logged_steps":15675400,"median_iters_s":22.9122,"p99_ms":3.398906519999996,"latency_samples":9413,"onnx_max_abs_error":2.2649765014648438e-06}],"baseline":"partymimic","comparisons":{"mimicnow":{"eligible":null,"seeds":{"0":{"common_success":129365,"recovered":147,"lost":2,"common_failed":0,"baseline":{"mpjpe_mm":12.636820966484285,"root_xy_cm":15.81154149396299},"candidate":{"mpjpe_mm":21.443078259855962,"root_xy_cm":6.604011186713433},"improved":["fewer_failures","delay20","dr","target_rate_rad_s"],"regressions":["mpjpe_mm","p95_mpjpe_mm"]}}},"xmimic":{"eligible":null,"seeds":{"0":{"common_success":129367,"recovered":147,"lost":0,"common_failed":0,"baseline":{"mpjpe_mm":12.636959305346538,"root_xy_cm":15.81200964161296},"candidate":{"mpjpe_mm":15.383564251534878,"root_xy_cm":5.240417464669538},"improved":["coverage","delay20","dr","target_rate_rad_s","foot_slide_cm_s"],"regressions":["mpjpe_mm","p95_mpjpe_mm"]}}}},"gates":{}}],"scaling":[{"method":"xmimic","recipe":"official","profile":"nominal","clips":295,"bones129k":{"mean_mpjpe_mm":15.125886763723244,"sd_mpjpe_mm":0.4347118711391776,"mean_root_xy_cm":14.24737674710771,"sd_root_xy_cm":0.7238964828825568,"mean_joint_mae_deg":1.8711251445467565,"mean_source_mpjpe_mm":16.635696282349233,"source_groups":148,"qpos_groups":289,"mean_qpos_mpjpe_mm":15.06719058583389,"mean_motion_decode_mpjpe_mm":14.22979001437713,"mean_100style_mpjpe_mm":19.624658199215986,"failed":2,"seconds":62.50072195380926,"updates":1150},"full323k":{"mean_mpjpe_mm":10.808669956580435,"sd_mpjpe_mm":0.18413879454709026,"mean_root_xy_cm":7.828107273813675,"sd_root_xy_cm":0.09341084345548324,"mean_joint_mae_deg":1.668423400140796,"mean_source_mpjpe_mm":12.526267619051564,"source_groups":148,"qpos_groups":289,"mean_qpos_mpjpe_mm":10.742138299992888,"mean_motion_decode_mpjpe_mm":9.980630631563736,"mean_100style_mpjpe_mm":14.96576534339896,"failed":0,"seconds":86.22840349003673,"updates":1150}},{"method":"xmimic","recipe":"official","profile":"delay20","clips":294,"bones129k":{"mean_mpjpe_mm":16.107436897399054,"sd_mpjpe_mm":0.3218651973836204,"mean_root_xy_cm":19.870305332913446,"sd_root_xy_cm":0.6103479656032316,"mean_joint_mae_deg":2.0198260608361767,"mean_source_mpjpe_mm":17.42503461231946,"source_groups":147,"qpos_groups":288,"mean_qpos_mpjpe_mm":16.02951970554462,"mean_motion_decode_mpjpe_mm":15.091247775993315,"mean_100style_mpjpe_mm":21.188382504427747,"failed":2,"seconds":62.50072195380926,"updates":1150},"full323k":{"mean_mpjpe_mm":11.960391386814038,"sd_mpjpe_mm":0.1999758496871561,"mean_root_xy_cm":13.782861862477459,"sd_root_xy_cm":0.3860190080677316,"mean_joint_mae_deg":1.8114714532632805,"mean_source_mpjpe_mm":13.759323475590854,"source_groups":147,"qpos_groups":288,"mean_qpos_mpjpe_mm":11.877362329345239,"mean_motion_decode_mpjpe_mm":10.853018422855902,"mean_100style_mpjpe_mm":17.49725620660472,"failed":0,"seconds":86.22840349003673,"updates":1150}},{"method":"xmimic","recipe":"official","profile":"dr","clips":296,"bones129k":{"mean_mpjpe_mm":16.348870484665078,"sd_mpjpe_mm":0.2866709840462016,"mean_root_xy_cm":16.82119055230001,"sd_root_xy_cm":0.023919850317292317,"mean_joint_mae_deg":2.0051642226044732,"mean_source_mpjpe_mm":17.70326132307067,"source_groups":149,"qpos_groups":290,"mean_qpos_mpjpe_mm":16.285938907988527,"mean_motion_decode_mpjpe_mm":15.580342624648305,"mean_100style_mpjpe_mm":20.22287826883126,"failed":0,"seconds":62.50072195380926,"updates":1150},"full323k":{"mean_mpjpe_mm":12.370502016883789,"sd_mpjpe_mm":0.17564661903379503,"mean_root_xy_cm":11.04052874847263,"sd_root_xy_cm":0.2291926200281287,"mean_joint_mae_deg":1.8032519100226254,"mean_source_mpjpe_mm":14.201827069154104,"source_groups":149,"qpos_groups":290,"mean_qpos_mpjpe_mm":12.301619609511816,"mean_motion_decode_mpjpe_mm":11.55808303921707,"mean_100style_mpjpe_mm":16.465756863489478,"failed":0,"seconds":86.22840349003673,"updates":1150}}]}</script>
+<script>
+"use strict";
+const get = id => document.getElementById(id);
+const {groups,scaling} = JSON.parse(get("mplay-data").textContent);
+const names = {xmimic:"XMimic",mimicnow:"MimicNow",partymimic:"PartyMimic",nablamimic:"NablaMimic"};
+const display = id => Object.hasOwn(names,id) ? names[id] : id;
+const colors = Array.from(new Set(groups.flatMap(g=>g.fixed.map(r=>r.method)))).sort();
+const palette = m => "var(--c"+(1+colors.indexOf(m)%6)+")";
+const metrics = {
+  seconds:["Saved at","s",2],mpjpe_mm:["Local MPJPE","mm",2],failed:["Nominal failures","",0],
+  root_xy_cm:["Root drift","cm",2],joint_deg:["Joint MAE","°",2],end_effector_mm:["Hands & feet","mm",2],
+  p95_mpjpe_mm:["P95 MPJPE","mm",2],foot_slide_cm_s:["Foot sliding","cm/s",2],
+  delay20_failed:["20 ms failures","",0],dr_failed:["DR failures","",0],
+  delay20_mpjpe_mm:["20 ms MPJPE","mm",2],dr_mpjpe_mm:["DR MPJPE","mm",2],
+  rate:["Target rate","rad/s",2],saturation:["Saturation","%",3],p99_ms:["P99 inference","ms",3],
+  certified:["Certified","s",2],observed:["Observed","s",2],resolution:["Save interval","s",2],
+  screenFailures:["Screen failures","",0],screenError:["Screen MPJPE","mm",2],
+  logged_steps:["Training steps","",0],median_iters_s:["Median throughput","it/s",2],
+};
+const tradeKeys = Object.keys(metrics).slice(0,15);
+const fmt = (v,p=0) => Number.isFinite(v) ? v.toLocaleString("en-US",{maximumFractionDigits:p,minimumFractionDigits:p}) : "—";
+const val = (row,key) => Number.isFinite(row[key]) ? row[key]*(key==="saturation"?100:1) : null;
+const unit = key => metrics[key][1] ? " "+metrics[key][1] : "";
+const label = key => metrics[key][0]+(unit(key)?" ("+metrics[key][1]+")":"");
+const value = (row,key,units=true) => val(row,key)===null?"—":fmt(val(row,key),metrics[key][2])+(units?unit(key):"");
+const title = r => display(r.method)+" · s"+r.seed;
+const statusText = {certified:"Certified",unresolved:"Unresolved",not_reached:"Not reached"};
+const phase = {calibration:"Calibration",comparison:"Comparison",additional:"Additional seeds"};
+const recipeName = k => k==="budget30"?"Budget30":k==="official"?"Official":k;
+const text = (id,s) => { get(id).textContent = s };
+function node(tag, parent, s, cls) {
+  const el = document.createElement(tag);
+  if (s!==undefined) el.textContent = s;
+  if (cls) el.className=cls;
+  parent.append(el);
+  return el;
+}
+function options(id, entries, selected) {
+  const el=get(id);
+  el.replaceChildren();
+  for (const [v,s] of entries) el.add(new Option(s,v));
+  if (selected!==undefined) el.value=selected;
+}
+function dot(parent,method){
+  const e=node("i",parent,undefined,"dot");e.style.background=palette(method);e.setAttribute("aria-hidden","true");
+}
+const state = {view:"trade",hidden:new Set(),main:null,sort:null,asc:true};
+const keyOf = r => r.run+"@"+r.seconds;
+const current = () => groups[Number(get("group").value)];
+const isFront = row => current().pareto.some(p=>keyOf(p)===keyOf(row));
+const runSpeed = row => current().speed.find(s=>s.run===row.run);
+const visible = r => !state.hidden.has(r.method) && (get("seed").value==="all" || +get("seed").value===r.seed);
+const level = () => get("level").value;
+function source(){
+  const g=current();
+  let points = state.view==="pareto" ? g.pareto : g.fixed;
+  points=points.filter(visible);
+  if(state.view==="trade" || state.view==="robust") {
+    if(get("covered").checked) points=points.filter(r=>!r.failed);
+  }
+  if(state.view==="curve"){
+    return points.flatMap(r=>(runSpeed(r).screen||[]).map(s=>({
+      method:r.method,run:r.run,seed:r.seed,seconds:s.seconds,
+      screenError:s.mpjpe_mm,screenFailures:s.failed
+    })));
+  }
+  if(state.view==="speed"){
+    return points.map(r=>{
+      const speed=runSpeed(r);
+      const obs=speed.milestones[level()];
+      return {...r,certified:obs?.seconds,observed:obs?.observed_s,certificate:obs?.status,
+        resolution:level()==="100"?speed.resolution_s:null};
+    });
+  }
+  return points;
+}
+function setView(view){
+  state.view=view;
+  state.sort=null;
+  state.main=null;
+  const speed=view==="speed", curve=view==="curve", robust=view==="robust";
+  for(const b of document.querySelectorAll("[data-view]"))b.setAttribute("aria-pressed",String(b.dataset.view===view));
+  get("xLabel").hidden=speed;
+  get("yLabel").hidden=speed;
+  get("levelLabel").hidden=!speed;
+  get("frontKey").hidden=speed||curve;
+  get("coverageLabel").hidden=speed||curve||view==="pareto";
+  const fields=curve?["screenError","screenFailures"]:tradeKeys;
+  options("x",(curve?["seconds"]:tradeKeys).map(k=>[k,label(k)]),robust?"delay20_failed":"seconds");
+  options("y",fields.map(k=>[k,label(k)]),curve?"screenError":robust?"dr_failed":"mpjpe_mm");
+  draw();
+}
+function reset(){
+  const g=current();
+  state.hidden.clear();get("covered").checked=false;
+  options("seed",[["all","All"],...Array.from(new Set(g.fixed.map(r=>r.seed))).sort((a,b)=>a-b).map(v=>[v,"s"+v])],"all");
+  const levels=["100","99.99","99.9","99"].filter(k=>g.speed.some(r=>r.milestones[k]));
+  options("level",levels.map(k=>[k,k+"%"]),"100");
+  const methods=get("methods");methods.replaceChildren();
+  for(const id of Array.from(new Set(g.fixed.map(r=>r.method))).sort()){
+    const b=node("button",methods);dot(b,id);b.append(document.createTextNode(display(id)));
+    b.setAttribute("aria-pressed","true");
+    b.onclick=()=>{
+      if(state.hidden.has(id))state.hidden.delete(id);else state.hidden.add(id);
+      b.setAttribute("aria-pressed",String(!state.hidden.has(id)));draw();
+    };
+  }
+  text("subtitle",fmt(g.clips)+" motions · 1 H100 · 30-minute cap · 3 test conditions");
+  const cohort=g.cohort==="calibration"?"Seed 0 calibration. No algorithm recommendation.":g.cohort==="comparison"?
+    "Comparison seeds. A recommendation requires all three matched seeds.":"Additional seeds. Exploratory evidence only.";
+  text("source",cohort+" "+fmt(g.frames-g.clips)+" nominal control steps for a complete pass.");
+  text("footer",g.protocol+" · "+recipeName(g.recipe)+" · Only aggregate metrics are embedded.");
+  setView("trade");
+}
+function inspect(r){
+  const box=get("inspect");box.replaceChildren();
+  if(!r){node("h3",box,"No matching rows");node("p",box,"Adjust the filters or choose a different experiment.");return}
+  const speed=state.view==="speed",curve=state.view==="curve";
+  node("small",box,curve?"Screen checkpoint":speed?"Coverage evidence":isFront(r)?"Pareto frontier":"Fixed budget");
+  const name=node("h2",box);dot(name,r.method);name.append(document.createTextNode(title(r)));
+  const tag=curve?fmt(r.screenFailures)+" / 4,096 failed":speed?(statusText[r.certificate]||"Unavailable"):
+    !r.failed?"Full nominal coverage":fmt(r.failed)+" nominal failures";
+  node("span",box,tag,"pill"+((curve?r.screenFailures:speed?!r.certified:r.failed)?" warn":""));
+  const dl=node("dl",box);
+  const fields=curve?["seconds","screenError"]:speed?["certified","observed","resolution"]:
+    (state.view==="robust"?["failed","delay20_failed","dr_failed","mpjpe_mm","delay20_mpjpe_mm","dr_mpjpe_mm","p99_ms"]:
+    ["seconds","mpjpe_mm","root_xy_cm","joint_deg","rate","p99_ms"]);
+  for(const k of fields){if(val(r,k)!==null){node("dt",dl,metrics[k][0]);node("dd",dl,value(r,k))}}
+  if(curve){node("p",box,"Screening helps locate promising checkpoints. A perfect screen still needs a full replay.");return}
+  if(speed){
+    node("p",box,r.certified?"All earlier checkpoints were ruled out by enough witnessed failures.":
+      r.observed?"A full replay passed. At least one earlier save remains unresolved.":
+      r.certificate==="not_reached"?"Every eligible save has enough observed failures to rule out this threshold.":
+      "The earliest passing checkpoint is unknown.");
+    return;
+  }
+  const g=current(), last=g.fixed.find(v=>v.run===r.run);
+  const pair=g.comparisons[r.method]?.seeds[String(r.seed)];
+  if(pair && keyOf(last)===keyOf(r)){
+    node("h3",box,"vs "+display(g.baseline));
+    node("p",box,fmt(pair.common_success)+" common successes · "+fmt(pair.recovered)+" recovered · "+fmt(pair.lost)+" lost");
+    if(pair.baseline.mpjpe_mm!==undefined){
+      node("p",box,"Paired MPJPE "+fmt(pair.baseline.mpjpe_mm,2)+" → "+fmt(pair.candidate.mpjpe_mm,2)+" mm.");
+    }
+    if(pair.regressions.length){
+      const explain=k=>Object.hasOwn(metrics,k)?metrics[k][0]:k.replaceAll("_"," ");
+      node("p",box,"Regression checks flagged "+pair.regressions.map(explain).join(", ")+".");
+    }
+  } else if(g.baseline===r.method)node("p",box,"This method is the reference for paired comparisons in this experiment.");
+  else if(keyOf(last)!==keyOf(r))node("p",box,"Earlier checkpoint. Latency and paired tests apply to the last eligible save.");
+}
+function selectRow(row){
+  state.main=keyOf(row);inspect(row);
+  for(const el of get("body").rows)el.dataset.selected=String(el.dataset.key===state.main);
+  for(const el of get("plot").querySelectorAll(".selection"))el.setAttribute("opacity",el.dataset.key===state.main?"1":"0");
+}
+function svg(tag,attrs={},s){
+  const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+  if(s!==undefined)el.textContent=s;
+  get("plot").append(el);return el;
+}
+function scale(values,steps,whole){
+  const min=Math.min(...values),max=Math.max(...values);
+  const start=Math.max(0,min-(max-min)*.12);
+  const range=max-start||Math.max(1,max*.2);
+  const base=10**Math.floor(Math.log10(range/steps));
+  const raw=base*[1,2,2.5,5,10].find(n=>n*base>=range/steps);
+  const step=whole?Math.max(1,Math.ceil(raw)):raw;
+  const low=Math.max(0,Math.floor(start/step)*step-(min===max?step:0));
+  const high=Math.ceil(max/step)*step+(min===max || max/step%1<.01 ? step:0);
+  const ticks=Array.from({length:1+Math.round((high-low)/step)},(_,i)=>low+step*i);
+  const places=Math.max(0,-Math.floor(Math.log10(step)))+(!Number.isInteger(step*10**Math.max(0,-Math.floor(Math.log10(step))))?1:0);
+  return {at:v=>(v-low)/(high-low), ticks, places:Math.min(6,places)};
+}
+function plot(rows){
+  const root=get("plot");
+  root.replaceChildren();
+  const W=root.clientWidth,H=root.clientHeight;
+  if(!W || !H)return;
+  root.setAttribute("viewBox","0 0 "+W+" "+H);
+  const small=W<475;
+  const speed=state.view==="speed",curve=state.view==="curve";
+  const xKey=speed?"observed":get("x").value;
+  const yKey=get("y").value;
+  const points=rows.filter(r=>val(r,xKey)!==null && (speed||val(r,yKey)!==null));
+  text("pointCount",fmt(points.length)+" plotted"+(rows.length>points.length?" · "+fmt(rows.length-points.length)+" without a measurement":""));
+  text("readout",points.length?"Select a point or a row for details.":"");
+  if(!points.length){
+    const msg=rows.length?"No measured pass for this threshold":curve?"No screen results available":"No points match the filters";
+    svg("text",{x:W/2,y:H/2,"text-anchor":"middle"},msg);
+    return;
+  }
+  const xDomain=points.map(r=>val(r,xKey));
+  const ax=scale(speed?[0,...xDomain]:xDomain,small?3:5,!metrics[xKey][2]);
+  const ay=speed?null:scale(points.map(r=>val(r,yKey)),4,!metrics[yKey][2]);
+  const left=speed?(small?86:123):Math.max(39, 17+Math.max(...ay.ticks.map(v=>fmt(v,ay.places).length))*7);
+  const right=W-24,bottom=H-36,top=21;
+  const x=r=>left+ax.at(val(r,xKey))*(right-left);
+  const y=r=>speed?top+(points.indexOf(r)+.5)*(bottom-top)/points.length:bottom-ay.at(val(r,yKey))*(bottom-top);
+  const rule={stroke:"var(--rule)","stroke-width":1};
+  ax.ticks.forEach(t=>{
+    const px=left+ax.at(t)*(right-left);
+    svg("line",{x1:px,x2:px,y1:top,y2:bottom,...rule});
+    svg("text",{x:px,y:bottom+22,"text-anchor":"middle"},fmt(t,ax.places)+(speed?" s":""));
+  });
+  if(speed){
+    points.forEach(r=>{
+      const txt=title(r);
+      svg("text",{x:left-10,y:y(r)+4,"text-anchor":"end"},small&&txt.length>10?display(r.method).slice(0,6)+" s"+r.seed:txt);
+      svg("line",{x1:left,x2:x(r),y1:y(r),y2:y(r),stroke:palette(r.method),"stroke-width":4,"stroke-linecap":"round",opacity:.58});
+    });
+  }else{
+    ay.ticks.forEach(t=>{
+      const py=bottom-ay.at(t)*(bottom-top);
+      svg("line",{x1:left,x2:right,y1:py,y2:py,...rule});
+      svg("text",{x:left-10,y:py+4,"text-anchor":"end"},fmt(t,ay.places));
+    });
+  }
+  if(curve){
+    for(const run of new Set(points.map(r=>r.run))){
+      const series=points.filter(r=>r.run===run);
+      svg("polyline",{points:series.map(r=>x(r)+","+y(r)).join(" "),fill:"none",
+        stroke:palette(series[0].method),"stroke-width":2,"stroke-linejoin":"round",opacity:.8});
+    }
+  }
+  const placed=[];
+  points.forEach(r=>{
+    const px=x(r),py=y(r),c=palette(r.method);
+    const info=title(r)+" · "+value(r,xKey)+(speed?" · "+statusText[r.certificate]:" · "+value(r,yKey));
+    const el=svg("g",{tabindex:0,role:"button","aria-label":info,transform:"translate("+px+" "+py+")"});
+    const circle=attr=>{
+      const item=svg("circle",attr);el.append(item);return item;
+    };
+    circle({r:14,class:"target"});
+    if(!speed&&!curve&&isFront(r))circle({r:10,fill:"none",stroke:c,"stroke-width":2});
+    circle({r:curve?4:6,fill:speed&&!r.certified?"var(--surface)":c,stroke:c,"stroke-width":2});
+    circle({r:14,fill:"none",stroke:"var(--ink)","stroke-width":1.5,"stroke-dasharray":"3 3",class:"selection",
+      "data-key":keyOf(r),opacity:keyOf(r)===state.main?1:0});
+    const hover=()=>text("readout",info);
+    el.addEventListener("pointerenter",hover);el.addEventListener("focus",hover);
+    el.addEventListener("click",()=>{hover();selectRow(r)});
+    el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hover();selectRow(r)}});
+    if(!curve&&!speed&&!small&&points.length<=9){
+      const s=title(r),size=s.length*7.2;
+      const align=px+size+14>right?"end":"start";
+      const tx=px+(align==="start"?19:-19);
+      const start=align==="start"?tx:tx-size;
+      if(start>left && !placed.some(([a,b,v])=>Math.abs(py-v)<17 && start<b && start+size>a) &&
+          !points.some(q=>q!==r && Math.abs(y(q)-py)<15 && x(q)>start-10 && x(q)<start+size+10)){
+        svg("text",{x:tx,y:py+4,"text-anchor":align,class:"label","pointer-events":"none"},s);
+        placed.push([start,start+size,py]);
+      }
+    }
+  });
+}
+function cellText(r,k){
+  if(k==="method")return title(r);
+  if(k==="certificate")return statusText[r.certificate]||"—";
+  return value(r,k,false);
+}
+const keyLabels={
+  method:"Tracker",seconds:"Last s",failed:"Failed",mpjpe_mm:"MPJPE mm",joint_deg:"Joint °",
+  root_xy_cm:"Drift cm",delay20_failed:"20 ms fails",dr_failed:"DR fails",p99_ms:"P99 ms",
+  dr_mpjpe_mm:"DR mm",delay20_mpjpe_mm:"20 ms error mm",saturation:"Sat. %",rate:"Rate rad/s",
+  certificate:"Evidence",observed:"Observed s",certified:"Certified s",resolution:"Interval s",
+  screenFailures:"Failed / 4,096",screenError:"Screen MPJPE mm"
+};
+function table(rows){
+  const v=state.view;
+  const configs={
+    trade:["Fixed budget","Last eligible checkpoint per run. Rank by failures, then MPJPE. Lower is better.",
+      ["seconds","failed","mpjpe_mm","joint_deg","root_xy_cm","delay20_failed","dr_failed","p99_ms"]],
+    pareto:["Fully covered checkpoints","The frontier is computed before display filters. Missing latency applies to earlier saves.",
+      ["seconds","mpjpe_mm","joint_deg","dr_failed","dr_mpjpe_mm","saturation","rate","p99_ms"]],
+    robust:["Robustness","Failure counts cover the entire library per profile. Errors include prefixes of unsuccessful motions.",
+      ["failed","delay20_failed","dr_failed","mpjpe_mm","delay20_mpjpe_mm","dr_mpjpe_mm","p99_ms"]],
+    speed:["Time to "+level()+"% success","A dash means no qualifying time has been established. The save interval is shown for certified 100% runs.",
+      ["certified","observed","certificate","resolution"]],
+    curve:["Screening checkpoints","Each row covers the same 4,096 motions. A screening pass cannot certify a full result.",
+      ["seconds","screenFailures","screenError"]]
+  };
+  const [heading,detail,keys]=configs[v];
+  text("tableTitle",heading);text("tableNote",detail);
+  text("status",rows.length+" "+(rows.length===1?"row":"rows")+" · "+phase[current().cohort]);
+  const head=get("head"),body=get("body");
+  head.replaceChildren();body.replaceChildren();
+  const fields=["method",...keys], hr=node("tr",head);
+  for(const k of fields){
+    const th=node("th",hr);th.scope="col";
+    if(k===state.sort)th.setAttribute("aria-sort",state.asc?"ascending":"descending");
+    const caption=k==="seconds"&&["curve","pareto"].includes(v)?"Save s":keyLabels[k];
+    const btn=node("button",th,caption+(k===state.sort?(state.asc?" ↑":" ↓"):""));
+    btn.onclick=()=>{
+      state.asc=k===state.sort?!state.asc:true;state.sort=k;table(rows);
+      get("head").querySelector("[aria-sort] button")?.focus();
+    };
+  }
+  const list=rows.slice();
+  if(state.sort){
+    const k=state.sort;
+    list.sort((a,b)=>{
+      const aa=k==="method"?title(a):a[k],bb=k==="method"?title(b):b[k];
+      if(aa==null||bb==null)return Number(aa==null)-Number(bb==null);
+      const order=typeof aa==="string"?aa.localeCompare(bb):aa-bb;
+      return state.asc?order:-order;
+    });
+  }
+  if(!rows.length){
+    const td=node("td",node("tr",body),"No matching evidence.","quiet");
+    td.colSpan=fields.length;
+  }
+  for(const r of list){
+    const tr=node("tr",body);tr.dataset.key=keyOf(r);
+    tr.dataset.selected=String(keyOf(r)===state.main);
+    const th=node("th",tr);th.scope="row";
+    const b=node("button",th);dot(b,r.method);b.append(document.createTextNode(title(r)));
+    b.onclick=()=>selectRow(r);
+    for(const k of keys){
+      const td=node("td",tr,cellText(r,k));
+      if(k==="failed" || k==="certificate")td.className=(k==="failed"?!r.failed:!!r.certified)?"good":"warn";
+    }
+  }
+}
+function summary(){
+  const box=get("summary");box.replaceChildren();
+  const g=current();
+  node("p",box,"All seeds in this experiment, independent of the display filters. Only fully certified times are summarized.");
+  const grid=node("div",box,undefined,"grid"), t=node("table",grid);
+  const hr=node("tr",node("thead",t));
+  for(const s of ["Method","Seeds","Last s","Failed","MPJPE mm","Drift cm","20 ms fails","DR fails","T@100 s","Recommendation"])node("th",hr,s);
+  const body=node("tbody",t);
+  function med(arr){
+    if(!arr.every(Number.isFinite))return null;
+    const a=arr.slice().sort((a,b)=>a-b),i=Math.floor(a.length/2);
+    return a.length%2?a[i]:(a[i]+a[i-1])/2;
+  }
+  for(const m of new Set(g.fixed.map(r=>r.method))){
+    const rows=g.fixed.filter(r=>r.method===m),tr=node("tr",body);
+    node("th",tr,display(m));node("td",tr,rows.map(r=>r.seed).sort().join(", "));
+    for(const k of ["seconds","failed","mpjpe_mm","root_xy_cm","delay20_failed","dr_failed"]){
+      const v=med(rows.map(r=>r[k]));
+      node("td",tr,fmt(v,metrics[k][2]||(!Number.isInteger(v)?1:0)));
+    }
+    node("td",tr,fmt(med(rows.map(r=>runSpeed(r).time_to_coverage_s)),2));
+    const eligible=g.comparisons[m]?.eligible;
+    node("td",tr,m===g.baseline?"Reference":eligible===true?"Yes":eligible===false?"No":"Pending");
+  }
+}
+function draw(){
+  const v=state.view,rows=source();
+  if(!rows.some(r=>keyOf(r)===state.main))state.main=rows.length?keyOf(rows[0]):null;
+  text("note",{
+    trade:"Each dot is the last eligible policy from one training run. Lower values are better on both default axes.",
+    pareto:"Only non-dominated, fully covered saves appear here. The two axes show a projection of seven criteria.",
+    robust:"Each dot compares the same policy under a 20 ms command delay and randomized dynamics.",
+    speed:"Filled points are certified. Open points mark an observed upper bound. Unresolved or missed thresholds remain in the table.",
+    curve:"Each line follows one training run across screening saves. Curves can go up as well as down."
+  }[v]);
+  inspect(rows.find(r=>keyOf(r)===state.main));
+  table(rows);plot(rows);summary();
+}
+options("group",groups.map((g,i)=>[String(i),g.title+" · "+recipeName(g.recipe)+" · "+phase[g.cohort]]),"0");
+for(const btn of document.querySelectorAll("[data-view]"))btn.onclick=()=>setView(btn.dataset.view);
+for(const id of ["seed","covered","x","y","level"])get(id).onchange=draw;
+get("group").onchange=reset;get("reset").onclick=reset;
+reset();
+new ResizeObserver(()=>plot(source())).observe(get("plot"));
+if(scaling.length){
+  const measures={
+    mean_mpjpe_mm:["Shared MPJPE","mm",2],
+    mean_qpos_mpjpe_mm:["Distinct trajectory MPJPE","mm",2],
+    mean_source_mpjpe_mm:["Source-weighted MPJPE","mm",2],
+    mean_root_xy_cm:["Root drift","cm",2],
+    mean_joint_mae_deg:["Joint MAE","°",2],
+    seconds:["Median checkpoint time","s",2],
+    failed:["Failures out of 888","",0],
+  };
+  const profiles={nominal:"Nominal",delay20:"20 ms delay",dr:"Randomized"};
+  get("scaling").hidden=get("jump").hidden=false;
+  options("measure",Object.entries(measures).map(([k,v])=>[k,v[0]]));
+  options("scaleGroup",scaling.map((s,i)=>[i,display(s.method)+" · "+recipeName(s.recipe)+" · "+profiles[s.profile]]));
+  function transfer(){
+    const p=scaling[Number(get("scaleGroup").value)],k=get("measure").value;
+    const [name,unit,precision]=measures[k],a=p.bones129k,b=p.full323k;
+    const max=Math.max(a[k],b[k]);
+    const block=get("scalingBlock"),body=get("scaleRows");
+    block.replaceChildren();body.replaceChildren();
+    for(const [dataset,r] of [["BONES-SEED",a],["Full-323K",b]]){
+      const bar=node("div",block,undefined,"bar");
+      const row=node("div",bar,undefined,"row");
+      node("strong",row,dataset);
+      node("strong",row,fmt(r[k],precision)+" "+unit);
+      node("div",node("div",bar,undefined,"measure")).style.width=(max?100*r[k]/max:0)+"%";
+      const tr=node("tr",body);
+      node("th",tr,dataset);
+      for(const value of [fmt(r.seconds,2),fmt(r.updates),fmt(888-r.failed),fmt(r.mean_mpjpe_mm,2)+" ± "+fmt(r.sd_mpjpe_mm,2),fmt(r.mean_root_xy_cm,2)])node("td",tr,value);
+    }
+    const diff=b[k]-a[k];
+    text("delta",Number.isFinite(a[k])&&Number.isFinite(b[k])?name+" on Full-323K "+
+      (diff?"was "+(a[k]>0?fmt(100*Math.abs(diff)/a[k],1)+"%":fmt(Math.abs(diff),precision)+" "+unit)+" "+(diff>0?"higher":"lower")+".":"was unchanged."):"No common successful trajectories.");
+    text("scalingNote","Error metrics use the "+fmt(p.clips)+" motions all six policies completed. Values show the mean and sample standard deviation across seeds. The full set contains 149 source paths and 290 distinct trajectories. Both data sources and duration changed. Results do not establish an effect of data volume alone.");
+  }
+  get("scaleGroup").onchange=get("measure").onchange=transfer;transfer();
+}
+</script>
+</body>
+</html>

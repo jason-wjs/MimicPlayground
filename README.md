@@ -2,9 +2,13 @@
 
 **Training better humanoid controllers, faster.**
 
-Inspired by [SuperMimic](https://github.com/HybridRobotics/supermimic) and [its growing ecosystem](https://github.com/miao-org/awesome-supermimic), MimicPlayground measures the trade-off between training time and controller quality in large-scale humanoid motion tracking.
+MimicPlayground is an open benchmark and research platform for large-scale humanoid motion tracking. Inspired by [SuperMimic](https://github.com/HybridRobotics/supermimic) and [its growing ecosystem](https://github.com/miao-org/awesome-supermimic), it measures how training time, data and robot design affect controller quality.
 
-**One H100 · 30 minutes · 129,514 motions**
+[Interactive leaderboard](benchmarks/index.html) · [Motion scaling](benchmarks/scaling_g1_v1/) · [Add a tracker](docs/adapters.md) · [Run experiments](docs/running.md)
+
+Open the leaderboard locally in a browser. It includes the underlying aggregate results and works offline. Select a training protocol and seed cohort, compare saved checkpoints and inspect the Pareto frontier. The scaling section uses a separate held-out evaluation.
+
+## One H100 · 30 minutes · 129,514 motions
 
 How quickly can a single controller master the entire library? How well does it track at the deadline? Train each method from scratch in its own simulator, timestamp the saved policies and replay them through ONNX on the same CPU MuJoCo model.
 
@@ -13,8 +17,18 @@ How quickly can a single controller master the entire library? How well does it 
 | [PartyMimic](https://github.com/Roboparty/PartyMimic) | MJLab G1 MLP with a packed motion loader | 12,000 updates |
 | [MimicNow](https://github.com/wangyenjen/MimicNow) | Headless Isaac Lab with Newton and MuJoCo-Warp | 900 s |
 | [XMimic](https://github.com/nico-bohlinger/xmimic) | Single-GPU `bones1`, NablaEngine and the upstream actor bridge | 1,150 updates |
+| [NablaMimic](docs/nabla.md) | Differentiable physics with eight active motion shards | Upstream schedule capped at 1,800 s |
 
-The first protocol uses full-joint references on a Unitree G1 with 29 actuated joints. Training and evaluation use the same [MimicNow selection](https://github.com/wangyenjen/MimicNow/blob/5b88138e0ceebb16f29b692da0d216090c216c86/configs/bones_seed_paper_129514_indices.txt) from BONES-SEED. Results measure fixed-library mastery in simulation. Generalization to unseen motions and physical deployment remain open questions.
+The minimum ranked dataset is the complete [MimicNow selection](https://github.com/wangyenjen/MimicNow/blob/5b88138e0ceebb16f29b692da0d216090c216c86/configs/bones_seed_paper_129514_indices.txt) from BONES-SEED. The G1 protocols use full-joint references, 29 actuated joints, a 50 Hz controller and CPU MuJoCo. Training and evaluation on the same motions measure mastery of a fixed library. Performance on a physical robot requires separate validation.
+
+| Dataset | Clips | What it measures |
+|---|---:|---|
+| [BONES-129K](docs/protocol.md) | 129,514 | Training time and fixed-library coverage over 262.24 control hours |
+| [Full-323K](docs/full323k.md) | 323,439 | G1 scaling over 1,201.02 control hours including Motion Decode and 100STYLE |
+| Paired-304K | 303,789 per robot | Matched source intervals retargeted to Unitree G1, Unitree H2 and AgiBot A3 |
+| [Held-out](benchmarks/scaling_g1_v1/) | 296 | Transfer to unseen recordings, reported separately from library coverage |
+
+The [GPU runner](docs/execution.md) records saved checkpoints and training costs. The [CPU queue](docs/queue.md) verifies and resumes replay batches independently. The [research recipes](docs/research.md) preserve the published baselines. See also [memory layouts](docs/training-memory.md) and [robot definitions](src/mimicplayground/robots.py).
 
 ## Start on CPU
 
@@ -41,16 +55,22 @@ uv pip install --python .export/bin/python onnx numpy mujoco==3.7.0
 
 The matching `.check.npz` file provides FP32 parity inputs and expected outputs. Every evaluation verifies scalar and batched inference before the first simulation step.
 
+The [adapter tutorial](docs/adapters.md) exercises training, export, replay and reporting on synthetic data with NumPy and ONNX. Use it to test a new integration before reserving a GPU.
+
 ## Reading the results
 
 - **Speedrun** reports the earliest saved policy with zero nominal failures. A subset can rule out an earlier checkpoint. A full run is required to certify a pass. Unresolved times stay blank.
 - **Fixed budget** uses the last durable save within 1,800 s, including initialization and any runtime compilation. The official recipes can finish early. Compare the separate `budget30` runs to study extended training.
 - **Pareto frontier** retains non-dominated, fully covered checkpoints with complete three-profile evidence. Evaluate accuracy, drift, contact, delay and control smoothness together before recommending a controller.
+- **Robustness** measures changes under 20 ms command delay and randomized gains, ground friction and command delay.
+- **Scaling** compares matched training seeds on the same held-out motions. Both data composition and total duration change when moving to Full-323K.
+
+One from-scratch run can earn a checkpoint result after complete replay and latency checks. Seed 0 is calibration. Formal method comparisons pair seeds 1, 2 and 3. Keep official stopping rules, the extended `budget30` recipes and exploratory studies separate. Subsets and incomplete jobs cannot certify full coverage.
 
 [Run a benchmark](docs/running.md) · [Protocol and metrics](docs/protocol.md) · [Thresholds](configs/protocols/boneseed_g1_h100_v1.yaml)
 
 ## Scope and data
 
-This is a personal research repository. Interfaces may change. For a new G1 method, add its training invocation, log fields and FP32 export adapter. Keep the CPU observations, motor model, scoring rules and reports shared.
+New G1 methods can use a [single Python adapter](examples/linear_adapter.py). Each method controls its own trainer, simulator and motion representation. Shared interfaces define the data, clock, controller inputs and outputs, motor model, scoring and reports.
 
 Training data includes Motion Data by [Bones Studio](https://bones.studio/). The [BONES-SEED dataset](https://huggingface.co/datasets/bones-studio/seed) is subject to the BONES Motion Capture Dataset License Agreement. Keep data, names, weights and per-motion results private. Upstream code and assets remain under their respective licenses.
