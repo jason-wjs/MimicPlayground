@@ -42,6 +42,7 @@ probe. These timings come from a separate run from the batch sweep.
 | Policy, seed 1 | Condition | Reference steps/s | Compiled steps/s | Change | Changed motions |
 |---|---|---:|---:|---:|---:|
 | [MimicNow Official](step/mimicnow-official-s1-nominal.json) | Nominal | 1,159 | 1,253 | +8.1% | 0 |
+| [XMimic Official](step/xmimic-official-s1-nominal.json) | Nominal | 1,179 | 1,262 | +7.1% | 0 |
 
 Use `--step-probe 96 --repeats 2` with the corresponding `--profile`.
 Agreement on this sample does not guarantee identical results on other
