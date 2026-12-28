@@ -252,7 +252,9 @@ def process_environment(method):
     return env
 
 
-def train(args):
+def train(args, *, native_nabla=False):
+    if native_nabla and (args.method != "nablamimic" or args.recipe != "official" or args.smoke):
+        raise ValueError("The native six-hour observer requires the original NablaMimic recipe")
     out = args.out.resolve()
     root = (args.repo or Path("external") / METHODS[args.method]).resolve()
     py = str(args.python.absolute())
@@ -327,13 +329,20 @@ def train(args):
             nabla_adapter_sha256=sha(Path(__file__).with_name("nabla.py")),
             nabla_cache_sha256=sha((cache or store / "nabla") / "index.json"),
         )
+    if native_nabla:
+        # The upstream time limit starts after initialization. The outer observer
+        # includes startup and allows up to twenty minutes for initialization.
+        info.update(recipe="native6h", budget_s=21600, observer_limit_s=22800, timing_eligible=False)
     del meta
     save(out / "run.json", info)
     try:
-        found = monitor(cmd, root, out, env, 1800)
+        found = monitor(cmd, root, out, env, info.get("observer_limit_s", info["budget_s"]))
     except BaseException:
         save(out / "run.json", info | {"status": "failed"})
         raise
-    info.update(status="completed", finished_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    info.update(
+        status="validating" if native_nabla else "completed",
+        finished_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    )
     save(out / "run.json", info)
     return {"out": str(out), "checkpoints": len(found), "last_s": found[-1]["seconds"]}

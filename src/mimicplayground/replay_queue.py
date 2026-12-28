@@ -159,7 +159,7 @@ def _args(item):
 def _execute(item, options, path):
     args = _args(item)
     train = read(args.run / "run.json")
-    if train["status"] == "running":
+    if train["status"] in ("running", "validating"):
         item["state"] = "waiting"
         return
     if train["status"] != "completed":
