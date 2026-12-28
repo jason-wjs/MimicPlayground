@@ -14,7 +14,7 @@ from .evaluate import save
 from .paired import HELDOUT, HELDOUT_SHA, TRAIN_SHA
 from .paired_goals import load
 from .paired_replay import MEASURES, aggregate
-from .paired_train import read, validate
+from .paired_train import read, simulation_capacity, validate
 from .robots import ROBOTS, robot
 
 COUNT = sum(HELDOUT.values())
@@ -62,6 +62,7 @@ def training(run, policy, r, proof):
         or info["protocol"] != r.protocol
         or info["source_sha256"] != TRAIN_SHA
         or info["spec_sha256"] != r.spec_sha256
+        or info.get("simulation_capacity") != simulation_capacity(r)
         or info["num_frames"] != proof["packed_frames"]
         or info["manifest_sha256"] != proof["train"]["manifest"]
         or proof["overlap"]
@@ -85,6 +86,7 @@ def training(run, policy, r, proof):
     return version, {
         "seed": info["seed"],
         "updates": 12000,
+        "simulation_capacity": simulation_capacity(r),
         "checkpoint_s": ck["seconds"],
         "checkpoint_sha256": ck["sha256"],
         "policy_sha256": audit["files"]["policy.onnx"],

@@ -8,6 +8,7 @@ from mimicplayground import paired_results as results
 from mimicplayground.data import sha
 from mimicplayground.evaluate import save
 from mimicplayground.paired import HELDOUT_SHA, TRAIN_SHA
+from mimicplayground.paired_train import simulation_capacity
 from mimicplayground.robots import ROBOTS
 
 
@@ -124,6 +125,7 @@ def trained(tmp_path, paths, seed=1):
             "protocol": r.protocol,
             "source_sha256": TRAIN_SHA,
             "spec_sha256": r.spec_sha256,
+            "simulation_capacity": simulation_capacity(r),
             "manifest_sha256": "6" * 64,
             "num_frames": 100,
             "training_metrics": {"last_logged_iteration": 12000},
@@ -156,6 +158,7 @@ def test_compare_durations_on_identical_completed_sources(tmp_path, monkeypatch)
     assert "secret" not in json.dumps(result)
     for rec in result["runs"]:
         assert rec["seed"] == 1
+        assert rec["simulation_capacity"]["njmax"] == 1536
         native = rec["profiles"]["native"]
         assert native["completed"] == 3
         assert native["complete_mean"]["wrist_pos_err_m"] == pytest.approx(0.7 / 3)

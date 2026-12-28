@@ -5,6 +5,7 @@ import math
 from .compare import read
 from .paired import COUNTS, HELDOUT, HELDOUT_SHA, TRAIN_SHA
 from .paired_results import COUNT, MEASURES, REPLAY
+from .paired_train import simulation_capacity
 from .robots import ROBOTS
 
 TRAIN = sum(COUNTS.values())
@@ -108,6 +109,7 @@ def _trial(raw, r, targets, common, trained):
     if trained:
         if (
             raw["updates"] != 12000
+            or raw.get("simulation_capacity") != simulation_capacity(r)
             or _number(raw["checkpoint_s"]) <= 0
             or _number(raw["onnx_max_abs_err"]) >= 1e-4
         ):

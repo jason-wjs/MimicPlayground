@@ -3,10 +3,12 @@
 import argparse
 import json
 import os
+import re
 import runpy
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -152,10 +154,46 @@ def check_recipe(argv, name, updates, seed):
         raise ValueError("Expected from-scratch, single GPU Stage 1")
 
 
+def simulation_capacity(r):
+    """Retain each robot's contact allocation and use the same constraint capacity."""
+    original, contacts = {"g1": (500, 128), "h2": (500, 160), "a3": (600, 192)}[r.alias]
+    return {"upstream_njmax": original, "njmax": 1536, "nconmax": contacts}
+
+
+def capacity_line(r):
+    return "mplay simulation " + r.name + " " + json.dumps(simulation_capacity(r), sort_keys=True)
+
+
+def bind_simulation(env, r):
+    """Wrap only the S0 scene constructor in the training subprocess."""
+    original = env.make_sim
+    limits = simulation_capacity(r)
+
+    def make_sim(spec):
+        if spec.name != r.name:
+            raise ValueError("Unexpected robot at S0 simulator construction")
+        cfg = original(spec)
+        if cfg.njmax != limits["upstream_njmax"] or cfg.nconmax != limits["nconmax"]:
+            raise ValueError("S0 simulator capacity differs from the pinned robot configuration")
+        cfg = replace(cfg, njmax=limits["njmax"])
+        print(capacity_line(r), flush=True)
+        return cfg
+
+    env.make_sim = make_sim
+
+
 def validate(out, found, updates, frames):
+    info = read(out / "run.json")
+    r = robot(info["robot"])
+    log = (out / "train.log").read_text()
+    if re.search(r"\boverflow\s*-\s*please increase\b", log, re.IGNORECASE):
+        raise ValueError("MuJoCo Warp overflow during training")
+    markers = [line for line in log.splitlines() if line.startswith("mplay simulation ")]
+    if info.get("simulation_capacity") != simulation_capacity(r) or markers != [capacity_line(r)]:
+        raise ValueError("Missing or inconsistent simulator capacity evidence")
     token = f"motion: {COUNT} clips, {frames} frames, compact=True, lazy_fk=True,"
     if (
-        token not in (out / "train.log").read_text()
+        token not in log
         or found[-1]["file"] != f"ckpt_{updates:06}.pt"
         or not (out / "weights/last.pt").is_file()
     ):
@@ -173,9 +211,12 @@ def engine(run, *, dry_run=False):
     if info["adapter_sha256"] != sha(__file__):
         raise ValueError("Paired training adapter changed after preflight")
     from s0_train.curricula.presets import build_train_argv
-    from s0_train.engines.partymimic import motion
+    from s0_train.engines.partymimic import env, motion
 
     work, r = Path(info["work"]), robot(info["robot"])
+    if info.get("simulation_capacity") != simulation_capacity(r):
+        raise ValueError("Simulation capacity changed after preflight")
+    bind_simulation(env, r)
     rows, checksum = manifest(work / "paired", r, "train")
     cache = work / f"{r.alias}-cache"
     generation = cache / info["fingerprint"][:16]
@@ -210,6 +251,9 @@ def engine(run, *, dry_run=False):
     check_recipe(argv, r.name, info["updates"], info["seed"])
     save(run / "recipe.json", argv)
     if dry_run:
+        from s0_train.engines.partymimic.robot import get_robot
+
+        env.make_sim(get_robot(r.name))
         resolved = motion.parse_manifest(
             work / "paired" / r.alias / "train.json", split="train", data_root=info["data_root"]
         )
@@ -270,6 +314,7 @@ def run(a):
         "manifest_sha256": audit["train"]["manifest"],
         "resampler_sha256": audit["train"]["resampler"],
         "spec_sha256": r.spec_sha256,
+        "simulation_capacity": simulation_capacity(r),
         "fingerprint": audit["fingerprint"],
         "num_frames": audit["num_frames"],
         "meta_sha256": sha(folder / "meta.json"),

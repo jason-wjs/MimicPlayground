@@ -1,4 +1,5 @@
 import json
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import pytest
@@ -7,6 +8,7 @@ from test_paired_cache import sample
 from mimicplayground import paired_train
 from mimicplayground.data import sha
 from mimicplayground.paired_cache import assemble
+from mimicplayground.robots import robot
 
 
 def fixture(tmp_path, monkeypatch):
@@ -68,6 +70,31 @@ def test_cache_binding_will_not_fall_back_to_unverified_files(tmp_path, monkeypa
             fn()
 
 
+@pytest.mark.parametrize("name,original,contacts", [("h2", 500, 160), ("a3", 600, 192), ("g1", 500, 128)])
+def test_simulation_binding_changes_only_the_constraint_capacity(name, original, contacts, capsys):
+    @dataclass(frozen=True)
+    class Config:
+        njmax: int
+        nconmax: int
+        physics: object
+
+    r = robot(name)
+    spec = SimpleNamespace(name=r.name)
+    before = Config(original, contacts, object())
+    env = SimpleNamespace(make_sim=lambda r: before)
+    paired_train.bind_simulation(env, r)
+    cfg = env.make_sim(spec)
+    assert cfg.njmax == 1536 and cfg.nconmax == contacts
+    assert before.njmax == original and before.physics is cfg.physics
+    assert capsys.readouterr().out.count(paired_train.capacity_line(r)) == 1
+    with pytest.raises(ValueError, match="robot"):
+        env.make_sim(SimpleNamespace(name="another"))
+    other = SimpleNamespace(make_sim=lambda r: Config(2, contacts, object()))
+    paired_train.bind_simulation(other, r)
+    with pytest.raises(ValueError, match="capacity"):
+        other.make_sim(spec)
+
+
 def test_paired_s0_timing_requires_the_requested_end_and_the_validated_generation(tmp_path):
     weights = tmp_path / "weights"
     weights.mkdir()
@@ -76,9 +103,12 @@ def test_paired_s0_timing_requires_the_requested_end_and_the_validated_generatio
         "12000,4444,0.1,0.2,-3.1,0.1,0.5,1.3,23\n"
     )
     (weights / "last.pt").touch()
-    (tmp_path / "train.log").write_text(
-        "motion: 303789 clips, 123 frames, compact=True, lazy_fk=True, 35.0 GB\n"
-    )
+    r = robot("a3")
+    stamp = {"robot": r.name, "simulation_capacity": paired_train.simulation_capacity(r)}
+    (tmp_path / "run.json").write_text(json.dumps(stamp))
+    body = "motion: 303789 clips, 123 frames, compact=True, lazy_fk=True, 35.0 GB\n"
+    message = paired_train.capacity_line(r) + "\n"
+    (tmp_path / "train.log").write_text(body + message)
     save = [{"file": "ckpt_012000.pt"}]
     got = paired_train.validate(tmp_path, save, 12000, 123)
     assert got["last_logged_iteration"] == 12000
@@ -86,6 +116,24 @@ def test_paired_s0_timing_requires_the_requested_end_and_the_validated_generatio
         paired_train.validate(tmp_path, save, 12000, 124)
     with pytest.raises(ValueError):
         paired_train.validate(tmp_path, save, 80, 123)
+    for warning in (
+        "nefc overflow - please increase njmax to 737",
+        "njmax_nnz overflow - please increase njmax_nnz to 321",
+        "broadphase overflow - please increase nconmax to 192 or naconmax to 8193",
+        "nacon overflow - please increase nconmax to 192 or naconmax to 8193",
+    ):
+        (tmp_path / "train.log").write_text(body + message + warning)
+        with pytest.raises(ValueError, match="overflow"):
+            paired_train.validate(tmp_path, save, 12000, 123)
+    for bad in ("", message + message, message.replace("1536", "512")):
+        (tmp_path / "train.log").write_text(body + bad)
+        with pytest.raises(ValueError, match="capacity"):
+            paired_train.validate(tmp_path, save, 12000, 123)
+    (tmp_path / "train.log").write_text(body + message)
+    stamp["simulation_capacity"]["nconmax"] = 1
+    (tmp_path / "run.json").write_text(json.dumps(stamp))
+    with pytest.raises(ValueError, match="capacity"):
+        paired_train.validate(tmp_path, save, 12000, 123)
 
 
 def test_bound_recipe_rejects_changed_s0_flags():

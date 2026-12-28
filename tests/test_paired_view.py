@@ -7,6 +7,8 @@ import pytest
 from mimicplayground import paired_view
 from mimicplayground.compare import read
 from mimicplayground.evaluate import save
+from mimicplayground.paired_train import simulation_capacity
+from mimicplayground.robots import robot
 
 HERE = Path(__file__).resolve().parents[1] / "benchmarks/paired304k_v1"
 AUDIT = HERE / "data.json"
@@ -40,6 +42,7 @@ def learned(seeds=(1, 2, 3)):
                 seed=seed,
                 checkpoint_s=1400.5 + seed,
                 updates=12000,
+                simulation_capacity=simulation_capacity(robot(row["robot"])),
                 onnx_max_abs_err=1e-6,
                 policy_sha256="1" * 64,
                 checkpoint_sha256="2" * 64,
@@ -92,6 +95,7 @@ def test_learned_rows_have_one_fixed_intersection_per_cohort(tmp_path):
         "late",
         "peak",
         "onnx",
+        "capacity",
     ],
 )
 def test_reject_mismatched_robot_or_profile_evidence(tmp_path, issue):
@@ -128,6 +132,8 @@ def test_reject_mismatched_robot_or_profile_evidence(tmp_path, issue):
         p["step_fraction"] += 0.1
     if issue == "onnx":
         x["onnx_max_abs_err"] = 1.1
+    if issue == "capacity":
+        x["simulation_capacity"]["njmax"] = 600
     save(tmp_path / "bad.json", d)
     with pytest.raises(ValueError):
         paired_view.series([AUDIT, tmp_path / "bad.json"])

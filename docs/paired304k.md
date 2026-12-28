@@ -137,6 +137,29 @@ tests. Use unique output directories for each. For a standing PD control
 run, replace `--run "$RUN"` with `--pd-only` and choose a fresh output path.
 Such controls never represent learned policies.
 
+### Check training constraint capacity
+
+The first A3 run reported `nefc overflow` while simulating a batch of
+4,096 environments. At least one environment needed 737 constraint rows
+with a limit of 600. Simulation steps may have lost constraints. The
+number of printed warnings cannot establish how many steps were affected.
+This run is excluded from the cross-robot comparison. The original G1
+and H2 configurations are also kept separate as controls.
+
+For the matched runs, the training adapter sets `njmax` to 1,536 in
+the MuJoCo Warp configuration of each robot. It preserves the model,
+5 ms physics step, solver settings and per-robot contact allocations
+of 128 for G1, 160 for H2 and 192 for A3. It makes this change only
+inside the training process. The CPU replay models and their settings
+are unchanged.
+
+The dry run checks the actual simulator configuration as well as the
+motion cache. The observer records the upstream and selected capacities.
+It rejects a missing or inconsistent configuration message and any Warp
+warning asking to raise a simulation buffer limit. A release rechecks
+the private log and capacity record. Future motion sets can require
+more space even if these runs finish without a warning.
+
 The command uses headless physics. Disabling the rendering backend avoids
 requiring an EGL display inside the training container. The first call may
 compile MuJoCo-Warp kernels and PyTorch graphs for several minutes before
