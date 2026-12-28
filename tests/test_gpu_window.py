@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from tools import gpu_window as window
+from mimicplayground import gpu_window as window
 
 
 def test_separate_live_memory_from_work_and_weight_the_actual_intervals(tmp_path):
@@ -104,3 +104,43 @@ def test_cgroup_cpu_and_oom_are_deltas_across_the_observation(tmp_path):
     p.write_text(p.read_text() + "30 1 0 0 0 1 0 0 0 0 0\n")
     with pytest.raises(ValueError, match="reset"):
         window.host_stats(p, 10, 30)
+
+
+def test_training_scope_excludes_the_previous_job_and_stops_at_the_save(tmp_path):
+    log = tmp_path / "samples"
+    log.write_text("""100,0,98,80000,700
+105,1,99,80000,700
+110,0,100,65000,400
+120,0,10,70000,100
+130,0,88,82000,800
+""")
+    info = {"started_utc": "1970-01-01T00:01:45Z"}
+    env = {"variables": {"CUDA_VISIBLE_DEVICES": "0"}}
+    summary = window.training_samples(log, info, env, 20.0, 10)
+    assert summary == {
+        "period_s": 10,
+        "samples": 2,
+        "observed_s": 15,
+        "utilization_pct": 70.0,
+        "peak_sampled_mib": 70000,
+        "power_w": 300.0,
+    }
+    assert window.training_samples(log, info, env, 4, 10) is None
+    assert window.training_samples(log, info, env, 45, 10) is None
+    early = {"started_utc": "1970-01-01T00:01:20Z"}
+    assert window.training_samples(log, early, env, 40, 10) is None
+    with pytest.raises(ValueError, match="device"):
+        window.training_samples(log, info, {"variables": {"CUDA_VISIBLE_DEVICES": "0,1"}}, 20, 10)
+    with pytest.raises(ValueError, match="clock"):
+        window.training_samples(log, {"started_utc": "1970-01-01T00:01:45"}, env, 20, 10)
+
+
+def test_gpu_sampling_does_not_carry_a_value_over_an_outage(tmp_path):
+    log = tmp_path / "samples"
+    log.write_text("100,0,100,65000,400\n140,0,10,70000,100\n150,0,0,82000,800\n")
+    info = {"started_utc": "1970-01-01T00:01:40Z"}
+    env = {"variables": {"CUDA_VISIBLE_DEVICES": "0"}}
+    summary = window.training_samples(log, info, env, 45.25, 10)
+    assert summary["observed_s"] == 16.25
+    assert summary["samples"] == 2
+    assert summary["power_w"] == pytest.approx((11 * 400 + 5.25 * 100) / 16.25)

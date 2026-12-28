@@ -58,6 +58,24 @@ and method-specific loader across seeds. The output includes
 the number of durable saves, the final checkpoint time and the last logged
 update. Those times and update numbers can refer to different events.
 
+For runs on the same host and within the same reservation, pass the
+[timestamped GPU log](execution.md#check-utilization-across-a-reservation)
+to attach device measurements to the verified final checkpoint.
+
+```bash
+.venv/bin/mplay diagnostics "$RUN" --store "$BONES" --gpu-log runs/reservation.csv \
+  --gpu-period 15 --out runs/dev-with-gpu.json
+```
+
+The training manifest supplies the UTC launch time. The environment
+must record one physical device index in `CUDA_VISIBLE_DEVICES`. Check
+that the index maps to the same host GPU in the monitor process before
+combining logs. Samples before launch, at or after checkpoint durability,
+or on another device are excluded. If the device trace does not span
+both endpoints or contains no reading inside the interval, the row has
+no device measurements. The explorer displays a dash in that case.
+All raw logs, clock origins and machine identifiers stay private.
+
 Download the public aggregates for [BONES](../benchmarks/g1_dev_v1/bones129k.json)
 and [Full](../benchmarks/g1_dev_v1/full323k.json). Each file identifies the
 evaluated policies and the fixed selection. Missing seeds or methods have

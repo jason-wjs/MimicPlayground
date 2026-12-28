@@ -64,6 +64,20 @@ def fixture(tmp_path, monkeypatch):
     return run, info, summary
 
 
+def test_dashboard_resource_samples_are_optional_and_anonymous(tmp_path, monkeypatch):
+    run, info, _ = fixture(tmp_path, monkeypatch)
+    assert "gpu_samples" not in diag.collect([run], tmp_path)["runs"][0]
+    save(run / "run.json", info | {"started_utc": "1970-01-01T00:01:40Z"})
+    save(run / "environment.json", {"variables": {"CUDA_VISIBLE_DEVICES": "2", "HOST": "private"}})
+    stream = tmp_path / "samples.csv"
+    stream.write_text("99,2,99,80000,700\n105,2,93,60000,500\n245,2,100,71000,750\n")
+    result = diag.collect([run], tmp_path, gpu_log=stream, period=10)
+    obs = result["runs"][0]["gpu_samples"]
+    assert obs["period_s"] == 10 and obs["samples"] == 1 and obs["observed_s"] == 11
+    assert obs["utilization_pct"] == 93 and obs["peak_sampled_mib"] == 60000
+    assert not any(key in json.dumps(result) for key in ("1970", "private", "CUDA", "secret-rig"))
+
+
 def test_complete_dev_evidence_is_explicitly_unranked_and_private_details_stay_local(tmp_path, monkeypatch):
     run, _, _ = fixture(tmp_path, monkeypatch)
     result = diag.collect([run], tmp_path)

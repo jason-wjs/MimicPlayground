@@ -841,6 +841,12 @@ if(dev.length){
     saturation:["Saturation","%",3],progress:["Progress","%",2],checkpoint_s:["Checkpoint time"," s",2]
   };
   const change=x=>Array.from(new Set(x));
+  const gpuKeys={
+    peak_sampled_mib:["Sampled GPU memory peak"," MiB",0],
+    utilization_pct:["GPU utilization","%",1],
+    power_w:["GPU power"," W",1]
+  };
+  if(dev.some(g=>g.runs.some(r=>r.gpu_samples)))Object.assign(measures,gpuKeys);
   const dataset=()=>dev[Number(get("devDataset").value)];
   const recipe=()=>dataset().runs.filter(r=>r.recipe===get("devRecipe").value);
   options("devDataset",dev.map((g,i)=>[i,g.title]));
@@ -849,7 +855,7 @@ if(dev.length){
   function devView(){
     const metric=get("devMetric").value,profile=get("devProfile").value,seed=get("devSeed").value;
     const rows=recipe().filter(r=>seed==="comparison"?r.seed>=1&&r.seed<=3:String(r.seed)===seed)
-      .map(r=>({...r,...r.profiles[profile]})).sort((a,b)=>a.method.localeCompare(b.method)||a.seed-b.seed);
+      .map(r=>({...r,...r.profiles[profile],...r.gpu_samples})).sort((a,b)=>a.method.localeCompare(b.method)||a.seed-b.seed);
     const displayValue=(r,key)=>Number.isFinite(r[key])?fmt(r[key]*(["saturation","progress"].includes(key)?100:1),measures[key][2])+measures[key][1]:"—";
     const bars=get("devBars"),body=get("devRows");
     bars.replaceChildren();body.replaceChildren();
@@ -866,6 +872,10 @@ if(dev.length){
         fmt(r.root_xy_cm,2),displayValue(r,"progress"),fmt(r.steps),displayValue(r,"saturation"),fmt(r.target_rate_rad_s,2)])node("td",tr,v);
     }
     text("devNote",fmt(rows.length)+" policies shown. Seed 0 is calibration. Each library has its own development selection. Errors average the executed portion of each motion, including failures. Compare coverage and progress alongside error. Only full replays enter the leaderboard.");
+    if(Object.hasOwn(gpuKeys,metric)){
+      const notes=rows.filter(r=>r.gpu_samples).map(r=>title(r)+" "+fmt(r.samples)+" samples at "+fmt(r.period_s)+" s, "+fmt(100*r.observed_s/r.checkpoint_s,1)+"% observed");
+      text("devNote","Device readings from launch through the last eligible save, including compilation. Gaps are excluded. Peaks can occur between samples. A dash means no comparable trace. "+notes.join(". "));
+    }
     const sharded=rows.filter(r=>Number.isFinite(r.shards_loaded));
     text("shardNote",sharded.length?sharded.map(sampler).join(" ")+" Actual sampling can cover fewer motions.":"");
   }

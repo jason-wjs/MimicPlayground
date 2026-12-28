@@ -34,7 +34,7 @@ at both ends. With no boundaries the first and last timestamps define the
 interval. The output contains relative seconds and slots in argument order.
 
 ```bash
-python tools/gpu_window.py runs/reservation.csv --devices 0 1 2 3 \
+.venv/bin/python -m mimicplayground.gpu_window runs/reservation.csv --devices 0 1 2 3 \
   --start "$START_UNIX" --end "$END_UNIX" --period 15 --bucket 1800 \
   > runs/reservation-summary.json
 ```

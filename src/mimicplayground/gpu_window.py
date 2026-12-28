@@ -4,6 +4,8 @@ import argparse
 import csv
 import json
 import math
+from datetime import datetime
+from itertools import pairwise
 from pathlib import Path
 
 
@@ -38,6 +40,34 @@ def _stats(samples, seconds):
         "resident_pct": weighted(lambda u, m, p: 100 * int(m >= 1024)),
         "power_w": weighted(lambda u, m, p: p),
         "peak_sampled_mib": max((m for _, _, m, _ in samples), default=None),
+    }
+
+
+def training_samples(path, info, environment, seconds, period=15):
+    """Measure only the device samples taken between launch and checkpoint durability."""
+    index = environment["variables"]["CUDA_VISIBLE_DEVICES"]
+    if not isinstance(index, str) or not index.isdecimal():
+        raise ValueError("Expected one physical device index for training telemetry")
+    launch = datetime.fromisoformat(info["started_utc"])
+    if launch.tzinfo is None or period < 1 or not math.isfinite(seconds) or seconds <= 0:
+        raise ValueError("Expected an absolute training clock and positive durations")
+    start = launch.timestamp()
+    end = start + seconds
+    (slot,) = _samples(path, [int(index)])
+    if not slot or slot[0][0] > start or slot[-1][0] < end:
+        return None
+    samples = [
+        (min(other[0], end, t + period + 1) - t, u, m, w)
+        for (t, u, m, w), other in pairwise(slot)
+        if start <= t < end
+    ]
+    if not samples:
+        return None
+    stats = _stats(samples, seconds)
+    return {
+        "period_s": period,
+        "samples": len(samples),
+        **{k: stats[k] for k in ("observed_s", "utilization_pct", "peak_sampled_mib", "power_w")},
     }
 
 

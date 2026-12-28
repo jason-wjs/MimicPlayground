@@ -51,6 +51,15 @@ def test_dev_observations_never_join_ranked_groups_or_publish_private_keys(tmp_p
         "saved": 45,
         "last_logged_iteration": 2900,
         "first_all_shards_save_s": 1640.0,
+        "gpu_samples": {
+            "period_s": 15,
+            "samples": 116,
+            "observed_s": 1744.5,
+            "peak_sampled_mib": 72000,
+            "power_w": 425,
+            "utilization_pct": 94.3,
+            "uuid": "PRIVATE_TEXT",
+        },
         "file": "PRIVATE_TEXT",
         "profiles": {p: measure for p in ("nominal", "delay20", "dr")},
     }
@@ -71,6 +80,7 @@ def test_dev_observations_never_join_ranked_groups_or_publish_private_keys(tmp_p
     record = json.loads(re.search(r'<script type="application/json" id="mplay-data">(.*?)</script>', doc)[1])
     assert record["dev"][0]["runs"][0]["profiles"]["nominal"]["mpjpe_mm"] == 19.56
     assert record["dev"][0]["runs"][0]["first_all_shards_save_s"] == 1640
+    assert record["dev"][0]["runs"][0]["gpu_samples"]["peak_sampled_mib"] == 72000
     assert {r["method"] for r in record["groups"][0]["fixed"]} == {"alpha"}
     with pytest.raises(ValueError):
         build([path], tmp_path / "duplicate", diagnostics=[source, source])
@@ -82,6 +92,11 @@ def test_dev_observations_never_join_ranked_groups_or_publish_private_keys(tmp_p
         {"runs": [row | {"checkpoint_s": 1801}]},
         {"runs": [row | {"method": "</script>"}]},
         {"runs": [row | {"profiles": {"nominal": measure}}]},
+        {"runs": [row | {"gpu_samples": row["gpu_samples"] | {"utilization_pct": 101}}]},
+        {"runs": [row | {"gpu_samples": row["gpu_samples"] | {"observed_s": 1771}}]},
+        {"runs": [row | {"gpu_samples": row["gpu_samples"] | {"period_s": 0}}]},
+        {"runs": [row | {"gpu_samples": row["gpu_samples"] | {"samples": 0}}]},
+        {"runs": [row | {"gpu_samples": row["gpu_samples"] | {"power_w": -1}}]},
     ):
         save(source, d | change)
         with pytest.raises(ValueError):

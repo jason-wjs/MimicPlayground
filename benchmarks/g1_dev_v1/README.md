@@ -23,6 +23,12 @@ written within budget.
 - `saved` counts durable checkpoints, and `checkpoint_s` is the observer
   time of the one evaluated. The checkpoint and ONNX digests let you locate
   the same policy in other reports without publishing its weights.
+- Where available, `gpu_samples` describes whole-device readings from
+  launch through that save. Power and utilization are weighted by observed
+  time. Each reading covers at most one sampling period plus one second.
+  Startup and compilation count. Missing intervals have no weight. A
+  sampled memory peak is a lower bound and can differ from the trainer's
+  allocation counters. A short run may have only a few measurements.
 - `nominal`, `delay20` and `dr` use the same controller, CPU MuJoCo model
   and motion IDs. Each condition starts a new rollout. See the [G1 protocol](../../docs/protocol.md).
 - `failed` counts terminated motions. `steps` counts executed control steps.

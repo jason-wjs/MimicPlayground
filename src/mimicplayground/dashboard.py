@@ -392,6 +392,25 @@ def cohort_series(paths):
     return [panels[k] for k in sorted(panels, key=lambda k: (k[0], k[1] != "official", k[2]))]
 
 
+def _sampled_device(row):
+    if "gpu_samples" not in row:
+        return {}
+    fields = ("period_s", "samples", "observed_s", "peak_sampled_mib", "utilization_pct", "power_w")
+    sample = _numbers(row["gpu_samples"], fields)
+    if (
+        any(sample.get(k) is None for k in fields)
+        or any(type(sample[k]) is not int for k in ("period_s", "samples", "peak_sampled_mib"))
+        or sample["period_s"] <= 0
+        or sample["samples"] <= 0
+        or not 0 < sample["observed_s"] <= row["checkpoint_s"] + 1e-6
+        or sample["observed_s"] > sample["samples"] * (sample["period_s"] + 1)
+        or not 0 <= sample["utilization_pct"] <= 100
+        or min(sample["power_w"], sample["peak_sampled_mib"]) < 0
+    ):
+        raise ValueError("Invalid sampled device measurements")
+    return {"gpu_samples": sample}
+
+
 def dev_groups(paths):
     """Subset observations stay outside all leaderboard filters and frontier calculations."""
     from .diagnostics import MEASURES
@@ -450,6 +469,7 @@ def dev_groups(paths):
                     "recipe": key[1],
                     "seed": key[2],
                     "profiles": profiles,
+                    **_sampled_device(row),
                     **_numbers(
                         row,
                         (

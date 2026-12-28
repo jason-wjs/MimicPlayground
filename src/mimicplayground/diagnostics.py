@@ -8,6 +8,7 @@ from .catalog import for_scope
 from .compare import RULES, read
 from .data import sha
 from .evaluate import SIZES, selection
+from .gpu_window import training_samples
 from .sim import PROFILES
 from .train import CKPT, training_metrics
 
@@ -43,7 +44,7 @@ def ledger(run, budget):
     return saves
 
 
-def collect(runs, store):
+def collect(runs, store, *, gpu_log=None, period=15):
     """Recompute the last-save dev observations. Publish no trajectories or run paths."""
     identity, bounds = selection(store, "dev", False)
     ids = {b[0] for b in bounds}
@@ -89,6 +90,11 @@ def collect(runs, store):
             raise ValueError("Different replay selections or solver versions")
         runtime = actual
         metrics = training_metrics(run, method)
+        gpu = (
+            training_samples(gpu_log, info, read(run / "environment.json"), ck["seconds"], period)
+            if gpu_log is not None
+            else None
+        )
         rows.append(
             {
                 "method": method,
@@ -103,6 +109,7 @@ def collect(runs, store):
                 "adapter_sha256": info["adapter_sha256"],
                 **{k: info[k] for k in ("external_adapter_sha256", "adapter_contract_sha256") if k in info},
                 **metrics,
+                **({"gpu_samples": gpu} if gpu else {}),
                 "profiles": {p: {k: d["profiles"][p][k] for k in MEASURES} for p in PROFILES},
             }
         )
