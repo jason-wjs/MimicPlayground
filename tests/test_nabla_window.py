@@ -5,9 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from mimicplayground.catalog import BONES
 from mimicplayground.compare import read
 from mimicplayground.data import sha
-from mimicplayground.evaluate import save
+from mimicplayground.evaluate import aggregate, save
+from mimicplayground.sim import PROFILES
 
 
 @pytest.fixture
@@ -24,6 +26,9 @@ def run(tmp_path, monkeypatch):
             "status": "running",
             "method": "nablamimic",
             "recipe": "native6h",
+            "scope": BONES.scope,
+            "protocol": BONES.protocol,
+            "revision": BONES.revision,
             "timing_eligible": False,
             "started_utc": "2026-01-01T00:00:00Z",
             "seed": 1,
@@ -128,3 +133,113 @@ def test_window_rejects_changes(tmp_path, run, case):
         save(root / "run.json", read(root / "run.json") | {"seed": 9})
     with pytest.raises(ValueError):
         window.verify(root, dest)
+
+
+@pytest.fixture
+def replay(run, tmp_path, monkeypatch):
+    window, root, *_ = run
+    out = tmp_path / "window"
+    entry = window.freeze(root, out, Path(sys.executable), "observer_s", "1800")
+    complete(*run)
+    source = read(root / "run.json")
+    identity = {k: source[k] for k in ("protocol", "states", "revision", "fixture_sha256")}
+    identity.update(scope="subset", split="dev", init="p_init", ids_sha256="dev-hash")
+
+    def selection(store, split, raw):
+        assert store == tmp_path and split == "dev" and raw is False
+        return identity, [(i, 0, 2, None) for i in range(512)]
+
+    monkeypatch.setattr(window, "selection", selection)
+    dev = out / "dev"
+    dev.mkdir()
+    metrics = {
+        "failed": False,
+        "steps": 1,
+        "progress": 1.0,
+        "saturation": 0.2,
+        "contact_pairs": 0,
+        "foot_slide_cm_s": None,
+        "mpjpe_mm": 5.0,
+    }
+    rows = [{"id": i, **{p: metrics for p in PROFILES}} for i in range(512)]
+    (dev / "clips.jsonl").write_text("\n".join(map(json.dumps, rows)))
+    summary = {
+        **identity,
+        "count": 512,
+        "policy_sha256": sha(out / "policy.onnx"),
+        "check_sha256": sha(out / "policy.check.npz"),
+        "profiles": {p: aggregate([metrics] * 512) for p in PROFILES},
+    }
+    save(dev / "summary.json", summary)
+    return window, root, out, root / "eval" / entry["file"] / "dev"
+
+
+def test_attach_verified_dev_without_moving_source_or_changing_status(replay, tmp_path):
+    window, root, out, dest = replay
+    original = sha(root / "run.json")
+    (out / "dev/private.txt").write_text("exclude")
+    assert window.attach_dev(root, out, tmp_path)["updates"] == 250
+    assert sha(root / "run.json") == original
+    assert {p.name for p in dest.iterdir()} == {"summary.json", "clips.jsonl"}
+    for p in dest.iterdir():
+        source = out / "dev" / p.name
+        assert sha(source) == sha(p)
+        assert not source.samefile(p)
+    with pytest.raises(FileExistsError):
+        window.attach_dev(root, out, tmp_path)
+
+
+@pytest.mark.parametrize("case", ["running", "actor", "selection", "ids", "aggregate", "policy", "parity"])
+def test_attach_rejects_wrong_or_incomplete_evidence(replay, tmp_path, case):
+    window, root, out, dest = replay
+    dev = out / "dev"
+    summary = read(dev / "summary.json")
+    if case == "running":
+        save(root / "run.json", read(root / "run.json") | {"status": "running"})
+    elif case == "actor":
+        (out / "policy.check.npz").write_bytes(b"changed")
+    elif case == "selection":
+        summary["ids_sha256"] = "another-dev-split"
+    elif case == "ids":
+        rows = list(map(json.loads, (dev / "clips.jsonl").read_text().splitlines()))
+        rows[1]["id"] = 550
+        (dev / "clips.jsonl").write_text("\n".join(map(json.dumps, rows)))
+    elif case == "aggregate":
+        summary["profiles"]["dr"]["failed"] = 1
+    elif case == "policy":
+        summary["policy_sha256"] = "wrong-policy"
+    elif case == "parity":
+        summary["check_sha256"] = "wrong-check"
+    save(dev / "summary.json", summary)
+    with pytest.raises(ValueError):
+        window.attach_dev(root, out, tmp_path)
+    assert not dest.exists()
+
+
+def test_attach_refuses_concurrent_empty_destination(replay, tmp_path, monkeypatch):
+    window, root, out, dest = replay
+    evidence = window.boards.evidence
+
+    def concurrent_writer(*args, **kwargs):
+        dest.mkdir()
+        return evidence(*args, **kwargs)
+
+    monkeypatch.setattr(window.boards, "evidence", concurrent_writer)
+    with pytest.raises(FileExistsError):
+        window.attach_dev(root, out, tmp_path)
+    assert not list(dest.iterdir())
+
+
+def test_attach_discards_changes_during_copy(replay, tmp_path, monkeypatch):
+    window, root, out, dest = replay
+    copyfile = window.shutil.copyfile
+
+    def interrupted_copy(source, target):
+        copyfile(source, target)
+        if source.name == "summary.json":
+            target.write_text("{}")
+
+    monkeypatch.setattr(window.shutil, "copyfile", interrupted_copy)
+    with pytest.raises(ValueError, match="changed during"):
+        window.attach_dev(root, out, tmp_path)
+    assert not dest.exists()

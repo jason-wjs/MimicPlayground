@@ -92,6 +92,16 @@ SNAPSHOT=$ROOT/runs/nabla-native6h-s1-observer-1800
 
 Select `--window 10800` or `--window 21600` for the later boundaries. Use `--clock trainer_s` for the upstream clock. Only a completed run supports `--window final`. Run `--verify` again against the archived run before reusing a replay. The archive must include the corresponding `eval/` export. The training-only archive command leaves these exports separate.
 
+Replay the frozen policy on the 512 development motions while training continues. Once training has completed and the source export is archived, point `NATIVE` to the completed run and attach the result.
+
+```bash
+.venv/bin/mplay evaluate "$SNAPSHOT/policy.onnx" --store "$STORE" --split dev \
+  --profiles nominal delay20 dr --workers 4 --out "$SNAPSHOT/dev"
+.venv/bin/python tools/nabla_window.py --run "$NATIVE" --out "$SNAPSHOT" --store "$STORE" --attach-dev
+```
+
+`--attach-dev` repeats the snapshot verification, recomputes the three profile summaries and checks the exact development IDs against the store. It copies only `summary.json` and `clips.jsonl` into a temporary directory on the destination filesystem, checks their SHA256 digests and publishes the pair together using GNU `mv -nT`. An existing `eval/<checkpoint>/dev` directory is left untouched. The original replay stays in the snapshot for auditing.
+
 ## Memory and reproducibility checks
 
 On one H100 80 GB with four CPU cores, an eight-shard working set held up to 6,053,563 frames. On the same first set, reading each array once reduced the observed loader peak RSS from 16.9 to 6.0 GiB. All nine sets in seed 0 order matched the upstream SHA256 values for all six motion arrays, starts, last-frame indices, names and precomputed goal features. This separate verification took 477 seconds on one low-priority CPU core with 17.3 GiB peak RSS. The prefetch worker uses its own copy of the upstream permutation logic and leaves the trainer's random number stream untouched.

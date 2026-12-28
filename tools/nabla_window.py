@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 from itertools import islice
 from pathlib import Path
@@ -11,9 +12,10 @@ from types import SimpleNamespace
 
 from nabla_native import timeline
 
+from mimicplayground import boards
 from mimicplayground.compare import read
 from mimicplayground.data import sha
-from mimicplayground.evaluate import save
+from mimicplayground.evaluate import save, selection
 from mimicplayground.score import policy_for, verified_policy
 from mimicplayground.sim import Policy
 
@@ -119,6 +121,43 @@ def freeze(run, out, python, clock, window):
     return entry
 
 
+def attach_dev(run, out, store):
+    """Attach a complete, verified dev replay without modifying the source window."""
+    info = read(run / "run.json")
+    if info["status"] != "completed":
+        raise ValueError("Only a completed native run can receive a dev replay")
+    entry = verify(run, out)
+    record = {"file": entry["file"], "seconds": entry["observer_s"], "sha256": entry["sha256"]}
+    destination = run / "eval" / entry["file"] / "dev"
+    if os.path.lexists(destination):
+        raise FileExistsError(destination)
+    identity, bounds = selection(store, "dev", False)
+    files = [out / "dev" / name for name in ("clips.jsonl", "summary.json")]
+    hashes = {p: sha(p) for p in files}
+    summary = boards.evidence(out, "dev", record, info, expected_ids={b[0] for b in bounds})
+    if any(summary.get(k) != value for k, value in identity.items()) or (
+        "check_sha256" in summary and summary["check_sha256"] != sha(out / "policy.check.npz")
+    ):
+        raise ValueError("Wrong development selection or parity fixture")
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        stage = Path(tmp) / "dev"
+        stage.mkdir(mode=0o700)
+        for source, digest in hashes.items():
+            copied = stage / source.name
+            shutil.copyfile(source, copied)
+            if sha(copied) != digest:
+                raise ValueError("Development replay changed during attachment")
+        # Same filesystem. GNU mv -nT also refuses an empty destination that
+        # appeared during validation, which a plain directory rename can replace.
+        moved = subprocess.run(["mv", "-nT", "--", stage, destination], check=False)
+        if stage.exists() and os.path.lexists(destination):
+            raise FileExistsError(destination)
+        moved.check_returncode()
+        if stage.exists():
+            raise RuntimeError("Failed to publish the development replay")
+    return entry
+
+
 def main():
     os.umask(0o077)
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
@@ -128,9 +167,16 @@ def main():
     parser.add_argument("--python", type=Path, help="PyTorch export interpreter")
     parser.add_argument("--clock", choices=("observer_s", "trainer_s"), default="observer_s")
     parser.add_argument("--window", choices=("1800", "10800", "21600", "final"))
-    parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--store", type=Path, help="BONES store for checking the exact dev selection")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--verify", action="store_true")
+    action.add_argument("--attach-dev", action="store_true")
     args = parser.parse_args()
-    if args.verify:
+    if args.attach_dev:
+        if args.store is None:
+            parser.error("--attach-dev requires --store")
+        result = attach_dev(args.run, args.out, args.store)
+    elif args.verify:
         result = verify(args.run, args.out)
     elif args.python and args.window:
         result = freeze(args.run, args.out, args.python, args.clock, args.window)
