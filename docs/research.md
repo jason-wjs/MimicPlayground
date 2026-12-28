@@ -160,6 +160,31 @@ for each metric observed in every pair. Sample counts and failure changes remain
 separate for each seed. The same command also accepts a pair of checkpoints from
 one run per seed to measure additional training.
 
+## Publish a development comparison
+
+Use run directories with their original weights, ONNX files and development
+records. The publisher verifies the store and selected motions, checks replay
+lengths, validates checkpoint and policy hashes, reruns ONNX parity and
+reconstructs the per-seed comparisons. Each update pair must use the same seeds.
+
+```bash
+runs=()
+for seed in 1 2 3; do
+  runs+=(--pair "runs/research/control-s$seed" "runs/research/joint-s$seed")
+done
+.venv/bin/python -m mimicplayground.research_publish "${runs[@]}" \
+  --store "$STORE" --updates 6000 6000 --updates 72000 72000 \
+  --out runs/research/joint-reward.json
+```
+
+To study training duration, give the same run directory twice per seed and use
+an earlier and later checkpoint in each `--updates` pair. For example, use
+`--updates 6000 72000` with the checkpoints scored above. The public record
+keeps aggregate scores, counts, elapsed times and source and artifact hashes.
+Paths, hardware identifiers, clip IDs and raw trajectories stay in the private
+run directory. The [research reports](../benchmarks/g1_research_v1/) describe
+the published comparisons.
+
 ## Calibration example
 
 We trained two policies with XMimic `63858b80f0a8` on the full v003 BONES store.
