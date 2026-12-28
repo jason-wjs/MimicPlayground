@@ -150,6 +150,20 @@ def _saves(run, monkeypatch, states):
     monkeypatch.setattr(boards, "evidence", verified)
 
 
+def test_nominal_trace_keeps_only_times_failure_floors_and_complete_flags(tmp_path, monkeypatch):
+    _saves(tmp_path, monkeypatch, [{"witness": 1, "dev": 2}, {}, {"nominal": 0}, {"witness": 1}])
+    trace = boards.nominal_trace(tmp_path)
+    assert trace == [
+        {"seconds": 1, "failure_floor": 2, "full_nominal": False},
+        {"seconds": 2, "failure_floor": 0, "full_nominal": False},
+        {"seconds": 3, "failure_floor": 0, "full_nominal": True},
+        {"seconds": 4, "failure_floor": 1, "full_nominal": False},
+    ]
+    assert boards.trace_levels(trace, "bones129k") == boards.coverage(tmp_path)["milestones"]
+    with pytest.raises(ValueError, match="Incompatible"):
+        boards.nominal_trace(tmp_path, reference={"mujoco": "different"})
+
+
 def test_coverage_audit_exposes_outstanding_saves_without_enabling_a_ranking(tmp_path, monkeypatch):
     _saves(tmp_path, monkeypatch, [{"witness": 1, "dev": 2}, {}, {"nominal": 0}, {"witness": 1}])
     result = boards.coverage(tmp_path)

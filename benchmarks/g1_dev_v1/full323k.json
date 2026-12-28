@@ -452,6 +452,61 @@
       }
     },
     {
+      "method": "partymimic",
+      "seed": 1,
+      "recipe": "official",
+      "saved": 55,
+      "checkpoint_s": 1549.5729766264558,
+      "checkpoint_sha256": "aedde6047f423490fa7c7315a4c0b852d70d39bd17b13d1745d0895d97b6c4b4",
+      "policy_sha256": "f811e9ac2065e20f26633d241428376b52dc13f8786e76b801f0e68c1ed23896",
+      "onnx_max_abs_error": 2.384185791015625e-06,
+      "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+      "adapter_sha256": "6cd6f03b5a753b2917af7b216f14dbca87fd1a1c207c76da108c280d01212daf",
+      "last_logged_iteration": 12000,
+      "logged_steps": 123142144,
+      "median_iters_s": 8.677245,
+      "gpu_samples": {
+        "period_s": 15,
+        "samples": 102,
+        "observed_s": 1541.5729765892029,
+        "utilization_pct": 90.33454774683005,
+        "peak_sampled_mib": 78569,
+        "power_w": 300.131258337712
+      },
+      "profiles": {
+        "nominal": {
+          "failed": 1,
+          "steps": 338684,
+          "mpjpe_mm": 12.752303924471018,
+          "joint_mae_deg": 1.8109472786181902,
+          "root_xy_cm": 25.221495638351406,
+          "progress": 0.9983130323146292,
+          "saturation": 0.00034939337070498194,
+          "target_rate_rad_s": 1.9755289218497722
+        },
+        "delay20": {
+          "failed": 1,
+          "steps": 339222,
+          "mpjpe_mm": 12.672390076580086,
+          "joint_mae_deg": 1.8298910615903263,
+          "root_xy_cm": 18.927077580935478,
+          "progress": 0.9991505872483222,
+          "saturation": 0.00037841132675615034,
+          "target_rate_rad_s": 2.1983004168305866
+        },
+        "dr": {
+          "failed": 0,
+          "steps": 339546,
+          "mpjpe_mm": 12.851005624512531,
+          "joint_mae_deg": 1.8201185688814325,
+          "root_xy_cm": 22.514091718749103,
+          "progress": 1.0,
+          "saturation": 0.0003382100910467628,
+          "target_rate_rad_s": 2.027157418095012
+        }
+      }
+    },
+    {
       "method": "xmimic",
       "seed": 0,
       "recipe": "official",

@@ -76,6 +76,40 @@ both endpoints or contains no reading inside the interval, the row has
 no device measurements. The explorer displays a dash in that case.
 All raw logs, clock origins and machine identifiers stay private.
 
+### Inspect earlier saves
+
+Use `--coverage-from` to audit selected runs against their original
+checkpoints. Each source must contain the complete set of saved weights.
+For example, to audit the same run used for the development replay, run
+
+```bash
+.venv/bin/mplay diagnostics "$RUN" --store "$BONES" --coverage-from "$RUN" \
+  --out runs/dev-with-coverage.json
+```
+
+The development replay may live in a separate copy containing just the
+last weight. The run identity, training revision, adapter, launch time and
+entire checkpoint ledger must match the original. Each source can match
+only one row. The audit checks every weight digest and verifies the
+recorded nominal evidence against the development runtime. Rebuild the
+aggregate after additional CPU results finish.
+
+For each checkpoint, `nominal_trace` stores only the observer time, a
+lower bound on nominal failures and a flag indicating whether all motions
+have been replayed. A zero lower bound is also possible when nothing has
+been tested. A complete nominal replay fixes the exact count. Overlapping
+subsets contribute the largest individual count. A completed development
+replay on the last weight can raise that lower bound, even if it was run
+on a separate copy.
+
+The explorer recalculates each threshold using integer failure allowances
+for the selected library. The first observed pass gives an upper bound on
+the time to target until every earlier save has been ruled out. A run
+shows **Not reached** only if every saved checkpoint exceeded the allowed
+failure count. The audit never adds a run to the ranked groups. Use the
+[CPU queue](queue.md#filter-a-queue-at-dispatch-time) to resolve missing
+evidence before rebuilding the leaderboard.
+
 Download the public aggregates for [BONES](../benchmarks/g1_dev_v1/bones129k.json)
 and [Full](../benchmarks/g1_dev_v1/full323k.json). Each file identifies the
 evaluated policies and the fixed selection. Missing seeds or methods have

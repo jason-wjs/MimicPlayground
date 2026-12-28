@@ -411,6 +411,35 @@ def _sampled_device(row):
     return {"gpu_samples": sample}
 
 
+def _nominal_evidence(row, spec):
+    """Recompute each time bound from the public save history, independently of ranked results."""
+    from .boards import trace_levels
+
+    if "nominal_trace" not in row:
+        return {}
+    trace = []
+    previous = 0
+    for save in row["nominal_trace"]:
+        time, failed, full = save.get("seconds"), save.get("failure_floor"), save.get("full_nominal")
+        if (
+            type(time) not in (int, float)
+            or not previous < time <= row["checkpoint_s"]
+            or type(failed) is not int
+            or not 0 <= failed <= spec.clips
+            or type(full) is not bool
+        ):
+            raise ValueError("Invalid nominal evidence or save order")
+        trace.append({"seconds": time, "failure_floor": failed, "full_nominal": full})
+        previous = time
+    if (
+        len(trace) != row["saved"]
+        or previous != row["checkpoint_s"]
+        or trace[-1]["failure_floor"] < row["profiles"]["nominal"]["failed"]
+    ):
+        raise ValueError("Nominal evidence does not match the development run")
+    return {"nominal_trace": trace, "coverage": trace_levels(trace, spec.scope)}
+
+
 def dev_groups(paths):
     """Subset observations stay outside all leaderboard filters and frontier calculations."""
     from .diagnostics import MEASURES
@@ -470,6 +499,7 @@ def dev_groups(paths):
                     "seed": key[2],
                     "profiles": profiles,
                     **_sampled_device(row),
+                    **_nominal_evidence(row, spec),
                     **_numbers(
                         row,
                         (

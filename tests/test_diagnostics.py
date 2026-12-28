@@ -64,6 +64,37 @@ def fixture(tmp_path, monkeypatch):
     return run, info, summary
 
 
+def test_coverage_joins_only_the_matching_ledger_and_accounts_for_the_dev_failure(tmp_path, monkeypatch):
+    import shutil
+
+    run, info, summary = fixture(tmp_path, monkeypatch)
+    source = tmp_path / "original"
+    shutil.copytree(run, source)
+    trace = [{"seconds": 130.1, "failure_floor": 0, "full_nominal": False}]
+
+    def audit(folder, *, reference):
+        assert folder == source and reference == summary
+        return [dict(r) for r in trace]
+
+    monkeypatch.setattr(diag, "nominal_trace", audit)
+    assert "nominal_trace" not in diag.collect([run], tmp_path)["runs"][0]
+    row = diag.collect([run], tmp_path, coverage_from=[source])["runs"][0]
+    assert row["nominal_trace"] == [trace[0] | {"failure_floor": 2}]
+    with pytest.raises(ValueError, match="Duplicate"):
+        diag.collect([run], tmp_path, coverage_from=[source, source])
+    trace[0]["full_nominal"] = True
+    with pytest.raises(ValueError, match="contradicts"):
+        diag.collect([run], tmp_path, coverage_from=[source])
+    trace[0]["full_nominal"] = False
+    save(source / "run.json", info | {"seed": 2})
+    with pytest.raises(ValueError, match="matching"):
+        diag.collect([run], tmp_path, coverage_from=[source])
+    save(source / "run.json", info)
+    save(source / "checkpoints.json", [])
+    with pytest.raises(ValueError, match="ledger"):
+        diag.collect([run], tmp_path, coverage_from=[source])
+
+
 def test_dashboard_resource_samples_are_optional_and_anonymous(tmp_path, monkeypatch):
     run, info, _ = fixture(tmp_path, monkeypatch)
     assert "gpu_samples" not in diag.collect([run], tmp_path)["runs"][0]

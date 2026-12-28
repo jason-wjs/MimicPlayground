@@ -131,6 +131,7 @@ def main():
     c.add_argument("--store", required=True, type=Path)
     c.add_argument("--gpu-log", type=Path, help="Timestamped GPU samples from the same host and reservation")
     c.add_argument("--gpu-period", type=int, default=15, help="Seconds between GPU samples")
+    c.add_argument("--coverage-from", nargs="+", type=Path, help="Audit earlier saves in these original runs")
     c.add_argument("--out", required=True, type=Path)
     c = sub.add_parser(
         "study", help="Pair unranked G1 dev replays by training duration or velocity precision"
@@ -175,7 +176,9 @@ def main():
         if a.out.exists():
             raise FileExistsError(a.out)
         summary = (
-            diagnostics.collect(a.runs, a.store, gpu_log=a.gpu_log, period=a.gpu_period)
+            diagnostics.collect(
+                a.runs, a.store, gpu_log=a.gpu_log, period=a.gpu_period, coverage_from=a.coverage_from
+            )
             if a.cmd == "diagnostics"
             else study.collect(a.runs, a.store, before=a.before, update=a.update)
         )

@@ -94,6 +94,38 @@ def check(page, source, width):
                     s in page.locator("#" + area).inner_text() for s in ("undefined", "NaN", "Infinity")
                 )
                 layout()
+    for i, dataset in enumerate(payload.get("dev", [])):
+        page.locator("#devDataset").select_option(index=i)
+        recipe = page.locator("#devRecipe")
+        for j in range(recipe.locator("option").count()):
+            recipe.select_option(index=j)
+            selected = page.locator("#devSeed").input_value()
+            runs = [
+                r
+                for r in dataset["runs"]
+                if r.get("coverage")
+                and r["recipe"] == recipe.input_value()
+                and (1 <= r["seed"] <= 3 if selected == "comparison" else str(r["seed"]) == selected)
+            ]
+            assert bool(runs) == page.locator("#audit").is_visible()
+            if not runs:
+                continue
+            assert page.locator("#auditRows tr").count() == len(runs)
+            for key in ("99", "99.9", "99.99", "100"):
+                page.locator("#auditLevel").select_option(key)
+                assert page.locator("#auditTarget").inner_text().startswith(key + "%")
+                assert [r["coverage"][key]["status"] for r in runs].count("certified") == page.locator(
+                    "#auditRows td.good"
+                ).count()
+            page.locator("#auditRun").select_option(index=len(runs) - 1)
+            step = page.locator("#auditStep")
+            assert int(step.get_attribute("max")) == page.locator("#auditStrip i").count()
+            step.evaluate("s => { s.value=1; s.dispatchEvent(new Event('input')); }")
+            assert page.locator("#auditCaption").inner_text().startswith("Save 1 of ")
+            assert page.locator("#auditStrip i").first.get_attribute("aria-current") == "true"
+            page.locator("#auditRows button").first.click()
+            assert page.locator("#auditRows tr").first.get_attribute("data-selected") == "true"
+            layout()
     print(f"{width}px, {len(payload['groups'])} groups OK", flush=True)
 
 

@@ -36,6 +36,11 @@ written within budget.
 - A failure rules out a perfect score on that save. A 512-motion pass
   cannot certify coverage. Use [the coverage audit](../../docs/queue.md)
   to check which earlier saves still need evidence.
+- When `nominal_trace` is available, select **Nominal coverage by checkpoint**
+  below the development table. Each mark corresponds to one saved policy.
+  Move the slider to see the elapsed time and minimum known failure count.
+  The targets refer to the whole library under nominal conditions.
+  A pending save before an observed pass keeps the time to target unresolved.
 - Error means include the executed portions of interrupted clips. A lower
   error can coincide with more early falls. Use the [paired studies](../g1_studies_v1/)
   to analyze changes in error on shared successes.

@@ -57,7 +57,7 @@ def load_runs(roots, smoke):
     yield from _load(roots, smoke, require_final=True)
 
 
-def _load(roots, smoke, *, require_final):
+def _load(roots, smoke, *, require_final, reference=None):
     identity = None
     implementations = {}
     seen = set()
@@ -109,6 +109,8 @@ def _load(roots, smoke, *, require_final):
                 if not (folder / stage / "summary.json").exists():
                     continue
                 d = evidence(folder, stage, ck, info)
+                if reference is not None and any(d.get(k) != reference.get(k) for k in IDENTITY):
+                    raise ValueError("Incompatible nominal and development replay environments")
                 tag = (recipe, seed == RULES["calibration_seed"], *(d.get(k) for k in IDENTITY))
                 if identity is not None and tag != identity:
                     raise ValueError("Incompatible protocols, recipes or calibration seeds")
@@ -211,11 +213,18 @@ def unresolved(root, level):
     return [r["file"] for r in pending], allowed
 
 
-def coverage(root):
-    """Count only earlier saves that can still change the first observed nominal pass."""
-    (rows,) = _load([root], False, require_final=False)
-    first = rows[0]
-    spec = for_scope(first["scope"])
+def nominal_trace(root, *, reference=None):
+    """Release only timing and nominal evidence. An untested save starts with a zero lower bound."""
+    (rows,) = _load([root], False, require_final=False, reference=reference)
+    return [{"seconds": r["seconds"], "failure_floor": r["failed"], "full_nominal": r["full"]} for r in rows]
+
+
+def trace_levels(trace, scope):
+    rows = [{"seconds": r["seconds"], "failed": r["failure_floor"], "full": r["full_nominal"]} for r in trace]
+    return _levels(rows, for_scope(scope))
+
+
+def _levels(rows, spec):
     levels = {}
     for level, allowed in spec.milestones.items():
         mark, ruled_out, pending = _pending(rows, allowed)
@@ -225,6 +234,14 @@ def coverage(root):
             "unresolved": len(pending),
             "next_save_s": pending[0]["seconds"] if pending else None,
         }
+    return levels
+
+
+def coverage(root):
+    """Count only earlier saves that can still change the first observed nominal pass."""
+    (rows,) = _load([root], False, require_final=False)
+    first = rows[0]
+    spec = for_scope(first["scope"])
     return {
         "schema": "g1-coverage-audit-v1",
         "diagnostic_only": True,
@@ -232,7 +249,7 @@ def coverage(root):
         **{key: first[key] for key in ("scope", "method", "recipe", "seed")},
         "saves": len(rows),
         "full_nominal": sum(row["full"] for row in rows),
-        "milestones": levels,
+        "milestones": _levels(rows, spec),
     }
 
 

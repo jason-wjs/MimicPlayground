@@ -49,6 +49,15 @@ def test_dev_observations_never_join_ranked_groups_or_publish_private_keys(tmp_p
         "recipe": "budget30",
         "checkpoint_s": 1770,
         "saved": 45,
+        "nominal_trace": [
+            {
+                "seconds": 1770 * i / 45,
+                "failure_floor": int(i != 45),
+                "full_nominal": i == 45,
+                "source": "PRIVATE_TEXT",
+            }
+            for i in range(1, 46)
+        ],
         "last_logged_iteration": 2900,
         "first_all_shards_save_s": 1640.0,
         "gpu_samples": {
@@ -81,6 +90,10 @@ def test_dev_observations_never_join_ranked_groups_or_publish_private_keys(tmp_p
     assert record["dev"][0]["runs"][0]["profiles"]["nominal"]["mpjpe_mm"] == 19.56
     assert record["dev"][0]["runs"][0]["first_all_shards_save_s"] == 1640
     assert record["dev"][0]["runs"][0]["gpu_samples"]["peak_sampled_mib"] == 72000
+    r = record["dev"][0]["runs"][0]
+    assert r["coverage"]["100"]["seconds"] == 1770
+    assert r["coverage"]["99.9"]["status"] == "unresolved"
+    assert r["nominal_trace"][-1] == {"seconds": 1770, "failure_floor": 0, "full_nominal": True}
     assert {r["method"] for r in record["groups"][0]["fixed"]} == {"alpha"}
     with pytest.raises(ValueError):
         build([path], tmp_path / "duplicate", diagnostics=[source, source])
@@ -91,6 +104,10 @@ def test_dev_observations_never_join_ranked_groups_or_publish_private_keys(tmp_p
         {"protocol": "other"},
         {"runs": [row | {"checkpoint_s": 1801}]},
         {"runs": [row | {"method": "</script>"}]},
+        {"runs": [row | {"saved": 40}]},
+        {"runs": [row | {"checkpoint_s": 1771}]},
+        {"runs": [row | {"nominal_trace": list(reversed(row["nominal_trace"]))}]},
+        {"runs": [row | {"profiles": row["profiles"] | {"nominal": measure | {"failed": 1}}}]},
         {"runs": [row | {"profiles": {"nominal": measure}}]},
         {"runs": [row | {"gpu_samples": row["gpu_samples"] | {"utilization_pct": 101}}]},
         {"runs": [row | {"gpu_samples": row["gpu_samples"] | {"observed_s": 1771}}]},
@@ -99,6 +116,19 @@ def test_dev_observations_never_join_ranked_groups_or_publish_private_keys(tmp_p
         {"runs": [row | {"gpu_samples": row["gpu_samples"] | {"power_w": -1}}]},
     ):
         save(source, d | change)
+        with pytest.raises(ValueError):
+            build([path], tmp_path / "bad.html", diagnostics=[source])
+    for change in (
+        {"seconds": True},
+        {"failure_floor": -1},
+        {"failure_floor": 129515},
+        {"failure_floor": True},
+        {"full_nominal": 1},
+        {"seconds": 0},
+        {"seconds": 100},
+    ):
+        trace = row["nominal_trace"]
+        save(source, d | {"runs": [row | {"nominal_trace": [trace[0] | change, *trace[1:]]}]})
         with pytest.raises(ValueError):
             build([path], tmp_path / "bad.html", diagnostics=[source])
 

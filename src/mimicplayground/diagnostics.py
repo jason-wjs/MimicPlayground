@@ -3,7 +3,7 @@
 import re
 
 from .adapter import identify
-from .boards import evidence
+from .boards import evidence, nominal_trace
 from .catalog import for_scope
 from .compare import RULES, read
 from .data import sha
@@ -44,13 +44,50 @@ def ledger(run, budget):
     return saves
 
 
-def collect(runs, store, *, gpu_log=None, period=15):
+def _coverage(source, info, saves, dev):
+    """A dev copy can hold just the final weight. Require the same original training ledger."""
+    origin = read(source / "run.json")
+    if (
+        any(
+            origin.get(k) != info.get(k)
+            for k in (
+                "commit",
+                "adapter_sha256",
+                "external_adapter_sha256",
+                "adapter_contract_sha256",
+                "protocol",
+                "revision",
+                "states",
+                "fixture_sha256",
+                "started_utc",
+            )
+        )
+        or read(source / "checkpoints.json") != saves
+    ):
+        raise ValueError("Different training ledger for nominal evidence")
+    trace = nominal_trace(source, reference=dev)
+    last = trace[-1]
+    failed = dev["profiles"]["nominal"]["failed"]
+    if last["full_nominal"] and last["failure_floor"] < failed:
+        raise ValueError("Nominal result contradicts development failures")
+    last["failure_floor"] = max(failed, last["failure_floor"])
+    return trace
+
+
+def collect(runs, store, *, gpu_log=None, period=15, coverage_from=None):
     """Recompute the last-save dev observations. Publish no trajectories or run paths."""
     identity, bounds = selection(store, "dev", False)
     ids = {b[0] for b in bounds}
     if len(ids) != SIZES["dev"] or identity["init"] != "p_init":
         raise ValueError("Expected the pinned development split")
     methods, seen = {}, set()
+    sources = {}
+    for root in coverage_from or ():
+        original = read(root / "run.json")
+        key = tuple(original[k] for k in ("scope", "method", "recipe", "seed"))
+        if key in sources:
+            raise ValueError("Duplicate source for nominal evidence")
+        sources[key] = root
     dataset = runtime = None
     rows = []
     for run in runs:
@@ -89,6 +126,7 @@ def collect(runs, store, *, gpu_log=None, period=15):
         ):
             raise ValueError("Different replay selections or solver versions")
         runtime = actual
+        source = sources.pop((spec.scope, method, recipe, seed), None)
         metrics = training_metrics(run, method)
         gpu = (
             training_samples(gpu_log, info, read(run / "environment.json"), ck["seconds"], period)
@@ -110,9 +148,12 @@ def collect(runs, store, *, gpu_log=None, period=15):
                 **{k: info[k] for k in ("external_adapter_sha256", "adapter_contract_sha256") if k in info},
                 **metrics,
                 **({"gpu_samples": gpu} if gpu else {}),
+                **({"nominal_trace": _coverage(source, info, saves, d)} if source else {}),
                 "profiles": {p: {k: d["profiles"][p][k] for k in MEASURES} for p in PROFILES},
             }
         )
+    if sources:
+        raise ValueError("No matching development run for nominal evidence")
     if not rows:
         raise ValueError("Provide at least one run")
     return {
