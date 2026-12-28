@@ -73,6 +73,19 @@ def checkpoint(run):
         raise ValueError("Missing or changed final checkpoint")
     match = re.fullmatch(r"ckpt_(\d+)\.(?:pt|npz)", name)
     updates = int(match[1]) if match else None
+    timing = run / "weights/timing.json"
+    if method == "mimicnow" and name == "final.pt" and timing.is_file():
+        final = compare.read(timing)
+        if (
+            final["seed"] != seed
+            or Path(final["checkpoint_path"]).name != name
+            or type(final["iteration"]) is not int
+            or final["iteration"] < 1
+            or final["deadline_s"] != (900 if recipe == "official" else 1800)
+            or not 0 < final["process_to_checkpoint_s"] <= record["seconds"]
+        ):
+            raise ValueError("MimicNow timing record differs from the observed run")
+        updates = final["iteration"]
     if method == "xmimic" and (not updates or recipe == "official" and updates != 1150):
         raise ValueError("Unexpected XMimic update count")
     policy = verified_policy(run / "eval" / name, record)

@@ -19,7 +19,7 @@ The table shows per-seed means averaged across seeds and, where shown, their sam
 
 ## Reading the [summary](summary.json)
 
-- Each `rows` record describes a method, recipe, seed, training set and profile. `updates` comes from a numbered checkpoint and is null for time-labelled or final saves. `checkpoint_s` measures the latest eligible save. Timing information repeats for profiles measured on the same policy.
+- Each `rows` record describes a method, recipe, seed, training set and profile. `updates` is the method's outer iteration count from its numbered checkpoint or MimicNow's final timing record. It is null when no exact count is available. Iterations can include different work across methods. `checkpoint_s` measures the latest eligible save. Timing information repeats for profiles measured on the same policy.
 - The `heldout_` fields describe all 296 clips, including failed trajectories through termination. Success is a fraction. The `paired_` fields use only clips completed by both policies at the same seed. MPJPE is measured in millimetres, root XY in centimetres and joint MAE in degrees.
 - `pairs` compares Full-323K with BONES-SEED. A recovery means Full-323K succeeds where BONES-SEED fails. A loss is the reverse. Negative MPJPE deltas favor Full-323K.
 - `matched` requires all six policies from seeds 1–3 per method, recipe and profile. It reports the mean and sample standard deviation of the three seed means on the shared successes. Source and qpos averages first combine windows of one source or identical native trajectory, then give each represented group equal weight.

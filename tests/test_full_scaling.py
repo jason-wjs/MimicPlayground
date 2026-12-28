@@ -1,6 +1,7 @@
 """Test anonymous reporting without access to motions, cluster files or a GPU."""
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -93,3 +94,64 @@ def test_checkpoint_binding_rejects_corruption_and_ineligible_timing(tmp_path):
     checks.write_text(json.dumps([record | {"seconds": 1801}]))
     with pytest.raises(ValueError, match="timing"):
         build.checkpoint(tmp_path)
+    (tmp_path / "run.json").write_text(json.dumps(info | {"method": "mimicnow"}))
+    check.write_bytes(b"check")
+    (folder / "export.json").write_text(json.dumps(export | {"file": "final.pt"}))
+    folder.rename(folder.with_name("final.pt"))
+    weights.rename(weights.with_name("final.pt"))
+    checks.write_text(json.dumps([record | {"file": "final.pt"}]))
+    assert build.checkpoint(tmp_path)[-1]["updates"] is None
+    timing = {
+        "checkpoint_path": "private/original/weights/final.pt",
+        "seed": 1,
+        "iteration": 240,
+        "deadline_s": 900,
+        "process_to_checkpoint_s": 81.1,
+    }
+    path = weights.with_name("timing.json")
+    path.write_text(json.dumps(timing))
+    assert build.checkpoint(tmp_path)[-1]["updates"] == 240
+    path.write_text(json.dumps(timing | {"seed": 2}))
+    with pytest.raises(ValueError, match="MimicNow timing"):
+        build.checkpoint(tmp_path)
+
+
+def test_public_artifact_is_anonymous_and_pair_counts_reconcile():
+    text = Path(build.__file__).with_name("summary.json").read_text()
+    assert not any(token in text for token in ("/", "\\", "@", "GPU-", "ckpt_", "policy_sha256"))
+    result = json.loads(text)
+    assert result["diagnostic_only"] is True and result["split"] == "all296"
+    assert result["selection_sha256"] == build.held.SELECTION_SHA
+    assert result["xml_sha256"] == build.XML_SHA
+    keys = ("method", "recipe", "seed", "profile")
+    rows = {}
+    for row in result["rows"]:
+        key = tuple(row[k] for k in keys) + (row["training_set"],)
+        assert key not in rows
+        rows[key] = row
+        assert row["heldout_clips"] == 296 and row["heldout_qpos_groups"] == 290
+        assert 0 < row["checkpoint_s"] <= 1800
+        assert row["heldout_success"] == pytest.approx(1 - row["heldout_failed"] / 296)
+        assert all(
+            type(v) in (int, float) and math.isfinite(v) and v >= 0
+            for k, v in row.items()
+            if k not in (*keys, "training_set") and v is not None
+        )
+    assert len(rows) == 2 * len(result["pairs"])
+    for pair in result["pairs"]:
+        key = tuple(pair[k] for k in keys)
+        a, b = (rows[key + (scope,)] for scope in build.SCOPES)
+        assert a["paired_clips"] == b["paired_clips"] == pair["common_success"]
+        assert a["heldout_failed"] == pair["common_failed"] + pair["recovered"]
+        assert b["heldout_failed"] == pair["common_failed"] + pair["lost"]
+        assert pair["common_success"] + pair["common_failed"] + pair["recovered"] + pair["lost"] == 296
+        if pair["common_success"]:
+            assert pair["full_minus_bones_mpjpe_mm"] == pytest.approx(
+                b["paired_mpjpe_mm"] - a["paired_mpjpe_mm"]
+            )
+    for entry in result["matched"]:
+        assert entry["seeds"] == [1, 2, 3]
+        for seed in entry["seeds"]:
+            for scope in build.SCOPES:
+                row = rows[entry["method"], entry["recipe"], seed, entry["profile"], scope]
+                assert entry["clips"] <= row["paired_clips"]
