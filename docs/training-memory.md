@@ -6,9 +6,13 @@ The Full-323K reference contains 216,506,882 rows with 76 FP32 values each. The 
 |---|---|---|
 | XMimic | Upstream compact representation | Versioned store validation and a separate compact manifest |
 | MimicNow | FP32 root positions, remaining 73 fields stored in FP16 | Stream 262,144-row blocks directly into the final tensors. A full-size FP32 tensor never coexists with the compact tensor. |
-| PartyMimic | All poses and root velocities in FP32, joint velocities stored in FP16 | Gather velocities as FP32. Build reset indices and joint-speed norms in bounded chunks. |
+| PartyMimic | All 76 state values in FP32 | Build contact flags and reset indices in bounded chunks. Rotate only requested velocity vectors into the local frame. |
 
-The BONES recipes keep their original layouts. The PartyMimic velocity conversion is specific to training on Full-323K. Include it when interpreting any change in tracking error across libraries. A same-library ablation is needed to isolate the precision effect. The new loader targets the default sampling recipe. Optional adaptive allocation would require separate validation of its whole-library statistics.
+The BONES recipes keep their original layouts. Both Official and Budget30
+use `stream-fp32` for PartyMimic on Full-323K. The optional FP16 joint
+velocity conversion requires a separate study. The loader targets the
+default sampling recipe. Optional adaptive allocation would require
+separate validation of its whole-library statistics.
 
 ## Validation
 

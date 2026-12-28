@@ -64,6 +64,16 @@ def test_chunked_training_matches_native_compact_state_and_bins(store, monkeypat
     assert torch.equal(old.goal(frames, 10), new.goal(frames, 10))
 
 
+@pytest.mark.parametrize("recipe", ["official", "budget30", "study"])
+def test_party_full_keeps_fp32_by_default(tmp_path, recipe):
+    opts = {"duration": 3600} if recipe == "study" else {}
+    args = ("partymimic", PM.parent, "python", tmp_path, tmp_path, 1, False, recipe)
+    full = train.command(*args, dataset=FULL, **opts)
+    assert "--stream-fp32" in full and "--compact-qd" not in full
+    bones = train.command(*args, **opts)
+    assert "--compact-qd" not in bones and "--stream-fp32" not in bones
+
+
 def test_party_streaming_and_velocity_precision_are_independent_studies(tmp_path):
     args = ("partymimic", PM.parent, "python", tmp_path, tmp_path, 1, False)
     bones = train.command(*args)

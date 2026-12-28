@@ -188,3 +188,11 @@ def test_trial_manifest_stays_unranked_even_at_exactly_thirty_minutes(tmp_path, 
     assert info["started_utc"] <= info["finished_utc"]
     assert info["gpu_wait_s"] >= 0
     assert info["status"] == "completed"
+    args.layout = args.duration = None
+    for recipe in ("official", "budget30"):
+        args.recipe = recipe
+        args.out = tmp_path / recipe
+        train.train(args)
+        ranked = json.loads((args.out / "run.json").read_text())
+        assert ranked["training_reference"] == "stream-fp32"
+        assert ranked["recipe"] == recipe and ranked.get("timing_eligible", True)

@@ -22,6 +22,7 @@ from .data import library, sha, smoke_store
 from .evaluate import save
 
 TIMES = [15, 30, 60, 120, 180, 300, 600, 900, 1200, 1500, 1770]
+PARTY_FULL_LAYOUT = "stream-fp32"
 CKPT = re.compile(r"(?:ckpt_\d+\.(?:pt|npz)|at_\d+s\.pt|final\.pt)$")
 
 
@@ -76,7 +77,7 @@ def command(
             str(store),
         ]
         if layout or dataset is FULL:
-            base.append("--" + (layout or "compact-qd"))
+            base.append("--" + (layout or PARTY_FULL_LAYOUT))
         if smoke:
             return base + [
                 "--iterations",
@@ -386,7 +387,7 @@ def train(args, *, native_nabla=False):
         elif args.method == "mimicnow":
             info["full_loader_sha256"] = sha("tools/mimicnow_stream.py")
         elif args.method == "partymimic":
-            info["training_reference"] = "fp32-pose-fp16-joint-velocity"
+            info["training_reference"] = PARTY_FULL_LAYOUT
     if args.recipe == "study":
         info.update(budget_s=duration, timing_eligible=False)
         if layout:
