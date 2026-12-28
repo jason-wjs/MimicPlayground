@@ -21,6 +21,7 @@ STAGES = {
     "quick": ("quick", ("nominal",)),
     "dev": ("dev", PROFILES),
     "tail": ("tail", ("nominal",)),
+    "witness": ("witness", ("nominal",)),
     "screen": ("screen", ("nominal",)),
     "nominal": ("full", ("nominal",)),
     "final": ("full", PROFILES),
@@ -101,6 +102,38 @@ def verified_policy(folder, record, info=None):
     return path
 
 
+WITNESS_SPLITS = ("quick", "dev", "screen")
+
+
+def selection_digest(ids):
+    return hashlib.sha256(np.asarray(ids, dtype="<i8").tobytes()).hexdigest()
+
+
+def witness_selection(store, source, xml, select):
+    """Nominate clips from a verified subset. Always simulate the selected policy anew."""
+    d, rows = replay(source)
+    split = d.get("split")
+    if split not in WITNESS_SPLITS or set(d["profiles"]) != set(STAGES[split][1]):
+        raise ValueError("Use a quick, dev or screen replay as the witness baseline")
+    identity, bounds = select(store, split, False)
+    by_id = {item[0]: item for item in bounds}
+    if (
+        any(d.get(k) != v for k, v in identity.items())
+        or d["xml_sha256"] != sha(xml)
+        or rows.keys() != by_id.keys()
+    ):
+        raise ValueError("Witness baseline differs from the selected store, split or XML")
+    ids = sorted(i for i, row in rows.items() if row["nominal"]["failed"])
+    if not ids:
+        raise ValueError("Witness baseline has no nominal failures")
+    return identity | {
+        "split": "witness",
+        "witness_split": split,
+        "baseline_sha256": d["policy_sha256"],
+        "ids_sha256": selection_digest(ids),
+    }, [by_id[i] for i in ids]
+
+
 def tail_selection(store, source, xml):
     """Use a reference policy's nominal failures as a private regression set."""
     identity, bounds = selection(store, "full", False)
@@ -118,7 +151,7 @@ def tail_selection(store, source, xml):
         scope="subset",
         split="tail",
         baseline_sha256=d["policy_sha256"],
-        ids_sha256=hashlib.sha256(np.asarray(ids, dtype="<i8").tobytes()).hexdigest(),
+        ids_sha256=selection_digest(ids),
     )
     return identity, [bounds[i] for i in ids]
 
@@ -141,12 +174,15 @@ def score_run(args):
     split, profiles = STAGES[args.stage]
     if smoke and args.stage != "final":
         raise ValueError("Synthetic runs only support the final smoke check")
+    if split in ("tail", "witness") and not args.failures_from:
+        raise ValueError(f"Specify --failures-from for the {split} stage")
+    select = getattr(args, "selection", selection)
     if split == "tail":
-        if not args.failures_from:
-            raise ValueError("Specify --failures-from for the tail stage")
         prepared = tail_selection(args.store, args.failures_from, args.xml)
+    elif split == "witness":
+        prepared = witness_selection(args.store, args.failures_from, args.xml, select)
     else:
-        prepared = getattr(args, "selection", selection)(args.store, split, False)
+        prepared = select(args.store, split, False)
     # A separate research training recipe can use the same replay protocol.
     if not smoke and prepared[0]["protocol"] != for_scope(info["scope"]).protocol:
         raise ValueError("Store differs from the training scope")

@@ -38,6 +38,38 @@ A training manifest must exist before submission. Jobs waiting for GPU admission
 
 Use the same filesystem for an output and its private working directory. It must support exclusive file locks, atomic rename and hard links. Keep raw policies, journal files, job metadata and clip results out of public reports.
 
+## Rule out earlier checkpoints
+
+A single nominal failure rules out 100% coverage. To find likely failures
+cheaply, take the final save's completed development replay and test the
+motions it failed at earlier saves. The `witness` stage also accepts a
+`quick` or `screen` source. The `tail` stage uses a full-library baseline.
+Choose a source containing at least one nominal failure.
+
+```bash
+readarray -t saves < <(.venv/bin/python -c 'import json,sys
+for x in json.load(open(sys.argv[1])): print(x["file"])' "$RUN/checkpoints.json")
+last=${saves[-1]}
+if (( ${#saves[@]} > 1 )); then
+  .venv/bin/mplay queue add "$Q" "$RUN" --python "$EXPORT_PY" --store "$STORE" \
+    --stage witness --failures-from "$RUN/eval/$last/dev" \
+    --select "${saves[@]:0:${#saves[@]}-1}"
+  .venv/bin/mplay queue run "$Q" --workers 1 --cache-selections
+fi
+```
+
+Add the same export options as for training, including `--adapter` for
+an external algorithm. The source supplies global motion IDs only. The
+evaluator checks the store, XML, split, initial-state fixture and clip set,
+then reruns the selected policies from frame zero. One small failure set
+usually needs only one worker. The new evidence lives in each checkpoint's
+private `witness/` directory. Use one source per checkpoint.
+
+The board uses the largest failure count recorded by any one subset.
+Overlapping failures never add up. Passing every witness leaves coverage
+unresolved. Run a full nominal replay for the remaining contenders and a
+final three-condition replay plus latency for the last eligible save.
+
 ## Estimate remaining work
 
 The evaluator groups longer clips first. Early clip counts can therefore

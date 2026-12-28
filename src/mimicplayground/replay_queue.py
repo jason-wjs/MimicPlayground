@@ -154,8 +154,8 @@ def _lock(directory):
 def add(args):
     if args.reuse_nominal and args.stage != "final":
         raise ValueError("--reuse-nominal is only available for the final stage")
-    if args.batch < 1 or args.stage == "tail" and not args.failures_from:
-        raise ValueError("Provide a positive batch and a baseline for the tail stage")
+    if args.batch < 1 or args.stage in ("tail", "witness") and not args.failures_from:
+        raise ValueError("Provide a positive batch and a baseline for the tail or witness stage")
     if args.smoke and args.stage != "final":
         raise ValueError("Synthetic runs only support the final smoke check")
     if not (args.run / "run.json").is_file():

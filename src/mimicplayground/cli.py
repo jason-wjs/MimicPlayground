@@ -74,7 +74,11 @@ def main():
                 "--reuse-nominal", action="store_true", help="Reuse matching full nominal evidence"
             )
             c.add_argument("--stage", choices=STAGES, default="final")
-            c.add_argument("--failures-from", type=Path, help="Full baseline replay for the tail stage")
+            c.add_argument(
+                "--failures-from",
+                type=Path,
+                help="Full baseline for tail or quick, dev or screen baseline for witness",
+            )
             saves = c.add_mutually_exclusive_group()
             saves.add_argument("--select", nargs="+", help="last, all or explicit checkpoint filenames")
             saves.add_argument("--certify", choices=RULES["milestones"], help="Resolve a nominal milestone")

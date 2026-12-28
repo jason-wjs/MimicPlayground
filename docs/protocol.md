@@ -26,6 +26,7 @@ The external timer starts immediately before launching the trainer. It includes 
 | Quick | 32 | Nominal checks and separate pinned-core latency |
 | Dev | 512 | Three-profile regression |
 | Screen | 4,096 | Nominal learning curve |
+| Witness | Variable | Replay nominal failures from a verified Quick, Dev or Screen result |
 | Tail | Variable | Recheck the nominal failures of a specified full baseline |
 | Nominal | 129,514 | Coverage certification |
 | Final | 129,514 | All three profiles, 388,542 rollouts |
