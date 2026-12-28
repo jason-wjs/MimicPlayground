@@ -21,6 +21,18 @@ The table shows per-seed means averaged across seeds and, where shown, their sam
 
 The same comparison under a fixed 20 ms command delay gave 16.11 mm for BONES-SEED and 11.96 mm for Full-323K on 294 common successes. Under domain randomization all six policies completed all 296 clips, with 16.35 mm and 12.37 mm respectively.
 
+## What changed at a fixed 30-minute budget?
+
+For XMimic, median time to the last eligible checkpoint was 1,793.75 seconds on BONES-SEED and 1,790.86 seconds on Full-323K. Median update counts were 42,000 and 40,200. At this budget, all six policies completed the entire nominal and delayed evaluation. Under randomization, BONES-SEED seed 3 failed on one clip. The error means below use the common successes of all six policies within each profile.
+
+| Profile | Shared clips | BONES-SEED MPJPE, mm | Full-323K MPJPE, mm | Reduction |
+|---|---:|---:|---:|---:|
+| Nominal | 296 | 11.635 ± 0.123 | 8.824 ± 0.127 | 24.16% |
+| 20 ms delay | 296 | 13.424 ± 0.159 | 10.837 ± 0.057 | 19.27% |
+| Domain randomization | 295 | 14.030 ± 0.322 | 12.303 ± 0.177 | 12.31% |
+
+The nominal result also held when each of the 149 source paths had equal weight (13.34 to 10.35 mm) and when each distinct trajectory had equal weight (11.58 to 8.78 mm). These comparisons describe only the reserved sources.
+
 ## Does more training time help on Full-323K?
 
 The [recipe comparison](recipes.json) keeps the training set fixed. On each profile, all six Full-323K XMimic policies from seeds 1–3 completed the same 296 held-out clips. Each delta is the 30-minute checkpoint's MPJPE minus the official checkpoint's MPJPE, in millimetres. Negative values indicate lower error with the 30-minute recipe.
