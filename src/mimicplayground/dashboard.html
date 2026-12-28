@@ -286,6 +286,15 @@ const value = (row,key,units=true) => val(row,key)===null?"—":fmt(val(row,key)
 const title = r => display(r.method)+" · s"+r.seed;
 const statusText = {certified:"Certified",unresolved:"Unresolved",not_reached:"Not reached"};
 const phase = {calibration:"Calibration",comparison:"Comparison",additional:"Additional seeds"};
+function matchedSeeds(group) {
+  const methods = new Set(group.fixed.map(row=>row.method));
+  return [1,2,3].filter(s=>group.fixed.filter(row=>row.seed===s).length===methods.size);
+}
+function cohortLabel(group) {
+  if(group.cohort!=="comparison")return phase[group.cohort];
+  const seeds=matchedSeeds(group);
+  return "Comparison · "+(seeds.length?seeds.map(s=>"s"+s).join(", "):"Awaiting matched seeds");
+}
 const recipeName = k => k==="budget30"?"Budget30":k==="official"?"Official":k;
 const text = (id,s) => { get(id).textContent = s };
 function node(tag, parent, s, cls) {
@@ -371,7 +380,7 @@ function reset(){
   }
   text("subtitle",fmt(g.clips)+" motions · 1 H100 · 30-minute cap · 3 test conditions");
   const cohort=g.cohort==="calibration"?"Seed 0 calibration. No algorithm recommendation.":g.cohort==="comparison"?
-    "Comparison seeds. A recommendation requires all three matched seeds.":"Additional seeds. Exploratory evidence only.";
+    matchedSeeds(g).length+" of 3 seeds available for every listed method. A recommendation requires all three matched seeds.":"Additional seeds. Exploratory evidence only.";
   text("source",cohort+" "+fmt(g.frames-g.clips)+" nominal control steps for a complete pass.");
   text("footer",g.protocol+" · "+recipeName(g.recipe)+" · Only aggregate metrics are embedded.");
   setView("trade");
@@ -625,7 +634,7 @@ function draw(){
   inspect(rows.find(r=>keyOf(r)===state.main));
   table(rows);plot(rows);summary();
 }
-options("group",groups.map((g,i)=>[String(i),g.title+" · "+recipeName(g.recipe)+" · "+phase[g.cohort]]),"0");
+options("group",groups.map((g,i)=>[String(i),g.title+" · "+recipeName(g.recipe)+" · "+cohortLabel(g)]),"0");
 for(const btn of document.querySelectorAll("[data-view]"))btn.onclick=()=>setView(btn.dataset.view);
 for(const id of ["seed","covered","x","y","level"])get(id).onchange=draw;
 get("group").onchange=reset;get("reset").onclick=reset;
