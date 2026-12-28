@@ -86,3 +86,18 @@ For the tracker cohort, supply one training set and one recipe with all three me
 ```bash
 .venv/bin/python benchmarks/scaling_g1_v1/build.py "$COHORT_MANIFEST" --store "$HELD" --cohort --out "$OUT"
 ```
+
+### Adding NablaMimic to the BONES-SEED cohort
+
+Use `--cohort-four` for a separate BONES-SEED comparison with NablaMimic. Supply exactly four trackers × three formal seeds × three profiles, using the last timed export for each policy. Each profile has its own twelve-policy success intersection. Recompute all method means on this set. The three-tracker cohort can have a different denominator. Neither the paired training-set comparison nor the Full-323K recipe comparison accepts NablaMimic.
+
+For each NablaMimic run, keep the terminal weight, `weights/config.json`, `weights/log.jsonl`, `weights/working_sets.jsonl`, checkpoint observations and the verified ONNX export with its synthetic `jax-parity.json`. Run the [held-out probe](../../tools/full_nabla_probe.py) on a **private copy** of the training run. Pass the pinned NablaMimic checkout and its Python interpreter. The tool writes `heldout-probe.npz` and `heldout-parity.json` beside the ONNX file. The probe contains licensed reference data and must remain private.
+
+```bash
+.venv/bin/python tools/full_nabla_probe.py "$RUN" --store "$HELD" \
+  --nabla-python "$NABLA_PYTHON" --nabla-root "$NABLA_ROOT"
+.venv/bin/python benchmarks/scaling_g1_v1/build.py "$FOUR_MANIFEST" --store "$HELD" \
+  --cohort-four --out "$OUT"
+```
+
+The probe selects four independent sources from each subset and rotates through nominal, delayed and randomized physics. An independent MuJoCo state reconstructs the first ten observations using the fixed initialization, joint gains, friction and command delays. The actor reads ten history rows and ten references from the current frame through nine frames ahead, with the last frame repeated at the boundary. History contains the previous raw residual. The applied target adds the scaled residual to the next frame's joint angles and respects the saved actuator limits. At the tenth decision, a CPU JAX run checks both outputs against the pinned upstream controller. The builder verifies the recorded errors, selection, model and private file digests alongside the training schedule and working-set logs.

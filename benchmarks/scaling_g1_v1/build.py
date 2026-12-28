@@ -20,8 +20,9 @@ from mimicplayground.train import CKPT
 
 SEEDS = (1, 2, 3)
 METHODS = ("xmimic", "mimicnow", "partymimic")
+FOUR_METHODS = (*METHODS, "nablamimic")
 SCOPES = (BONES.scope, FULL.scope)
-XML_SHA = "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737"
+XML_SHA = held.XML_SHA
 TRAINING = {
     BONES.scope: {
         "protocol": BONES.protocol,
@@ -40,14 +41,16 @@ TRAINING = {
 }
 
 
-def checkpoint(run):
+def checkpoint(run, *, allow_nabla=False):
     """Bind the method and training set to the last observed durable checkpoint and its export."""
     info = compare.read(run / "run.json")
     scope, method, seed, recipe = (info[k] for k in ("scope", "method", "seed", "recipe"))
     if (
         scope not in TRAINING
         or any(info[k] != v for k, v in TRAINING[scope].items())
-        or method not in METHODS
+        or method not in (FOUR_METHODS if allow_nabla else METHODS)
+        or method == "nablamimic"
+        and (scope != BONES.scope or seed not in SEEDS)
         or type(seed) is not int
         or seed not in (0, *SEEDS)
         or recipe not in ("official", "budget30")
@@ -91,6 +94,10 @@ def checkpoint(run):
     if method == "xmimic" and (not updates or recipe == "official" and updates != 1150):
         raise ValueError("Unexpected XMimic update count")
     policy = verified_policy(run / "eval" / name, record)
+    if method == "nablamimic":
+        from mimicplayground.full_nabla import verify
+
+        verify(run, info, record, policy)
     return (
         (method, recipe, seed, scope),
         info["commit"],
@@ -102,12 +109,12 @@ def checkpoint(run):
     )
 
 
-def load_trials(manifest, store):
+def load_trials(manifest, store, *, allow_nabla=False):
     """Allow disjoint profile exports for the same policy. All trials use one simulator identity."""
     policies, runs, trials, commits = set(), set(), {}, {}
     identity = None
     for item in compare.read(manifest):
-        key, commit, policy, training = checkpoint(manifest.parent / item["run"])
+        key, commit, policy, training = checkpoint(manifest.parent / item["run"], allow_nabla=allow_nabla)
         if key in runs or not item["replays"]:
             raise ValueError("Supply each run once with at least one held-out replay")
         if commit != commits.setdefault(key[0], commit) or policy in policies:
@@ -285,26 +292,30 @@ def recipes(motions, trials):
     }
 
 
-def cohort(motions, trials):
-    """Compare three trackers on one per-profile intersection of nine successful policies."""
+def cohort(motions, trials, *, four=False):
+    """Intersect all formal seeds and all included trackers separately for each profile."""
     groups = {(scope, recipe) for _, recipe, _, scope, _ in trials}
     if len(groups) != 1:
         raise ValueError("Each cohort needs exactly one training set and recipe")
     scope, recipe = groups.pop()
+    if four and scope != BONES.scope:
+        raise ValueError("The four-method cohort requires BONES-SEED")
+    methods = FOUR_METHODS if four else METHODS
     expected = {
-        (method, recipe, seed, scope, profile) for method in METHODS for seed in SEEDS for profile in PROFILES
+        (method, recipe, seed, scope, profile) for method in methods for seed in SEEDS for profile in PROFILES
     }
     if trials.keys() != expected:
-        raise ValueError("A cohort needs all three methods, seeds 1–3 and all three profiles")
+        count = "four" if four else "three"
+        raise ValueError(f"A cohort needs all {count} methods, seeds 1–3 and all three profiles")
     rows, matched = [], []
     for profile in PROFILES:
-        group = {(m, s): trials[m, recipe, s, scope, profile] for m in METHODS for s in SEEDS}
+        group = {(m, s): trials[m, recipe, s, scope, profile] for m in methods for s in SEEDS}
         common = [
             i
             for i in range(len(motions))
             if all(not observations[i][profile]["failed"] for _, observations in group.values())
         ]
-        for method in METHODS:
+        for method in methods:
             tag = {"training_set": scope, "recipe": recipe, "method": method, "profile": profile}
             seed_rows = []
             for seed in SEEDS:
@@ -344,7 +355,7 @@ def cohort(motions, trials):
         "scope": "unseen_sources",
         "training_set": scope,
         "recipe": recipe,
-        "methods": list(METHODS),
+        "methods": list(methods),
         "seeds": list(SEEDS),
         "profiles": list(PROFILES),
         "rows": rows,
@@ -360,9 +371,13 @@ def main():
     views = p.add_mutually_exclusive_group()
     views.add_argument("--recipes", action="store_true", help="Compare official and budget30 on Full-323K")
     views.add_argument("--cohort", action="store_true", help="Compare three trackers on common successes")
+    views.add_argument("--cohort-four", action="store_true", help="Include NablaMimic on BONES-SEED only")
     args = p.parse_args()
-    summarize_trials = cohort if args.cohort else recipes if args.recipes else summarize
-    result = summarize_trials(*load_trials(args.manifest, args.store))
+    trials = load_trials(args.manifest, args.store, allow_nabla=args.cohort_four)
+    if args.cohort or args.cohort_four:
+        result = cohort(*trials, four=args.cohort_four)
+    else:
+        result = recipes(*trials) if args.recipes else summarize(*trials)
     if args.out:
         save(args.out, result)
     else:

@@ -119,6 +119,33 @@ def test_cohort_requires_all_methods_and_one_shared_support_per_profile():
         build.cohort(motions, trials)
 
 
+def test_four_method_cohort_is_explicit_complete_and_bones_only():
+    motions = [{"subset": "100style", "source_sha256": str(i), "qpos_sha256": str(i)} for i in range(4)]
+    trials = {}
+    for method in build.FOUR_METHODS:
+        for seed in build.SEEDS:
+            for profile in build.PROFILES:
+                training, rows = make_pair(seed)["xmimic", "official", seed, "full323k", "nominal"]
+                for i, row in rows.items():
+                    metric = row.pop("nominal")
+                    metric["failed"] = method == "nablamimic" and seed == 3 and i == 0
+                    row[profile] = metric
+                trials[method, "budget30", seed, "bones129k", profile] = (training, rows)
+    baseline = build.cohort(motions, {k: v for k, v in trials.items() if k[0] in build.METHODS})
+    result = build.cohort(motions, trials, four=True)
+    assert result["schema"] == baseline["schema"] and result["methods"] == list(build.FOUR_METHODS)
+    assert len(result["rows"]) == 36 and len(result["matched"]) == 12
+    assert all(r["shared_clips"] == 3 for r in result["rows"])
+    assert all(r["shared_clips"] == 4 for r in baseline["rows"])
+    with pytest.raises(ValueError, match="all three methods"):
+        build.cohort(motions, trials)
+    with pytest.raises(ValueError, match="requires BONES-SEED"):
+        build.cohort(motions, {(*k[:3], "full323k", k[-1]): v for k, v in trials.items()}, four=True)
+    trials.pop(("nablamimic", "budget30", 2, "bones129k", "dr"))
+    with pytest.raises(ValueError, match="all four methods"):
+        build.cohort(motions, trials, four=True)
+
+
 def test_checkpoint_binding_rejects_corruption_and_ineligible_timing(tmp_path):
     info = {
         **build.TRAINING["bones129k"],
@@ -147,6 +174,13 @@ def test_checkpoint_binding_rejects_corruption_and_ineligible_timing(tmp_path):
     export = record | {"policy_sha256": data.sha(policy), "check_sha256": data.sha(check)}
     (folder / "export.json").write_text(json.dumps(export))
     assert build.checkpoint(tmp_path)[-1] == {"updates": 1150, "checkpoint_s": 81.2}
+    (tmp_path / "run.json").write_text(json.dumps(info | {"method": "nablamimic"}))
+    with pytest.raises(ValueError, match="training identity"):
+        build.checkpoint(tmp_path)
+    (tmp_path / "run.json").write_text(json.dumps(info | {"method": "nablamimic", "seed": 0}))
+    with pytest.raises(ValueError, match="training identity"):
+        build.checkpoint(tmp_path, allow_nabla=True)
+    (tmp_path / "run.json").write_text(json.dumps(info))
     check.write_bytes(b"changed")
     with pytest.raises(ValueError, match="Export"):
         build.checkpoint(tmp_path)
@@ -240,7 +274,7 @@ def test_recipe_report_rebuilds_seed_deltas_without_private_artifacts():
             assert item[f"sd_{key}"] == pytest.approx(statistics.stdev(r[key] for r in rows))
 
 
-def test_published_cohorts_cover_the_same_nine_policies_per_profile():
+def test_published_cohorts_cover_the_same_policies_per_profile():
     paths = list(Path(build.__file__).with_name("cohorts").glob("*.json"))
     assert paths
     for path in paths:
@@ -248,12 +282,16 @@ def test_published_cohorts_cover_the_same_nine_policies_per_profile():
         assert not any(token in text for token in ("/", "\\", "@", "GPU-", "ckpt_", "policy_sha256"))
         result = json.loads(text)
         assert result["scope"] == "unseen_sources" and result["diagnostic_only"]
-        assert path.stem == f"{result['training_set']}-{result['recipe']}"
-        assert len(result["rows"]) == 27 and len(result["matched"]) == 9
+        four = path.stem.endswith("-four")
+        methods = build.FOUR_METHODS if four else build.METHODS
+        assert result["methods"] == list(methods)
+        assert not four or result["training_set"] == "bones129k"
+        assert path.stem == f"{result['training_set']}-{result['recipe']}" + ("-four" if four else "")
+        assert len(result["rows"]) == 9 * len(methods) and len(result["matched"]) == 3 * len(methods)
         for profile in build.PROFILES:
             rows = [r for r in result["rows"] if r["profile"] == profile]
             assert len({r["shared_clips"] for r in rows}) == 1
-            for method in build.METHODS:
+            for method in methods:
                 group = [r for r in rows if r["method"] == method]
                 assert [r["seed"] for r in group] == [1, 2, 3]
                 (item,) = [r for r in result["matched"] if r["profile"] == profile and r["method"] == method]
