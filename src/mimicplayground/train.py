@@ -1,6 +1,8 @@
 """One isolated training process, observed from outside the training framework."""
 
+import csv
 import json
+import math
 import os
 import platform
 import re
@@ -8,6 +10,7 @@ import signal
 import subprocess
 import time
 from pathlib import Path
+from statistics import median
 
 import yaml
 
@@ -159,7 +162,10 @@ def monitor(cmd, root, out, env, budget):
 
 def environment(py, env):
     probe = """import importlib.metadata as meta, json, sys
-print(json.dumps({"python": sys.version, "packages": {p.name: p.version for p in meta.distributions()}}))
+packages = {}
+for package in meta.distributions():
+    packages.setdefault(package.name, package.version)
+print(json.dumps({"python": sys.version, "packages": packages}))
 """
     result = json.loads(subprocess.check_output([py, "-c", probe], env=env, text=True))
     keys = (
@@ -171,6 +177,8 @@ print(json.dumps({"python": sys.version, "packages": {p.name: p.version for p in
         "XDG_CACHE_HOME",
         "NVCC",
         "DK_ENGINE",
+        "ISAACSIM_ASSET_ROOT",
+        "PYTHONPYCACHEPREFIX",
     )
     return {
         **result,
@@ -186,6 +194,28 @@ print(json.dumps({"python": sys.version, "packages": {p.name: p.version for p in
             ],
             text=True,
         ).strip(),
+    }
+
+
+def training_metrics(root, method):
+    """Audit measured loss, gradient and speed columns, including early warmup rows."""
+    with (root / "weights/train_log.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    if not rows:
+        raise ValueError("No training log rows")
+    # XMimic bones1 disables the collection reward and deliberately logs NaN for sim_r and ep_ret.
+    keys = (
+        ("wm", "wm8", "pi", "v", "gn")
+        if method == "xmimic"
+        else ("wm_loss", "wm_err8", "pi_loss", "v_loss", "pi_gradnorm", "sim_r")
+    )
+    for r in rows:
+        if float(r.get("nonfinite", 0)) or not all(math.isfinite(float(r[k])) for k in (*keys, "it_per_s")):
+            raise ValueError(f"Nonfinite training statistics at iteration {r['iteration']}")
+    return {
+        "last_logged_iteration": int(rows[-1]["iteration"]),
+        "logged_steps": int(float(rows[-1]["sim_steps"])),
+        "median_iters_s": median(float(r["it_per_s"]) for r in rows),
     }
 
 

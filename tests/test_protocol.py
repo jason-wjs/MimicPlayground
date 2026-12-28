@@ -163,7 +163,7 @@ def test_score_resumes_after_interrupted_replay(tmp_path, monkeypatch):
 
     save(
         tmp_path / "run.json",
-        {"method": "partymimic", "status": "completed", "scope": "smoke", "states": "s"},
+        {"method": "partymimic", "status": "completed", "scope": "smoke", "states": "synthetic-v1"},
     )
     weights = tmp_path / "weights"
     weights.mkdir()
@@ -200,7 +200,9 @@ def test_score_resumes_after_interrupted_replay(tmp_path, monkeypatch):
         if len(replays) == 2:
             raise InterruptedError
         result = {
-            "states": "s",
+            "states": "synthetic-v1",
+            "scope": "smoke",
+            "init": "raw",
             "policy_sha256": data.sha(policy),
             "xml_sha256": data.sha(xml),
             "profiles": {"nominal": {"failed": 1}},
@@ -356,3 +358,32 @@ def test_better_mpjpe_can_fail_quality_gate():
         {"nominal": nominal, "delay20": nominal | {"lost": list(range(85))}, "dr": nominal}, 1000
     )
     assert set(issues) == {"root_xy_cm", "foot_slide_cm_s", "saturation", "delay20_failure_rate"}
+
+
+def test_training_diagnostics_reject_invalid_gradients(tmp_path):
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    path = weights / "train_log.csv"
+    header = "iteration,sim_steps,wm,wm8,pi,v,gn,it_per_s,nonfinite,sim_r,ep_ret\n"
+    path.write_text(header + "5,1024,7,2,3,4,5,6,0,nan,nan\n")
+    assert train.training_metrics(tmp_path, "xmimic")["logged_steps"] == 1024
+    path.write_text(header + "5,1024,7,2,3,4,nan,6,0,nan,nan\n")
+    with pytest.raises(ValueError, match="Nonfinite"):
+        train.training_metrics(tmp_path, "xmimic")
+
+
+def test_regression_set_preserves_global_ids(tmp_path, monkeypatch):
+    xml = tmp_path / "mock.xml"
+    xml.touch()
+    identity = {"states": "abc", "scope": "bones129k"}
+    bounds = [(i, i * 10, i * 10 + 10, None) for i in range(5)]
+    monkeypatch.setattr(score, "selection", lambda *args: (identity.copy(), bounds))
+    meta = identity | {"xml_sha256": data.sha(xml), "policy_sha256": "x"}
+    rows = {i: {"nominal": {"failed": i in {2, 4}}} for i in range(5)}
+    monkeypatch.setattr(score, "replay", lambda path: (meta, rows))
+    info, selected = score.tail_selection(tmp_path, tmp_path, xml)
+    assert info["scope"] == "subset"
+    assert [item[0] for item in selected] == [2, 4]
+    meta["states"] = "xyz"
+    with pytest.raises(ValueError, match="baseline"):
+        score.tail_selection(tmp_path, tmp_path, xml)

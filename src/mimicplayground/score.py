@@ -1,11 +1,14 @@
 """Export each timed checkpoint once. Publish only completed replay directories."""
 
+import hashlib
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from .compare import read
+import numpy as np
+
+from .compare import read, replay
 from .data import sha
 from .evaluate import evaluate, save, selection
 from .sim import PROFILES
@@ -13,6 +16,7 @@ from .sim import PROFILES
 STAGES = {
     "quick": ("quick", ("nominal",)),
     "dev": ("dev", PROFILES),
+    "tail": ("tail", ("nominal",)),
     "screen": ("screen", ("nominal",)),
     "nominal": ("full", ("nominal",)),
     "final": ("full", PROFILES),
@@ -58,6 +62,28 @@ def verified_policy(folder, record):
     return path
 
 
+def tail_selection(store, source, xml):
+    """Use a reference policy's nominal failures as a private regression set."""
+    identity, bounds = selection(store, "full", False)
+    d, rows = replay(source)
+    if (
+        any(d.get(k) != v for k, v in identity.items())
+        or d["xml_sha256"] != sha(xml)
+        or set(rows) != set(range(len(bounds)))
+    ):
+        raise ValueError("Expected a matching full baseline")
+    ids = sorted(i for i, row in rows.items() if row["nominal"]["failed"])
+    if not ids:
+        raise ValueError("Baseline has no failures")
+    identity.update(
+        scope="subset",
+        split="tail",
+        baseline_sha256=d["policy_sha256"],
+        ids_sha256=hashlib.sha256(np.asarray(ids, dtype="<i8").tobytes()).hexdigest(),
+    )
+    return identity, [bounds[i] for i in ids]
+
+
 def score_run(args):
     info = read(args.run / "run.json")
     smoke = args.store is None
@@ -74,7 +100,12 @@ def score_run(args):
     split, profiles = STAGES[args.stage]
     if smoke and args.stage != "final":
         raise ValueError("Synthetic runs only support the final smoke check")
-    prepared = selection(args.store, split, False)
+    if split == "tail":
+        if not args.failures_from:
+            raise ValueError("Specify --failures-from for the tail stage")
+        prepared = tail_selection(args.store, args.failures_from, args.xml)
+    else:
+        prepared = selection(args.store, split, False)
     for key in ("states", "revision", "fixture_sha256"):
         if not smoke and prepared[0][key] != info[key]:
             raise ValueError("Store differs from the training manifest")
@@ -84,7 +115,11 @@ def score_run(args):
         folder = policy.parent / args.stage
         if folder.exists():
             saved = read(folder / "summary.json")
-            if saved["policy_sha256"] != sha(policy) or saved["xml_sha256"] != sha(args.xml):
+            if (
+                saved["policy_sha256"] != sha(policy)
+                or saved["xml_sha256"] != sha(args.xml)
+                or any(saved.get(k) != v for k, v in prepared[0].items())
+            ):
                 raise ValueError("Cached replay and input hashes differ")
             continue
         with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:

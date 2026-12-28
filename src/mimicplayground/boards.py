@@ -6,6 +6,7 @@ from .compare import IDENTITY, RULES, read, replay
 from .data import CLIPS, sha
 from .evaluate import PROTOCOL, SIZES
 from .score import STAGES, verified_policy
+from .train import training_metrics
 
 
 def evidence(folder, stage, ck, info):
@@ -15,9 +16,10 @@ def evidence(folder, stage, ck, info):
     split, profiles = STAGES[stage]
     full = split == "full"
     expected = info["scope"] if full else "subset"
+    size = 4 if smoke else SIZES.get(split, len(clips))
     if (
         d["scope"] != expected
-        or d["count"] != (4 if smoke else SIZES[split])
+        or not 0 < d["count"] == size <= CLIPS
         or set(d["profiles"]) != set(profiles)
         or d["states"] != info["states"]
         or d["policy_sha256"] != sha(verified_policy(folder, ck))
@@ -31,7 +33,7 @@ def evidence(folder, stage, ck, info):
         )
     ):
         raise ValueError("Incomplete or incompatible checkpoint evidence")
-    if full and set(clips) != set(range(4 if smoke else CLIPS)):
+    if min(clips) < 0 or max(clips) >= CLIPS or (full and set(clips) != set(range(4 if smoke else CLIPS))):
         raise ValueError("Incomplete motion coverage")
     return d
 
@@ -69,7 +71,7 @@ def load_runs(roots, smoke):
             }
             rows.append(row)
             folder = root / "eval" / ck["file"]
-            for stage in ("final", "nominal", "screen", "dev", "quick"):
+            for stage in ("final", "nominal", "screen", "dev", "tail", "quick"):
                 if not (folder / stage / "summary.json").exists():
                     continue
                 d = evidence(folder, stage, ck, info)
@@ -78,7 +80,11 @@ def load_runs(roots, smoke):
                     raise ValueError("Incompatible protocols, recipes or calibration seeds")
                 identity = tag
                 n = d["profiles"]["nominal"]
-                row.update(failed=n["failed"], full=stage in ("final", "nominal"), count=d["count"])
+                if stage not in ("final", "nominal"):
+                    # Subsets may overlap. The largest witnessed count is a conservative lower bound.
+                    row["failed"] = max(row["failed"], n["failed"])
+                    continue
+                row.update(failed=n["failed"], full=True, count=d["count"])
                 if stage == "final":
                     delay, dr = (d["profiles"][k] for k in ("delay20", "dr"))
                     row.update(
@@ -101,6 +107,7 @@ def load_runs(roots, smoke):
         if not rows or not rows[-1]["complete"]:
             raise ValueError("Last eligible checkpoint needs a full three-profile replay")
         if not smoke:
+            rows[-1].update(training_metrics(root, method))
             latency = evidence(folder, "latency", ck, info)
             if (
                 any(d.get(k) != latency.get(k) for k in IDENTITY)
@@ -142,7 +149,9 @@ def boards(runs, gates=None):
         last = rows[-1]
         fixed.append(last)
         passed.extend(r for r in rows if r["failed"] == 0 and r.get("complete", True))
-        times = {k: milestone(rows, v) for k, v in RULES["milestones"].items()}
+        times = {
+            k: milestone(rows, 0 if last.get("count") == 4 else v) for k, v in RULES["milestones"].items()
+        }
         speed.append(
             {
                 "run": last["run"],

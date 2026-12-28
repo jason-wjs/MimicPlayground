@@ -36,6 +36,7 @@ def main():
             c.add_argument("--python", type=Path, required=True)
             c.add_argument("--party", type=Path)
             c.add_argument("--stage", choices=STAGES, default="final")
+            c.add_argument("--failures-from", type=Path, help="Full baseline replay for the tail stage")
             c.add_argument("--select", nargs="+", help="last, all or explicit checkpoint filenames")
         c.add_argument("--batch", type=int, default=96)
         c.add_argument("--workers", type=int, default=1)

@@ -10,7 +10,8 @@ import yaml
 from .evaluate import PROTOCOL, aggregate, save
 from .sim import PROFILES
 
-RULES = yaml.safe_load(Path("configs/protocols/boneseed_g1_h100_v1.yaml").read_text())
+CONFIG = Path(__file__).resolve().parents[2] / "configs/protocols/boneseed_g1_h100_v1.yaml"
+RULES = yaml.safe_load(CONFIG.read_text())
 IDENTITY = ("protocol", "revision", "states", "fixture_sha256", "init", "xml_sha256", "mujoco", "ort")
 
 
@@ -94,15 +95,16 @@ def compare(baseline, candidate, out):
     keys = (*IDENTITY, "scope", "split", "ids_sha256")
     if any(lhs.get(k) != rhs.get(k) for k in keys) or a.keys() != b.keys():
         raise ValueError("Different protocol or motion selection")
-    if any(set(side["profiles"]) != set(PROFILES) for side in (lhs, rhs)):
-        raise ValueError("Paired regression requires all three profiles")
-    details = {p: paired(a, b, p) for p in PROFILES}
+    profiles = set(lhs["profiles"])
+    if profiles != set(rhs["profiles"]) or "nominal" not in profiles:
+        raise ValueError("Comparison requires nominal and identical profiles")
+    details = {p: paired(a, b, p) for p in PROFILES if p in profiles}
     result = {
         "scope": lhs["scope"],
         "count": len(a),
         "baseline_sha256": lhs["policy_sha256"],
         "candidate_sha256": rhs["policy_sha256"],
-        "regressions": regression(details, len(a)),
+        "regressions": regression(details, len(a)) if profiles == set(PROFILES) else None,
         "profiles": details,
     }
     out.parent.mkdir(exist_ok=True, parents=True)

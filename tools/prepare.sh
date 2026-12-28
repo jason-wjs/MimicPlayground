@@ -16,4 +16,5 @@ test -s "$raw/g1.tar.gz" && test -s "$meta" || { echo "Missing G1 archive or v00
 "$py" "$mn/tools/prepare_curricula.py" --motion-dir "$store" --metadata "$meta" --out-dir "$store/curricula"
 "$py" "$xm/tools/author_mask.py" "$meta" "$index" --verify-store "$store" > "$store/selection.json.tmp"
 mv "$store/selection.json.tmp" "$store/selection.json"
+"$py" tools/prepare_eval.py "$store"
 .venv/bin/mplay verify --store "$store"

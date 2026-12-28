@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetch only the requested upstreams. Never change an existing checkout.
+# Fetch only the requested upstreams. Verify revisions before adding missing G1 meshes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fetch_pinned() {
@@ -25,4 +25,16 @@ fetch_pinned MimicNow wangyenjen 5b88138e0ceebb16f29b692da0d216090c216c86 tools 
 if [[ ${1:-} == all ]]; then
     fetch_pinned xmimic nico-bohlinger 63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb tools docs xmimic native assets/g1
     fetch_pinned PartyMimic Roboparty 8ee98945a36b4c4bd4288ba686989ec2029b3112 src tools scripts
+    # The pinned G1 meshes match XMimic byte-for-byte. No LAFAN download is needed.
+    (
+        cd external/xmimic
+        mkdir -p assets/g1/assets/meshes
+        while read -r digest file; do
+            [[ $file == assets/g1/assets/meshes/*.STL ]] || continue
+            if [[ ! -e $file ]]; then
+                cp "../MimicNow/data/g1_description/meshes/${file##*/}" "$file"
+            fi
+            printf '%s  %s\n' "$digest" "$file" | sha256sum --check --quiet
+        done < tools/data_sha256.txt
+    )
 fi
