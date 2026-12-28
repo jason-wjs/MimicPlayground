@@ -12,7 +12,7 @@ from contextlib import contextmanager, nullcontext
 from functools import lru_cache
 from pathlib import Path
 
-from . import latency_guard
+from . import latency_guard, replay_pool
 from .catalog import BONES
 from .compare import read
 from .data import sha
@@ -249,6 +249,27 @@ def _execute(item, options, path, select):
         await_memory(options.reserve_mib, pause)
 
     args.guard = guard
+    pool = getattr(options, "pool", None)
+    reservation = (
+        replay_pool.claim(
+            pool,
+            options.pool_cpus,
+            options.pool_mib,
+            workers=args.workers,
+            worker_mib=options.worker_mib,
+        )
+        if pool is not None
+        else nullcontext()
+    )
+    with reservation as grant:
+        if grant:
+            args.workers = grant["workers"]
+            free = free | {"pool": grant}
+        _score(item, options, path, args, free, affinity)
+
+
+def _score(item, options, path, args, free, affinity):
+    latency = args.stage == "latency"
     item.pop("error", None)
     item.update(
         state="running",
@@ -285,6 +306,12 @@ def _execute(item, options, path, select):
 
 
 def drain(options):
+    pool = getattr(options, "pool", None)
+    cpus, mib = getattr(options, "pool_cpus", None), getattr(options, "pool_mib", None)
+    if any(v is not None for v in (pool, cpus, mib)) and (
+        pool is None or cpus is None or mib is None or cpus < 1 or mib < options.worker_mib
+    ):
+        raise ValueError("Specify --pool, --pool-cpus and --pool-mib with room for at least one worker")
     attempted = set()
     select = verified_selections() if getattr(options, "cache_selections", False) else selection
     with _lock(options.directory):
@@ -306,7 +333,7 @@ def drain(options):
             path = options.directory / f"{item['id']}.json"
             try:
                 _execute(item, options, path, select)
-            except (MemoryPressure, latency_guard.Contended) as e:
+            except (MemoryPressure, latency_guard.Contended, replay_pool.Busy) as e:
                 item.update(state="blocked", error=str(e))
                 save(path, item)
                 break
@@ -346,6 +373,9 @@ def configure(sub, default_xml):
     c.add_argument("--reserve-cpus", type=int, default=2)
     c.add_argument("--reserve-mib", type=int, default=4096)
     c.add_argument("--worker-mib", type=int, default=1536)
+    c.add_argument("--pool", type=Path, help="Shared admission directory for queues on this host")
+    c.add_argument("--pool-cpus", type=int, help="Concurrent worker limit across this pool")
+    c.add_argument("--pool-mib", type=int, help="Total worker memory estimates allowed across this pool")
     c.add_argument(
         "--memory-wait-seconds", type=int, default=0, help="Wait for memory headroom before blocking"
     )

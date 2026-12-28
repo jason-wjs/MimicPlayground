@@ -33,10 +33,49 @@ A training manifest must exist before submission. Jobs waiting for GPU admission
 - Lower priority numbers run first. Duplicate submissions share a job ID. One dispatcher runs one checkpoint stage at a time and rechecks the queue between jobs. A submitted training process can keep running independently.
 - Each invocation visits each job at most once. It exits after draining ready work. Re-run after waiting jobs finish training or after memory pressure subsides. Add `--retry` to reconsider failed jobs. Inspect `counts` and each error in the JSON output, including after a successful dispatcher exit.
 - Worker count is limited by CPU affinity, the cgroup CPU quota minus the requested reserve, available host and cgroup memory, and optionally `--workers`. An explicit CPU mask intersects the quota after the reserve. The dispatcher considers inactive file cache reclaimable. It stops submitting work when memory falls below the reserve. Already running work still needs headroom. Size `--worker-mib` for the largest batch and choose a reserve for GPU jobs, the parent process and concurrent tasks.
-- On a 48-core quota, reserving 16 cores leaves up to 32 for replay. Lower the reserve to 2 only when competing jobs are idle. Separate queues do not coordinate resource allocations. Assign disjoint CPU masks and cap their combined worker count.
+- On a 48-core quota, reserving 16 cores leaves up to 32 for replay. Lower the reserve to 2 only when competing jobs are idle. Separate queues can share the budget below. Without one, assign disjoint CPU masks and cap their combined worker count.
 - A latency job uses one specified CPU, one environment and a fresh uninterrupted measurement. Keep the chosen CPU and its SMT sibling free of other work. The dispatcher restores its affinity afterwards.
 
 Use the same filesystem for an output and its private working directory. It must support exclusive file locks, atomic rename and hard links. Keep raw policies, journal files, job metadata and clip results out of public reports.
+
+### Share one capacity budget across queues
+
+Several dispatchers can observe the same available memory before any
+one of them starts its workers. Give cooperating queues a common local
+directory and fixed worker and memory limits. Use the same directory
+on one machine with local Linux file locks. The examples below reserve
+up to 32 workers and 64 GiB of worker memory in total. Each dispatcher
+still checks its own CPU affinity, cgroup limits and memory headroom.
+
+Set the same three options in both shells. In Bash, run the first queue
+in one shell and the second on the same host in another.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+pool=(--pool "$LOCAL_SSD/replay" --pool-cpus 32 --pool-mib 65536)
+taskset -c 0-23 .venv/bin/mplay queue run "$FULL_Q" "${pool[@]}" \
+  --workers 24 --worker-mib 2048 --reserve-cpus 16 --reserve-mib 16384
+taskset -c 24-31 .venv/bin/mplay queue run "$DEV_Q" "${pool[@]}" \
+  --workers 8 --worker-mib 3072 --reserve-cpus 16 --reserve-mib 16384
+```
+
+With 24 workers already using 48 GiB of the budget, up to five 3 GiB
+workers fit. The pool grants available workers at dispatch and holds
+that count until scoring returns. When no worker fits, the job is
+`blocked` without starting a replay. Drain again after a slot opens.
+The `resources.pool` record on each admitted job includes earlier
+reservations and the worker count and memory estimate granted to it.
+Active dispatchers must agree on both totals. They can use different
+`--worker-mib` estimates. A latency measurement only requests one slot.
+
+Locks release automatically when the dispatcher exits. An unlocked
+slot can be reused even if its last owner crashed. Keep the directory
+private and leave its files in place while any queue is running.
+Check for orphan workers before restarting a killed process. The pool
+does not pin workers, limit actual RSS or track other applications.
+Choose masks that leave GPU workers and measurement cores free. Budget
+separately for the parent processes, page cache, exports, and jobs
+outside the pool. Continue using the per-batch memory checks.
 
 ### Keep latency measurements isolated
 

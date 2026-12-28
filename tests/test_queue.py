@@ -168,6 +168,56 @@ def test_queue_prioritizes_ready_runs_and_retries_without_duplicates(
     assert len(calls) == 4
 
 
+def test_queue_shares_worker_and_memory_budgets_and_retries_busy_jobs(tmp_path, monkeypatch, capsys):
+    from mimicplayground import replay_pool, replay_queue
+
+    run, directory = tmp_path / "run", tmp_path / "jobs"
+    run.mkdir()
+    save(run / "run.json", {"status": "completed"})
+    monkeypatch.setattr(replay_queue, "limits", lambda: {"cpus": 48, "available_mib": 60000})
+
+    def score(args):
+        assert args.workers == 2
+        with (
+            pytest.raises(replay_pool.Busy),
+            replay_pool.claim(directory, 6, 8000, workers=1, worker_mib=800),
+        ):
+            pass
+        return {"scored": 1}
+
+    monkeypatch.setattr(replay_queue, "score_run", score)
+    mplay(monkeypatch, capsys, "add", directory, run, "--smoke", "--python", sys.executable)
+    args = (
+        "run",
+        directory,
+        "--pool",
+        directory,
+        "--pool-cpus",
+        6,
+        "--pool-mib",
+        8000,
+        "--worker-mib",
+        2000,
+        "--workers",
+        8,
+    )
+    with replay_pool.claim(directory, 6, 8000, workers=6, worker_mib=1000):
+        result = mplay(monkeypatch, capsys, *args)
+        assert result["counts"] == {"blocked": 1}
+        assert result["jobs"][0]["attempts"] == 0
+    with replay_pool.claim(directory, 6, 8000, workers=2, worker_mib=2000):
+        result = mplay(monkeypatch, capsys, *args)
+        assert result["counts"] == {"done": 1}
+        grant = result["jobs"][0]["resources"]["pool"]
+        assert grant["workers"] == 2 and grant["previous_mib"] == 4000
+
+
+@pytest.mark.parametrize("options", [("--pool-cpus", 5), ("--pool", "x"), ("--pool-mib", 0)])
+def test_incomplete_pool_options_fail_before_dispatch(tmp_path, monkeypatch, capsys, options):
+    with pytest.raises(ValueError, match="pool"):
+        mplay(monkeypatch, capsys, "run", tmp_path, *options)
+
+
 def test_latency_pins_and_restores_cpu(tmp_path, monkeypatch, capsys):
     from mimicplayground import replay_queue as q
 
