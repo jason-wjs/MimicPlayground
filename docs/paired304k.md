@@ -145,6 +145,10 @@ policies on the same completed trajectory IDs.
 
 ## Compare results across robots
 
+Open **Cross-robot transfer** in the [offline explorer](../benchmarks/index.html#morph)
+to compare target counts, progress and completion under the two playback
+conditions. The [reporting guide](results.md) shows how to add a cohort.
+
 The [standing PD control](../benchmarks/paired304k_v1/standing_pd.json)
 ignores the target after initialization. No control finished a full held-out
 clip. For both H2 and A3, the fall step stayed identical for all 296 pairs

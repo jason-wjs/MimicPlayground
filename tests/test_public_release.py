@@ -18,6 +18,7 @@ def test_public_aggregates_can_rebuild_the_offline_leaderboard(tmp_path):
         scaling=root / "scaling_g1_v1/summary.json",
         cohorts=sorted(COHORTS.glob("*.json")),
         studies=sorted((root / "g1_studies_v1").glob("*.json")),
+        paired=[root / "paired304k_v1/data.json", root / "paired304k_v1/standing_pd.json"],
         diagnostics=[root / "g1_dev_v1/bones129k.json", root / "g1_dev_v1/full323k.json"],
     )
     assert result["runs"] >= 6 and result["groups"] == 2
@@ -30,6 +31,8 @@ def test_public_aggregates_can_rebuild_the_offline_leaderboard(tmp_path):
         assert group["baseline"] == "partymimic"
     assert len(payload["dev"]) == 2
     assert any(s["kind"] == "duration" and s["cut"] == 600 for s in payload["studies"])
+    assert payload["paired"]["trials"][0]["recipe"] == "standing-pd"
+    assert all(t["native"]["common"] is None for t in payload["paired"]["trials"][0]["rows"])
     held = next(
         c
         for c in payload["cohorts"]

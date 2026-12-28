@@ -1,0 +1,155 @@
+import json
+from copy import deepcopy
+from pathlib import Path
+
+import pytest
+
+from mimicplayground import paired_view
+from mimicplayground.compare import read
+from mimicplayground.evaluate import save
+
+HERE = Path(__file__).resolve().parents[1] / "benchmarks/paired304k_v1"
+AUDIT = HERE / "data.json"
+PD = HERE / "standing_pd.json"
+
+
+def test_actual_cross_robot_controls_keep_denominators_and_null_errors():
+    data = paired_view.series([AUDIT, PD])
+    assert data["train"] == 303789 and data["heldout"] == 296 and data["recordings"] == 110
+    assert [(r["robot"], r["train_steps"]) for r in data["robots"]] == [
+        ("g1", 203276616),
+        ("h2", 239344459),
+        ("a3", 232864336),
+    ]
+    [trial] = data["trials"]
+    assert trial["recipe"] == "standing-pd" and trial["common"] == 0
+    g1, h2, a3 = trial["rows"]
+    assert g1["native"] == g1["g1_duration"]
+    assert h2["native"]["step_fraction"] == pytest.approx(20033 / 317586)
+    assert h2["g1_duration"]["step_fraction"] == pytest.approx(20033 / 269776)
+    assert a3["native"]["common"] is None and a3["native"]["completed"] == 0
+
+
+def learned(seeds=(1, 2, 3)):
+    d = read(PD)
+    rows = d.pop("runs")
+    d.update(recipe="stage1", common_completed=3, runs=[])
+    for seed in seeds:
+        for row in deepcopy(rows):
+            row.update(
+                seed=seed,
+                checkpoint_s=1400.5 + seed,
+                updates=12000,
+                onnx_max_abs_err=1e-6,
+                policy_sha256="1" * 64,
+                checkpoint_sha256="2" * 64,
+            )
+            for p in row["profiles"].values():
+                p.update(
+                    completed=5,
+                    fell=291,
+                    common_mean=p["prefix_mean"].copy(),
+                    complete_mean=p["prefix_mean"].copy(),
+                )
+            if row["robot"] != "g1":
+                row["duration_change"].update(both_completed=4, lost=1, recovered=1, both_failed=290)
+            d["runs"].append(row)
+    return d
+
+
+def test_learned_rows_have_one_fixed_intersection_per_cohort(tmp_path):
+    d = learned()
+    d["runs"].reverse()
+    d["runs"][0]["private_name"] = "HIDDEN"
+    d["runs"][1]["profiles"]["native"]["common_mean"]["internal_path"] = "HIDDEN"
+    save(tmp_path / "example.json", d)
+    data = paired_view.series([AUDIT, PD, tmp_path / "example.json"])
+    assert "HIDDEN" not in json.dumps(data)
+    assert [t["seed"] for t in data["trials"]] == [1, 2, 3, None]
+    t = data["trials"][0]
+    assert t["common"] == 3 and t["policies"] == 9
+    assert [r["robot"] for r in t["rows"]] == ["g1", "h2", "a3"]
+    r = t["rows"][1]
+    assert r["native"]["common"]["pelvis_pos_err_m"] > 0
+    assert r["lost"] == r["recovered"] == 1 and r["checkpoint_s"] == 1401.5
+
+
+@pytest.mark.parametrize(
+    "issue",
+    [
+        "rows",
+        "repeat",
+        "sources",
+        "debug",
+        "calibration",
+        "clock",
+        "profiles",
+        "targets",
+        "lost",
+        "common",
+        "missing",
+        "values",
+        "late",
+        "peak",
+        "onnx",
+    ],
+)
+def test_reject_mismatched_robot_or_profile_evidence(tmp_path, issue):
+    d = learned()
+    x = d["runs"][1]
+    p = x["profiles"]["native"]
+    if issue == "rows":
+        d["runs"].pop()
+    if issue == "repeat":
+        d["runs"][-1] = x
+    if issue == "sources":
+        d["source_sha256"] = "a" * 64
+    if issue == "debug":
+        d["recipe"] = "stage1-debug"
+    if issue == "calibration":
+        d = learned((0, 1))
+    if issue == "clock":
+        x["checkpoint_s"] = 0
+    if issue == "profiles":
+        del x["profiles"]["g1_duration"]
+    if issue == "targets":
+        p["total_steps"] += 1
+    if issue == "lost":
+        x["duration_change"]["lost"] += 1
+    if issue == "common":
+        d["common_completed"] = 5
+    if issue == "missing":
+        p["common_mean"] = None
+    if issue == "values":
+        p["common_mean"]["ankle_pos_err_m"] = -1
+    if issue == "late":
+        x["updates"] = 80
+    if issue == "peak":
+        p["step_fraction"] += 0.1
+    if issue == "onnx":
+        x["onnx_max_abs_err"] = 1.1
+    save(tmp_path / "bad.json", d)
+    with pytest.raises(ValueError):
+        paired_view.series([AUDIT, tmp_path / "bad.json"])
+
+
+@pytest.mark.parametrize("issue", ["names", "count", "duration", "robot", "rates", "selection", "split"])
+def test_reject_unmatched_audit(tmp_path, issue):
+    d = read(AUDIT)
+    if issue == "names":
+        d["robots"]["a3"]["robot"] = "unexpected"
+    if issue == "count":
+        d["train"]["clips"] += 1
+    if issue == "duration":
+        d["robots"]["h2"]["train"]["hours"] += 0.1
+    if issue == "robot":
+        del d["robots"]["h2"]
+    if issue == "rates":
+        d["control_hz"] = 30
+    if issue == "selection":
+        d["selection_sha256"] = "3" * 64
+    if issue == "split":
+        d["robots"]["a3"]["heldout"]["frames_50hz"] -= 1
+    save(tmp_path / "bad.json", d)
+    with pytest.raises(ValueError):
+        paired_view.series([tmp_path / "bad.json", PD])

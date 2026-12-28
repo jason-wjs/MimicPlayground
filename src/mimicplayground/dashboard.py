@@ -468,7 +468,7 @@ def dev_groups(paths):
     return list(datasets.values())
 
 
-def render(groups, *, release=False, scaling=None, dev=None, cohorts=None, studies=None):
+def render(groups, *, release=False, scaling=None, dev=None, cohorts=None, studies=None, paired=None):
     """The only dynamic HTML is safe JSON plus a fixed set of relative download links."""
     if not groups:
         raise ValueError("At least one result group is required")
@@ -479,6 +479,8 @@ def render(groups, *, release=False, scaling=None, dev=None, cohorts=None, studi
         payload["cohorts"] = cohorts
     if studies:
         payload["studies"] = studies
+    if paired:
+        payload["paired"] = paired
     data = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     for s in ("<", ">", "&"):
         data = data.replace(s, f"\\u{ord(s):04x}")
@@ -487,8 +489,10 @@ def render(groups, *, release=False, scaling=None, dev=None, cohorts=None, studi
     return template.replace("@@DOWNLOADS@@", links).replace("@@DATA@@", data)
 
 
-def build(paths, out, *, scaling=None, diagnostics=None, cohorts=None, studies=None, research=None):
-    from . import research_view, study_view
+def build(
+    paths, out, *, scaling=None, diagnostics=None, cohorts=None, studies=None, research=None, paired=None
+):
+    from . import paired_view, research_view, study_view
 
     groups = [load_group(path) for path in paths]
     labels = {(g["scope"], g["recipe"], g["cohort"]) for g in groups}
@@ -500,6 +504,7 @@ def build(paths, out, *, scaling=None, diagnostics=None, cohorts=None, studies=N
         dev=dev_groups(diagnostics or []),
         cohorts=cohort_series(cohorts or []),
         studies=study_view.series(studies or []) + research_view.series(research or []),
+        paired=paired_view.series(paired or []),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x") as f:

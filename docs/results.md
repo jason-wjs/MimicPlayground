@@ -56,6 +56,7 @@ mkdir -p runs/reports
   --cohorts benchmarks/scaling_g1_v1/cohorts/*.json \
   --diagnostics benchmarks/g1_dev_v1/{bones129k,full323k}.json \
   --studies benchmarks/g1_studies_v1/*.json \
+  --paired benchmarks/paired304k_v1/data.json benchmarks/paired304k_v1/standing_pd.json \
   --out runs/tracker-results.html
 ```
 
@@ -102,6 +103,15 @@ to another. Use the unseen motions panel for cross-method comparisons.
 The [overlap audit](../benchmarks/scaling_g1_v1/overlap.json) checks
 exact matches of entire held-out joint sequences, including matches
 inside longer training clips. It cannot rule out near duplicates.
+
+The **Cross-robot transfer** panel has its own [Sparse5
+protocol](paired304k.md). Pass the paired data audit first, then each
+controller cohort from the release tool. The standing PD control holds the
+starting pose. Stage 1 uses a separate policy per robot. Inspect native
+and G1 playback duration on the same source intervals. Target counts include
+one command per pose. Library hours use transitions between poses. Error
+measures appear only when there are motions completed by every policy in
+both conditions. Switching seeds within a cohort preserves that intersection.
 
 Before publication, check the experiment provenance, data permissions and the
 versioned protocol. Preserve the full-precision CSV and JSON exports. Keep

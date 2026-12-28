@@ -121,6 +121,9 @@ def main():
     c.add_argument("--diagnostics", type=Path, nargs="+", help="One audited dev file per G1 dataset")
     c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
     c.add_argument("--research", type=Path, nargs="+", help="Repeated, matched XMimic research comparisons")
+    c.add_argument(
+        "--paired", type=Path, nargs="+", help="Paired-304K data audit followed by Sparse5 results"
+    )
     c.add_argument("--out", required=True, type=Path)
     c = sub.add_parser("diagnostics", help="Audit and summarize the final 512-clip dev replay of each run")
     c.add_argument("runs", nargs="+", type=Path)
@@ -163,6 +166,7 @@ def main():
             cohorts=a.cohorts,
             studies=a.studies,
             research=a.research,
+            paired=a.paired,
         )
     elif a.cmd in {"diagnostics", "study"}:
         from . import diagnostics, study

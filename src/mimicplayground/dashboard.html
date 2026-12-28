@@ -101,10 +101,16 @@ tbody tr[data-selected=true]{background:var(--wash)}
 .bar:last-child .measure div{background:var(--c1)}
 .bar strong{font-size:15px}
 #scalingNote{max-width:90ch}
-#dev,#held,#studies{padding-top:25px;border-top:1px solid var(--rule)}
-#dev h2,#held h2,#studies h2{margin:5px 0}
-#dev .axis,#held .axis,#studies .axis{margin:17px 0}
-#dev .axis label,#held .axis label,#studies .axis label{min-width:138px}
+:is(#dev,#held,#studies,#morph){padding-top:25px;border-top:1px solid var(--rule)}
+:is(#dev,#held,#studies,#morph) h2{margin:5px 0}
+:is(#dev,#held,#studies,#morph) .axis{margin:17px 0}
+:is(#dev,#held,#studies,#morph) .axis label{min-width:138px}
+#morphBars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px;margin:18px 0}
+#morphBars h3{margin:0 0 7px;font-size:16px}
+#morphBars .row{font-size:14px}
+#morphBars .measure{height:10px;margin:4px 0 9px}
+#morphBars .measure:last-child div{background:var(--c1)}
+#morphBars small{color:var(--muted)}
 #studies .axis label:first-child{flex-basis:min(100%,355px)}
 #outcomes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:18px 0}
 #outcomes div{display:grid;background:var(--fog);padding:10px 14px;border-radius:9px;font-size:14px}
@@ -183,6 +189,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <a href="#held" hidden id="heldJump">Unseen motions ↓</a>
     <a href="#dev" hidden id="devJump">Dev results ↓</a>
     <a href="#studies" hidden id="studyJump">Training studies ↓</a>
+    <a href="#morph" hidden id="morphJump">Robot designs ↓</a>
   </nav>
   <div class="filters">
     <div id="methods" aria-label="Visible methods"></div>
@@ -293,6 +300,24 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     </div>
     <p id="studyNote"></p>
   </section>
+  <section id="morph" hidden>
+    <span class="pill warn">Paired-304K · Sparse5 · Separate experiment</span>
+    <h2>Cross-robot transfer</h2>
+    <p id="morphIntro"></p>
+    <div class="axis">
+      <label class="stacked">Controller<select id="morphGroup"></select></label>
+      <label class="stacked">Measure<select id="morphMetric"></select></label>
+    </div>
+    <p id="morphDescription"></p>
+    <div id="morphBars" aria-live="polite"></div>
+    <div class="grid" role="region" aria-label="Sparse5 playback duration and coverage" tabindex="0">
+      <table>
+        <thead><tr><th>Robot</th><th>Library hours</th><th>Save s</th><th>Native targets</th><th>G1 targets</th><th>Completed at native speed</th><th>Completed at G1 speed</th><th>Lost</th><th>Recovered</th></tr></thead>
+        <tbody id="morphRows"></tbody>
+      </table>
+    </div>
+    <p id="morphNote"></p>
+  </section>
   <details>
     <summary>How to read the experiment</summary>
     <p>Training starts from scratch on a single H100 80 GB. The timer includes initialization, compilation inside the run, simulation, updates and durable saves. Official recipes may stop early. Budget30 gives every method up to 1,800 seconds.</p>
@@ -308,7 +333,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
 <script>
 "use strict";
 const get = id => document.getElementById(id);
-const {groups,scaling,dev=[],cohorts=[],studies=[]} = JSON.parse(get("mplay-data").textContent);
+const {groups,scaling,dev=[],cohorts=[],studies=[],paired} = JSON.parse(get("mplay-data").textContent);
 const names = {xmimic:"XMimic",mimicnow:"MimicNow",partymimic:"PartyMimic",nablamimic:"NablaMimic"};
 const display = id => Object.hasOwn(names,id) ? names[id] : id;
 const colors = Array.from(new Set([...groups.flatMap(g=>g.fixed.map(r=>r.method)),...dev.flatMap(g=>g.runs.map(r=>r.method)),
@@ -890,6 +915,65 @@ if(studies.length){
   for(const id of ["studyCase","studyProfile","studyMetric"])get(id).onchange=studyView;
   get("studyGroup").onchange=studyGroup;
   studyGroup();
+}
+if(paired){
+  get("morph").hidden=get("morphJump").hidden=false;
+  const robots={g1:"Unitree G1",h2:"Unitree H2",a3:"AgiBot A3"};
+  const measures={
+    step_fraction:["Target steps completed","%",100,2],
+    completion_macro:["Mean motion progress","%",100,2],
+    completed:["Completed motions","",1,0],
+    completed_steps:["Executed target steps","",1,0],
+    total_steps:["Total target steps","",1,0],
+    wrist_pos_err_m:["Wrist error"," cm",100,2],
+    ankle_pos_err_m:["Ankle error"," cm",100,2],
+    pelvis_pos_err_m:["Pelvis error"," cm",100,2],
+    torso_ori_err_deg:["Torso angle error","°",1,2],
+    max_tilt_deg:["Mean maximum tilt","°",1,2],
+    foot_slip_mps:["Foot slip"," cm/s",100,2],
+    torque_sat_ratio:["Torque saturation","%",100,3]
+  };
+  const base=["step_fraction","completion_macro","completed","completed_steps","total_steps"];
+  const trial=()=>paired.trials[Number(get("morphGroup").value)];
+  text("morphIntro","The three training libraries share "+fmt(paired.train)+" source intervals each. Replay "+fmt(paired.heldout)+
+    " held-out intervals from "+fmt(paired.recordings)+" recordings at each robot’s retargeted duration, then match G1’s duration. G1 uses the same targets in both views. A3 uses a closed-chain model.");
+  options("morphGroup",paired.trials.map((t,i)=>[i,t.recipe==="standing-pd"?"Standing PD control":"S0 Stage 1 · "+(t.seed===0?"Calibration":"Seed "+t.seed)]));
+  function morphView(){
+    const t=trial(), k=get("morphMetric").value, metric=measures[k];
+    const bars=get("morphBars"),body=get("morphRows");
+    const getValue=p=>(base.includes(k)?p[k]:p.common[k])*metric[2];
+    const max=Math.max(...t.rows.flatMap(r=>[getValue(r.native),getValue(r.g1_duration)]));
+    const control=t.recipe==="standing-pd";
+    bars.replaceChildren();body.replaceChildren();
+    text("morphDescription",control?
+      "This control holds the initial pose and ignores later targets. The number of executed steps can stay fixed while the shorter sequence changes the completion percentage.":
+      "Each robot has its own policy trained from scratch for 12,000 updates. Errors use the same "+fmt(t.common)+" motions completed across all "+fmt(t.policies)+" policies and playback conditions.");
+    for(const [i,row] of t.rows.entries()){
+      const block=node("div",bars), name=robots[row.robot], data=paired.robots[i];
+      node("h3",block,name);
+      for(const [label,profile] of [["Native duration",row.native],["G1 duration",row.g1_duration]]){
+        const x=getValue(profile),line=node("div",block,undefined,"row");
+        node("span",line,label);
+        node("strong",line,fmt(x,metric[3])+metric[1]);
+        node("div",node("div",block,undefined,"measure")).style.width=(max?100*x/max:0)+"%";
+      }
+      const tr=node("tr",body);
+      node("th",tr,name);
+      for(const v of [fmt(data.hours,2),fmt(row.checkpoint_s,2),fmt(row.native.total_steps),fmt(row.g1_duration.total_steps),
+        fmt(row.native.completed),fmt(row.g1_duration.completed),fmt(row.lost),fmt(row.recovered)])node("td",tr,v);
+    }
+    text("morphNote","Lost and recovered count motions that changed outcome when switching to G1 duration. Each 50 Hz pose supplies a target. Library hours count transitions between poses."+
+      (t.common?"":" No motions completed across all controllers and conditions, so paired errors are unavailable."));
+  }
+  function morphChoices(){
+    const last=get("morphMetric").value;
+    const keys=trial().common?Object.keys(measures):base;
+    options("morphMetric",keys.map(k=>[k,measures[k][0]]),keys.includes(last)?last:keys[0]);
+    morphView();
+  }
+  get("morphGroup").onchange=morphChoices;
+  get("morphMetric").onchange=morphView;
+  morphChoices();
 }
 </script>
 </body>
