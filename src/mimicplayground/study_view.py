@@ -25,7 +25,8 @@ def _value(x):
     return x
 
 
-def _profile(p):
+def profile(p):
+    """Check a paired development profile and keep only aggregate error and outcome counts."""
     counts = {key: _integer(p[key]) for key in OUTCOMES}
     common = counts["common_success"]
     if sum(counts.values()) != SIZES["dev"] or set(p["paired"]) != (set(SIDES) if common else set()):
@@ -104,7 +105,7 @@ def _comparisons(pair, precision, limit):
             "peaks": peaks,
             "loader_mib": loader,
             "points": points,
-            "profiles": {p: _profile(case["profiles"][p]) for p in PROFILES},
+            "profiles": {p: profile(case["profiles"][p]) for p in PROFILES},
         }
 
 
