@@ -5,7 +5,8 @@ from pathlib import Path
 
 from .boards import boards, load_runs, read, score_run
 from .data import check_index, library
-from .evaluate import evaluate
+from .evaluate import SIZES, evaluate
+from .sim import PROFILES
 from .train import METHODS, train
 
 MN = Path("external/MimicNow")
@@ -25,7 +26,10 @@ def main():
         if name == "evaluate":
             c.add_argument("onnx", type=Path)
             c.add_argument("--out", type=Path, required=True)
-            c.add_argument("--limit", type=int)
+            c.add_argument("--split", choices=(*SIZES, "changed"), default="full")
+            c.add_argument("--raw", action="store_true")
+            c.add_argument("--profiles", choices=PROFILES, nargs="+", default=PROFILES)
+            c.add_argument("--batch", type=int, default=64)
         else:
             c.add_argument("run", type=Path)
             c.add_argument("--python", type=Path, required=True)
@@ -41,6 +45,8 @@ def main():
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--python", type=Path, required=True)
     c.add_argument("--repo", type=Path)
+    c.add_argument("--recipe", choices=("official", "budget30"), default="official")
+    c.add_argument("--cache", type=Path, help="Shared MimicNow compiler cache")
     mode = c.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--store", type=Path)
@@ -55,7 +61,7 @@ def main():
             meta, _ = library(a.store)
             result.update(states_sha256=meta["states_sha256"], frames=meta["num_frames"])
     elif a.cmd == "evaluate":
-        result = evaluate(a.onnx, a.xml, a.out, a.store, a.workers, a.limit)
+        result = evaluate(a.onnx, a.xml, a.out, a.store, a.workers, a.split, a.profiles, a.batch, a.raw)
     elif a.cmd == "train":
         result = train(a)
     elif a.cmd == "score-run":

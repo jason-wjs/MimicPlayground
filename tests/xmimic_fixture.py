@@ -4,23 +4,19 @@ import json
 import sys
 import tempfile
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from export import actor
+from export import cpu_mimicnow
 
 
 def main():
     torch.manual_seed(9)
     with tempfile.TemporaryDirectory() as tmp:
         # Initialize CPU-only upstream imports with the same pinned network definitions.
-        args = SimpleNamespace(
-            mn=Path("external/MimicNow"), method="mimicnow", checkpoint=Path("runs/mimicnow_seed0.pt")
-        )
-        actor(args, tmp)
+        cpu_mimicnow(Path("external/MimicNow"), tmp)
         sys.path.insert(0, str(Path("external/xmimic/tools").resolve()))
         from mimicnow_actor import policy_for
 

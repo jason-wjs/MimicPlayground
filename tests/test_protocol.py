@@ -111,7 +111,7 @@ def test_deadline(tmp_path):
 
 @pytest.mark.parametrize("name", ["party", "mimicnow"])
 def test_replay(tmp_path, name):
-    policy = Path("runs") / (name + ".onnx")
+    policy = Path("runs/v2") / (name + ".onnx")
     if not policy.exists() or not XML.exists():
         pytest.skip("optional downloaded policy")
     summary = evaluate(policy, XML, tmp_path / "result")
@@ -203,20 +203,16 @@ def test_score_resumes_after_interrupted_replay(tmp_path, monkeypatch):
 @pytest.mark.skipif(not XML.exists(), reason="fetch pinned G1 model first")
 def test_replay_resets_dynamics_between_profiles():
     class Idle:
-        party = False
-
-        def inputs(self, *args):
-            return {}
+        pose = False
 
         def run(self, inputs):
-            return np.zeros(29)
+            return np.zeros((len(inputs["history"]), 29))
 
     model = sim.build_model(XML)
     ref = next(data.examples())[1][:20]
 
     def replay(profile):
-        result = sim.rollout(model, Idle(), ref, profile, 3)
-        result.pop("inference_p99_ms")
+        result = sim.rollouts(model, Idle(), [(3, ref, ref[0, 18:47])], profile)[3]
         return result
 
     nominal = replay("nominal")
@@ -224,3 +220,58 @@ def test_replay_resets_dynamics_between_profiles():
     assert randomized != nominal
     assert replay("nominal") == nominal
     assert replay("dr") == randomized
+
+
+def test_batch_goals_respect_clip_boundaries():
+    first = next(data.examples())[1][:11]
+    second = first.copy()
+    second[:, 0] = np.arange(11)
+    second[:, 18] = 0.125
+    batched = g1.goal(np.stack([first, second]))
+    np.testing.assert_array_equal(batched, np.vstack([g1.goal(first), g1.goal(second)]))
+    np.testing.assert_array_equal(batched[0].reshape(10, 73)[:, 0], 0)
+
+
+@pytest.mark.skipif(not XML.exists(), reason="fetch pinned G1 model first")
+def test_failure_stops_clip_without_resets():
+    class Idle:
+        pose = False
+
+        def run(self, inputs):
+            return np.zeros((len(inputs["history"]), 29))
+
+    model = sim.build_model(XML)
+    ref = next(data.examples())[1][:15].copy()
+    initial = ref[0, 18:47]
+    jump = ref.copy()
+    jump[1:, 2] += 0.9
+    clips = [(19, jump, initial), (42, ref, initial)]
+    for p in sim.PROFILES:
+        results = sim.rollouts(model, Idle(), clips, p)
+        assert results[19]["failed"] and results[19]["steps"] == 1
+        assert results[19]["progress"] == 1 / 14
+        assert results[19]["foot_slide_cm_s"] is None
+        assert results[42] == sim.rollouts(model, Idle(), clips[1:], p)[42]
+
+
+def test_cadence_and_recipe(tmp_path):
+    args = (Path("external/MimicNow"), "python", tmp_path, tmp_path, 1, False)
+    party = train.command("partymimic", *args)
+    assert party[party.index("--iterations") + 1] == "12000"
+    xm = train.command("xmimic", *args)
+    assert xm[xm.index("--iterations") + 1] == "1150"
+    if (MN / "configs/mimicnow.yaml").exists():
+        for recipe, seconds in (("official", "900"), ("budget30", "1800")):
+            cmd = train.command("mimicnow", *args, recipe)
+            assert cmd[cmd.index("--max-wall-seconds") + 1] == seconds
+
+
+def test_clip_weighting_and_missing_contact():
+    from mimicplayground.evaluate import aggregate
+
+    row = {"failed": False, "steps": 1, "mpjpe_mm": 10, "foot_slide_cm_s": None}
+    result = aggregate([row, row | {"steps": 1000, "mpjpe_mm": 100, "foot_slide_cm_s": 7}])
+    assert result["mpjpe_mm"] == 55
+    assert result["p95_mpjpe_mm"] == pytest.approx(95.5)
+    assert result["contact_clips"] == 1
+    assert result["foot_slide_cm_s"] == 7

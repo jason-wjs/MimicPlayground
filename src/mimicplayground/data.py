@@ -8,6 +8,7 @@ import numpy as np
 
 from .g1 import Q0
 
+V003_META_SHA = "71d09422034946d17dbb0db027d569408c486545bdb12f7979d55e6ffd9bbc39"
 CLIPS = 129514
 FRAMES = 47333530
 INDEX_SHA = "afd768012cddc6dfddbe5b0128e81906b166ff0e9b097aa749d502fb851eabbb"
@@ -33,14 +34,18 @@ def check_index(path):
 def library(root, *, verify=True):
     root = Path(root)
     meta = json.loads((root / "library.json").read_text())
-    if (
+    official = meta.get("revision") == REVISION and meta.get("raw_archive_sha256") == ARCHIVE_SHA
+    local = (
+        meta.get("revision") == "local-v003"
+        and meta.get("metadata_sha256") == V003_META_SHA
+        and meta.get("mask_sha256") == INDEX_SHA
+    )
+    if not (official or local) or (
         meta.get("dataset"),
-        meta.get("revision"),
-        meta.get("raw_archive_sha256"),
         meta.get("control_fps"),
         meta.get("motion_count"),
         meta.get("num_frames"),
-    ) != ("bones-studio/seed", REVISION, ARCHIVE_SHA, 50, CLIPS, FRAMES):
+    ) != ("bones-studio/seed", 50, CLIPS, FRAMES):
         raise ValueError("Expected the full pinned 129514-clip store")
     clips = meta["motions"]
     names = hashlib.sha256("\n".join(c["name"] for c in clips).encode()).hexdigest()

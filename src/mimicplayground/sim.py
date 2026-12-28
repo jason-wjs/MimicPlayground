@@ -56,118 +56,163 @@ class Policy:
         options = ort.SessionOptions()
         options.intra_op_num_threads = options.inter_op_num_threads = 1
         self.session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
-        self.names = {i.name for i in self.session.get_inputs()}
-        self.party = self.names == {"proprio", "root_quat_hist", "ref_joint_pos", "ref_root"}
-        if not self.party and self.names != {"history", "goal"}:
-            raise ValueError(f"Unsupported ONNX inputs {self.names}")
+        names = {i.name for i in self.session.get_inputs()}
+        if names not in ({"history", "goal"}, {"history", "goal", "pose"}):
+            raise ValueError(f"Unsupported ONNX inputs {names}")
+        self.pose = "pose" in names
         with np.load(Path(path).with_suffix(".check.npz"), allow_pickle=False) as checks:
             ref = checks["action"]
-            if len(ref) != 8 or not np.isfinite(ref).all():
+            if ref.shape != (8, 29) or not np.isfinite(ref).all():
                 raise ValueError("Invalid parity fixture")
-            pred = np.stack([self.run({k: checks[k][i] for k in self.names}) for i in range(len(ref))])
-            np.testing.assert_allclose(pred, ref.reshape(len(ref), 29), atol=1e-4, rtol=1e-5)
-            self.parity = float(np.max(abs(pred - ref.reshape(len(ref), 29))))
+            inputs = {k: checks[k] for k in names}
+            batch = self.run(inputs)
+            single = np.vstack([self.run({k: x[i : i + 1] for k, x in inputs.items()}) for i in range(8)])
+            for pred in (single, batch):
+                np.testing.assert_allclose(pred, ref, atol=1e-4, rtol=1e-5)
+            self.parity = max(float(np.max(abs(pred - ref))) for pred in (single, batch))
 
     def run(self, inputs):
-        a = self.session.run(["action"], inputs)[0].reshape(29)
-        if not np.isfinite(a).all():
-            raise ValueError("Nonfinite policy output")
+        a = self.session.run(["action"], inputs)[0]
+        if a.shape != (len(inputs["history"]), 29) or not np.isfinite(a).all():
+            raise ValueError("Invalid policy output")
         return a
 
-    def inputs(self, d, rot, prev, frames, roots, t, history):
-        obs = np.concatenate((d.qpos[7:] - Q0, d.qvel[6:], d.qvel[3:6], -rot[2], prev))
-        if self.party:
-            extra = np.r_[d.qpos[3:7], roots[t, 3:]]
-        else:
-            extra = (rot.T @ frames[t, 3:12].reshape(3, 3))[:, :2].flatten()
-        row = np.r_[obs, extra]
+
+class Episode:
+    """One independent physics state. Only the ONNX forward pass is shared across clips."""
+
+    def __init__(self, model, x, initial, clip_id, profile):
+        if len(x) < 2 or x.shape[1] != 76 or not np.isfinite(x).all():
+            raise ValueError("Invalid reference")
+        self.clip_id = clip_id
+        n = len(x) - 1
+        self.x = np.pad(x, ((0, 9), (0, 0)), mode="edge")
+        rng = np.random.default_rng([42, clip_id])
+        gain = rng.uniform(0.85, 1.15, 29) if profile == "dr" else 1.0
+        self.kp, self.kd = KP * gain, KD * gain
+        self.friction = rng.uniform(0.4, 1.2) if profile == "dr" else 1.0
+        self.delays = (
+            rng.integers(1, 5, n) if profile == "dr" else np.full(n, 4 if profile == "delay20" else 0)
+        )
+        self.d = d = mj.MjData(model)
+        d.qpos[:3], d.qpos[3:7], d.qpos[7:] = x[0, :3], quat(x[0, 3:12]), initial
+        d.qvel[:3] = x[0, 12:15]
+        d.qvel[3:6] = x[0, 3:12].reshape(3, 3).T @ x[0, 15:18]
+        d.qvel[6:] = x[0, 47:]
+        d.ctrl[:] = initial
+        self.prev = np.zeros(29)
+        self.hist = np.empty((10, 99), np.float32)
+        self.targets = np.empty((n, 29))
+        self.saturated = 0
+        self.pos = np.empty((n, 14, 3))
+        self.ref = np.empty_like(self.pos)
+        self.rot = np.empty((n, 3, 3))
+        self.q = np.empty((n, 29))
+        self.feet = np.empty((n, 8, 3))
+
+    def observe(self, t, pose):
+        d = self.d
+        rot = self.rot[t]
+        mj.mju_quat2Mat(rot.ravel(), d.qpos[3:7])
+        row = self.x[t]
+        r_ref = row[3:12].reshape(3, 3)
+        self.hist[:-1] = self.hist[1:]
+        h = self.hist[-1]
+        h[:29], h[29:58], h[58:61], h[61:64] = d.qpos[7:] - Q0, d.qvel[6:], d.qvel[3:6], -rot[2]
+        h[64:93] = self.prev
+        h[93:] = (rot.T @ r_ref)[:, :2].ravel()
         if t == 0:
-            history[:] = row
-        else:
-            history[:-1] = history[1:]
-            history[-1] = row
-        if self.party:
-            return {
-                "proprio": history[:, :93].flatten(),
-                "root_quat_hist": history[:, 93:].flatten(),
-                "ref_joint_pos": frames[t : t + 12, 18:47].flatten(),
-                "ref_root": roots[t : t + 12].flatten(),
-            }
-        return {"history": history[None], "goal": goal(frames[t : t + 11])}
+            self.hist[:] = h
+        if pose is not None:
+            pose[:9], pose[9:18], pose[18:] = rot.ravel(), row[3:12], row[18:47]
 
-
-def rollout(model, policy, x, profile, clip_id=0):
-    if len(x) < 2 or x.shape[1] != 76 or not np.isfinite(x).all():
-        raise ValueError("Invalid reference")
-    if profile not in PROFILES:
-        raise ValueError("Unknown profile")
-    rng = np.random.default_rng([42, clip_id])
-    # Reset all randomized parameters before every rollout, including nominal.
-    gain = rng.uniform(0.85, 1.15, 29) if profile == "dr" else 1.0
-    model.actuator_gainprm[:, 0] = KP * gain
-    model.actuator_biasprm[:, 1] = -KP * gain
-    model.actuator_biasprm[:, 2] = -KD * gain
-    model.geom_friction[:, 0] = rng.uniform(0.4, 1.2) if profile == "dr" else 1.0
-    delay = 4 if profile == "delay20" else 0
-    frames = np.pad(x, ((0, 11), (0, 0)), mode="edge")
-    roots = np.column_stack((frames[:, :3], [quat(r) for r in frames[:, 3:12]])).astype(np.float32)
-    d, ref = mj.MjData(model), mj.MjData(model)
-    ids = [model.body(n).id for n in TRACKED]
-    d.qpos[:] = np.r_[roots[0], x[0, 18:47]]
-    d.qvel[:] = np.r_[x[0, 12:15], x[0, 3:12].reshape(3, 3).T @ x[0, 15:18], x[0, 47:]]
-    d.ctrl[:] = d.qpos[7:]
-    prev = np.zeros(29)
-    hist = np.empty((10, 101 if policy.party else 99), dtype=np.float32)
-    values = []
-    times = []
-    targets = []
-    saturated = 0
-    stopped = False
-    for t in range(len(x) - 1):
-        rot = np.empty(9)
-        mj.mju_quat2Mat(rot, d.qpos[3:7])
-        inputs = policy.inputs(d, rot.reshape(3, 3), prev, frames, roots, t, hist)
-        start = time.perf_counter_ns()
-        prev = policy.run(inputs)
-        times.append((time.perf_counter_ns() - start) * 1e-6)
-        target = Q0 + SCALE * prev
-        targets.append(target)
-        if profile == "dr":
-            delay = int(rng.integers(1, 5))
+    def step(self, t, model, ref, ids, feet, action, target):
+        d = self.d
+        self.prev = action
+        self.targets[t] = target
+        # Reapply clip-specific parameters on every switch of the shared model.
+        model.actuator_gainprm[:, 0] = self.kp
+        model.actuator_biasprm[:, 1] = -self.kp
+        model.actuator_biasprm[:, 2] = -self.kd
+        model.geom_friction[:, 0] = self.friction
         for sub in range(4):
-            if sub == delay:
+            if sub == self.delays[t]:
                 d.ctrl[:] = target
             mj.mj_step(model, d)
-            saturated += np.count_nonzero(abs(d.actuator_force) >= LIMIT - 1e-6)
+            self.saturated += np.count_nonzero(abs(d.actuator_force) >= LIMIT - 1e-6)
         d.ctrl[:] = target
-        if any(w.number for w in d.warning) or not np.isfinite(d.qpos).all():
-            raise ValueError("Invalid MuJoCo integration")
-        row = x[t + 1]
-        ref.qpos[:] = np.r_[roots[t + 1], row[18:47]]
-        # mj_step leaves body transforms at the start of its last substep.
+        if d.warning.number.any() or not np.isfinite(d.qpos).all():
+            raise ValueError(f"Invalid integration in clip {self.clip_id} at step {t}")
+        # Sphere centers are sampled at the last force evaluation in each 20 ms interval.
+        self.feet[t] = d.geom_xpos[feet]
+        row = self.x[t + 1]
+        ref.qpos[:3], ref.qpos[3:7], ref.qpos[7:] = row[:3], quat(row[3:12]), row[18:47]
         mj.mj_kinematics(model, d)
         mj.mj_kinematics(model, ref)
-        R = d.xmat[ids[0]].reshape(3, 3)
-        rR = row[3:12].reshape(3, 3)
-        actual = (d.xpos[ids] - d.qpos[:3]) @ heading(R)
-        expected = (ref.xpos[ids] - row[:3]) @ heading(rR)
-        pos = np.linalg.norm(actual - expected, axis=1).mean()
-        joints = np.abs(d.qpos[7:] - row[18:47]).mean()
-        drift = np.linalg.norm(d.qpos[:2] - row[:2])
-        values.append([pos * 1000, np.degrees(joints), drift * 100])
-        if failed(d.qpos[2], R[2, 2], row):
-            stopped = True
-            break
-    pos, angle, drift = np.mean(values, axis=0)
-    rate = np.diff(targets, axis=0) / DT
-    return {
-        "failed": stopped,
-        "steps": len(values),
-        "progress": len(values) / (len(x) - 1),
-        "mpjpe_mm": pos,
-        "joint_mae_deg": angle,
-        "root_xy_cm": drift,
-        "saturation": saturated / (4 * 29 * len(values)),
-        "target_rate_rad_s": float(np.sqrt(np.mean(rate**2))) if rate.size else 0.0,
-        "inference_p99_ms": float(np.percentile(times, 99)),
-    }
+        self.pos[t], self.ref[t] = d.xpos[ids], ref.xpos[ids]
+        self.rot[t] = d.xmat[ids[0]].reshape(3, 3)
+        self.q[t] = d.qpos[7:]
+        return failed(d.qpos[2], self.rot[t, 2, 2], row)
+
+    def metrics(self, n, stopped):
+        x = self.x[1 : n + 1]
+        actual = (self.pos[:n] - self.pos[:n, :1]) @ heading(self.rot[:n])
+        expected = (self.ref[:n] - x[:, None, :3]) @ heading(x[:, 3:12].reshape(n, 3, 3))
+        local = np.linalg.norm(actual - expected, axis=2) * 1000
+        rate = np.diff(self.targets[:n], axis=0) / DT
+        contact = self.feet[:n, :, 2] <= 0.005
+        sliding = np.diff(self.feet[:n, :, :2], axis=0)[contact[1:] & contact[:-1]]
+        return {
+            "failed": stopped,
+            "steps": n,
+            "progress": n / len(self.targets),
+            "mpjpe_mm": local.mean(),
+            "end_effector_mm": local[:, [3, 6, 10, 13]].mean(),
+            "joint_mae_deg": np.degrees(np.abs(self.q[:n] - x[:, 18:47]).mean()),
+            "root_xy_cm": np.linalg.norm(self.pos[:n, 0, :2] - x[:, :2], axis=1).mean() * 100,
+            "saturation": self.saturated / (4 * 29 * n),
+            "target_rate_rad_s": np.sqrt(np.mean(rate**2)) if rate.size else 0.0,
+            "contact_pairs": len(sliding),
+            "foot_slide_cm_s": np.linalg.norm(sliding, axis=1).mean() * 100 / DT if len(sliding) else None,
+        }
+
+
+def rollouts(model, policy, clips, profile, timings=None):
+    if profile not in PROFILES or timings is not None and len(clips) != 1:
+        raise ValueError("Invalid profile or batched latency measurement")
+    active = [Episode(model, x, initial, i, profile) for i, x, initial in clips]
+    ref = mj.MjData(model)
+    ids = np.array([model.body(n).id for n in TRACKED])
+    feet = np.flatnonzero(
+        np.isin(model.geom_bodyid, ids[[3, 6]]) & (model.geom_type == mj.mjtGeom.mjGEOM_SPHERE)
+    )
+    if len(feet) != 8 or not np.allclose(model.geom_size[feet, 0], 0.005):
+        raise ValueError("Unexpected foot contact model")
+    results = {}
+    t = 0
+    while active:
+        if timings is not None:
+            start = time.perf_counter_ns()
+        pose = np.empty((len(active), 47), np.float32) if policy.pose else None
+        for i, ep in enumerate(active):
+            ep.observe(t, None if pose is None else pose[i])
+        inputs = {
+            "history": np.stack([ep.hist for ep in active]),
+            "goal": goal(np.stack([ep.x[t : t + 11] for ep in active])),
+        }
+        if pose is not None:
+            inputs["pose"] = pose
+        actions = policy.run(inputs)
+        targets = Q0 + SCALE * actions
+        if timings is not None:
+            timings.append((time.perf_counter_ns() - start) * 1e-6)
+        continuing = []
+        for ep, action, target in zip(active, actions, targets, strict=True):
+            stopped = ep.step(t, model, ref, ids, feet, action, target)
+            if stopped or t + 1 == len(ep.targets):
+                results[ep.clip_id] = ep.metrics(t + 1, stopped)
+            else:
+                continuing.append(ep)
+        active = continuing
+        t += 1
+    return results

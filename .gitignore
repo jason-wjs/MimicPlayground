@@ -12,3 +12,6 @@ runs/
 *.onnx*
 *.np[yz]
 .export/
+environments/
+*.tar
+*.bundle

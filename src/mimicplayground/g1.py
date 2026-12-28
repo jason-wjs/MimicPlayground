@@ -35,28 +35,30 @@ SCALE = 0.25 * LIMIT / KP
 
 
 def heading(r):
-    x, y = r[0, 0], r[1, 0]
-    c, s = np.array([x, y]) / np.sqrt(x * x + y * y + 1e-9)
-    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    x, y = r[..., 0, 0], r[..., 1, 0]
+    length = np.sqrt(x * x + y * y + 1e-9)
+    c, s = x / length, y / length
+    out = np.zeros_like(r)
+    out[..., 0, 0] = out[..., 1, 1] = c
+    out[..., 0, 1], out[..., 1, 0], out[..., 2, 2] = -s, s, 1
+    return out
 
 
 def goal(frames):
-    """MimicNow's 10 future goals in the reference heading frame."""
-    future = frames[1:]
-    rot = future[:, 3:12].reshape(-1, 3, 3)
-    yaw = heading(frames[0, 3:12].reshape(3, 3))
-    return (
-        np.concatenate(
-            (
-                (future[:, :3] - frames[0, :3]) @ yaw,
-                (yaw.T @ rot)[:, :, :2].reshape(-1, 6),
-                np.einsum("ni,nij->nj", future[:, 12:15], rot),
-                np.einsum("ni,nij->nj", future[:, 15:18], rot),
-                future[:, 18:47],
-                future[:, 47:] * 0.1,
-            ),
-            axis=1,
-        )
-        .astype(np.float32)
-        .reshape(1, 730)
-    )
+    """Ten future goals in the reference heading frame, one 11-frame window per row."""
+    frames = frames.reshape(-1, 11, 76)
+    future = frames[:, 1:]
+    rot = future[:, :, 3:12].reshape(-1, 10, 3, 3)
+    yaw = heading(frames[:, 0, 3:12].reshape(-1, 3, 3))
+    return np.concatenate(
+        (
+            (future[:, :, :3] - frames[:, :1, :3]) @ yaw,
+            (yaw[:, None].swapaxes(-1, -2) @ rot)[..., :2].reshape(-1, 10, 6),
+            np.einsum("bti,btij->btj", future[:, :, 12:15], rot),
+            np.einsum("bti,btij->btj", future[:, :, 15:18], rot),
+            future[:, :, 18:47],
+            future[:, :, 47:] * 0.1,
+        ),
+        axis=2,
+        dtype=np.float32,
+    ).reshape(-1, 730)

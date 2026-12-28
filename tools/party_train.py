@@ -3,13 +3,14 @@
 import json
 import runpy
 import sys
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import torch
 
 
-def from_store(path, robot, kin, device):
+def from_store(path, robot, kin, device, *, dev=False):
     from partymimic.motion import BIN_FRAMES, MotionLib, _LazyBodies
 
     from mimicplayground.g1 import JOINTS
@@ -19,12 +20,18 @@ def from_store(path, robot, kin, device):
     root = Path(path)
     motions = json.loads((root / "library.json").read_text())["motions"]
     frames = np.load(root / "states.npy", mmap_mode="c")
+    if dev:
+        with np.load(root / "evaluation.npz") as fixture:
+            motions = [motions[i] for i in fixture["ids"][:512]]
+        frames = np.concatenate([frames[c["start"] : c["end_inclusive"] + 1] for c in motions])
     lib = MotionLib.__new__(MotionLib)
     lib.names = [m["name"] for m in motions]
     lib.kin, lib.device, lib.lazy_fk = kin, device, True
     lib.num_frames = len(frames)
-    starts = np.array([m["start"] for m in motions])
     lengths = np.array([m["resampled_frames"] for m in motions])
+    starts = np.cumsum(lengths) - lengths
+    if starts[-1] + lengths[-1] != len(frames):
+        raise ValueError("Broken packed motion lengths")
     lib.clip_start = torch.as_tensor(starts, device=device)
     lib.clip_len = torch.as_tensor(lengths, device=device)
     lib.clip_end = lib.clip_start + lib.clip_len - 1
@@ -53,5 +60,9 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(sys.argv.pop(1)) / "src"))
     from partymimic.motion import MotionLib
 
-    MotionLib.from_dir = staticmethod(from_store)
-    runpy.run_module("partymimic.train", run_name="__main__")
+    # Native eval creates one simulation per clip. Limit it to the fixed dev set.
+    dev = "--dev-eval" in sys.argv
+    if dev:
+        sys.argv.remove("--dev-eval")
+    MotionLib.from_dir = staticmethod(partial(from_store, dev=dev))
+    runpy.run_module("partymimic.evaluate" if dev else "partymimic.train", run_name="__main__")
