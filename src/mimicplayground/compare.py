@@ -122,7 +122,46 @@ def regression(profiles, count):
     return issues
 
 
-def compare(baseline, candidate, out):
+def improvements(profiles, count, before_time=None, after_time=None):
+    """Require a material change in the same units as each protocol threshold."""
+    rules = RULES["min_improvement"]
+    wins = []
+    for key, diff in profiles.items():
+        common = len(diff["common_failed"])
+        before, after = common + len(diff["recovered"]), common + len(diff["lost"])
+        delta = before - after
+        if key == "nominal":
+            if before and not after:
+                wins.append("coverage")
+            elif delta >= max(rules["failure_count"], before * rules["failure_fraction"]):
+                wins.append("fewer_failures")
+        elif delta > 0 and (
+            delta / count >= rules["robust_success"] or delta >= before * rules["robust_failure_fraction"]
+        ):
+            wins.append(key)
+    paired_metrics = profiles["nominal"]["paired"]
+    if paired_metrics:
+        a, b = paired_metrics["baseline"], paired_metrics["candidate"]
+        for key, fraction, minimum in (
+            ("mpjpe_mm", "mpjpe_fraction", rules["mpjpe_mm"]),
+            ("target_rate_rad_s", "target_rate_fraction", 0),
+            ("foot_slide_cm_s", "foot_slide_fraction", 0),
+        ):
+            if a[key] and b[key] is not None and a[key] - b[key] >= max(minimum, a[key] * rules[fraction]):
+                wins.append(key)
+    if before_time and after_time:
+        t, u = (entry["time_to_coverage_s"] for entry in (before_time, after_time))
+        if (
+            t
+            and u
+            and t - u >= t * rules["speed_fraction"]
+            and t - u > max(entry["resolution_s"] for entry in (before_time, after_time))
+        ):
+            wins.append("speed")
+    return wins
+
+
+def compare(baseline, candidate, out=None):
     lhs, a = replay(baseline)
     rhs, b = replay(candidate)
     keys = (*IDENTITY, "scope", "split", "ids_sha256")
@@ -140,6 +179,8 @@ def compare(baseline, candidate, out):
         "regressions": regression(details, len(a)) if profiles == set(PROFILES) else None,
         "profiles": details,
     }
+    if out is None:
+        return result
     out.parent.mkdir(exist_ok=True, parents=True)
     save(out, result)
     return {k: v for k, v in result.items() if k != "profiles"}

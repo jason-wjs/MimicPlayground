@@ -7,6 +7,7 @@ from .boards import boards, load_runs
 from .compare import compare, read
 from .data import check_index, library
 from .evaluate import SIZES, evaluate
+from .report import release
 from .score import STAGES, score_run
 from .sim import PROFILES
 from .train import METHODS, train
@@ -63,6 +64,8 @@ def main():
     c.add_argument("runs", nargs="+", type=Path)
     c.add_argument("--smoke", action="store_true")
     c.add_argument("--gates", type=Path)
+    c.add_argument("--out", type=Path, help="Write aggregate tables and an offline HTML report")
+    c.add_argument("--baseline", help="Pair other methods against this method in the release")
     a = p.parse_args()
     if a.cmd == "verify":
         result = check_index(a.index)
@@ -86,6 +89,10 @@ def main():
         ):
             p.error("Invalid quality gates")
         result = {"scope": "smoke" if a.smoke else "bones129k", **boards(load_runs(a.runs, a.smoke), gates)}
+        if a.baseline and not a.out:
+            p.error("--baseline requires --out")
+        if a.out:
+            release(a.out, a.runs, result, a.baseline)
     print(json.dumps(result, indent=2, allow_nan=False))
 
 

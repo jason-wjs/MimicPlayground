@@ -159,12 +159,16 @@ def boards(runs, gates=None):
         times = {
             k: milestone(rows, 0 if last.get("count") == 4 else v) for k, v in RULES["milestones"].items()
         }
+        t = times["100"]["seconds"]
         speed.append(
             {
                 "run": last["run"],
                 "method": last["method"],
                 "seed": last["seed"],
-                "time_to_coverage_s": times["100"]["seconds"],
+                "time_to_coverage_s": t,
+                "resolution_s": t - max((r["seconds"] for r in rows if r["seconds"] < t), default=0)
+                if t
+                else None,
                 "time_to_quality_s": milestone(rows, 0, gates)["seconds"] if gates else None,
                 "milestones": times,
             }
