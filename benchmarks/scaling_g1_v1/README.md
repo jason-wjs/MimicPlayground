@@ -17,6 +17,8 @@ With XMimic's official 1,150-update recipe, the six policies from seeds 1–3 al
 
 The table shows per-seed means averaged across seeds and, where shown, their sample standard deviation. Error rows use the same six-policy intersection. Seed 0 is calibration only. Its first Full-323K run includes cold compilation. Checkpoint times include process startup, compilation and durable storage on a single H100. They exclude dataset preparation, preflight and CPU replay.
 
+The same comparison under a fixed 20 ms command delay gave 16.11 mm for BONES-SEED and 11.96 mm for Full-323K on 294 common successes. Under domain randomization all six policies completed all 296 clips, with 16.35 mm and 12.37 mm respectively.
+
 ## Reading the [summary](summary.json)
 
 - Each `rows` record describes a method, recipe, seed, training set and profile. `updates` is the method's outer iteration count from its numbered checkpoint or MimicNow's final timing record. It is null when no exact count is available. Iterations can include different work across methods. `checkpoint_s` measures the latest eligible save. Timing information repeats for profiles measured on the same policy.
