@@ -51,6 +51,17 @@ def test_official_robustness_uses_joint_completions_and_counts_switches():
     assert seed["lost"] == 82 and seed["recovered"] == 83
 
 
+def test_budget30_xmimic_final_success_does_not_require_a_frontier_entry():
+    group = dashboard.load_group(COHORTS.parents[1] / "budget30_g1_v1/comparison.json")
+    fixed = sorted((r for r in group["fixed"] if r["method"] == "xmimic"), key=lambda r: r["seed"])
+    assert [(r["seed"], r["failed"]) for r in fixed] == [(1, 0), (2, 0), (3, 0)]
+    assert all(r["run"] != fixed[2]["run"] for r in group["pareto"])
+    profiles = group["conditions"]["repeatability"]["xmimic"]["profiles"]
+    for key, expected in (("nominal", (0, 0)), ("delay20", (33, 2)), ("dr", (12, 1))):
+        failures = profiles[key]["failure_patterns"]
+        assert (sum(failures[1:]), failures[-1]) == expected
+
+
 def test_official_repeated_failures_are_final_policy_results_only():
     group = dashboard.load_group(COHORTS.parents[1] / "official_g1_v1/comparison.json")
     outcomes = group["conditions"]["repeatability"]

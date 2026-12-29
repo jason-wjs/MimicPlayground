@@ -23,6 +23,7 @@ and [replay manifest](comparison/dataset_manifest.json).
 | XMimic | 2 | 1,786.99 | 0 | 7 | 4 | 12.68 |
 | MimicNow | 2 | 1,792.89 | 0 | 32 | 6 | 19.77 |
 | PartyMimic | 2 | 1,782.23 | 108 | 106 | 112 | 12.55 |
+| XMimic | 3 | 1,797.21 | 0 | 22 | 7 | 12.85 |
 
 XMimic seed 1 completed the library at update 42,000. One motion failed
 under both perturbations, leaving 129,490 motions that passed all three
@@ -43,6 +44,13 @@ the Budget30 policy tracked 123,437 of the 129,513 shared nominal successes
 more closely. It recovered 33 delayed failures and introduced four.
 The last save establishes coverage at 1,786.99 s. Earlier saves remain
 unresolved.
+
+All three XMimic final policies completed every nominal motion.
+Under a 20 ms delay, 33 distinct motions failed in at least one seed
+and two failed in all three. With randomized dynamics those counts
+were 12 and one. The [failure patterns](comparison/conditions.json)
+count each motion once per condition. Seed 1 dominates seed 3 under
+the [seven frontier criteria](../../docs/protocol.md#ranking-and-recommendation).
 
 In seed 2, MimicNow completed all nominal motions under both recipes.
 The [paired replays](../g1_recipe_pairs_v1/#mimicnow-on-bones-129k)
@@ -77,8 +85,8 @@ motions on which these policies differ in coverage.
 | PartyMimic | 12.06 | 14.53 |
 | NablaMimic | 24.83 | 12.97 |
 
-Including the three seed 2 policies narrows this common set to 125,024
-motions. The table above keeps the four seed 1 policies together.
+Including all eight policies in the current report narrows this common
+set to 125,023 motions. The table above keeps the four seed 1 policies together.
 
 The [frontier](comparison/pareto.json) can include a verified final save
 even when its [first passing time](comparison/speedrun.csv) is unresolved.

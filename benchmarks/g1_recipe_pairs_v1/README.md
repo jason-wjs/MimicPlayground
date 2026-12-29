@@ -46,6 +46,22 @@ Four of them had passed under the official recipe.
 | 20 ms delay | 4 | 33 | 129,474 | 18.29 → 15.43 | 108,519 / 20,955 | −2.14 | +1.64 |
 | Randomized dynamics | 2 | 15 | 129,495 | 17.37 → 16.02 | 91,880 / 37,615 | −1.39 | +3.96 |
 
+For [seed 3](xm-s3.json), both final checkpoints followed an independent
+training run. The Budget30 policy recovered the one nominal failure.
+Of the motions completed by both policies, 95.0% had lower nominal error
+and 70.4% had lower error with randomized dynamics.
+
+| Condition | Lost | Recovered | Shared successes | Mean local MPJPE, mm | Lower / higher error | Median change, mm | P95 change, mm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nominal | 0 | 1 | 129,513 | 15.81 → 12.85 | 123,009 / 6,504 | −2.71 | +0.004 |
+| 20 ms delay | 11 | 55 | 129,437 | 18.46 → 15.58 | 109,859 / 19,578 | −2.03 | +1.53 |
+| Randomized dynamics | 4 | 22 | 129,485 | 17.33 → 16.07 | 91,100 / 38,385 | −1.25 | +3.62 |
+
+The mean error fell in all nine seed and condition pairs. The median
+within-seed reduction was 2.96 mm under nominal conditions, 2.86 mm
+with delay and 1.26 mm with randomization. The longer recipe still
+introduced failures under both perturbations in every seed.
+
 ## MimicNow on BONES-129K
 
 For [seed 1](mn-s1.json), the official save took 892.70 s and the
