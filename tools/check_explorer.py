@@ -1018,6 +1018,29 @@ def check(page, source, width):
             assert bool(linked) == page.locator("#devCrossCheck").is_visible()
             for condition in ("delay20", "dr", "nominal"):
                 page.locator("#devProfile").select_option(condition)
+                tables = [
+                    r["failure_timing"][condition]
+                    for r in selected_rows
+                    if condition in r.get("failure_timing", {})
+                ]
+                assert bool(tables) == page.locator("#exposure").is_visible()
+                if tables:
+                    horizons = page.locator("#exposureWindow")
+                    for index in (*range(6), -1):
+                        horizons.select_option(str(index))
+                        expected = []
+                        for table in tables:
+                            for s in table.values():
+                                eligible, failed = (
+                                    s["windows"][index] if index >= 0 else (s["clips"], s["failed"])
+                                )
+                                expected.append(f"{failed:,} / {eligible:,}" if eligible else "—")
+                        assert sorted(page.locator("#exposureRows .counts").all_text_contents()) == sorted(
+                            expected
+                        )
+                        assert page.locator("#exposureBars .measure").count() == len(expected)
+                    horizons.select_option("1")
+                    layout()
                 pairs = [
                     r["relative_to_nominal"][condition]
                     for r in selected_rows

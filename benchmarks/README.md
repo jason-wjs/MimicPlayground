@@ -32,6 +32,7 @@ recommendation.
 | What changed with more updates, smaller motion buffers or a new reward? | [Training studies](g1_studies_v1/) · [XMimic experiments](g1_research_v1/) · [Explorer](index.html#studies) |
 | Does the same seed reproduce across H100s? | [XMimic repeats](g1_research_v1/#repeat-the-same-training-on-a-second-h100) | Six repeated runs and 18 pairs of exports replayed under three conditions |
 | Are low starts harder for the same recording? | [Start-height study](../docs/start-height.md) · [Official](g1_starts_v1/official.json) · [Budget30](g1_starts_v1/budget30.json) |
+| Do failures occur early or late in a motion? | [Full-323K timing](g1_failure_timing_v1/) · [Window definitions](../docs/failure-timing.md) |
 | What did training cost and which weights were retained? | [Compute and archives](compute_v1/) · [Explorer](index.html#compute) |
 | What limits replay throughput and controller latency? | [CPU measurements](cpu_replay_v1/) · [Queue guide](../docs/queue.md) |
 

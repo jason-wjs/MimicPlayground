@@ -178,6 +178,10 @@ def main():
     c.add_argument("--method", required=True)
     c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
     c.add_argument("--out", type=Path, required=True)
+    c = sub.add_parser("failure-timing", help="Count failures at fixed horizons on Full-323K")
+    c.add_argument("replay", type=Path, help="Complete nominal or final replay directory")
+    c.add_argument("--store", type=Path, required=True)
+    c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")
     c.add_argument("reports", type=Path, nargs="*", help="Release directories or aggregate report JSON files")
     c.add_argument("--benchmarks", type=Path, help="Rebuild all published panels from a benchmarks directory")
@@ -201,6 +205,7 @@ def main():
     c.add_argument("--recipe-draws", type=Path, nargs="+", help="Matched follow-up under fresh dynamics")
     c.add_argument("--library-pairs", type=Path, nargs="+", help="Matched BONES and Full-323K replays")
     c.add_argument("--start-studies", type=Path, nargs="+", help="Source-paired Full-323K start conditions")
+    c.add_argument("--failure-timing", type=Path, nargs="+", help="Full-323K exposure and failure windows")
     c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
     c.add_argument(
         "--curves", type=Path, nargs="+", help="Verified G1 checkpoint histories on fixed dev sets"
@@ -306,6 +311,10 @@ def main():
         from .library_pairs import publish
 
         result = publish(a)
+    elif a.cmd == "failure-timing":
+        from .failure_timing import publish
+
+        result = publish(a)
     elif a.cmd == "dashboard":
         from .dashboard import build, release_inputs
 
@@ -334,6 +343,7 @@ def main():
             "recipe_draws",
             "library_pairs",
             "start_studies",
+            "failure_timing",
         )
         inputs = {"paths": a.reports, **{k: getattr(a, k) for k in panels}}
         if a.benchmarks:

@@ -70,6 +70,10 @@ For each profile, `by_subset` reports the usual clip-weighted metrics. `observed
 
 Two additional means apply only to the retargeted extension. `extension_source_macro` groups windows by exact source path. `extension_qpos_macro` groups byte-identical 30 Hz qpos trajectories. Each mean first averages measurements within a group, including failed clips up to termination, and then gives every observed group equal weight. These diagnostics do not modify the benchmark scores.
 
+The [failure timing study](failure-timing.md) compares exposure in simulated
+hours and counts failures at fixed horizons using the original reference
+duration. It includes the commands and the aggregate format.
+
 ## Did the larger library change tracking on BONES?
 
 The two libraries share 129,514 BONES motions. For each one, the clip ID,

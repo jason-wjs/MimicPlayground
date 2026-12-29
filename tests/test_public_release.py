@@ -9,6 +9,25 @@ from mimicplayground import dashboard, research_view
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
 
 
+def test_full_xmimic_nominal_failure_timing_matches_recorded_exposure():
+    root = COHORTS.parents[1]
+    (dev,) = dashboard.dev_groups(
+        [root / "g1_dev_v1/full323k.json"],
+        failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
+    )
+    row = next(r for r in dev["runs"] if (r["method"], r["recipe"], r["seed"]) == ("xmimic", "official", 1))
+    data = row["failure_timing"]["nominal"]
+    assert row["nominal_trace"][-1]["full_nominal"]
+    assert row["nominal_trace"][-1]["failure_floor"] == sum(b["failed"] for b in data.values()) == 55
+    assert sum(b["steps"] for b in data.values()) == 216_153_497
+    bones, decode = data["bones_seed"], data["motion_decode"]
+    assert bones["windows"][:2] == [[129482, 0], [127923, 2]]
+    assert decode["windows"][:2] == [[190172, 30], [190165, 32]]
+    assert decode["windows"][-1] == data["100style"]["windows"][-1] == [0, 0]
+    assert decode["failed_per_hour"] / bones["failed_per_hour"] == pytest.approx(2.33032124)
+    assert decode["failed"] * bones["clips"] / bones["failed"] / decode["clips"] == pytest.approx(5.561795)
+
+
 def test_early_delay_contrasts_share_the_same_trained_middle_arm_and_final_motions():
     root = COHORTS.parents[1] / "g1_research_v1"
     files = [root / name for name in ("early-delay.json", "early-delay-joint.json")]

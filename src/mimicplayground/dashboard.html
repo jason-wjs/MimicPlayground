@@ -219,7 +219,10 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #scaleSources .axis{max-width:630px}
 #sourceEffect{font-weight:600;color:var(--ink)}
 #held .axis label:first-child{flex-basis:210px}
-#devBars,#heldBars{display:grid;gap:11px;padding:12px 0}
+#devBars,#heldBars,#exposureBars{display:grid;gap:11px;padding:12px 0}
+#exposureBars b{font-size:13px}
+#exposureBars .devBar{grid-template-columns:130px minmax(30px,1fr) 74px}
+@media(max-width:640px){#exposureBars .devBar{grid-template-columns:1fr 74px}}
 #cpuBars{display:grid;gap:12px;margin-top:17px}
 #cpuBars .devBar{grid-template-columns:minmax(0,1fr) 85px;gap:3px 9px}
 #cpuBars .measure{display:flex;grid-row:2;grid-column:1/3;height:15px}
@@ -723,6 +726,30 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </table>
       </div>
       <p>Lost motions passed under nominal control and failed in this condition. Recovered motions did the reverse. The two MPJPE columns use only motions that passed both tests for that policy. Their sample can vary by row.</p>
+    </details>
+    <details id="exposure" open hidden>
+      <summary>When does tracking fail on Full-323K?</summary>
+      <p id="exposureScope"></p>
+      <div class="axis">
+        <label class="stacked">Count failures through<select id="exposureWindow">
+          <option value="-1">Whole motion</option>
+          <option value="0">1 second</option>
+          <option value="1" selected>2 seconds</option>
+          <option value="2">5 seconds</option>
+          <option value="3">10 seconds</option>
+          <option value="4">20 seconds</option>
+          <option value="5">40 seconds</option>
+        </select></label>
+        <span>Failures per 10,000 eligible motions</span>
+      </div>
+      <div id="exposureBars" aria-live="polite"></div>
+      <div class="grid" role="region" aria-label="Failure windows and total simulated time" tabindex="0">
+        <table>
+          <thead><tr><th>Policy</th><th>Source</th><th>Failed / eligible</th><th>All failures</th><th>Simulated h</th><th>Failures per h</th></tr></thead>
+          <tbody id="exposureRows"></tbody>
+        </table>
+      </div>
+      <p>A motion qualifies if the reference reaches the selected time, even if the policy fell earlier. A dash indicates no eligible motions. The last three columns always use whole replays, counting simulated time up to termination.</p>
     </details>
     <details id="starts" hidden>
       <summary id="startTitle">Paired starts</summary>
@@ -2393,6 +2420,39 @@ if(dev.length){
     text("devPairedNote","Paired results for "+pairs.length+" of "+rows.length+" selected policies. "+
       (swapped?swapped+(swapped===1?" policy kept its":" policies kept their")+" failure count but failed on different motions.":""));
   }
+  function exposureView(rows,profile){
+    const included=rows.filter(r=>r.failure_timing?.[profile]);
+    const bars=get("exposureBars"),body=get("exposureRows"),picker=get("exposureWindow");
+    bars.replaceChildren();body.replaceChildren();
+    get("exposure").hidden=!included.length;
+    if(!included.length)return;
+    text("exposureScope","Complete replays for "+included.length+" of "+rows.length+
+      " selected policies under this condition. Each replay covers all 323,439 training motions. The source blocks differ in duration and content.");
+    const names={bones_seed:"BONES-SEED",motion_decode:"Motion Decode","100style":"100STYLE"};
+    function draw(){
+      bars.replaceChildren();body.replaceChildren();
+      const k=Number(picker.value),marks=[];
+      for(const r of included){
+        node("b",bars,title(r));
+        for(const [key,name] of Object.entries(names)){
+          const s=r.failure_timing[profile][key];
+          const [n,count]=k<0?[s.clips,s.failed]:s.windows[k];
+          const rate=n?count*10000/n:null,bar=node("div",bars,undefined,"devBar");
+          node("span",bar,name);
+          const mark=node("div",node("div",bar,undefined,"measure"));
+          mark.style.background=palette(r.method); marks.push({mark,rate});
+          node("strong",bar,fmt(rate,2));
+          const tr=node("tr",body);
+          node("th",tr,title(r));node("td",tr,name);
+          node("td",tr,n?fmt(count)+" / "+fmt(n):"—","counts");
+          for(const v of [fmt(s.failed),fmt(s.steps/180000,2),fmt(s.failed_per_hour,3)])node("td",tr,v);
+        }
+      }
+      const high=Math.max(0,...marks.map(m=>m.rate||0));
+      for(const {mark,rate} of marks)mark.style.width=(high&&rate?100*rate/high:0)+"%";
+    }
+    picker.onchange=draw;draw();
+  }
   function devView(){
     const metric=get("devMetric").value,profile=get("devProfile").value,seed=get("devSeed").value;
     const rows=recipe().filter(r=>seed==="comparison"?r.seed>=1&&r.seed<=3:String(r.seed)===seed)
@@ -2434,6 +2494,7 @@ if(dev.length){
     const sharded=rows.filter(r=>Number.isFinite(r.shards_loaded));
     text("shardNote",sharded.length?sharded.map(sampler).join(" ")+" Actual sampling can cover fewer motions.":"");
     devChanges(rows,profile);
+    exposureView(rows,profile);
     startView(seed,profile);
     timingView(rows);
     auditView(rows);

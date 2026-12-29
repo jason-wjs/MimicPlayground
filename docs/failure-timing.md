@@ -1,0 +1,66 @@
+# When do Full-323K policies lose tracking?
+
+This is a descriptive follow-up to the first complete nominal rollout
+of the last official XMimic save at seed 1. Of its 55 failures, 49
+occurred on Motion Decode and six on BONES. The source blocks differ
+in clip count, duration and motion content. The comparison below was
+specified after seeing those counts and before inspecting failure times.
+
+## Two ways to compare exposure
+
+- Divide the number of failures by the actual simulated control hours.
+  Each action contributes one 50 Hz step through termination. A long
+  motion can contribute more exposure, and a fall shortens it. This
+  rate describes the observed run. It is sensitive to both effects.
+- At 1, 2, 5, 10, 20 and 40 seconds, include every clip whose **original**
+  length reaches that horizon. Count a failure through the final step
+  of that window, inclusive. A fall in the first second of a planned
+  20-second motion stays in the denominator at 20 seconds.
+
+Show both the count and the denominator. A zero with no eligible
+motions is undefined. Different windows contain different sets of clips.
+A lower rate at a longer horizon need not reflect recovery. The initial
+two seconds match the primary window in the [paired starts study](start-height.md).
+No height, speed or source filters from that study apply here.
+
+## Interpretation
+
+Use only complete, validated Full-323K replays. Report the three
+sources separately. Inspect all available seeds before generalizing
+a pattern. Recording content, retargeting, repeated windows and
+starting poses may differ. Duration alone cannot explain a causal
+effect, and these are training motions. Coverage and ranking still
+use the [full benchmark protocol](protocol.md).
+
+## Reproduce on a private store
+
+Choose the complete nominal or final replay directory of the last
+eligible save. The [published results](../benchmarks/g1_failure_timing_v1/)
+use this command.
+
+```sh
+.venv/bin/mplay failure-timing "$REPLAY" --store "$FULL_STORE" \
+  --out runs/xm-official-s1.json
+```
+
+The reader recomputes the summary from individual motions and checks
+the full selection, ordering and step counts against the reference
+store. The output contains aggregate counts and the policy and
+evaluation identities. It contains no motion IDs or file paths.
+
+The seven rows per source group motions by scheduled length in steps.
+The lower edges are 1, 50, 100, 250, 500, 1,000 and 2,000. The
+`falls` array in each row uses **upper** edges of 50, 100, 250, 500,
+1,000 and 2,000 steps and a final open interval. Only reachable
+intervals are stored. For example, a 100-step reference that fails
+on step 50 belongs to scheduled row three and failure interval one.
+It counts in the one- and two-second windows.
+
+To include the aggregate in a release, put one file per policy in
+`benchmarks/g1_failure_timing_v1/`. Supply the corresponding
+[development audit](../benchmarks/g1_dev_v1/) with the complete
+nominal trace. Rebuild and [verify the explorer](results.md#verify-a-release-offline).
+The importer checks source totals and the reference schedule, requires
+the same export, simulator and nominal failure count, and cross-checks
+the ranked conditions and training-library breakdown when supplied.
+A final replay replaces the nominal-only timing file for that policy.

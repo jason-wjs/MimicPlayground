@@ -572,8 +572,9 @@ def _history_matcher(ranked, groups):
     return match
 
 
-def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=()):
+def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=(), failure_timing=()):
     """Subset observations stay outside all leaderboard filters and frontier calculations."""
+    from . import failure_timing as horizons
     from . import latency_view, start_view
     from .conditions import checked_dev
     from .diagnostics import MEASURES
@@ -661,6 +662,7 @@ def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=()):
     if trials:
         raise ValueError("A timing study references an unknown development policy")
     start_view.attach(start_studies, datasets, sources)
+    horizons.attach(failure_timing, datasets, sources, ranked)
     return list(datasets.values())
 
 
@@ -753,6 +755,7 @@ def release_inputs(root):
         "recipe_draws": sorted((root / "g1_recipe_pairs_v1/draws").glob("*.json")),
         "library_pairs": sorted((root / "g1_library_pairs_v1").glob("*.json")),
         "start_studies": sorted((root / "g1_starts_v1").glob("*.json")),
+        "failure_timing": sorted((root / "g1_failure_timing_v1").glob("*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
         "curves": sorted((root / "g1_curves_v1").glob("*.json")),
         "nabla_traces": sorted((root / "g1_curves_v1/traces").glob("*.json")),
@@ -784,6 +787,7 @@ def build(
     recipe_draws=None,
     library_pairs=None,
     start_studies=None,
+    failure_timing=None,
     curves=None,
     nabla_traces=None,
     fast_study=None,
@@ -825,7 +829,11 @@ def build(
         if scaling
         else None,
         dev=dev_groups(
-            diagnostics or [], latency_studies or [], ranked=ranked, start_studies=start_studies or []
+            diagnostics or [],
+            latency_studies or [],
+            ranked=ranked,
+            start_studies=start_studies or [],
+            failure_timing=failure_timing or [],
         ),
         cpu_profiles=cpu_view.series(cpu_profiles or [], diagnostics or []),
         reservation=reservation_view.checked(read(reservation)) if reservation else None,
