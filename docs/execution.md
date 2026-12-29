@@ -151,6 +151,40 @@ Use `--sample-gpu 3` during training. Score each selected save with
 environment as for the corresponding ranked method. Multiple checkpoint
 filenames can follow `--select`. The default is the last durable save.
 
+### One-hour G1 studies
+
+Run a fresh trainer for each library and seed. The order below balances
+which library goes first across the six pairs. Each pair stays on one
+physical H100. Reuse the initial compiler cache described above and
+keep the two jobs of a pair consecutive.
+
+| Method | Seed 1 | Seed 2 | Seed 3 |
+|---|---|---|---|
+| MimicNow | Full then BONES | Full then BONES | BONES then Full |
+| PartyMimic | BONES then Full | BONES then Full | Full then BONES |
+
+For each run, select the last durable save at or before 900, 1,800,
+2,700 and 3,600 observer seconds. Keep the actual save times. Use four
+distinct checkpoints, including the final eligible save. Replay all
+four on that library's development set. For a fixed method and library,
+set `RUNS` to the three archived run directories in seed order.
+
+```bash
+.venv/bin/mplay learning-curve "${RUNS[@]}" --store "$STORE" \
+  --before 900 1800 2700 3600 --out runs/quarter-hours.json
+.venv/bin/mplay study "${RUNS[@]}" --store "$STORE" \
+  --before 900 1800 2700 --out runs/until-last-save.json
+```
+
+The curve uses the motions all selected checkpoints completed. The
+duration study pairs each earlier save with the final save of the same
+seed. Within each condition, count newly completed motions and losses
+alongside the change in error on shared successes. The two libraries
+have different development samples. Use the same 296 held-out motions
+on both final policies for the [cross-library comparison](../benchmarks/scaling_g1_v1/).
+
+### Compare one earlier save with the final save
+
 For a one-hour experiment, find the most recent checkpoint that was durable
 within 1,800 seconds of launching the **same** trainer. Replay that checkpoint
 and the final save to measure the effect of training for longer.
