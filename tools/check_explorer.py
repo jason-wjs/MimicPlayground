@@ -1,6 +1,7 @@
 """Optional browser checks for a locally generated offline explorer. Requires Playwright and Firefox."""
 
 import argparse
+import csv
 import json
 from pathlib import Path
 
@@ -26,6 +27,54 @@ def check(page, source, width):
     def view(name):
         page.locator(f'[data-view="{name}"]').click()
         layout()
+
+    def download(group, view_name):
+        button = page.locator("#exportRows")
+        if not rows.count():
+            assert button.is_disabled()
+            return
+        assert button.is_enabled()
+        if width not in (320, 1280):
+            return
+        with page.expect_download() as event:
+            button.click()
+        artifact = event.value
+        assert group["scope"] in artifact.suggested_filename
+        assert group["recipe"] in artifact.suggested_filename
+        assert artifact.suggested_filename.endswith(".csv")
+        with artifact.path().open(encoding="utf-8", newline="") as file:
+            data = list(csv.DictReader(file))
+        keys = rows.evaluate_all("els => els.map(el=>el.dataset.key)")
+        policies = {r["run"]: r for r in group["fixed"]}
+        for entry, key in zip(data, keys, strict=True):
+            run, seconds = key.rsplit("@", 1)
+            assert entry["run"] == run and entry["view"] == view_name
+            assert entry["method"] == policies[run]["method"] and int(entry["seed"]) == policies[run]["seed"]
+            assert all(entry[k] == group[k] for k in ("scope", "cohort", "protocol", "recipe"))
+            assert "file" not in entry and "path" not in entry and None not in entry
+            speed = next(r for r in group["speed"] if r["run"] == run)
+            if view_name == "curve":
+                assert int(entry["screen_clips"]) == 4096 and "failed" not in entry
+                seen = next(r for r in speed["screen"] if r["seconds"] == float(seconds))
+                assert float(entry["screen_mpjpe_mm"]) == seen["mpjpe_mm"]
+                assert int(entry["screen_failed"]) == seen["failed"]
+            elif view_name == "speed":
+                level = page.locator("#level").input_value()
+                target = speed["milestones"].get(level, {})
+                assert entry["target_pct"] == level and entry["status"] == target.get("status", "")
+                assert "mpjpe_mm" not in entry and "seconds" not in entry
+                for field in ("seconds", "observed_s"):
+                    cell = entry[{"seconds": "certified_s", "observed_s": "observed_s"}[field]]
+                    assert (float(cell) if cell else None) == target.get(field)
+            else:
+                assert float(entry["seconds"]) == float(seconds)
+                pair = (run, float(seconds))
+                frontier = {(r["run"], r["seconds"]): r for r in group["pareto"]}
+                seen = frontier[pair] if view_name == "pareto" else policies[run]
+                assert entry["on_frontier"] == str(pair in frontier).lower()
+                assert int(entry["clips"]) == group["clips"]
+                for field in ("failed", "mpjpe_mm", "p99_ms", "saturation", "dr_failed"):
+                    assert (float(entry[field]) if entry[field] else None) == seen.get(field)
 
     def compare_frontier(group):
         keys = payload["frontier_metrics"]
@@ -258,6 +307,7 @@ def check(page, source, width):
         budget = page.locator('[data-limit="seconds"]')
         budget.fill("0")
         assert rows.count() == 0 and "No matching" in page.locator("#inspect").inner_text()
+        download(group, "trade")
         assert page.locator("#frontierEvidence").is_hidden()
         assert page.locator("#recipeChange").count() == 0
         cutoff = min(p["seconds"] for p in policies)
@@ -266,6 +316,7 @@ def check(page, source, width):
         assert rows.count() == len(keep)
         view("robust")
         assert rows.count() == len(keep)
+        download(group, "robust")
         detail = group.get("conditions")
         panel = page.locator("#conditions")
         assert panel.is_visible() == bool(detail)
@@ -364,20 +415,25 @@ def check(page, source, width):
         latency.fill("1000")
         view("pareto")
         assert panel.is_hidden()
+        download(group, "pareto")
         assert rows.count() == sum(
             r.get("p99_ms") is not None and r["p99_ms"] <= 1000 for r in group["pareto"]
         )
         view("speed")
         assert page.locator("#limits").is_hidden() and rows.count() == len(policies)
         inspect_coverage(group)
+        download(group, "speed")
         view("curve")
         assert page.locator("#limits").is_hidden()
+        download(group, "curve")
         view("trade")
         assert latency.input_value() == "1000"
         page.locator("#reset").click()
         assert latency.input_value() == "" and rows.count() == len(policies)
         assert not match_all.is_checked()
         assert not page.locator("#limits").evaluate("el => el.open")
+        page.locator("#head button").nth(1).click()
+        download(group, "trade")
         layout()
 
     reservation = payload.get("reservation")

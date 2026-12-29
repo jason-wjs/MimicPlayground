@@ -40,6 +40,7 @@ button,select,input{font:inherit;color:inherit;accent-color:var(--accent);cursor
 button,select{background:var(--surface);border:1px solid var(--rule);border-radius:7px;font-size:14px;font-weight:550;padding:8px 11px}
 select{max-width:100%}
 button:hover,select:hover{border-color:var(--accent)}
+button:disabled{opacity:.56;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 label{font-size:13px;font-weight:550;display:flex;gap:7px;align-items:center}
 label.stacked{display:grid;gap:4px;color:var(--muted);min-width:0}
@@ -435,7 +436,12 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     </div>
   </details>
   <section>
-    <div class="section-title"><h2 id="tableTitle"></h2><small id="status"></small></div>
+    <div class="section-title">
+      <h2 id="tableTitle"></h2>
+      <div class="row"><small id="status"></small>
+        <button id="exportRows" disabled aria-label="Download visible results as CSV">Download CSV</button>
+      </div>
+    </div>
     <div class="grid" role="region" tabindex="0" aria-label="Detailed results">
       <table><thead id="head"></thead><tbody id="body"></tbody></table>
     </div>
@@ -1549,6 +1555,38 @@ const keyLabels={
   certificate:"Evidence",observed:"Observed s",certified:"Certified s",resolution:"Interval s",
   screenFailures:"Failed / 4,096",screenError:"Screen MPJPE mm"
 };
+function downloadRows(rows){
+  const g=current(),view=state.view;
+  function record(r){
+    const base={scope:g.scope,protocol:g.protocol,cohort:g.cohort,recipe:g.recipe,view,
+      run:r.run,method:r.method,seed:r.seed};
+    if(view==="speed")return {...base,library_clips:g.clips,target_pct:level(),status:r.certificate,
+      certified_s:r.certified,observed_s:r.observed,resolution_s:r.resolution};
+    if(view==="curve")return {...base,screen_clips:4096,seconds:r.seconds,screen_failed:r.screenFailures,
+      screen_mpjpe_mm:r.screenError};
+    const item={...base,clips:g.clips,on_frontier:isFront(r)};
+    for(const k of tradeKeys)item[k]=r[k];
+    return item;
+  }
+  const cell=v=>{
+    if(v==null)return "";
+    if(typeof v!=="string")return String(v);
+    const safe=/^\s*[=+@-]/.test(v)?"'"+v:v;
+    return '"'+safe.replaceAll('"','""')+'"';
+  };
+  const columns=Object.keys(record(rows[0]));
+  const lines=rows.map(r=>{
+    const item=record(r);
+    return columns.map(k=>cell(item[k])).join(",");
+  });
+  const data=[columns.join(","),...lines,""].join("\r\n");
+  const url=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"}));
+  const a=node("a",document.body);
+  a.href=url;
+  a.download=[g.scope,g.recipe,g.cohort,view,...(view==="speed"?[level()]:[])].join("-")+".csv";
+  a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function table(rows){
   const v=state.view;
   const configs={
@@ -1589,6 +1627,9 @@ function table(rows){
       return state.asc?order:-order;
     });
   }
+  const download=get("exportRows");
+  download.disabled=!list.length;
+  download.onclick=list.length?()=>downloadRows(list):null;
   conditionTable(list);
   if(!rows.length){
     const td=node("td",node("tr",body),"No matching evidence.","quiet");

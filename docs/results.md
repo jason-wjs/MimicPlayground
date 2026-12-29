@@ -78,6 +78,19 @@ Limits apply together to unrounded measurements. A missing measurement
 cannot satisfy a limit. Changing a limit leaves the original Pareto set,
 method summaries and readiness for recommendation unchanged.
 
+Choose **Download CSV** above the table to save the displayed rows
+in their current sort order. The download works offline. It carries
+the protocol, library, recipe and seed cohort, with unrounded values
+and empty cells for missing measurements.
+
+- **Trade-offs**, **Robustness** and **Pareto frontier** export all 15
+  selectable measurements. `saturation` is a fraction. The table shows
+  its percentage. `on_frontier` is evaluated against the original group.
+- **Speedrun** exports the selected success target, evidence status,
+  certified time, observed time and the available save interval.
+- **Learning curves** exports one row per 4,096-motion screening save.
+  These rows carry no full-library certificate.
+
 Select a point in **Trade-offs**, **Pareto frontier** or **Robustness**
 and open **Why this result?** beneath the chart. For a fully covered save
 the selector lists other frontier saves in that experiment. A dominating
