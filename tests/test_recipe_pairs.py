@@ -75,6 +75,126 @@ def collect(ranked):
     return recipe_pairs.collect(ranked, "test", "m", 1, ["official", "budget30"])
 
 
+@pytest.fixture
+def three_seeds(evidence):
+    from mimicplayground import recipe_consistency as study
+
+    ranked, raw = evidence
+    groups = []
+    for recipe in recipe_pairs.RECIPES:
+        key = "test", "m", recipe
+        for seed in (2, 3):
+            manifest, row = deepcopy(ranked[*key, 1])
+            row["seed"] = seed
+            ranked[*key, seed] = manifest, row
+            raw[recipe + str(seed)] = deepcopy(raw[recipe])
+        profiles = {
+            name: {"failure_patterns": [4 - count, 0, 0, 0, 0, 0, 0, count]}
+            for name, count in zip(PROFILES, (1, 2, 0), strict=True)
+        }
+        groups.append(
+            {
+                "scope": "test",
+                "recipe": recipe,
+                "cohort": "comparison",
+                "conditions": {"repeatability": {"m": {"profiles": profiles}}},
+            }
+        )
+    raw["budget302"][1][1]["dr"]["mpjpe_mm"] = 11.0
+    raw["budget302"][1][2]["dr"]["mpjpe_mm"] = 18.0
+    raw["budget302"][1][3]["dr"]["mpjpe_mm"] = 22.0
+    paths = []
+    for seed in (1, 2, 3):
+        pair = [recipe + (str(seed) if seed != 1 else "") for recipe in recipe_pairs.RECIPES]
+        paths.extend(pair)
+        data = recipe_pairs.collect(ranked, "test", "m", seed, pair)
+        for recipe in recipe_pairs.RECIPES:
+            ranked["test", "m", recipe, seed][1]["recipe_pair"] = {"profiles": data["profiles"]}
+    return ranked, groups, study.collect(ranked, groups, "test", "m", paths)
+
+
+def test_six_replays_distinguish_repeatable_losses_and_reversals_by_motion(three_seeds, tmp_path):
+    from mimicplayground import recipe_consistency as study
+
+    ranked, groups, doc = three_seeds
+    assert {p: item["patterns"] for p, item in doc["profiles"].items()} == {
+        "nominal": {"RRR": 1, "LLL": 1, "WWW": 1, "BBB": 1},
+        "delay20": {"RRR": 2, "LLL": 2},
+        "dr": {"TTT": 1, "BWB": 1, "WBW": 1, "BBB": 1},
+    }
+    # One seed improves by 8 mm but the other two improve by exactly 1 mm.
+    assert doc["profiles"]["dr"]["minimum_mm"] == {"1": [1, 0], "2": [0, 0], "5": [0, 0]}
+    assert doc["profiles"]["nominal"]["minimum_mm"]["1"] == [1, 1]
+    assert doc["profiles"]["delay20"]["minimum_mm"]["1"] == [0, 0]
+    path = tmp_path / "six.json"
+    path.write_text(json.dumps(doc))
+    study.attach([path], ranked, groups)
+    for _, row in ranked.values():
+        view = row["recipe_pair"]["consistency"]
+        assert view["dr"]["common"] == 4 and view["dr"]["mixed"] == 2
+        assert view["dr"]["better_all"] == view["nominal"]["worse_all"] == 1
+        assert view["delay20"]["common"] == 0
+        assert view["delay20"]["lost_all"] == view["delay20"]["recovered_all"] == 2
+        assert "sha256" not in str(view)
+    with pytest.raises(ValueError, match="Duplicate"):
+        study.attach([path], ranked, groups)
+
+
+@pytest.mark.parametrize(
+    "issue",
+    [
+        "count",
+        "private",
+        "type",
+        "sign",
+        "mask",
+        "policy",
+        "pair",
+        "setup",
+        "limit",
+        "order",
+        "float",
+        "missing",
+    ],
+)
+def test_consistency_requires_matching_seed_margins_and_failure_sets(three_seeds, issue, tmp_path):
+    from mimicplayground import recipe_consistency as study
+
+    ranked, groups, doc = three_seeds
+    bins = doc["profiles"]["dr"]["patterns"]
+    thresholds = doc["profiles"]["dr"]["minimum_mm"]
+    manifest, row = ranked["test", "m", "official", 2]
+    if issue == "count":
+        bins["TTT"] += 1
+    elif issue == "private":
+        bins["path"] = bins.pop("BBB")
+    elif issue == "type":
+        bins["TTT"] = True
+    elif issue == "sign":
+        bins["BWW"] = bins.pop("BWB")
+    elif issue == "mask":
+        # Every per-seed total still agrees. Which motions failed across seeds changed.
+        doc["profiles"]["delay20"]["patterns"] = {"RLR": 2, "LRL": 2}
+    elif issue == "limit":
+        thresholds["1"] = [1, 1]
+    elif issue == "order":
+        thresholds["5"] = [1, 0]
+    elif issue == "float":
+        thresholds["1"][0] = 1.0
+    elif issue == "missing":
+        del thresholds["2"]
+    elif issue == "policy":
+        manifest["runs"][row["run"]]["checkpoint_sha256"] = "0" * 64
+    elif issue == "pair":
+        del row["recipe_pair"]
+    elif issue == "setup":
+        manifest["driver"] = "other"
+    path = tmp_path / "six.json"
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError):
+        study.attach([path], ranked, groups)
+
+
 def test_pair_only_completes_the_intersection_and_uses_id_order(evidence, tmp_path):
     ranked, _ = evidence
     d = collect(ranked)

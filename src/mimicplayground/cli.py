@@ -142,13 +142,25 @@ def main():
     c.add_argument("baseline", type=Path)
     c.add_argument("candidate", type=Path)
     c.add_argument("--out", type=Path, required=True)
-    c = sub.add_parser("recipe-pair", help="Pair full official and Budget30 replays for one method and seed")
-    c.add_argument("replays", nargs=2, type=Path, help="Final replay directories, official then Budget30")
-    c.add_argument("--official", type=Path, required=True, help="Official comparison report")
-    c.add_argument("--budget30", type=Path, required=True, help="Budget30 comparison report")
-    c.add_argument("--method", required=True)
-    c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
-    c.add_argument("--out", type=Path, required=True)
+    for name, label in (
+        ("recipe-pair", "Pair full official and Budget30 replays for one method and seed"),
+        ("recipe-consistency", "Check whether the same motions improve across all three seeds"),
+    ):
+        c = sub.add_parser(name, help=label)
+        single = name == "recipe-pair"
+        c.add_argument(
+            "replays",
+            nargs=2 if single else 6,
+            type=Path,
+            help="Final replays, official then Budget30"
+            + ("" if single else " for seeds 1, 2 and 3 in order"),
+        )
+        c.add_argument("--official", type=Path, required=True, help="Official comparison report")
+        c.add_argument("--budget30", type=Path, required=True, help="Budget30 comparison report")
+        c.add_argument("--method", required=True)
+        if single:
+            c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
+        c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("library-pair", help="Compare the BONES motions in two full training libraries")
     c.add_argument("replays", nargs=2, type=Path, help="Final replay directories, BONES then Full-323K")
     c.add_argument("--bones", type=Path, required=True, help="BONES comparison report")
@@ -175,6 +187,7 @@ def main():
     c.add_argument("--reservation", type=Path, help="Anonymous gpu-window-v1 report with training ledger")
     c.add_argument("--latency-studies", type=Path, nargs="+", help="Two guarded replays for dev policies")
     c.add_argument("--recipe-pairs", type=Path, nargs="+", help="Matched official and Budget30 replays")
+    c.add_argument("--recipe-consistency", type=Path, nargs="+", help="All-seed per-motion recipe outcomes")
     c.add_argument("--library-pairs", type=Path, nargs="+", help="Matched BONES and Full-323K replays")
     c.add_argument("--start-studies", type=Path, nargs="+", help="Source-paired Full-323K start conditions")
     c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
@@ -274,7 +287,7 @@ def main():
             if not isinstance(expected, dict) or expected.get("schema") != "training-inventory-v1":
                 raise ValueError("Expected an existing training inventory")
         result = audit(a.runs, expected=expected)
-    elif a.cmd == "recipe-pair":
+    elif a.cmd in ("recipe-pair", "recipe-consistency"):
         from .recipe_pairs import publish
 
         result = publish(a)
@@ -306,6 +319,7 @@ def main():
             "paired",
             "latency_studies",
             "recipe_pairs",
+            "recipe_consistency",
             "library_pairs",
             "start_studies",
         )

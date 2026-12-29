@@ -62,6 +62,46 @@ within-seed reduction was 2.96 mm under nominal conditions, 2.86 mm
 with delay and 1.26 mm with randomization. The longer recipe still
 introduced failures under both perturbations in every seed.
 
+### Do the same motions improve each time?
+
+The [six-policy comparison](consistency/xm.json) follows each motion
+across the three pairs. Each row uses the motions that all six policies
+completed under that condition. Lower and higher refer to local MPJPE
+under Budget30 compared with the official recipe at the same seed.
+
+| Condition | All six succeeded | Lower every seed | Direction varied | Higher every seed |
+|---|---:|---:|---:|---:|
+| Nominal | 129,512 | 113,848 (87.9%) | 14,600 | 1,064 (0.8%) |
+| 20 ms delay | 129,356 | 90,906 (70.3%) | 32,487 | 5,963 (4.6%) |
+| Randomized dynamics | 129,455 | 66,640 (51.5%) | 44,658 | 18,157 (14.0%) |
+
+The mean error improved in every pair, yet 18,157 motions consistently
+had higher error under randomized dynamics. A change of either sign
+counts even when it is very small. These counts measure agreement on
+direction. They do not measure the size of the effect.
+
+To check magnitude, require a minimum change in the same direction in
+every seed. Each cell below gives the number of motions with lower
+error, followed by the number with higher error. The thresholds are
+nested. Each 5 mm change also meets the 2 mm and 1 mm thresholds.
+
+| Condition | ≥ 1 mm, lower / higher | ≥ 2 mm, lower / higher | ≥ 5 mm, lower / higher |
+|---|---:|---:|---:|
+| Nominal | 89,299 / 456 | 53,611 / 225 | 4,609 / 38 |
+| 20 ms delay | 63,126 / 2,149 | 34,974 / 879 | 3,972 / 157 |
+| Randomized dynamics | 42,150 / 9,769 | 22,069 / 5,324 | 2,731 / 1,075 |
+
+In the randomized condition, 1,075 motions had at least 5 mm more
+error under Budget30 in every seed. This suggests checking those
+motions in the next training study. The three seeds alone cannot
+establish why the error rose.
+
+For coverage, count every motion once per condition. Under delay, 26
+motions were lost in at least one seed and 132 recovered in at least
+one seed. Four were lost in one seed and recovered in another. With
+randomization the counts were 9, 52 and 4. No motion was lost in all
+three seeds under either perturbation. See the [counting rules](../../docs/results.md#check-whether-the-same-motions-improve-across-seeds).
+
 ## MimicNow on BONES-129K
 
 For [seed 1](mn-s1.json), the official save took 892.70 s and the

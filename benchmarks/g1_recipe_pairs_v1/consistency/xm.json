@@ -1,0 +1,146 @@
+{
+  "schema": "g1-recipe-consistency-v1",
+  "scope": "bones129k",
+  "method": "xmimic",
+  "policies_sha256": "9b2ed2b97b6306300eb9cc830dc63af36f86d4903f30aed38be42edaec53f4d7",
+  "profiles": {
+    "nominal": {
+      "patterns": {
+        "BBB": 113848,
+        "BBR": 1,
+        "BBW": 3471,
+        "BRB": 1,
+        "BWB": 3206,
+        "BWW": 812,
+        "WBB": 4960,
+        "WBW": 1157,
+        "WWB": 994,
+        "WWW": 1064
+      },
+      "minimum_mm": {
+        "1": [
+          89299,
+          456
+        ],
+        "2": [
+          53611,
+          225
+        ],
+        "5": [
+          4609,
+          38
+        ]
+      }
+    },
+    "delay20": {
+      "patterns": {
+        "BBB": 90906,
+        "BBL": 1,
+        "BBR": 11,
+        "BBW": 7015,
+        "BLB": 1,
+        "BRB": 13,
+        "BRL": 1,
+        "BRW": 7,
+        "BWB": 7897,
+        "BWR": 4,
+        "BWW": 3454,
+        "FLL": 2,
+        "LBL": 2,
+        "LBR": 1,
+        "LWB": 2,
+        "LWF": 5,
+        "LWL": 1,
+        "LWR": 1,
+        "LWW": 4,
+        "RBB": 39,
+        "RBR": 3,
+        "RBW": 1,
+        "RLB": 1,
+        "RWB": 5,
+        "RWR": 4,
+        "RWW": 1,
+        "WBB": 7402,
+        "WBF": 1,
+        "WBR": 6,
+        "WBW": 3131,
+        "WFF": 1,
+        "WFL": 1,
+        "WFR": 1,
+        "WRB": 5,
+        "WRF": 2,
+        "WRR": 3,
+        "WRW": 2,
+        "WWB": 3588,
+        "WWF": 2,
+        "WWL": 3,
+        "WWR": 21,
+        "WWW": 5963
+      },
+      "minimum_mm": {
+        "1": [
+          63126,
+          2149
+        ],
+        "2": [
+          34974,
+          879
+        ],
+        "5": [
+          3972,
+          157
+        ]
+      }
+    },
+    "dr": {
+      "patterns": {
+        "BBB": 66640,
+        "BBL": 1,
+        "BBR": 9,
+        "BBW": 8374,
+        "BLR": 1,
+        "BRB": 8,
+        "BRL": 1,
+        "BWB": 7949,
+        "BWR": 2,
+        "BWW": 5552,
+        "FFF": 1,
+        "FLB": 1,
+        "LBB": 2,
+        "LBR": 1,
+        "LRL": 1,
+        "LWL": 1,
+        "RBB": 14,
+        "RBR": 3,
+        "RBW": 1,
+        "RFF": 1,
+        "RRR": 1,
+        "RWB": 1,
+        "WBB": 10534,
+        "WBF": 1,
+        "WBR": 1,
+        "WBW": 6299,
+        "WRB": 1,
+        "WRR": 1,
+        "WRW": 2,
+        "WWB": 5950,
+        "WWR": 3,
+        "WWW": 18157
+      },
+      "minimum_mm": {
+        "1": [
+          42150,
+          9769
+        ],
+        "2": [
+          22069,
+          5324
+        ],
+        "5": [
+          2731,
+          1075
+        ]
+      }
+    }
+  }
+}

@@ -91,7 +91,12 @@ def publish(args):
     panels = [load_group(path, ranked=ranked) for path in (args.official, args.budget30)]
     if tuple(p["recipe"] for p in panels) != RECIPES or panels[0]["scope"] != panels[1]["scope"]:
         raise ValueError("Supply official and Budget30 reports for one library")
-    result = collect(ranked, panels[0]["scope"], args.method, args.seed, args.replays)
+    if args.cmd == "recipe-consistency":
+        from . import recipe_consistency
+
+        result = recipe_consistency.collect(ranked, panels, panels[0]["scope"], args.method, args.replays)
+    else:
+        result = collect(ranked, panels[0]["scope"], args.method, args.seed, args.replays)
     args.out.parent.mkdir(exist_ok=True, parents=True)
     with args.out.open("x") as f:
         json.dump(result, f, indent=2, allow_nan=False)

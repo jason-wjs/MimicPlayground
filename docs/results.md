@@ -186,6 +186,46 @@ run or unpublished pairing alone does not imply a mismatch. Preserve
 the independent reports and repeat the experiment with matched settings
 to measure the effect of a recipe change.
 
+### Check whether the same motions improve across seeds
+
+Generate the three individual recipe comparisons first. For a method
+with all three matched seeds, supply the six private `final` directories
+in seed order. Within each pair the official policy comes first.
+
+```bash
+.venv/bin/mplay recipe-consistency "$O1" "$B1" "$O2" "$B2" "$O3" "$B3" \
+  --official benchmarks/official_g1_v1/comparison.json \
+  --budget30 benchmarks/budget30_g1_v1/comparison.json \
+  --method xmimic --out runs/xm-consistency.json
+```
+
+The command validates each replay against its policy and counts outcomes
+for every motion in each condition. Put the aggregate in
+`g1_recipe_pairs_v1/consistency/` under the benchmark directory, or pass
+`--recipe-consistency` together with the three `--recipe-pairs` inputs.
+The explorer checks the pattern counts against all three individual
+comparisons and both recipes' failure patterns. Select any of the six
+final saves and open **Do changes repeat across seeds?**. Changing the
+condition recomputes the common set. Choosing one seed for the chart
+still leaves all six policies in this comparison.
+
+The [outcome counts](../benchmarks/g1_recipe_pairs_v1/consistency/)
+use one letter for each seed in order. On shared successes, B, T and
+W mean lower, equal and higher local MPJPE under Budget30. L means
+Budget30 lost an official success, R means it recovered a failure and
+F means both policies failed. For example, a motion counted under
+`LRB` failed only under Budget30 in seed 1, only under the official
+recipe in seed 2, and had a lower error under Budget30 in seed 3.
+It contributes once to each of the loss and recovery totals. It stays
+outside the six-policy error comparison.
+
+The `minimum_mm` entries count motions with an improvement or a
+deterioration of at least the stated size in **every** seed. Each
+entry lists the number with lower error first and higher error second.
+Changes of 3, 2 and 0.8 mm in the same direction would miss the 1 mm
+cutoff. The thresholds are descriptive and leave leaderboard eligibility
+unchanged.
+
 ## Compare BONES and Full after one hour
 
 Choose **One-hour scaling**, a training method, a replay condition and

@@ -88,6 +88,8 @@ dd{margin:0;font-weight:660}
 #saveChange,#recipeChange,#libraryChange{margin:10px 0 0;font-size:13px;line-height:1.55}
 :is(#saveChange,#recipeChange,#libraryChange) :is(strong,small){display:block}
 #libraryChange .source{padding:5px 0;border-bottom:1px solid var(--rule)}
+#recipeConsistency .strip{display:flex;height:9px;overflow:hidden;border-radius:3px;margin:8px 0}
+#recipeConsistency .dot{height:8px;width:8px}
 #inspect details{margin-top:14px}
 #note{font-size:13px;line-height:1.5;max-width:85ch}
 .axis{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
@@ -1152,6 +1154,33 @@ function compareSaves(box,r,last){
   node("h3",box,"After "+fmt(last.seconds-r.seconds,2)+" more seconds");
   compareMotionChanges(box,item,"save",value(r,"seconds")+" → "+value(last,"seconds")+" (last save)");
 }
+function compareAcrossSeeds(info,r,opened){
+  const panel=node("details",info);panel.id="recipeConsistency";panel.open=opened;
+  node("summary",panel,"Do changes repeat across seeds?");
+  node("strong",panel,fmt(r.common)+" motions completed by all six policies");
+  if(r.common){
+    const track=node("div",panel,undefined,"strip");track.setAttribute("aria-hidden","true");
+    const other=r.common-r.better_all-r.worse_all-r.mixed;
+    const counts=[[r.better_all,"lower in every seed","var(--c1)"],[r.mixed,"changed direction","var(--c2)"],
+      [r.worse_all,"higher in every seed","var(--c3)"]];
+    if(other)counts.push([other,"other cases with ties","var(--muted)"]);
+    for(const [n,label,color] of counts){
+      const bar=node("i",track),labelRow=node("div",panel);
+      bar.style.width=n/r.common*100+"%";bar.style.background=color;
+      node("i",labelRow,undefined,"dot").style.background=color;
+      labelRow.append(fmt(n)+" "+label+" · "+fmt(100*n/r.common,1)+"%");
+    }
+    node("small",panel,"Local MPJPE, Budget30 relative to official.");
+    node("strong",panel,"Minimum change in every seed");
+    for(const [mm,[lower,higher]] of Object.entries(r.minimum_mm)){
+      node("div",panel,"≥ "+mm+" mm · "+fmt(lower)+" lower · "+fmt(higher)+" higher");
+    }
+  }
+  node("strong",panel,"Coverage on the full library");
+  node("div",panel,fmt(r.lost_any)+" lost at least once · "+fmt(r.lost_all)+" in all three seeds");
+  node("div",panel,fmt(r.recovered_any)+" recovered at least once · "+fmt(r.recovered_all)+" in all three seeds");
+  node("small",panel,fmt(r.reversed)+" switched between loss and recovery across seeds. Both totals include them.");
+}
 function compareMotionChanges(box,item,kind,stamp){
   const picker=node("select",box);picker.id=kind+"Condition";
   const descriptions={save:"Compare this checkpoint with the last save",recipe:"Compare official and Budget30 final policies",
@@ -1162,6 +1191,7 @@ function compareMotionChanges(box,item,kind,stamp){
   function compare(){
     const profile=picker.value, data=item.profiles[profile];
     const excluded=(item.clips??current().clips)-data.common;
+    const opened=info.querySelector("#recipeConsistency")?.open??false;
     info.replaceChildren();
     node("small",info,stamp);
     node("strong",info,fmt(excluded-data.lost)+" → "+fmt(excluded-data.recovered)+" failures");
@@ -1178,6 +1208,7 @@ function compareMotionChanges(box,item,kind,stamp){
         node("div",info,"Median change "+signed(data.median_delta_mm)+" mm · P95 "+signed(data.p95_delta_mm)+" mm");
       }
     }
+    if(item.consistency)compareAcrossSeeds(info,item.consistency[profile],opened);
     if(kind==="library"){
       node("h3",info,"Full-323K by source");
       node("small",info,"All motions, including steps before a failure");

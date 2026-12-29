@@ -316,9 +316,12 @@ def test_full_latency_repeats_use_the_same_saved_policies_as_development():
 def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_alone(tmp_path):
     root = COHORTS.parents[1]
     reports = [root / f"{r}_g1_v1/comparison.json" for r in ("official", "budget30")]
-    pairs = dashboard.release_inputs(root)["recipe_pairs"]
+    sources = dashboard.release_inputs(root)
+    pairs = sources["recipe_pairs"]
+    studies = sources["recipe_consistency"]
+    assert root / "g1_recipe_pairs_v1/consistency/xm.json" in studies
     out = tmp_path / "recipes.html"
-    dashboard.build(reports, out, recipe_pairs=pairs)
+    dashboard.build(reports, out, recipe_pairs=pairs, recipe_consistency=studies)
     data = json.loads(out.read_text().split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
     for group in data["groups"]:
         matched = [r for r in group["fixed"] if "recipe_pair" in r]
@@ -326,6 +329,12 @@ def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_al
         row = next(r for r in matched if (r["method"], r["seed"]) == ("xmimic", 1))
         change = row["recipe_pair"]["profiles"]["delay20"]
         assert (change["lost"], change["recovered"], change["common"]) == (16, 54, 129442)
+        repeat = row["recipe_pair"]["consistency"]
+        assert repeat["nominal"]["common"] == 129512 and repeat["nominal"]["better_all"] == 113848
+        assert repeat["dr"]["worse_all"] == 18157 and repeat["dr"]["mixed"] == 44658
+        assert repeat["dr"]["minimum_mm"] == {"1": [42150, 9769], "2": [22069, 5324], "5": [2731, 1075]}
+        assert repeat["delay20"]["lost_any"] == 26 and repeat["delay20"]["reversed"] == 4
+        assert all(r["recipe_pair"]["consistency"] == repeat for r in matched if r["method"] == "xmimic")
         assert all("recipe_pair" not in p for p in group["pareto"])
     with pytest.raises(ValueError, match="Missing a full"):
         dashboard.build(reports[:1], tmp_path / "incomplete.html", recipe_pairs=pairs)

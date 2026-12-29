@@ -143,6 +143,30 @@ def check(page, source, width):
                 layout()
         else:
             assert page.locator("#recipeChange").count() == 0
+        subjects = set()
+        for pos, row in enumerate(policies):
+            data = row.get("recipe_pair", {}).get("consistency")
+            if not data or row["method"] in subjects:
+                continue
+            subjects.add(row["method"])
+            rows.nth(pos).locator("button").click()
+            panel = page.locator("#recipeConsistency")
+            panel.locator("summary").click()
+            for profile, item in data.items():
+                page.locator("#recipeCondition").select_option(profile)
+                assert panel.evaluate("el => el.open")
+                content = panel.inner_text()
+                assert f"{item['common']:,} motions completed by all six" in content
+                assert f"{item['lost_any']:,} lost" in content
+                assert f"{item['recovered_any']:,} recovered" in content
+                assert f"{item['reversed']:,} switched" in content
+                if item["common"]:
+                    assert f"{item['better_all']:,} lower in every seed" in content
+                    assert f"{item['worse_all']:,} higher in every seed" in content
+                    assert f"{item['mixed']:,} changed direction" in content
+                    for mm, (low, high) in item["minimum_mm"].items():
+                        assert f"≥ {mm} mm · {low:,} lower · {high:,} higher" in content
+                layout()
         for pos, row in enumerate(policies):
             if "library_pair" not in row:
                 continue
