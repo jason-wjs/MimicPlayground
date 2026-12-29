@@ -362,6 +362,9 @@ def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_al
         assert repeat["nominal"]["common"] == 129512 and repeat["nominal"]["better_all"] == 113848
         assert repeat["dr"]["worse_all"] == 18157 and repeat["dr"]["mixed"] == 44658
         assert repeat["dr"]["minimum_mm"] == {"1": [42150, 9769], "2": [22069, 5324], "5": [2731, 1075]}
+        assert repeat["dr"]["groups"]["duration"][0] == [50865, 50842, 706, 461]
+        assert repeat["dr"]["groups"]["height"][0] == [5788, 5787, 851, 159]
+        assert repeat["dr"]["groups"]["height"][2] == [116770, 116719, 1595, 793]
         assert repeat["delay20"]["lost_any"] == 26 and repeat["delay20"]["reversed"] == 4
         assert all(r["recipe_pair"]["consistency"] == repeat for r in matched if r["method"] == "xmimic")
         assert all("recipe_pair" not in p for p in group["pareto"])

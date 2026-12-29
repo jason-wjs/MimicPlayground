@@ -226,6 +226,23 @@ Changes of 3, 2 and 0.8 mm in the same direction would miss the 1 mm
 cutoff. The thresholds are descriptive and leave leaderboard eligibility
 unchanged.
 
+To check whether large changes cluster by duration or starting height,
+add `--store "$BONES"` to the `recipe-consistency` command. The store
+must match the policies' states, fixture and library revision. The
+published `duration_height` table uses 50 Hz control intervals and
+the first frame's pelvis height. Each cell lists four counts in order.
+
+1. All motions in the duration and height group.
+2. Motions completed by all six policies under this condition.
+3. Motions with at least 5 mm lower MPJPE in every seed.
+4. Motions with at least 5 mm higher MPJPE in every seed.
+
+The last two counts use only the common successes. Group sizes must
+match across conditions and across studies of the same state array.
+In **Do changes repeat across seeds?** switch between **5 mm by
+starting height** and **5 mm by motion length** to see rates within
+each group. The JSON preserves their joint counts.
+
 ## Compare BONES and Full after one hour
 
 Choose **One-hour scaling**, a training method, a replay condition and

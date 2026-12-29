@@ -90,6 +90,8 @@ dd{margin:0;font-weight:660}
 #libraryChange .source{padding:5px 0;border-bottom:1px solid var(--rule)}
 #recipeConsistency .strip{display:flex;height:9px;overflow:hidden;border-radius:3px;margin:8px 0}
 #recipeConsistency .dot{height:8px;width:8px}
+#recipeGroup{display:block;width:100%;margin-top:8px}
+#recipeGroupRows .groupMetric{padding:6px 0;border-bottom:1px solid var(--rule);line-height:1.45}
 #inspect details{margin-top:14px}
 #note{font-size:13px;line-height:1.5;max-width:85ch}
 .axis{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
@@ -1154,7 +1156,31 @@ function compareSaves(box,r,last){
   node("h3",box,"After "+fmt(last.seconds-r.seconds,2)+" more seconds");
   compareMotionChanges(box,item,"save",value(r,"seconds")+" → "+value(last,"seconds")+" (last save)");
 }
-function compareAcrossSeeds(info,r,opened){
+function recipeGroups(panel,groups,previous){
+  const picker=node("select",panel);picker.id="recipeGroup";
+  picker.setAttribute("aria-label","Group motions with at least a 5 mm change in each seed");
+  options("recipeGroup",[["height","5 mm by starting height"],["duration","5 mm by motion length"]],previous);
+  const labels={
+    height:["Below 0.55 m","0.55 to <0.75 m","0.75–0.85 m","Above 0.85 m"],
+    duration:["Under 5 s","5 to <10 s","10 to <20 s","20 s or more"]
+  };
+  const rows=node("div",panel);rows.id="recipeGroupRows";rows.setAttribute("aria-live","polite");
+  function draw(){
+    rows.replaceChildren();
+    groups[picker.value].forEach(([total,common,better,worse],i)=>{
+      const line=node("div",rows,undefined,"groupMetric");
+      node("strong",line,labels[picker.value][i]);
+      node("small",line,fmt(common)+" / "+fmt(total)+" shared");
+      if(!common)return;
+      const rate=(value,label)=>fmt(value)+" "+label+" · "+fmt(100*value/common,2)+"%";
+      node("div",line,rate(better,"lower"));
+      node("div",line,rate(worse,"higher"));
+    });
+  }
+  picker.onchange=draw;draw();
+  node("small",panel,"Percentages use shared successes in each group. Small groups can vary widely.");
+}
+function compareAcrossSeeds(info,r,opened,group){
   const panel=node("details",info);panel.id="recipeConsistency";panel.open=opened;
   node("summary",panel,"Do changes repeat across seeds?");
   node("strong",panel,fmt(r.common)+" motions completed by all six policies");
@@ -1175,6 +1201,7 @@ function compareAcrossSeeds(info,r,opened){
     for(const [mm,[lower,higher]] of Object.entries(r.minimum_mm)){
       node("div",panel,"≥ "+mm+" mm · "+fmt(lower)+" lower · "+fmt(higher)+" higher");
     }
+    if(r.groups)recipeGroups(panel,r.groups,group);
   }
   node("strong",panel,"Coverage on the full library");
   node("div",panel,fmt(r.lost_any)+" lost at least once · "+fmt(r.lost_all)+" in all three seeds");
@@ -1192,6 +1219,7 @@ function compareMotionChanges(box,item,kind,stamp){
     const profile=picker.value, data=item.profiles[profile];
     const excluded=(item.clips??current().clips)-data.common;
     const opened=info.querySelector("#recipeConsistency")?.open??false;
+    const group=info.querySelector("#recipeGroup")?.value;
     info.replaceChildren();
     node("small",info,stamp);
     node("strong",info,fmt(excluded-data.lost)+" → "+fmt(excluded-data.recovered)+" failures");
@@ -1208,7 +1236,7 @@ function compareMotionChanges(box,item,kind,stamp){
         node("div",info,"Median change "+signed(data.median_delta_mm)+" mm · P95 "+signed(data.p95_delta_mm)+" mm");
       }
     }
-    if(item.consistency)compareAcrossSeeds(info,item.consistency[profile],opened);
+    if(item.consistency)compareAcrossSeeds(info,item.consistency[profile],opened,group);
     if(kind==="library"){
       node("h3",info,"Full-323K by source");
       node("small",info,"All motions, including steps before a failure");

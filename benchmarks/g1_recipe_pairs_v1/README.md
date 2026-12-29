@@ -102,6 +102,39 @@ one seed. Four were lost in one seed and recovered in another. With
 randomization the counts were 9, 52 and 4. No motion was lost in all
 three seeds under either perturbation. See the [counting rules](../../docs/results.md#check-whether-the-same-motions-improve-across-seeds).
 
+### Where do the 5 mm changes occur?
+
+After observing the 1,075 repeated increases under randomized dynamics,
+we grouped the motions by length and starting pelvis height. We used
+the height boundaries from the [paired start study](../../docs/start-height.md)
+and kept the full range of starting speeds. These groups cover the
+BONES library. They do not pair nearby segments from one recording.
+
+| Starting pelvis height | All six succeeded | ≥ 5 mm lower, every seed | ≥ 5 mm higher, every seed |
+|---|---:|---:|---:|
+| Below 0.55 m | 5,787 | 851 (14.71%) | 159 (2.75%) |
+| 0.55 to below 0.75 m | 6,924 | 285 (4.12%) | 123 (1.78%) |
+| 0.75 through 0.85 m | 116,719 | 1,595 (1.37%) | 793 (0.68%) |
+| Above 0.85 m | 25 | 0 | 0 |
+
+Both large reductions and large increases were more frequent among
+low starts. Within the first three duration bands, the share of
+increases was also higher at low starts than at 0.75–0.85 m. The
+longest band has only four low starts with six successes.
+
+| Motion length | All six succeeded | ≥ 5 mm higher, every seed | Below 0.55 m | 0.75–0.85 m |
+|---|---:|---:|---:|---:|
+| Below 5 s | 50,842 | 461 (0.91%) | 45 / 1,195 | 371 / 46,015 |
+| 5 to below 10 s | 56,891 | 481 (0.85%) | 99 / 3,460 | 312 / 50,587 |
+| 10 to below 20 s | 18,192 | 114 (0.63%) | 15 / 1,128 | 91 / 16,607 |
+| 20 s or more | 3,530 | 19 (0.54%) | 0 / 4 | 19 / 3,510 |
+
+The two height columns give increases over shared successes for that
+height alone. Most motions start at 0.75–0.85 m. That range still
+accounts for 793 of the 1,075 repeated increases. A follow-up study
+should include both common and low starts. Motion type, contact and
+initial speed may all vary with height and duration.
+
 ## MimicNow on BONES-129K
 
 For [seed 1](mn-s1.json), the official save took 892.70 s and the

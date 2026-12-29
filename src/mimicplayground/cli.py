@@ -160,6 +160,8 @@ def main():
         c.add_argument("--method", required=True)
         if single:
             c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
+        else:
+            c.add_argument("--store", type=Path, help="Group 5 mm changes by duration and starting height")
         c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("library-pair", help="Compare the BONES motions in two full training libraries")
     c.add_argument("replays", nargs=2, type=Path, help="Final replay directories, BONES then Full-323K")

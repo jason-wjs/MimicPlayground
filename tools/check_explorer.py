@@ -166,6 +166,19 @@ def check(page, source, width):
                     assert f"{item['mixed']:,} changed direction" in content
                     for mm, (low, high) in item["minimum_mm"].items():
                         assert f"≥ {mm} mm · {low:,} lower · {high:,} higher" in content
+                    selector = page.locator("#recipeGroup")
+                    assert selector.is_visible() == ("groups" in item)
+                    for key, cells in item.get("groups", {}).items():
+                        selector.select_option(key)
+                        lines = page.locator("#recipeGroupRows .groupMetric").all_inner_texts()
+                        assert len(lines) == 4
+                        for text, (clips, shared, better, worse) in zip(lines, cells, strict=True):
+                            assert f"{shared:,} / {clips:,} shared" in text
+                            if shared:
+                                assert f"{better:,} lower" in text and f"{worse:,} higher" in text
+                            else:
+                                assert "%" not in text
+                        layout()
                 layout()
         for pos, row in enumerate(policies):
             if "library_pair" not in row:

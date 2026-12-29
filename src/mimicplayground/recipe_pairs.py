@@ -94,7 +94,9 @@ def publish(args):
     if args.cmd == "recipe-consistency":
         from . import recipe_consistency
 
-        result = recipe_consistency.collect(ranked, panels, panels[0]["scope"], args.method, args.replays)
+        result = recipe_consistency.collect(
+            ranked, panels, panels[0]["scope"], args.method, args.replays, store=args.store
+        )
     else:
         result = collect(ranked, panels[0]["scope"], args.method, args.seed, args.replays)
     args.out.parent.mkdir(exist_ok=True, parents=True)

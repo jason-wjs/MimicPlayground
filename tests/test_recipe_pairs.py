@@ -113,6 +113,33 @@ def three_seeds(evidence):
     return ranked, groups, study.collect(ranked, groups, "test", "m", paths)
 
 
+def test_grouped_consistency_cross_checks_condition_denominators(three_seeds, tmp_path, monkeypatch):
+    import numpy as np
+
+    from mimicplayground import recipe_consistency as study
+    from mimicplayground import recipe_strata
+
+    ranked, groups, doc = three_seeds
+    monkeypatch.setattr(recipe_strata, "groups", lambda store, manifest: np.asarray([0, 0, 15, 15]))
+    paths = [recipe + suffix for suffix in ("", "2", "3") for recipe in recipe_pairs.RECIPES]
+    result = study.collect(ranked, groups, "test", "m", paths, store=tmp_path)
+    assert result["policies_sha256"] == doc["policies_sha256"]
+    cells = result["profiles"]["dr"]["duration_height"]
+    assert cells["under5"]["low"] == [2, 2, 0, 0]
+    assert result["profiles"]["nominal"]["duration_height"]["under5"]["low"] == [2, 0, 0, 0]
+    path = tmp_path / "strata.json"
+    path.write_text(json.dumps(result))
+    study.attach([path], deepcopy(ranked), groups)
+    cells["under5"]["middle"], cells["under5"]["low"] = cells["under5"]["low"], cells["under5"]["middle"]
+    path.write_text(json.dumps(result))
+    with pytest.raises(ValueError, match="group"):
+        study.attach([path], ranked, groups)
+    del result["profiles"]["dr"]["duration_height"]
+    path.write_text(json.dumps(result))
+    with pytest.raises(ValueError, match="group"):
+        study.attach([path], ranked, groups)
+
+
 def test_six_replays_distinguish_repeatable_losses_and_reversals_by_motion(three_seeds, tmp_path):
     from mimicplayground import recipe_consistency as study
 

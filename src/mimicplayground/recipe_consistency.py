@@ -4,7 +4,7 @@ from collections import Counter
 
 import numpy as np
 
-from . import final_pairs
+from . import final_pairs, recipe_strata
 from .compare import RULES, read
 from .recipe_pairs import RECIPES
 from .sim import PROFILES
@@ -31,11 +31,12 @@ def _outcomes(trials, profile):
     return codes, np.where(a | b, 0, y - x)
 
 
-def collect(ranked, groups, scope, method, paths):
+def collect(ranked, groups, scope, method, paths, *, store=None):
     """Read each replay once. A motion must meet the same threshold at every seed."""
     policies, digest = _policies(ranked, scope, method)
     if len(paths) != len(policies):
         raise ValueError("Expected one official and one Budget30 replay per seed")
+    indices = recipe_strata.groups(store, policies[0][0]) if store is not None else None
     cases = {p: [] for p in PROFILES}
     pairs = []
     for i in range(0, len(policies), 2):
@@ -56,6 +57,9 @@ def collect(ranked, groups, scope, method, paths):
                 for k in MINIMUM_MM
             },
         }
+        if indices is not None:
+            shared = np.isin(columns, ["B", "T", "W"]).all(axis=0)
+            profiles[p]["duration_height"] = recipe_strata.summarize(indices, shared, largest, smallest)
     _verify(profiles, pairs, groups, scope, method, policies[0][1]["count"])
     return {
         "schema": SCHEMA,
@@ -64,6 +68,10 @@ def collect(ranked, groups, scope, method, paths):
         "policies_sha256": digest,
         "profiles": profiles,
     }
+
+
+def _shared(bins):
+    return {k: n for k, n in bins.items() if not set(k) - set("BTW")}
 
 
 def _verify(profiles, pairs, groups, scope, method, count):
@@ -78,8 +86,14 @@ def _verify(profiles, pairs, groups, scope, method, count):
         raise ValueError("Expected both recipe failure tables for the selected method")
     if not isinstance(profiles, dict) or set(profiles) != set(PROFILES):
         raise ValueError("Missing recipe conditions")
+    fields = {"patterns", "minimum_mm"}
+    if any(isinstance(row, dict) and "duration_height" in row for row in profiles.values()):
+        fields.add("duration_height")
+    sizes = set()
     for p, item in profiles.items():
-        if not isinstance(item, dict) or set(item) != {"patterns", "minimum_mm"}:
+        if not isinstance(item, dict) or set(item) != fields:
+            if "duration_height" in fields:
+                raise ValueError("Expected motion groups in all conditions")
             raise ValueError("Expected recipe outcomes and error thresholds")
         bins, bounds = item["patterns"], item["minimum_mm"]
         if (
@@ -118,16 +132,23 @@ def _verify(profiles, pairs, groups, scope, method, count):
                 masks[sum(1 << i for i, code in enumerate(pattern) if code in failures)] += n
             if masks != repeats[recipe]["profiles"][p]["failure_patterns"]:
                 raise ValueError("Recipe outcomes disagree with cross-seed failure counts")
+        if "duration_height" in item:
+            common = sum(_shared(bins).values())
+            sizes.add(recipe_strata.verify(item["duration_height"], count, common, bounds["5"]))
+    if len(sizes) > 1:
+        raise ValueError("Different motion group sizes across conditions")
+    return next(iter(sizes), None)
 
 
 def _summary(item):
     bins = item["patterns"]
-    shared = {k: n for k, n in bins.items() if not set(k) - set("BTW")}
+    shared = _shared(bins)
     return {
         "common": sum(shared.values()),
         "better_all": bins.get("BBB", 0),
         "worse_all": bins.get("WWW", 0),
         "mixed": sum(n for k, n in shared.items() if "B" in k and "W" in k),
+        **({"groups": recipe_strata.margins(item["duration_height"])} if "duration_height" in item else {}),
         "minimum_mm": item["minimum_mm"],
         "lost_any": sum(n for k, n in bins.items() if "L" in k),
         "lost_all": bins.get("LLL", 0),
@@ -138,6 +159,7 @@ def _summary(item):
 
 
 def attach(paths, ranked, groups):
+    group_sizes = {}
     for path in paths:
         data = read(path)
         if (
@@ -153,7 +175,7 @@ def attach(paths, ranked, groups):
         pairs = [row["recipe_pair"] for _, row, _ in policies[::2]]
         if any("consistency" in pair for pair in pairs):
             raise ValueError("Duplicate recipe consistency report")
-        _verify(
+        sizes = _verify(
             data["profiles"],
             [pair["profiles"] for pair in pairs],
             groups,
@@ -161,6 +183,9 @@ def attach(paths, ranked, groups):
             method,
             policies[0][1]["count"],
         )
+        dataset = scope, policies[0][0]["states"]
+        if sizes and group_sizes.setdefault(dataset, sizes) != sizes:
+            raise ValueError("Motion group sizes differ for the same library")
         view = {p: _summary(item) for p, item in data["profiles"].items()}
         for _, row, _ in policies:
             row["recipe_pair"]["consistency"] = view
