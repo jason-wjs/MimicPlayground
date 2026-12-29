@@ -111,8 +111,8 @@ tbody tr[data-selected=true]{background:var(--wash)}
 .bar:last-child .measure div{background:var(--c1)}
 .bar strong{font-size:15px}
 #scalingNote{max-width:90ch}
-:is(#dev,#held,#studies,#morph,#history,#rotation,#longStudy){padding-top:25px;border-top:1px solid var(--rule)}
-:is(#dev,#held,#studies,#morph,#history,#rotation,#longStudy) h2{margin:5px 0}
+:is(#dev,#held,#studies,#morph,#history,#rotation,#longStudy,#compute){padding-top:25px;border-top:1px solid var(--rule)}
+:is(#dev,#held,#studies,#morph,#history,#rotation,#longStudy,#compute) h2{margin:5px 0}
 :is(#dev,#held,#studies,#morph,#history,#rotation,#longStudy) .axis{margin:17px 0}
 :is(#dev,#held,#studies,#morph,#history,#rotation,#longStudy) .axis label{min-width:138px}
 #rotationBars,#longBars{display:grid;gap:14px}
@@ -179,6 +179,14 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #sourceEffect{font-weight:600;color:var(--ink)}
 #held .axis label:first-child{flex-basis:210px}
 #devBars,#heldBars{display:grid;gap:11px;padding:12px 0}
+#cpuBars{display:grid;gap:12px;margin-top:17px}
+#cpuBars .devBar{grid-template-columns:minmax(0,1fr) 85px;gap:3px 9px}
+#cpuBars .measure{display:flex;grid-row:2;grid-column:1/3;height:15px}
+#cpuBars .measure div{height:100%;border-radius:0}
+#cpuBars strong{grid-column:2;grid-row:1}
+#compute h3{margin-top:16px}
+#compute .axis{margin:14px 0}
+#cpuKey{margin-top:11px;font-size:13px}
 #heldBars.combined{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 #heldBars>div{display:grid;gap:11px;align-content:start}
 #heldBars.combined h3{font-size:15px;margin:0}
@@ -291,6 +299,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <a href="#history" hidden id="historyJump">Checkpoint history ↓</a>
     <a href="#studies" hidden id="studyJump">Training studies ↓</a>
     <a href="#morph" hidden id="morphJump">Robot designs ↓</a>
+    <a href="#compute" hidden id="computeJump">Compute ↓</a>
   </nav>
   <div class="filters">
     <div id="methods" aria-label="Visible methods"></div>
@@ -690,6 +699,32 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       <p id="morphShared"></p>
     </div>
   </section>
+  <section id="compute" hidden>
+    <span class="pill warn">Unranked · Resource measurements</span>
+    <h2>Compute</h2>
+    <div id="cpuProfile" hidden>
+      <h3>Where does CPU replay spend its time?</h3>
+      <p>Each bar divides one thread’s CPU time across a 512-motion development replay. Choose a faster component to estimate the change in overall throughput. The model holds all other costs fixed.</p>
+      <div class="axis">
+        <label class="stacked">Component<select id="cpuComponent"></select></label>
+        <label class="stacked">Assumed speedup<select id="cpuFactor">
+          <option value="1">1× · No change</option>
+          <option value="1.5">1.5×</option><option value="2" selected>2×</option>
+          <option value="4">4×</option><option value="10">10×</option>
+        </select></label>
+      </div>
+      <div class="legend" id="cpuKey"></div>
+      <div id="cpuBars" aria-live="polite"></div>
+      <p id="cpuSummary"></p>
+      <div class="grid" role="region" aria-label="Single-thread replay costs" tabindex="0">
+        <table>
+          <thead><tr><th>Policy and sample</th><th>Batch</th><th>Plain steps/s</th><th>Integration</th><th>Inference</th><th>Other control</th><th>Input</th><th>Rest</th><th>Timer Δ</th></tr></thead>
+          <tbody id="cpuRows"></tbody>
+        </table>
+      </div>
+      <p>Each control step uses four MuJoCo steps. Inference includes output checks. Input covers observations and reference conversion. The rest includes setup, metrics, batching and dispatch. Timer Δ compares measured and plain thread times. Steps/s uses the median plain wall time. All passes agreed on every motion.</p>
+    </div>
+  </section>
   <details>
     <summary>How to read the experiment</summary>
     <p>Training starts from scratch on a single H100 80 GB. The timer includes initialization, compilation inside the run, simulation, updates and durable saves. Official recipes may stop early. Budget30 gives every method up to 1,800 seconds.</p>
@@ -705,7 +740,8 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
 <script>
 "use strict";
 const get = id => document.getElementById(id);
-const {groups,scaling,dev=[],cohorts=[],studies=[],curves=[],paired,fast_study:rotation,long_study:longStudy} = JSON.parse(get("mplay-data").textContent);
+const {groups,scaling,dev=[],cohorts=[],studies=[],curves=[],paired,fast_study:rotation,long_study:longStudy,
+  cpu_profiles:cpuProfiles=[]} = JSON.parse(get("mplay-data").textContent);
 const names = {xmimic:"XMimic",mimicnow:"MimicNow",partymimic:"PartyMimic",nablamimic:"NablaMimic"};
 const display = id => Object.hasOwn(names,id) ? names[id] : id;
 const colors = Array.from(new Set([...groups.flatMap(g=>g.fixed.map(r=>r.method)),...dev.flatMap(g=>g.runs.map(r=>r.method)),
@@ -1964,6 +2000,49 @@ if(paired){
   get("morphGroup").onchange=morphChoices;
   get("morphMetric").onchange=morphView;
   morphChoices();
+}
+if(cpuProfiles.length){
+  get("compute").hidden=get("computeJump").hidden=get("cpuProfile").hidden=false;
+  const sections=[
+    ["Integration",["integrate"]],["Inference",["predict"]],["Other control",["control"]],
+    ["Input",["observe","reference"]],["Rest",["setup","metrics","other"]]
+  ];
+  const conditions={nominal:"Nominal",delay20:"20 ms delay",dr:"Randomized"};
+  const tint=i=>"var(--c"+(i+1)+")";
+  options("cpuComponent",sections.map(([name],i)=>[i,name]),"1");
+  for(const [i,[name]] of sections.entries()){
+    const s=node("span",get("cpuKey"));
+    node("i",s,undefined,"dot").style.background=tint(i);
+    s.append(name);
+  }
+  function cpuView(){
+    const bars=get("cpuBars"),body=get("cpuRows");
+    const part=Number(get("cpuComponent").value),factor=Number(get("cpuFactor").value);
+    bars.replaceChildren();body.replaceChildren();
+    for(const row of cpuProfiles){
+      const label=[title(row),recipeName(row.recipe),row.library,conditions[row.profile]].join(" · ");
+      const bar=node("div",bars,undefined,"devBar");
+      node("span",bar,label);
+      const tr=node("tr",body);
+      node("th",tr,label);
+      node("td",tr,fmt(row.batch));
+      node("td",tr,fmt(row.steps_per_s));
+      const stack=node("div",bar,undefined,"measure");
+      for(const [i,[name,keys]] of sections.entries()){
+        const share=keys.reduce((n,k)=>n+row.shares[k],0);
+        const el=node("div",stack),pct=fmt(100*share,1)+"%";
+        el.style.width=(100*share)+"%";el.style.background=tint(i);
+        el.title=name+" · "+pct;
+        node("td",tr,pct);
+        if(i===part)node("strong",bar,fmt(1/(1-share+share/factor),2)+"×");
+      }
+      node("td",tr,fmt(100*(row.cpu_ratio-1),1)+"%");
+    }
+    text("cpuSummary","The bars show measured shares. Values on the right estimate total speedup with "+
+      sections[part][0].toLowerCase()+" at "+factor+"× its measured speed. The model excludes queueing and input verification.");
+  }
+  get("cpuComponent").onchange=get("cpuFactor").onchange=cpuView;
+  cpuView();
 }
 </script>
 </body>

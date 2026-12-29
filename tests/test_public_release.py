@@ -194,6 +194,9 @@ def test_one_command_rebuild_uses_the_public_layout_and_preserves_the_order(tmp_
     assert [g["cohort"] for g in doc["groups"][:2]] == ["comparison", "calibration"]
     assert all(g["recipe"] == "official" for g in doc["groups"][:2])
     assert len(doc["dev"]) == 2
+    cpu = doc["cpu_profiles"]
+    assert len(cpu) == len(list((root / "cpu_replay_v1/components").glob("*.json")))
+    assert next(r for r in cpu if r["method"] == "xmimic")["steps"] == 186072
     assert all(doc[k] for k in ("paired", "scaling", "cohorts", "studies"))
     with pytest.raises(FileExistsError):
         cli.main()

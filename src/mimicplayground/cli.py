@@ -137,6 +137,7 @@ def main():
         "--cohorts", type=Path, nargs="+", help="Matched transfer results across G1 methods and seeds"
     )
     c.add_argument("--diagnostics", type=Path, nargs="+", help="One audited dev file per G1 dataset")
+    c.add_argument("--cpu-profiles", type=Path, nargs="+", help="CPU breakdowns for matching dev policies")
     c.add_argument("--latency-studies", type=Path, nargs="+", help="Two guarded replays for dev policies")
     c.add_argument("--start-studies", type=Path, nargs="+", help="Source-paired Full-323K start conditions")
     c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
@@ -217,6 +218,7 @@ def main():
             "fast_study",
             "long_study",
             "diagnostics",
+            "cpu_profiles",
             "cohorts",
             "studies",
             "curves",

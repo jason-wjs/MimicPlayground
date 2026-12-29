@@ -564,6 +564,7 @@ def render(
     release=False,
     scaling=None,
     dev=None,
+    cpu_profiles=None,
     cohorts=None,
     studies=None,
     paired=None,
@@ -577,6 +578,8 @@ def render(
     payload = {"version": 1, "groups": groups, "scaling": scaling or []}
     if dev:
         payload["dev"] = dev
+    if cpu_profiles:
+        payload["cpu_profiles"] = cpu_profiles
     if cohorts:
         payload["cohorts"] = cohorts
     if studies:
@@ -624,6 +627,7 @@ def release_inputs(root):
         "long_study": long_study if long_study.is_file() else None,
         "cohorts": sorted((scaling.parent / "cohorts").glob("*.json")),
         "diagnostics": sorted((root / "g1_dev_v1").glob("*.json")),
+        "cpu_profiles": sorted((root / "cpu_replay_v1/components").glob("*.json")),
         "latency_studies": sorted((root / "cpu_replay_v1").glob("latency-*.json")),
         "start_studies": sorted((root / "g1_starts_v1").glob("*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
@@ -642,6 +646,7 @@ def build(
     scaling_sources=None,
     scaling_recipes=None,
     diagnostics=None,
+    cpu_profiles=None,
     cohorts=None,
     studies=None,
     research=None,
@@ -653,7 +658,7 @@ def build(
     fast_study=None,
     long_study=None,
 ):
-    from . import curve_view, fast_view, long_view, paired_view, research_view, study_view
+    from . import cpu_view, curve_view, fast_view, long_view, paired_view, research_view, study_view
 
     if (scaling_sources or scaling_recipes) and not scaling:
         raise ValueError("Source and recipe analyses require a matching --scaling summary")
@@ -670,6 +675,7 @@ def build(
         dev=dev_groups(
             diagnostics or [], latency_studies or [], ranked=ranked, start_studies=start_studies or []
         ),
+        cpu_profiles=cpu_view.series(cpu_profiles or [], diagnostics or []),
         cohorts=cohort_series(cohorts or []),
         studies=study_view.series(studies or []) + research_view.series(research or []),
         curves=curve_view.series(curves or [], diagnostics or [], traces=nabla_traces or []),

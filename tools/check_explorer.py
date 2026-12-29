@@ -94,6 +94,21 @@ def check(page, source, width):
         assert not page.locator("#limits").evaluate("el => el.open")
         layout()
 
+    cpu = payload.get("cpu_profiles", [])
+    assert page.locator("#cpuProfile").is_visible() == bool(cpu)
+    if cpu:
+        assert page.locator("#computeJump").is_visible()
+        assert page.locator("#cpuRows tr").count() == len(cpu)
+        assert page.locator("#cpuBars .measure div").count() == 5 * len(cpu)
+        for index, phase in enumerate(("integrate", "predict", "control")):
+            page.locator("#cpuComponent").select_option(index=index)
+            for factor in (1, 2, 4):
+                page.locator("#cpuFactor").select_option(str(factor))
+                shares = [v["shares"][phase] for v in cpu]
+                assert page.locator("#cpuBars strong").all_text_contents() == [
+                    f"{1 / (1 - s + s / factor):.2f}×" for s in shares
+                ]
+            layout()
     hour = payload.get("long_study")
     assert page.locator("#longStudy").is_visible() == bool(hour)
     assert page.locator("#longJump").is_visible() == bool(hour)

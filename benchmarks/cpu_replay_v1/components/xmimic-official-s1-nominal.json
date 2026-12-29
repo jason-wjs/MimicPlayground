@@ -1,0 +1,80 @@
+{
+  "schema": "g1-cpu-breakdown-v1",
+  "diagnostic_only": true,
+  "selection": "dev",
+  "protocol": "boneseed-g1-h100-v1",
+  "ids_sha256": "e34d06db336c5153513ed111a97338698888e53d98659b70f03f4786e04bba84",
+  "timing_sha256": "1ad6e9b8bf11f9f19f823283364f2c68df8bbe7f1816a7262273954a6a398753",
+  "reference_sha256": "b5264b5354d937ee0644ac87c00501473475353811528faed3cd66f61565969e",
+  "profile": "nominal",
+  "clips": 512,
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "numpy": "2.5.5",
+  "policy_sha256": "401a5b4ec7fb5a51bed7eb47c513e78e3312c87407d4054f9da3590042fa7d56",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "peak_process_rss_kib": 1335940,
+  "batch": 96,
+  "steps": 186072,
+  "failed": 0,
+  "passes": [
+    {
+      "instrumented": false,
+      "cpu_s": 159.444973859,
+      "wall_s": 161.366871084
+    },
+    {
+      "instrumented": true,
+      "cpu_s": 161.950899823,
+      "wall_s": 164.705583027,
+      "calls": {
+        "setup": 512,
+        "observe": 186072,
+        "reference": 6980,
+        "predict": 6980,
+        "integrate": 744288,
+        "control": 186072,
+        "metrics": 512
+      },
+      "components_s": {
+        "setup": 0.43087064,
+        "observe": 2.443335686,
+        "reference": 1.188124612,
+        "predict": 72.848040993,
+        "integrate": 70.731794744,
+        "control": 12.238323475,
+        "metrics": 0.389350262,
+        "other": 1.681059411
+      }
+    },
+    {
+      "instrumented": true,
+      "cpu_s": 161.699095199,
+      "wall_s": 168.047051334,
+      "calls": {
+        "setup": 512,
+        "observe": 186072,
+        "reference": 6980,
+        "predict": 6980,
+        "integrate": 744288,
+        "control": 186072,
+        "metrics": 512
+      },
+      "components_s": {
+        "setup": 0.430389227,
+        "observe": 2.440614298,
+        "reference": 1.199467406,
+        "predict": 72.383137026,
+        "integrate": 70.847111569,
+        "control": 12.335040631,
+        "metrics": 0.386164217,
+        "other": 1.677170825
+      }
+    },
+    {
+      "instrumented": false,
+      "cpu_s": 161.15297485,
+      "wall_s": 163.126164999
+    }
+  ]
+}

@@ -294,6 +294,24 @@ of overruns counts every measured call on both cores. The explorer rejects
 unmatched policies. Pass `--latency-studies` alongside `--diagnostics` to
 include these checks manually.
 
+### Estimate the effect of faster CPU replay
+
+For a breakdown of CPU costs, add `--cpu-profiles` and the JSON paths
+saved by [the single-thread probe](queue.md#measure-time-spent-inside-a-rollout).
+The automatic build uses `cpu_replay_v1/components/*.json`. Supply
+matching `--diagnostics` inputs when building from individual files.
+The reader checks each policy, motion selection, XML, runtime, condition,
+step count and failure count. It also checks that component times add
+up to thread CPU time and that every control interval ran four physics
+steps. Profiles are optional and do not affect ranking.
+
+Under **Compute**, choose a component and a hypothetical speedup.
+For a measured share `f` and speed multiplier `k`, the estimated total
+speedup is `1 / (1 - f + f / k)`. The chart keeps the measured shares
+visible while the estimate changes. The throughput column uses actual
+wall time without component timers. This model assumes serial work
+with unchanged step counts and all other costs fixed.
+
 ## Release a cohort
 
 For the ranked sections, each final checkpoint needs a complete three-profile
