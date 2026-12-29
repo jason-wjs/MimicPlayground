@@ -32,7 +32,7 @@ The [cross-robot study](docs/paired304k.md#what-changes-when-playback-duration-i
 
 The [GPU runner](docs/execution.md) records saved checkpoints and training costs. The [CPU queue](docs/queue.md) verifies and resumes replay batches independently. [Replay measurements](benchmarks/cpu_replay_v1/) compare CPU throughput and check per-motion agreement. The [research recipes](docs/research.md) preserve the published baselines. See also [memory layouts](docs/training-memory.md) and [robot definitions](src/mimicplayground/robots.py).
 
-The [four-H100 audit](benchmarks/compute_v1/) accounts for 68.69 GPU hours across 126 runs. Inspect training time alongside GPU activity and host memory in [Compute](benchmarks/index.html#compute).
+The [four-H100 audit](benchmarks/compute_v1/) accounts for 68.69 GPU hours across 126 runs. Inspect training time alongside GPU activity and host memory in [Compute](benchmarks/index.html#compute). The [training inventory](benchmarks/compute_v1/#which-training-artifacts-are-still-available) also covers 18 earlier runs and verifies 5,530 timed saves.
 
 ## Start on CPU
 

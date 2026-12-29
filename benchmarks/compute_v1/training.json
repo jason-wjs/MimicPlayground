@@ -1,0 +1,11 @@
+{
+  "schema": "training-inventory-v1",
+  "indexed_runs": 47,
+  "runs_with_config": 144,
+  "files": 9254,
+  "bytes": 443052174412,
+  "checkpoints": 5530,
+  "checkpoint_bytes": 199577792800,
+  "runs": 144,
+  "inventory_sha256": "f5507739fdbaaae1edc12d55728e0c50e5e7f009b5f69a834101509492427a9d"
+}

@@ -70,3 +70,31 @@ Over 65,085 seconds the host cgroup averaged 44.40 CPU cores, with a
 sampled peak of 163.85 GiB of anonymous memory. The OOM and OOM-kill
 counters stayed flat. Anonymous memory excludes the file cache.
 CPU MuJoCo replays continued after this window.
+
+## Which training artifacts are still available?
+
+The [training inventory](training.json) covers 144 completed training
+directories on private persistent storage. It includes the 126 runs
+charged to the reservation and 18 earlier runs. Summing the eligible
+intervals again using the archived training clocks gives 68.687844 GPU
+hours in the window. The earlier runs add no time.
+
+| What the audit read | Count | Size |
+|---|---:|---:|
+| Complete training files | 9,254 | 412.62 GiB |
+| Timed saves within those files | 5,530 | 185.87 GiB |
+
+Every run contains the training log, environment, launch and timing
+records, and a saved configuration. There are 126 `args.json` files
+and 18 `config.json` files. All 5,530 timed checkpoint hashes agreed
+with their training ledgers. For 47 runs the full file list, lengths
+and hashes also matched an existing archive index. For the other 97
+runs this audit establishes the reference for the other training files.
+A second pass read all 144 directories in reverse order through the
+command line. Every count and the combined SHA-256 matched.
+
+The [verification command](../../docs/execution.md#audit-a-collection-without-copying-the-weights)
+accepts this inventory as `--expect`. It needs the same private training
+directories and can read them in any order. Evaluation outputs, data
+and toolchains are outside the training inventory. The public file
+contains counts, sizes and one aggregate fingerprint.

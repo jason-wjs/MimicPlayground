@@ -8,6 +8,24 @@ from mimicplayground import dashboard
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
 
 
+def test_training_inventory_separates_archived_runs_from_the_reservation():
+    root = COHORTS.parents[1] / "compute_v1"
+    data = json.loads((root / "training.json").read_bytes())
+    window = json.loads((root / "reservation.json").read_bytes())["overall"]["training"]["fleet"]
+    assert data["runs"] == window["completed_runs"] + 18
+    assert data == {
+        "schema": "training-inventory-v1",
+        "indexed_runs": 47,
+        "runs_with_config": 144,
+        "files": 9254,
+        "bytes": 443052174412,
+        "checkpoints": 5530,
+        "checkpoint_bytes": 199577792800,
+        "runs": 144,
+        "inventory_sha256": "f5507739fdbaaae1edc12d55728e0c50e5e7f009b5f69a834101509492427a9d",
+    }
+
+
 def test_official_start_probe_keeps_the_matched_sample_and_one_repeated_failure():
     path = COHORTS.parents[1] / "g1_starts_v1/official.json"
     data = json.loads(path.read_bytes())
