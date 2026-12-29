@@ -1,11 +1,15 @@
 # NablaMimic working sets on BONES-129K
 
-Open [Budget30 robustness](../index.html#board/bones129k/budget30/comparison/robust) to select a recipe and
+Open [Official robustness](../index.html#board/bones129k/official/comparison/robust)
+or [Budget30 robustness](../index.html#board/bones129k/budget30/comparison/robust) to
 compare tracking on the same motions when different training seeds
 loaded them in a different order. The [analysis and reproduction
 guide](../../docs/nabla-access.md) defines the two directions,
 denominators and limitations.
 
+- [Official](official.json) compares access with no access. The
+  nominal failure rate was 0.086–0.114 percentage points lower with
+  access after averaging both directions of each pair.
 - [Budget30](budget30.json) compares earlier and later access to
   motions. All three policies could train on every shard.
 

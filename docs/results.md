@@ -91,8 +91,10 @@ on that set among the retained policies. For example, adding the first
 NablaMimic Official seed reduced the common set from 128,533 to 123,361
 motions. PartyMimic seed 1 changed from 12.76 to 12.31 mm on the shared
 set. All nine existing full-library rows and all four frontier points
-stayed identical. The same policy was measured on a different set of
-motions.
+stayed identical. Adding the other two NablaMimic seeds then reduced
+the set to 118,260 motions. The largest shift among the ten existing
+policies was 1.07 mm, for NablaMimic seed 1. Its full-library error
+remained 28.82 mm.
 
 To reproduce this comparison from the repository history, run
 

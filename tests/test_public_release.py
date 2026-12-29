@@ -212,6 +212,24 @@ def test_official_robustness_uses_joint_completions_and_counts_switches():
     assert seed["lost"] == 82 and seed["recovered"] == 83
 
 
+def test_official_nabla_has_three_formal_seeds_and_distinguishes_failure_and_error_samples():
+    root = COHORTS.parents[1] / "official_g1_v1"
+    group = dashboard.load_group(root / "comparison.json")
+    data = group["conditions"]
+    assert len(group["fixed"]) == 12 and len(data["decision_inputs"]) == 6
+    assert data["common"] == 118260
+    text = (root / "README.md").read_text().split("## NablaMimic\n", 1)[1].split("\n## ", 1)[0]
+    trio = sorted((r for r in group["fixed"] if r["method"] == "nablamimic"), key=lambda r: r["seed"])
+    assert [r["seed"] for r in trio] == [1, 2, 3]
+    assert [r["failed"] for r in trio] == [1819, 2486, 2248]
+    for profile, label in (("nominal", "Nominal"), ("delay20", "20 ms delay"), ("dr", "Randomized")):
+        prefix = "" if profile == "nominal" else profile + "_"
+        losses = " / ".join(f"{r[prefix + 'failed']:,}" for r in trio)
+        overall = median(r[prefix + "mpjpe_mm"] for r in trio)
+        common = median(data["runs"][r["run"]][profile]["mpjpe_mm"] for r in trio)
+        assert f"| {label} | {losses} | {overall:.2f} | {common:.2f} |" in text
+
+
 def test_budget30_first_pass_is_distinct_from_the_nominal_quality_gain_at_the_last_save():
     root = COHORTS.parents[1]
     group = dashboard.load_group(root / "budget30_g1_v1/comparison.json")
@@ -377,26 +395,51 @@ def test_budget30_recommendations_and_nabla_failures_use_three_formal_seeds():
     ]
 
 
-def test_budget30_nabla_uses_each_policy_on_both_sides_of_the_shard_comparison():
+@pytest.mark.parametrize(
+    "recipe,updates", [("Budget30", [2880, 2880, 2816]), ("Official", [3000, 2750, 2750])]
+)
+def test_nabla_shard_tables_match_both_directions_and_the_balanced_error(recipe, updates):
     from mimicplayground import nabla_access
 
     root = COHORTS.parents[1]
     ranked = {}
-    group = dashboard.load_group(root / "budget30_g1_v1/comparison.json", ranked=ranked)
-    path = root / "g1_nabla_access_v1/budget30.json"
+    group = dashboard.load_group(root / f"{recipe.lower()}_g1_v1/comparison.json", ranked=ranked)
+    path = root / f"g1_nabla_access_v1/{recipe.lower()}.json"
     assert path in dashboard.release_inputs(root)["nabla_access"]
     nabla_access.attach([path], ranked, [group])
-    assert group["nabla_access"]["updates"] == [2880, 2880, 2816]
-    for profile, pairs in group["nabla_access"]["profiles"].items():
+    assert group["nabla_access"]["updates"] == updates
+    profiles = group["nabla_access"]["profiles"]
+    for profile, pairs in profiles.items():
         assert [p["seeds"] for p in pairs] == [[1, 2], [1, 3], [2, 3]]
         for p, n in zip(pairs, (24000, 28000, 22000), strict=True):
             a, b = p["directions"]
             assert a["count"] == b["count"] == n
-            assert a["failed"][0] < a["failed"][1] and b["failed"][0] > b["failed"][1]
-        if profile == "nominal":
+            for key, field, scale in (
+                ("failure_pp", "failed", 100 / n),
+                ("mpjpe_mm", "mpjpe_mm", 1),
+                ("root_xy_cm", "root_xy_cm", 1),
+            ):
+                delta = sum(d[field][0] - d[field][1] for d in (a, b)) * scale / 2
+                assert p["balanced"][key] == pytest.approx(delta)
+            if recipe == "Budget30":
+                assert a["failed"][0] < a["failed"][1] and b["failed"][0] > b["failed"][1]
+        if recipe == "Budget30" and profile == "nominal":
             assert [p["balanced"]["failure_pp"] for p in pairs] == pytest.approx(
                 [-51 * 50 / 24000, -52 * 50 / 28000, -19 * 50 / 22000]
             )
+    doc = (root.parent / "docs/nabla-access.md").read_text()
+    section = doc.split(f"## {recipe} results\n", 1)[1].split("\n## ", 1)[0]
+
+    def signed(value):
+        return f"{value:+.3f}".replace("-", "−")
+
+    for i, pair in enumerate(profiles["nominal"]):
+        seeds = " and ".join(map(str, pair["seeds"]))
+        counts = [" / ".join(f"{n:,}" for n in d["failed"]) for d in pair["directions"]]
+        means = [signed(pair["balanced"][k]) for k in ("failure_pp", "mpjpe_mm", "root_xy_cm")]
+        changes = [signed(profiles[k][i]["balanced"]["failure_pp"]) for k in ("delay20", "dr")]
+        for cells in (counts + means, changes):
+            assert f"| {seeds} | {' | '.join(cells)} |" in section
 
 
 def test_official_repeated_failures_are_final_policy_results_only():

@@ -185,3 +185,10 @@ intersection for the BONES block. Weight each group by its count.
 The release check verifies the Full failure patterns, each BONES
 failure total and all available [per-seed pairs](full323k.md#did-the-larger-library-change-tracking-on-bones).
 Reproducing each joint count still requires the private replays.
+
+In the combined explorer, open **BONES after scaling** under the same
+Full-323K Official nominal selection. Choose **Individual seeds** for
+the nine pairs. Grouping by tracker gives the arithmetic mean across
+the three seeds for errors and save time. Failure counts sum the three
+replays, so a motion can contribute up to three times. The choice of
+error sample never changes the failure counts.

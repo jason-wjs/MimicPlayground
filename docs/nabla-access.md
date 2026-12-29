@@ -59,6 +59,39 @@ The [two training revisions](../benchmarks/g1_recipe_pairs_v1/) and
 their exchange schedules differ. This design cannot isolate the causal
 effect of showing the trainer a particular motion.
 
+## Official results
+
+All three [final policies](../benchmarks/official_g1_v1/#nablamimic)
+could train on 32,000 motions. The [paired counts](../benchmarks/g1_nabla_access_v1/official.json)
+compare access to a motion with no access. A and B indicate the lower
+and higher seed numbers. Each direction lists failures by the policy
+with access first.
+
+| Pair | A only, with / without | B only, with / without | Balanced nominal change, pp | Local MPJPE change, mm | Root XY change, cm |
+|---|---:|---:|---:|---:|---:|
+| 1 and 2 | 314 / 460 | 439 / 340 | −0.098 | −0.197 | −0.247 |
+| 1 and 3 | 383 / 506 | 460 / 385 | −0.086 | −0.231 | −0.217 |
+| 2 and 3 | 427 / 403 | 354 / 428 | −0.114 | −0.255 | −0.330 |
+
+The same seed had fewer nominal failures on both sides in every
+pair. For seeds 1 and 2, access coincided with 146 fewer failures on
+the first 24,000 motions and 99 more on the second 24,000. The net
+change was 47 fewer failures across 48,000 motions. Balanced differences
+in both pose error and root drift favored access in all three pairs.
+
+| Pair | 20 ms delay, pp | Randomized dynamics, pp |
+|---|---:|---:|
+| 1 and 2 | −0.227 | −0.010 |
+| 1 and 3 | −0.132 | −0.080 |
+| 2 and 3 | −0.209 | −0.175 |
+
+Under delay, the advantage for seeds 1 and 3 held in both directions.
+Seed 1 failed 778 motions against 847 on its exclusive subset. Seed 3
+failed 835 against 840 on its own. The two directions had opposite
+signs for the other pairs under delay and for all pairs under randomized
+dynamics. The small balanced differences leave substantial variation
+between seeds.
+
 ## Budget30 results
 
 The three [final actors](../benchmarks/budget30_g1_v1/) reached 2,880,

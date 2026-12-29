@@ -18,28 +18,30 @@ certified pass from an observed pass with earlier checkpoints still unresolved.
 The [frontier](comparison/pareto.json) requires complete nominal coverage.
 PartyMimic is the reference for the paired improvement checks. Each pair
 uses the motions completed by both policies for its error comparison.
-This comparison includes **10 final policies** from the formal seeds.
+This comparison includes **12 final policies** from the formal seeds.
 
 ## Three-seed results
 
 Each row requires all three formal seeds. Save time, local joint
 position error and horizontal root drift are medians. The failure counts
-are shown individually. Errors use the same **123,361 motions** completed
+are shown individually. Errors use the same **118,260 motions** completed
 by every policy in the comparison in all three conditions. Failure
 counts use all 129,514 motions.
 
 | Method | Final save, s | Nominal failures, seeds 1 / 2 / 3 | Local MPJPE, mm | Root drift, cm |
 |---|---:|---:|---:|---:|
-| XMimic | 62.50 | 0 / 1 / 1 | 15.26 | 5.02 |
-| MimicNow | 893.19 | 3 / 0 / 1 | 20.96 | 6.35 |
-| PartyMimic | 1,506.93 | 131 / 267 / 171 | 12.21 | 14.41 |
+| XMimic | 62.50 | 0 / 1 / 1 | 14.62 | 4.71 |
+| MimicNow | 893.19 | 3 / 0 / 1 | 20.37 | 6.02 |
+| PartyMimic | 1,506.93 | 131 / 267 / 171 | 11.49 | 13.66 |
+| NablaMimic | 1,764.72 | 1,819 / 2,486 / 2,248 | 24.96 | 12.92 |
 
 XMimic reached full nominal coverage fastest. PartyMimic had the
 smallest local joint position errors on shared successes. Against
 PartyMimic, XMimic and MimicNow reduced failures in every paired seed
 and exceeded the regression limits for mean and P95 MPJPE in every
-paired seed. Neither qualifies as a general replacement under the
-[published decision rules](../../configs/protocols/boneseed_g1_h100_v1.yaml).
+paired seed. No tracker finished every nominal motion at all three
+final saves. None qualifies for a three-seed recommendation against
+any other tracker under the [published rules](../../docs/protocol.md#ranking-and-recommendation).
 The official stopping points differ. Use the separate Budget30 runs
 to study what happens if each trainer uses the full 1,800 s.
 
@@ -64,28 +66,35 @@ MimicNow seed 2 are the two final saves with full nominal coverage.
 
 ## NablaMimic
 
-The seed 1 actor reached 3,000 updates at 1,779.20 s. The training
-schedule made 16 of 65 shards (32,000 motions) available before this
-save. We evaluated it on all 129,514 motions. The comparison includes
-that policy in the common set above. A three-seed result still needs
-the other two complete replays.
+The last saves reached 3,000, 2,750 and 2,750 updates after 1,779.20,
+1,723.85 and 1,764.72 s. Each policy had access to a different 16 of
+65 shards (32,000 motions). All three policies ran on all 129,514
+motions in each condition. MPJPE columns give the median of three
+per-policy means. The first includes the executed part of each failure.
 
-The full-library mean includes the executed part of each failed motion.
-
-| Condition | Failures | Full-library local MPJPE, mm | On the common set, mm |
+| Condition | Failures, seeds 1 / 2 / 3 | Full-library local MPJPE, mm | On the common set, mm |
 |---|---:|---:|---:|
-| Nominal | 1,819 | 28.82 | 27.14 |
-| 20 ms delay | 3,781 | 31.79 | 29.61 |
-| Randomized | 3,169 | 30.86 | 28.83 |
+| Nominal | 1,819 / 2,486 / 2,248 | 28.02 | 24.96 |
+| 20 ms delay | 3,781 / 4,339 / 3,795 | 30.75 | 27.15 |
+| Randomized | 3,169 / 3,795 / 3,393 | 30.02 | 26.53 |
 
-The [shard study](../../docs/nabla-access.md) compares exposure within
-each recipe. Different upstream revisions and exchange schedules make
-the two NablaMimic recipes unsuitable for isolating the effect of time.
+On the nominal motions completed by both policies within each seed,
+XMimic reduced local MPJPE by 41.8–45.3% relative to NablaMimic. On
+motions with shared foot contacts it reduced foot slide by 14.9–20.5%.
+XMimic still failed one motion in each of seeds 2 and 3. The
+[Budget30 decision](../budget30_g1_v1/#does-xmimic-qualify-against-nablamimic)
+uses a separate set of training runs.
+
+In the [shard study](../../docs/nabla-access.md#official-results),
+averaging both directions of each pair gave 0.086–0.114 percentage
+points fewer nominal failures with access. Each pair reversed direction
+between subsets. Different upstream revisions and exchange schedules
+also prevent isolating the effect of time across recipes.
 
 ## Earlier passes on the frontier
 
 The [frontier](comparison/pareto.json) contains four non-dominated
-policies from 12 complete three-condition replays across ten trainings.
+policies from 14 complete three-condition replays across 12 trainings.
 Each of the following policies finished all 129,514 nominal motions.
 All four have their own single-core latency traces. The fixed-budget
 table and paired recommendations use only the final eligible save.
@@ -160,8 +169,8 @@ that delay helps on every motion.
 For PartyMimic seed 3, delay changed the outcome on 211 motions, with
 106 losses and 105 recoveries. The net failure count rose by just one.
 The **Robustness** panel compares error on the shared set above.
-For XMimic seed 1, mean local MPJPE on this set rose from 14.93 to
-17.17 mm under delay. The membership of this set can change when more
+For XMimic seed 1, mean local MPJPE on this set rose from 14.28 to
+16.46 mm under delay. The membership of this set can change when more
 policies are included. The full-library table retains every motion.
 
 ## When do pose and root accuracy disagree?
@@ -198,12 +207,15 @@ three runs, even though none failed in all three nominal runs.
 | XMimic | Nominal | 2 | 0 | 0 | 129,512 | 1.52 / 4.43 |
 | MimicNow | Nominal | 4 | 0 | 0 | 129,510 | 2.94 / 7.71 |
 | PartyMimic | Nominal | 329 | 96 | 16 | 129,073 | 1.18 / 4.21 |
+| NablaMimic | Nominal | 2,846 | 1,135 | 479 | 125,054 | 4.97 / 15.86 |
 | XMimic | 20 ms delay | 130 | 14 | 0 | 129,370 | 1.65 / 5.39 |
 | MimicNow | 20 ms delay | 77 | 11 | 1 | 129,425 | 3.00 / 8.57 |
 | PartyMimic | 20 ms delay | 299 | 58 | 13 | 129,144 | 1.24 / 4.60 |
+| NablaMimic | 20 ms delay | 5,572 | 1,958 | 809 | 121,175 | 5.35 / 18.23 |
 | XMimic | Randomized | 48 | 4 | 3 | 129,459 | 1.64 / 5.00 |
 | MimicNow | Randomized | 45 | 4 | 0 | 129,465 | 2.99 / 8.10 |
 | PartyMimic | Randomized | 292 | 55 | 14 | 129,153 | 1.25 / 4.39 |
+| NablaMimic | Randomized | 4,806 | 1,649 | 751 | 122,308 | 5.18 / 17.19 |
 
 For motions that passed all three seeds in a row, the range is the
 largest local MPJPE minus the smallest. The percentiles measure variation
@@ -220,6 +232,7 @@ next to each JSON file. Raw policies and motion data are unnecessary.
 
 ```bash
 .venv/bin/mplay dashboard benchmarks/official_g1_v1/{comparison,calibration}.json \
+  --nabla-access benchmarks/g1_nabla_access_v1/official.json \
   --scaling benchmarks/scaling_g1_v1/summary.json \
   --cohorts benchmarks/scaling_g1_v1/cohorts/*.json \
   --diagnostics benchmarks/g1_dev_v1/{bones129k,full323k}.json \

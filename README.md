@@ -13,8 +13,11 @@ MimicPlayground is an open benchmark and research platform for large-scale human
 
 Each bar shows the median of three formal seeds. Local MPJPE averages
 all nominal motions, including the executed portion of a failed motion.
-A dash marks a missing result. See the underlying [Official](benchmarks/official_g1_v1/comparison/fixed_budget.csv)
+The two recipes cover 24 final policies. See the underlying [Official](benchmarks/official_g1_v1/comparison/fixed_budget.csv)
 and [Budget30](benchmarks/budget30_g1_v1/comparison/fixed_budget.csv) tables.
+For errors on exactly the same successful motions within each recipe,
+use the [Official comparison](benchmarks/official_g1_v1/#three-seed-results)
+or [Budget30 comparison](benchmarks/budget30_g1_v1/).
 
 Across three XMimic Budget30 runs, the first policy to complete all
 129,514 motions under nominal control took **87.70 seconds** of training

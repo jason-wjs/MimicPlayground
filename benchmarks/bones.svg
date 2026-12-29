@@ -65,9 +65,14 @@ text{font-family:system-ui,sans-serif;fill:var(--ink);font-variant-numeric:tabul
       <title>NablaMimic</title>
       <text x="18" y="280" font-size="16" font-weight="650">NablaMimic</text>
       <text x="757" y="280" font-size="16" text-anchor="end" data-value="failed">1,819</text>
-      <text x="835" y="280" font-size="16" text-anchor="end" data-value="failed">—</text>
-      <text x="913" y="280" font-size="16" text-anchor="end" data-value="failed">—</text>
-      <text x="173" y="280" font-size="15" class="note">1 of 3 seeds complete</text>
+      <text x="835" y="280" font-size="16" text-anchor="end" data-value="failed">2,486</text>
+      <text x="913" y="280" font-size="16" text-anchor="end" data-value="failed">2,248</text>
+      <rect x="173" y="269" width="168" height="9" class="rule" />
+      <rect x="173" y="269" width="164.7071" height="9" class="seconds" data-value="seconds" data-max="1800" data-span="168" />
+      <text x="416" y="280" font-size="16" text-anchor="end" data-value="seconds">1764.72</text>
+      <rect x="438" y="269" width="168" height="9" class="rule" />
+      <rect x="438" y="269" width="156.912" height="9" class="mpjpe_mm" data-value="mpjpe_mm" data-max="30" data-span="168" />
+      <text x="671" y="280" font-size="16" text-anchor="end" data-value="mpjpe_mm">28.02</text>
     </g>
   </g>
   <g id="budget30">

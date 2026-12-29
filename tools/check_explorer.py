@@ -4,7 +4,59 @@ import argparse
 import csv
 import json
 from pathlib import Path
-from statistics import median
+from statistics import mean, median
+
+
+def check_retention(page, rows, data):
+    times = {(r["method"], r["seed"]): r["checkpoint_s"] for r in rows}
+    ordered = [times[m, s] for m in ("xmimic", "mimicnow", "partymimic") for s in (1, 2, 3)]
+    for metric in ("failures", "seconds", "root_xy_cm", "mpjpe_mm"):
+        page.locator("#retentionMetric").select_option(metric)
+        failures = metric == "failures"
+        sample = page.locator("#retentionSample")
+        assert sample.is_disabled() == (metric in ("seconds", "failures"))
+        for subset in ["all"] if sample.is_disabled() else ["all", "common"]:
+            if sample.is_enabled():
+                sample.select_option(subset)
+                n = data["common_clips"] if subset == "common" else data["clips"]
+                assert f"{n:,} of {data['clips']:,}" in page.locator("#retentionScope").inner_text()
+            if failures:
+                expected = [
+                    [lost, recovered, both, lost - recovered]
+                    for lost, recovered, both in zip(
+                        data["lost"], data["recovered"], data["both_failed"], strict=True
+                    )
+                ]
+            elif metric != "seconds" and not data[subset]:
+                expected = [[None, None, None] for _ in range(9)]
+            else:
+                left, right = (
+                    (data["seconds"], ordered)
+                    if metric == "seconds"
+                    else (data[subset]["bones"][metric], data[subset]["full"][metric])
+                )
+                expected = [[a, b, b - a] for a, b in zip(left, right, strict=True)]
+            for mode in ("seeds", "summary"):
+                page.locator("#retentionMode").select_option(mode)
+                actual = page.locator("#retentionRows tr").evaluate_all(
+                    "rs => rs.map(r=>Array.from(r.querySelectorAll('td'), c=>c.textContent))"
+                )
+                if mode == "summary":
+                    aggregate = sum if failures else mean
+                    expected = [
+                        [
+                            aggregate(c) if c[0] is not None else None
+                            for c in zip(*expected[i : i + 3], strict=True)
+                        ]
+                        for i in (0, 3, 6)
+                    ]
+                for row, reference in zip(actual, expected, strict=True):
+                    for value, n in zip(row, reference, strict=True):
+                        if n is None:
+                            assert value == "—"
+                        else:
+                            assert abs(float(value.replace(",", "")) - n) <= (0 if failures else 0.00501)
+                assert page.locator("#retention .grid").evaluate("el => el.scrollWidth <= el.clientWidth")
 
 
 def check_shared_errors(page, rows, errors):
@@ -1251,6 +1303,10 @@ def check(page, source, width):
                 assert (show_shared and bool(errors_panel)) == page.locator("#sharedErrors").is_visible()
                 if show_shared and errors_panel:
                     check_shared_errors(page, selected_rows, errors_panel)
+                retained = next((r["retention"] for r in selected_rows if "retention" in r), None)
+                assert (show_shared and bool(retained)) == page.locator("#retention").is_visible()
+                if show_shared and retained:
+                    check_retention(page, selected_rows, retained)
                 if show_shared:
                     for subset in ("bones_seed", "100style", "motion_decode"):
                         page.locator("#sharedSource").select_option(subset)
@@ -1281,6 +1337,7 @@ def check(page, source, width):
                     page.locator("#devSeed").select_option("1")
                     assert not page.locator("#sharedFailures").is_visible()
                     assert not page.locator("#sharedErrors").is_visible()
+                    assert not page.locator("#retention").is_visible()
                     page.locator("#devSeed").select_option(selected)
                     assert page.locator("#sharedFailures .grid").evaluate(
                         "el => el.scrollWidth <= el.clientWidth"
