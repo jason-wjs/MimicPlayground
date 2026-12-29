@@ -124,6 +124,19 @@ The timed recipe defaults to the CUDA async allocator. With BFC and preallocatio
 
 The timed recipe keeps the pinned JAX defaults for handling closed-over constants. New seeds can compile a large initialization probe because their first sets differ. Collect `train.log` and `weights/working_sets.jsonl` alongside the timed manifest. Keep a separate compiler cache from other JAX environments and compare independent seeds. In two runs with the same seed, input order and training graph, the first logged loss agreed while actor parameters differed by up to 0.0135 after 64 updates. Export parity compares the exact same saved actor across inference implementations.
 
+### Recompute resource and timing summaries
+
+Run [the offline checker](../tools/nabla_resources.py) on a completed BONES or [Full study](nabla-full.md) directory. It checks actor digests, checkpoint times, working-set order and exchange logs. When the run includes GPU samples, it recomputes the device statistics and checks them against the training manifest. Its JSON output contains aggregate measurements without private paths, device identifiers or motion records.
+
+```bash
+CUDA_VISIBLE_DEVICES="" .venv/bin/python tools/nabla_resources.py "$RUN"
+```
+
+- JAX reports live allocator usage and, for some allocators, pool size. The checker converts the rounded decimal GB in the upstream log to GiB. A final peak after the last recorded JAX sample can be missed.
+- `--sample-gpu 2` during training records whole-device usage every two seconds. The summary shows the largest observed MiB, sample count, interval and mean utilization including startup. The common recorder has no per-process device samples, so `gpu_process_sampled_peak_mib` stays null.
+- An optional `--host-usage` file named `<run-directory-name>.resources.json` supplies the largest single child RSS on Linux. A dedicated parent process can record `launch_utc`, `elapsed_s`, `exit_code` and `largest_child_peak_rss_kib` from `resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss` after waiting for the launcher. The checker matches its filename and time interval to the run and converts KiB to GiB. Concurrent child memory and total host memory need separate measurements.
+- The difference between observer and trainer clocks at the first save includes initialization and saving. The checker reports both the update rate through the last durable save and the training loop rate through its last log entry. Exchange totals sum the trainer's rounded durations. CPU prefetch waits exclude the initial load.
+
 ### Observed 30-minute training times
 
 On one H100 80 GB with four CPU cores and the async allocator, all three formal `budget30` seeds saved an actor after the ninth handoff. The initialization probe was already cached for calibration seed 0. Each formal seed wrote a new probe cache entry of about 1.55 GB during startup. The table reports training times only. A leaderboard entry also requires full CPU replays.

@@ -81,3 +81,14 @@ The control uses 65 shards with a padded capacity of 3,044,211 frames per workin
 The study loads four shards at a time and exchanges them every 64 updates. Each exchange resets the collector, replay and reset-bin statistics. With one initial replay row and 2.5 collector steps per update, at most 161 of the 1,000 allocated rows are available per set. The BONES `budget30` recipe permits 801 rows. This difference can affect learning as well as throughput. The audit checks each logged `replay_fill` value and reports `max_logged_replay_rows`. Logging every tenth update can miss the end of a set.
 
 The 41st set contains the last two unseen shards and two repeats. At update 2,560 the trainer switches sets and then saves the actor before using the incoming set. Update 2,624 is the first scheduled save after training on that set. The audit in `run.json` reports observed `first_all_shards_update` and `first_all_shards_save_s`, with null values for milestones the run missed. `shards_loaded` and `clips_loaded` include every set handed to the trainer. `last_actor_shards_available` and `last_actor_clips_available` count only sets available for at least one update before the last durable actor. None of these counts establishes which individual motions were sampled.
+
+## Cold-cache checks
+
+Both seed 0 probes used the same H100 80 GB. Each started with empty compiler directories, completed five exchanges and saved six actors through update 352. Each exposed 24 shards and 48,000 motions to training. The training logs reported zero nonfinite rows, nonfinite cotangent rows or replay mismatches. On eight real CPU MuJoCo histories per final actor, the largest absolute difference across the ONNX and JAX actions and residuals was below 1.5e-6.
+
+| Library | CPU cores | Observer at save (s) | Trainer at save (s) | Exchanges (s) | Peak process RSS (GiB) | Peak JAX live (GiB) | Sampled device peak (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full-323K | 4 | 511.667 | 163.297 | 11.1 | 32.28 | 56.62 | 75,483 |
+| BONES | 2 | 634.891 | 171.523 | 8.4 | 20.05 | 50.60 | 74,779 |
+
+The observer starts at process launch. The trainer clock starts after initialization and records its timestamp before writing the actor. The BONES probe shared two cores with the following Full data check. These probes test memory and working-set changes under different CPU loads. Use the paired 1,800-second runs for throughput. Device memory was sampled every two seconds and includes the reserved BFC pool. Exchange times sum the rounded entries in `train.log`. The [offline resource checker](nabla.md#recompute-resource-and-timing-summaries) recomputes these summaries.
