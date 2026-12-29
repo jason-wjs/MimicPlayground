@@ -23,6 +23,7 @@ class WorkEstimate:
         self.rate = rate
         self.omitted = Counter()
         self.targets = set()
+        self.checkpoints = {}
         self.steps = 0
 
     def add(self, job, row):
@@ -43,7 +44,7 @@ class WorkEstimate:
             self.omitted["selection"] += 1
             return
         try:
-            target, remaining = self._remaining(job, row)
+            target, remaining, key, profiles = self._remaining(job, row)
         except (OSError, KeyError, TypeError, IndexError, ValueError):
             self.omitted["unavailable"] += 1
             return
@@ -52,15 +53,20 @@ class WorkEstimate:
         self.targets.add(target)
         self.steps += remaining
         row["remaining_steps"] = remaining
+        if key:
+            self.checkpoints.setdefault(key, []).append((row, profiles))
 
     @staticmethod
     def _remaining(job, row):
+        from .nominations import valid_digest
+
         run = Path(job["run"]).resolve()
         info = read(run / "run.json")
         if info["status"] != "completed" or info["scope"] in ("smoke", "subset"):
             raise ValueError("No final library selection")
         dataset = for_evidence(info["scope"], info["protocol"])
-        names = [c["file"] for c in read(run / "checkpoints.json")]
+        ledger = read(run / "checkpoints.json")
+        names = [c["file"] for c in ledger]
         name = names[-1] if job["select"] == ["last"] else job["select"][0]
         if (
             not isinstance(name, str)
@@ -77,16 +83,32 @@ class WorkEstimate:
         total = (dataset.frames - dataset.clips) * len(profiles)
         if not profiles or (folder / stage).exists():
             raise ValueError("Already published or invalid stage")
+        # Advisory only. Avoid reading weights, ONNX files, the store or XML during a progress scan.
+        record = ledger[names.index(name)]
+        key = None
+        if valid_digest(record.get("sha256")):
+            fields = info, record, job.get("batch"), job.get("xml")
+            key = hashlib.sha256(json.dumps(fields, sort_keys=True, allow_nan=False).encode()).digest()
         if row["state"] == "queued" and not (folder / f".{stage}.partial").exists():
-            return (folder, stage), total
+            return (folder, stage), total, key, profiles
         (obs,) = row["partial"]
         if obs["checkpoint"] != name or obs["total_steps"] != total or tuple(obs["profiles"]) != profiles:
             raise ValueError("Mismatched queue and journal")
-        return (folder, stage), total - obs["completed_steps"]
+        return (folder, stage), total - obs["completed_steps"], key, profiles
 
     def summary(self):
+        groups = 0
+        for _, entries in sorted(self.checkpoints.items()):
+            counts = Counter(p for _, profiles in entries for p in profiles)
+            if not any(n > 1 for n in counts.values()):
+                continue
+            groups += 1
+            for row, profiles in entries:
+                if shared := [p for p in profiles if counts[p] > 1]:
+                    row["possible_overlap"] = {"group": groups, "profiles": shared}
         return {
             "steps_per_core_s": self.rate,
+            **({"possible_overlap_groups": groups} if groups else {}),
             "estimated_jobs": len(self.targets),
             "omitted": dict(self.omitted),
             "remaining_steps": self.steps if self.targets else None,

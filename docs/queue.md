@@ -686,6 +686,22 @@ the unexecuted remainder of a motion that terminated early. Two queues
 targeting the same stage and save are rejected, even if one uses
 `last` and the other uses the filename.
 
+Look for `work.possible_overlap_groups` when several queues work on
+copies of the same training run. For instance, a nominal job and a
+fresh three-condition job may both simulate nominal control. The
+affected rows show a shared `possible_overlap.group` number and list
+the overlapping profiles. A final job with `--reuse-nominal` only
+requests the two stress profiles. It can complement the nominal job.
+
+The warning compares the recorded run manifest, checkpoint record
+including its weight digest, requested batch size and XML path.
+It does not open the weights, ONNX models or XML, and it cannot detect
+commands outside the listed queues. Group numbers are local to one
+snapshot. The estimate still charges all requested work, including
+deliberate repeats. Inspect the flagged submissions before dispatch.
+Use a [shared pool](#share-one-capacity-budget-across-queues) to
+protect against simultaneous replays on the same host.
+
 Check `omitted` before using the total. Subsets, multi-save selections
 and jobs with unavailable evidence have no projection. A job with
 `--unresolved` or `--stage quality` can still be skipped at dispatch. The estimate includes

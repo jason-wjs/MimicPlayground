@@ -263,6 +263,59 @@ def test_budget_a_named_early_save_without_charging_the_last_save_twice(tmp_path
         queue(args)
 
 
+@pytest.mark.parametrize(
+    "second,expected",
+    [
+        ({"stage": "final"}, ["nominal"]),
+        ({"stage": "nominal"}, ["nominal"]),
+        ({"stage": "final", "reuse_nominal": True}, []),
+        ({"stage": "nominal", "batch": 12}, []),
+        ({"stage": "nominal", "xml": "other.xml"}, []),
+    ],
+)
+def test_estimate_flags_possible_overlap_across_copies_without_discounting_work(tmp_path, second, expected):
+    dirs = []
+    info = {"scope": "bones129k", "protocol": "boneseed-g1-h100-v1", "status": "completed"}
+    ck = {"file": "ckpt_001200.npz", "seconds": 61.11, "sha256": "a" * 64}
+    for i in range(3):
+        run = tmp_path / f"copy{i}"
+        run.mkdir()
+        directory = tmp_path / f"queue{i}"
+        directory.mkdir()
+        dirs.append(directory)
+        save(run / "run.json", info)
+        record = ck if i < 2 else ck | {"sha256": "f" * 64}
+        save(run / "checkpoints.json", [record])
+        job = {"run": str(run), "select": ["last"], "xml": "model.xml", "batch": 96, "stage": "nominal"}
+        if i == 1:
+            job.update(second, select=[ck["file"]])
+        key = str(i) * 64
+        save(
+            directory / (key + ".json"),
+            {"id": key, "job": job, "priority": 1, "submitted": 1, "state": "queued"},
+        )
+
+    def snapshot(paths):
+        return queue(
+            SimpleNamespace(
+                directory=paths[0], additional=paths[1:], operation="progress", steps_per_core_s=1250
+            )
+        )
+
+    result = snapshot(dirs)
+    assert result == snapshot(dirs[::-1])
+    extra = (2 if second["stage"] == "final" else 0) - int(second.get("reuse_nominal", False))
+    assert result["work"]["remaining_steps"] == (3 + extra) * 47_204_016
+    assert result["work"]["estimated_jobs"] == 3
+    assert result["work"].get("possible_overlap_groups", 0) == bool(expected)
+    jobs = [result["queues"][d.name]["jobs"][0] for d in dirs]
+    for j in jobs[:2]:
+        assert j.get("possible_overlap") == ({"group": 1, "profiles": expected} if expected else None)
+    assert "possible_overlap" not in jobs[2]
+    rendered = json.dumps(result)
+    assert all(private not in rendered for private in (str(tmp_path), "model.xml", ck["sha256"], ck["file"]))
+
+
 def test_count_only_a_single_unambiguous_ledger_entry_for_waiting_jobs(tmp_path):
     run = tmp_path / "run"
     run.mkdir()
