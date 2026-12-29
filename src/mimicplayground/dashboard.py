@@ -353,13 +353,14 @@ def _held_row(seeds, reported, n):
     return {"method": reported["method"], "seeds": numbers, "sd": expected["sd_shared_mpjpe_mm"]}
 
 
-def cohort_series(paths):
+def cohort_series(paths, *, nabla_recipes=None):
     """Use a single intersection across methods as well as seeds for each condition."""
     from . import full_heldout as held
     from .catalog import BONES
     from .sim import PROFILES
 
     panels = {}
+    four_method_rows = {}
     seeds = RULES["formal_seeds"]
     reference = ["xmimic", "mimicnow", "partymimic"]
     for path in paths:
@@ -376,6 +377,7 @@ def cohort_series(paths):
             or d["protocol"] != held.PROTOCOL
             or d["split"] != "all296"
             or d["selection_sha256"] != held.SELECTION_SHA
+            or d.get("xml_sha256") != held.XML_SHA
             or methods != reference
             and (spec is not BONES or methods != [*reference, "nablamimic"])
             or d["seeds"] != seeds
@@ -389,9 +391,12 @@ def cohort_series(paths):
             or len(summaries) != len(d["matched"])
             or summaries.keys() != {(p, m) for p in PROFILES for m in methods}
             or rows.keys() != {(p, m, s) for p, m in summaries for s in seeds}
+            or any(type(r["seed"]) is not int for r in d["rows"])
             or any((r["training_set"], r["recipe"]) != key[:2] for r in (*d["rows"], *d["matched"]))
             or any(
-                len({rows[p, m, s]["checkpoint_s"] for p in PROFILES}) != 1 for m in methods for s in seeds
+                len({(rows[p, m, s]["checkpoint_s"], rows[p, m, s].get("updates")) for p in PROFILES}) != 1
+                for m in methods
+                for s in seeds
             )
         ):
             raise ValueError("Missing or inconsistent held-out policies")
@@ -417,6 +422,15 @@ def cohort_series(paths):
             "policies": len(methods) * len(seeds),
             "profiles": profiles,
         }
+        if len(methods) == 4:
+            four_method_rows[recipe] = rows
+    if nabla_recipes:
+        from . import scaling_view
+
+        views = scaling_view.nabla_recipes(nabla_recipes, four_method_rows)
+        for recipe in four_method_rows:
+            for panel in panels[BONES.scope, recipe, 4]["profiles"]:
+                panel["nabla_recipes"] = views[panel["profile"]]
     return [panels[k] for k in sorted(panels, key=lambda k: (k[0], k[1] != "official", k[2]))]
 
 
@@ -699,6 +713,7 @@ def release_inputs(root):
     scaling = root / "scaling_g1_v1/summary.json"
     scaling_sources = scaling.parent / "sources.json"
     scaling_recipes = scaling.parent / "recipes.json"
+    nabla_recipes = scaling.parent / "nabla_recipes.json"
     fast_study = scaling.parent / "nabla_fast.json"
     long_study = scaling.parent / "long3600.json"
     long_curve = scaling.parent / "long_curve.json"
@@ -711,6 +726,7 @@ def release_inputs(root):
         "scaling": scaling if scaling.is_file() else None,
         "scaling_sources": scaling_sources if scaling_sources.is_file() else None,
         "scaling_recipes": scaling_recipes if scaling_recipes.is_file() else None,
+        "nabla_recipes": nabla_recipes if nabla_recipes.is_file() else None,
         "fast_study": fast_study if fast_study.is_file() else None,
         "long_study": long_study if long_study.is_file() else None,
         "long_curve": long_curve if long_curve.is_file() else None,
@@ -737,6 +753,7 @@ def build(
     scaling=None,
     scaling_sources=None,
     scaling_recipes=None,
+    nabla_recipes=None,
     diagnostics=None,
     cpu_profiles=None,
     reservation=None,
@@ -786,7 +803,7 @@ def build(
         ),
         cpu_profiles=cpu_view.series(cpu_profiles or [], diagnostics or []),
         reservation=reservation_view.checked(read(reservation)) if reservation else None,
-        cohorts=cohort_series(cohorts or []),
+        cohorts=cohort_series(cohorts or [], nabla_recipes=nabla_recipes),
         studies=study_view.series(studies or []) + research_view.series(research or []),
         curves=curve_view.series(
             curves or [], diagnostics or [], traces=nabla_traces or [], match=_history_matcher(ranked, groups)

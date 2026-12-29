@@ -439,8 +439,25 @@ def check(page, source, width):
                     for index, profile in enumerate(panel["profiles"]):
                         page.locator("#heldProfile").select_option(index=index)
                         assert page.locator("#heldNote").inner_text().startswith(f"{profile['shared']} of ")
+                        match = profile.get("nabla_recipes")
+                        assert page.locator("#heldNabla").is_visible() == bool(match)
+                        if match:
+                            summary = page.locator("#heldNablaSummary").inner_text()
+                            assert summary.startswith(f"{match['shared']} motions")
+                            assert "888 attempts" in summary
+                            assert page.locator("#heldNablaRows tr").count() == 3
+                            for j, point in enumerate(match["rows"]):
+                                cells = page.locator("#heldNablaRows tr").nth(j).locator("td")
+                                assert cells.nth(2).inner_text() == " → ".join(map(str, point["failed"]))
+                                assert list(map(int, cells.all_text_contents()[3:5])) == [
+                                    point["lost"],
+                                    point["recovered"],
+                                ]
                     page.locator("#heldSeed").select_option("1")
                     assert "±" not in page.locator("#heldRows").inner_text()
+                    if panel["profiles"][-1].get("nabla_recipes"):
+                        assert page.locator("#heldNablaRows tr").count() == 1
+                        assert "296 attempts" in page.locator("#heldNablaSummary").inner_text()
                     page.locator("#heldSeed").select_option("all")
                 if pick == "studyGroup":
                     page.locator("#studyMetric").select_option("p95_mpjpe_mm")

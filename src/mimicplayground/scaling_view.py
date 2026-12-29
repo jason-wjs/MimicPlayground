@@ -318,12 +318,12 @@ def _sources(series, path):
         panel["sources"] = parts
 
 
-def _recipe_pair(row, trials, common):
+def _recipe_pair(row, trials, common, spec):
     a, b, recovered, lost = [
         count(row["pair_" + k]) for k in ("common_success", "common_failed", "recovered", "lost")
     ]
     if (
-        row["training_set"] != FULL.scope
+        row["training_set"] != spec.scope
         or row["heldout_clips"] != held.CLIPS
         or a + b + recovered + lost != held.CLIPS
         or not common <= a
@@ -344,14 +344,21 @@ def _recipe_pair(row, trials, common):
             or (score is None) != (not common)
             or common
             and _number(score) < 0
-            # Individual heldout means include prefixes of failed clips.
-            or common == held.CLIPS
+            # Scaling rows include failed prefixes in the all-motion mean.
+            or spec is FULL
+            and common == held.CLIPS
             and not _matches(score, trial["heldout_mpjpe_mm"])
-            or common
+            or spec is FULL
+            and common
             and common == held.CLIPS - failures == trial["paired_clips"]
             and not _matches(score, trial["paired_mpjpe_mm"])
+            # Four-method cohorts publish only their shared-success mean.
+            or spec is BONES
+            and common
+            and common == held.CLIPS - failures == trial["shared_clips"]
+            and not _matches(score, trial["shared_mpjpe_mm"])
         ):
-            raise ValueError("Recipe input differs from the selected Full controller")
+            raise ValueError("Recipe input differs from the selected controller")
         scores.append(score)
         seconds.append(save)
         updates.append(step)
@@ -363,6 +370,7 @@ def _recipe_pair(row, trials, common):
         "pair": a,
         "lost": lost,
         "recovered": recovered,
+        "failed": [b + recovered, b + lost],
         "scores": scores,
         "seconds": seconds,
         "updates": updates,
@@ -373,23 +381,59 @@ def _recipe_pair(row, trials, common):
 def _recipes(series, baseline, path):
     report = _report(path, "scaling-g1-recipes-v1")
     keys = {(m, p) for m, _, p in series if all((m, r, p) in series for r in RECIPES)}
-    summaries = _index(report["matched"], ("method", "profile"), keys)
-    rows = _index(report["rows"], ("method", "profile", "seed"), {(*key, s) for key in keys for s in SEEDS})
     controls = {
         (t["method"], t["profile"], t["seed"], t["recipe"]): t
         for t in baseline["rows"]
         if t["training_set"] == FULL.scope
     }
+    for (m, p), view in _recipe_views(report, keys, controls, FULL).items():
+        for recipe in RECIPES:
+            series[m, recipe, p]["recipes"] = view
+
+
+def nabla_recipes(path, cohorts):
+    """Join the held-out comparison to the two twelve-policy BONES cohorts."""
+    report = _report(path, "scaling-g1-nabla-recipes-v1")
+    if (
+        set(cohorts) != set(RECIPES)
+        or report["timing_eligible"] is not False
+        or report["same_launcher"] is not False
+        or report["same_training_script"] is not False
+        or report["same_motion_cache"] is not True
+        or report["same_residual_adapter"] is not True
+    ):
+        raise ValueError("Expected two verified cohorts and a descriptive NablaMimic comparison")
+    method = "nablamimic"
+    keys = {(method, p) for p in PROFILES}
+    controls = {
+        (method, p, s, recipe): rows[p, method, s]
+        for recipe, rows in cohorts.items()
+        for p in PROFILES
+        for s in SEEDS
+    }
+    views = _recipe_views(report, keys, controls, BONES)
+    for (_, p), view in views.items():
+        # Motions passed by both 12-policy groups also passed all six Nabla policies.
+        minimum = sum(controls[method, p, SEEDS[0], r]["shared_clips"] for r in RECIPES) - held.CLIPS
+        if view["shared"] < minimum:
+            raise ValueError("Inconsistent support across the two BONES cohorts")
+    return {p: views[method, p] for p in PROFILES}
+
+
+def _recipe_views(report, keys, controls, spec):
+    summaries = _index(report["matched"], ("method", "profile"), keys)
+    rows = _index(report["rows"], ("method", "profile", "seed"), {(*key, s) for key in keys for s in SEEDS})
+    views = {}
     for (m, p), summary in summaries.items():
         shared = count(summary["shared_clips"])
         if (
             not _valid_seeds(summary["seeds"])
             or summary["heldout_clips"] != held.CLIPS
-            or summary["training_set"] != FULL.scope
+            or summary["training_set"] != spec.scope
         ):
             raise ValueError("Inconsistent recipe cohort")
         observation = [
-            _recipe_pair(rows[m, p, s], [controls[m, p, s, r] for r in RECIPES], shared) for s in SEEDS
+            _recipe_pair(rows[m, p, s], [controls[m, p, s, r] for r in RECIPES], shared, spec) for s in SEEDS
         ]
         if shared < sum(r["pair"] for r in observation) - 2 * held.CLIPS:
             raise ValueError("Impossible intersection for six recipe policies")
@@ -401,9 +445,9 @@ def _recipes(series, baseline, path):
             for prefix, func in (("mean_", mean), ("sd_", stdev)):
                 if not _matches(summary[prefix + field], func(values) if shared else None):
                     raise ValueError("Inconsistent recipe mean or sample deviation")
-        for r in RECIPES:
-            series[m, r, p]["recipes"] = {
-                "shared": shared,
-                "rows": observation,
-                "delta": summary["mean_budget30_minus_official_mpjpe_mm"],
-            }
+        views[m, p] = {
+            "shared": shared,
+            "rows": observation,
+            "delta": summary["mean_budget30_minus_official_mpjpe_mm"],
+        }
+    return views

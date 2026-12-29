@@ -580,6 +580,19 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </table>
     </div>
     <p id="heldNote"></p>
+    <div id="heldNabla" hidden>
+      <h3>NablaMimic · Official → Budget30</h3>
+      <p id="heldNablaSummary" aria-live="polite"></p>
+      <div class="grid" role="region" aria-label="NablaMimic schedule changes on reserved motions" tabindex="0">
+        <table>
+          <thead><tr><th>Seed</th><th>MPJPE mm</th><th>Change mm</th><th>Failures</th><th>Lost</th><th>Recovered</th><th>Updates</th><th>Saved at s</th></tr></thead>
+          <tbody id="heldNablaRows"></tbody>
+        </table>
+      </div>
+      <small>Lost motions pass only under Official. Recovered motions pass only under Budget30.
+        The motion cache and residual adapter match. The training script, launcher, shard rotation and saving schedule differ.
+        These results describe the two recipes together and cannot isolate the effect of any one change.</small>
+    </div>
   </section>
   <section id="dev" hidden>
     <span class="pill warn">Unranked · 512 motions</span>
@@ -1710,6 +1723,26 @@ if(cohorts.length){
   options("heldProfile",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized"]]);
   options("heldSeed",[["all","Seeds 1–3"],[1,"Seed 1"],[2,"Seed 2"],[3,"Seed 3"]]);
   options("heldMetric",[["joint","Time, pose and drift"],...Object.entries(measures).map(([k,v])=>[k,v[0]])]);
+  function heldNabla(view,seed,attempts){
+    get("heldNabla").hidden=!view;
+    const body=get("heldNablaRows");
+    body.replaceChildren();
+    if(!view)return;
+    const rows=view.rows.filter(r=>seed==="all"||String(r.seed)===seed);
+    const change=seed==="all"?view.delta:rows[0].delta;
+    const signed=n=>(n>0?"+":"")+fmt(n,3);
+    const arrow=(values,digits=0)=>values.map(x=>fmt(x,digits)).join(" → ");
+    const sum=key=>rows.reduce((total,r)=>total+r[key],0);
+    text("heldNablaSummary",fmt(view.shared)+" motions completed by all six NablaMimic policies in both recipes. "+
+      (view.shared?"Mean MPJPE change "+signed(change)+" mm. ":"No shared error estimate. ")+
+      "Across "+fmt(attempts)+" attempts per recipe, Budget30 lost "+fmt(sum("lost"))+" and recovered "+fmt(sum("recovered"))+".");
+    for(const r of rows){
+      const tr=node("tr",body);
+      node("th",tr,"Seed "+r.seed);
+      for(const value of [arrow(r.scores,3),signed(r.delta),arrow(r.failed),r.lost,r.recovered,
+        arrow(r.updates),arrow(r.seconds,2)])node("td",tr,value);
+    }
+  }
   function heldView(){
     const group=cohorts[Number(get("heldGroup").value)];
     const p=group.profiles.find(r=>r.profile===get("heldProfile").value);
@@ -1753,6 +1786,7 @@ if(cohorts.length){
         "This seed uses the same intersection as the three-seed comparison.")+
       " The shared set may differ between groups and conditions."+
       (combined?" Each chart has its own scale. Local pose error excludes horizontal root displacement.":""));
+    heldNabla(p.nabla_recipes,seed,total);
   }
   for(const id of ["heldGroup","heldProfile","heldSeed","heldMetric"])get(id).onchange=heldView;
   heldView();

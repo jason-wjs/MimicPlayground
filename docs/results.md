@@ -415,6 +415,7 @@ mkdir -p runs/reports
   --scaling-sources benchmarks/scaling_g1_v1/sources.json \
   --scaling-recipes benchmarks/scaling_g1_v1/recipes.json \
   --cohorts benchmarks/scaling_g1_v1/cohorts/*.json \
+  --nabla-recipes benchmarks/scaling_g1_v1/nabla_recipes.json \
   --diagnostics benchmarks/g1_dev_v1/{bones129k,full323k}.json \
   --latency-studies benchmarks/cpu_replay_v1/latency-*.json \
   --start-studies benchmarks/g1_starts_v1/*.json \
@@ -430,6 +431,13 @@ explorer, supply multiple report JSON files or current release directories.
 An older release that predates the embedded data needs its original report
 JSON. Use fresh output paths. Pass one development file per dataset after
 `--diagnostics`. Omit any optional panels without data.
+
+Use `--nabla-recipes` with both four-method BONES cohorts. Choose either
+cohort under **Tracking unseen motions** and change the condition or seed.
+The additional table holds the set of motions fixed across six NablaMimic
+policies. Its overlap differs from the twelve-policy chart. The launcher
+and trainer revisions differ between schedules, so this diagnostic stays
+outside the ranked comparison.
 
 ### Use one timing core across a cohort
 
