@@ -30,13 +30,17 @@ OUTCOMES = (
 )
 
 
-def _success_patterns(traces, seed):
-    """Keep anonymous counts for each combination of completed playbacks on one source."""
-    samples = [traces[(seed, robot), profile] for robot, profile in OUTCOMES]
+def _outcome_counts(traces, seeds):
+    """Keep intervals aligned before counting the five playback outcomes per seed."""
+    samples = [traces[(seed, robot), profile] for seed in seeds for robot, profile in OUTCOMES]
     counts = Counter(
         "".join("1" if successful(x) else "0" for x in row) for row in zip(*samples, strict=True)
     )
-    return {"seed": seed, "counts": dict(sorted(counts.items()))}
+    return dict(sorted(counts.items()))
+
+
+def _success_patterns(traces, seed):
+    return {"seed": seed, "counts": _outcome_counts(traces, [seed])}
 
 
 def duration_change(native, matched):
@@ -199,6 +203,10 @@ def summarize(work, controls, runs):
     seeds = {key[0] for key in records}
     if len(records) != len(seeds) * len(ROBOTS) or (0 in seeds and len(seeds) > 1):
         raise ValueError("Require all robots for each seed and separate calibration")
+    seeds = sorted(seeds)
+    repeat = {}
+    if len(seeds) > 1:
+        repeat["across_seeds"] = {"seeds": seeds, "counts": _outcome_counts(traces, seeds)}
     for (key, profile), rows in traces.items():
         records[key]["profiles"][profile]["common_mean"] = (
             aggregate([rows[i] for i in sorted(common)])["complete_mean"] if common else None
@@ -212,8 +220,9 @@ def summarize(work, controls, runs):
         "runtime": runtime,
         "clips": COUNT,
         "common_completed": len(common),
-        "success_patterns": [_success_patterns(traces, seed) for seed in sorted(seeds)],
-        "runs": [records[seed, r.alias] for seed in sorted(seeds) for r in ROBOTS],
+        "success_patterns": [_success_patterns(traces, seed) for seed in seeds],
+        **repeat,
+        "runs": [records[seed, r.alias] for seed in seeds for r in ROBOTS],
     }
 
 

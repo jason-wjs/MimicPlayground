@@ -722,6 +722,19 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </div>
       <div id="morphBreakdown" aria-live="polite"></div>
       <p id="morphShared"></p>
+      <div id="morphRepeat" hidden>
+        <h3>Which outcomes repeat across seeds?</h3>
+        <p id="morphRepeatSummary" aria-live="polite"></p>
+        <div class="grid">
+          <table aria-label="Repeated outcomes on the same intervals at the selected duration">
+            <thead>
+              <tr><th>Robot</th><th>Every seed passed</th><th>Varied by seed</th><th>No seed passed</th></tr>
+            </thead>
+            <tbody id="morphRepeatRows"></tbody>
+          </table>
+        </div>
+        <p>Each row covers the same held-out intervals across training seeds. An incomplete replay can be a fall or a numerical stop.</p>
+      </div>
       <div id="morphPatterns">
         <div class="row">
           <h3>Which outcomes changed with duration?</h3>
@@ -2111,10 +2124,26 @@ if(paired){
     text("morphCount",fmt(count)+" of "+fmt(paired.heldout)+" motions. Each row groups identical outcomes. ✓ means completed and × means incomplete. G1 uses one replay.");
   }
   get("morphSubset").onchange=()=>patternTable(trial().outcomes);
+  function repeatedOutcomes(){
+    const repeat=trial().repeats, body=get("morphRepeatRows");
+    get("morphRepeat").hidden=!repeat;
+    body.replaceChildren();
+    if(!repeat)return;
+    const duration=get("morphDuration").value, group=repeat[duration];
+    const speed=duration==="native"?"At native duration":"At G1 duration";
+    text("morphRepeatSummary",speed+", all three robots completed "+fmt(group.all)+" intervals in every seed. "+
+      "On "+fmt(group.none)+" intervals, every robot failed to finish in every seed. Training seeds "+repeat.seeds.join(", ")+".");
+    for(const [robot,name] of Object.entries(robots)){
+      const row=node("tr",body);
+      node("th",row,name).scope="row";
+      for(const n of group[robot])node("td",row,fmt(n));
+    }
+  }
   function overlap(){
     const data=trial().outcomes,chart=get("morphBreakdown");
     chart.replaceChildren();
     get("morphOverlap").hidden=!data;
+    repeatedOutcomes();
     if(!data)return;
     patternTable(data);
     const outcomes=data[get("morphDuration").value];

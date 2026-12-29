@@ -160,6 +160,57 @@ def test_learned_rows_have_one_fixed_intersection_per_cohort(tmp_path):
     assert r["lost"] == r["recovered"] == 1 and r["checkpoint_s"] == 1401.5
 
 
+def two_seed_report():
+    d = pattern_report(seeds=(1, 2))
+    counts = {k * 2: n for k, n in d["success_patterns"][0]["counts"].items()}
+    # 11000 and 10100 trade intervals. Only H2 and A3 at native duration vary.
+    del counts["1100011000"], counts["1010010100"]
+    counts.update({"1100010100": 1, "1010011000": 1})
+    d["across_seeds"] = {"seeds": [1, 2], "counts": counts}
+    return d
+
+
+def test_repeated_outcomes_use_the_same_interval_in_every_seed(tmp_path):
+    d = two_seed_report()
+    d["runs"].reverse()
+    d["success_patterns"].reverse()
+    save(tmp_path / "pair.json", d)
+    a, b = paired_view.series([AUDIT, tmp_path / "pair.json"])["trials"]
+    assert a["repeats"] == b["repeats"]
+    native = a["repeats"]["native"]
+    assert native["g1"] == [5, 0, 291]
+    assert native["h2"] == native["a3"] == [4, 2, 290]
+    assert native["all"] == 3 and native["none"] == 290
+    other = a["repeats"]["g1_duration"]
+    assert other["h2"] == other["a3"] == [5, 0, 291]
+    assert other["all"] == 3 and other["none"] == 289
+    assert a["repeats"]["seeds"] == [1, 2]
+
+
+@pytest.mark.parametrize("issue", ["order", "boolean", "counts", "joint", "common", "missing", "raw"])
+def test_cross_seed_histogram_requires_matching_trials_and_joint_counts(tmp_path, issue):
+    d = two_seed_report()
+    proof = d["across_seeds"]
+    counts = proof["counts"]
+    if issue == "order":
+        proof["seeds"].reverse()
+    elif issue == "boolean":
+        proof["seeds"][0] = True
+    elif issue == "counts":
+        counts["1100010100"] = True
+    elif issue == "joint":
+        counts["1100011000"] = counts.pop("1100010100")
+    elif issue == "common":
+        d["common_completed"] = 2
+    elif issue == "missing":
+        del d["success_patterns"]
+    else:
+        proof["names"] = ["private"]
+    save(tmp_path / "pair.json", d)
+    with pytest.raises(ValueError):
+        paired_view.series([AUDIT, tmp_path / "pair.json"])
+
+
 @pytest.mark.parametrize(
     "issue",
     [

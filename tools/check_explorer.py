@@ -11,6 +11,10 @@ def check(page, source, width):
     page.on("request", lambda req: errors.append(req.url) if req.url.startswith("http") else None)
     page.set_default_timeout(4500)
     page.goto(source.as_uri())
+    repeated_ids = page.locator("[id]").evaluate_all(
+        "els => els.map(e => e.id).filter((id, i, ids) => ids.indexOf(id) !== i)"
+    )
+    assert not repeated_ids, repeated_ids
     payload = json.loads(page.locator("#mplay-data").text_content())
     rows = page.locator("#body tr[data-key]")
 
@@ -291,6 +295,8 @@ def check(page, source, width):
                         )
                     data = study.get("outcomes")
                     assert page.locator("#morphOverlap").is_visible() == bool(data)
+                    repeat = study.get("repeats")
+                    assert page.locator("#morphRepeat").is_visible() == bool(repeat)
                     if data:
                         for mode in ("changed", "incomplete", "all"):
                             page.locator("#morphSubset").select_option(mode)
@@ -317,6 +323,16 @@ def check(page, source, width):
                             assert len(counts) == 8
                             assert sum(map(int, counts)) == payload["paired"]["heldout"]
                             assert int(counts[0]) == data[profile].get("111", 0)
+                            if repeat:
+                                values = repeat[profile]
+                                assert (
+                                    f"{values['all']} intervals"
+                                    in page.locator("#morphRepeatSummary").inner_text()
+                                )
+                                numbers = page.locator("#morphRepeatRows td").all_text_contents()
+                                assert list(map(int, numbers)) == [
+                                    n for robot in ("g1", "h2", "a3") for n in values[robot]
+                                ]
                             layout()
                 if pick == "heldGroup":
                     panel = payload["cohorts"][i]

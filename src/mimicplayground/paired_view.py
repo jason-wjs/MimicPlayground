@@ -184,6 +184,53 @@ def _patterns(data, pairs, seeds, common):
     return result
 
 
+def _across_seeds(data, patterns, common):
+    """Check every within-seed outcome before counting repeated completions and failures."""
+    seeds = sorted(patterns)
+    if (
+        len(seeds) < 2
+        or not isinstance(data, dict)
+        or set(data) != {"seeds", "counts"}
+        or data["seeds"] != seeds
+        or any(type(s) is not int for s in data["seeds"])
+        or not isinstance(data["counts"], dict)
+    ):
+        raise ValueError("Expected joint outcomes for the same ordered seeds")
+    counts = data["counts"]
+    width = len(OUTCOMES)
+    size = width * len(seeds)
+    if (
+        any(len(k) != size or set(k) - {"0", "1"} or not _count(v, COUNT) for k, v in counts.items())
+        or sum(counts.values()) != COUNT
+        or counts.get("1" * size, 0) != common
+    ):
+        raise ValueError("Invalid intersection across seeds")
+    for i, seed in enumerate(seeds):
+        projected = Counter()
+        for bits, n in counts.items():
+            projected[bits[i * width : (i + 1) * width]] += n
+        if projected != patterns[seed]["joint"]:
+            raise ValueError("Cross-seed counts disagree with a playback trial")
+
+    result = {"seeds": seeds}
+    for duration, columns in (("native", (0, 1, 2)), ("g1_duration", (0, 3, 4))):
+        summary = {"all": 0, "none": 0}
+        for r in ROBOTS:
+            summary[r.alias] = [0, 0, 0]
+        for bits, n in counts.items():
+            across = [set(bits[i::width]) for i in columns]
+            for r, outcomes in zip(ROBOTS, across, strict=True):
+                # Every seed completed, mixed outcomes, or no seed completed.
+                index = 1 if len(outcomes) > 1 else (0 if "1" in outcomes else 2)
+                summary[r.alias][index] += n
+            if all(v == {"1"} for v in across):
+                summary["all"] += n
+            if all(v == {"0"} for v in across):
+                summary["none"] += n
+        result[duration] = summary
+    return result
+
+
 def _cohort(d, targets):
     recipe = d["recipe"]
     if (
@@ -209,11 +256,13 @@ def _cohort(d, targets):
     ):
         raise ValueError("Use all three robots for each seed and separate calibration")
     patterns = _patterns(d["success_patterns"], pairs, seeds, common) if "success_patterns" in d else {}
+    repeats = _across_seeds(d["across_seeds"], patterns, common) if "across_seeds" in d else None
     for seed in sorted(seeds):
         yield {
             "seed": seed,
             "recipe": recipe,
             **({"outcomes": patterns[seed]} if patterns else {}),
+            **({"repeats": repeats} if repeats else {}),
             "common": common,
             "policies": len(pairs),
             "rows": [_trial(pairs[seed, r.alias], r, targets, common, trained) for r in ROBOTS],

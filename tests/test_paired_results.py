@@ -173,7 +173,20 @@ def test_compare_durations_on_identical_completed_sources(tmp_path, monkeypatch)
         assert delta["both_failed"] == 0
         assert delta["delta_common"]["wrist_pos_err_m"] == pytest.approx(0.05)
     two = trained(tmp_path, paths, 2)
-    assert len(results.summarize(tmp_path, [], runs + two)["runs"]) == 6
+    report = results.summarize(tmp_path, [], two + runs)
+    assert len(report["runs"]) == 6
+    assert "across_seeds" not in result
+    assert report["across_seeds"] == {
+        "seeds": [1, 2],
+        "counts": {"1111111111": 2, "0001100011": 1, "1110011100": 1},
+    }
+
+    # Marginal counts stay fixed, but the identity of incomplete intervals can change.
+    traces = {}
+    for alias, duration in results.OUTCOMES:
+        traces[(1, alias), duration] = [step(4, False, 0), step(4, True, 0)]
+        traces[(2, alias), duration] = [step(4, True, 0), step(4, False, 0)]
+    assert results._outcome_counts(traces, [1, 2]) == {"1111100000": 1, "0000011111": 1}
     with pytest.raises(ValueError):
         results.summarize(tmp_path, [], runs + two[:1])
     with pytest.raises(ValueError):

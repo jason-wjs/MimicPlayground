@@ -228,6 +228,15 @@ then H2 and A3 at G1 duration. A 1 means completion. For example,
 duration H2 failed and A3 completed it. G1 uses one replay throughout.
 The report stores counts without source names or motion IDs.
 
+For two or more training seeds, `across_seeds` groups the same intervals
+by their results across every seed. It concatenates the five outcomes
+above in ascending seed order. The explorer checks each seed's counts
+and the all-policy intersection before showing **Which outcomes repeat
+across seeds?**. Switch duration to see how many motions every seed
+completed, how many had mixed outcomes and how many none completed.
+The last group includes numerical stops. Two seeds with the same
+completion count can still fail on different intervals.
+
 The [standing PD control](../benchmarks/paired304k_v1/standing_pd.json)
 ignores the target after initialization. No control finished a full held-out
 clip. For both H2 and A3, the fall step stayed identical for all 296 pairs
