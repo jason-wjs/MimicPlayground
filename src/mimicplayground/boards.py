@@ -281,6 +281,10 @@ def unresolved(root, level):
 def nominal_trace(root, *, reference=None):
     """Release only timing and nominal evidence. An untested save starts with a zero lower bound."""
     (rows,) = _load([root], False, require_final=False, reference=reference)
+    return _trace(rows)
+
+
+def _trace(rows):
     return [{"seconds": r["seconds"], "failure_floor": r["failed"], "full_nominal": r["full"]} for r in rows]
 
 
@@ -348,9 +352,9 @@ def _subset_costs(rows, levels):
     return result
 
 
-def coverage(root, *, costs=False):
+def coverage(root, *, costs=False, trace=False, reference=None):
     """Count only earlier saves that can still change the first observed nominal pass."""
-    (rows,) = _load([root], False, require_final=False, costs=costs)
+    (rows,) = _load([root], False, require_final=False, costs=costs, reference=reference)
     first = rows[0]
     spec = for_scope(first["scope"])
     levels = _levels(rows, spec)
@@ -362,6 +366,7 @@ def coverage(root, *, costs=False):
         "saves": len(rows),
         "full_nominal": sum(row["full"] for row in rows),
         "milestones": levels,
+        **({"nominal_trace": _trace(rows)} if trace else {}),
         **({"subset_costs": _subset_costs(rows, levels)} if costs else {}),
     }
 

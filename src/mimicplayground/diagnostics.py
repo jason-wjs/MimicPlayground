@@ -3,7 +3,7 @@
 import re
 
 from .adapter import identify
-from .boards import checkpoint_ledger, nominal_trace, replay_evidence
+from .boards import checkpoint_ledger, coverage, nominal_trace, replay_evidence
 from .catalog import for_scope
 from .compare import RULES, read
 from .conditions import checked_dev, dev_changes
@@ -33,7 +33,7 @@ def ledger(run, budget):
     return saves
 
 
-def _coverage(source, info, saves, dev):
+def _coverage(source, info, saves, dev, *, costs):
     """A dev copy can hold just the final weight. Require the same original training ledger."""
     origin = read(source / "run.json")
     if (
@@ -54,13 +54,22 @@ def _coverage(source, info, saves, dev):
         or read(source / "checkpoints.json") != saves
     ):
         raise ValueError("Different training ledger for nominal evidence")
-    trace = nominal_trace(source, reference=dev)
+    if costs:
+        # A separate development copy may contain extra evidence. Require it in
+        # the source so it also contributes to the measured work and exclusions.
+        report = source / "eval" / saves[-1]["file"] / "dev" / "summary.json"
+        if not report.is_file() or read(report) != dev:
+            raise ValueError("Coverage costs require the same final development replay in the source")
+        audit = coverage(source, reference=dev, costs=True, trace=True)
+        trace = audit["nominal_trace"]
+    else:
+        trace = nominal_trace(source, reference=dev)
     last = trace[-1]
     failed = dev["profiles"]["nominal"]["failed"]
-    if last["full_nominal"] and last["failure_floor"] < failed:
+    if (costs or last["full_nominal"]) and last["failure_floor"] < failed:
         raise ValueError("Nominal result contradicts development failures")
     last["failure_floor"] = max(failed, last["failure_floor"])
-    return trace
+    return {"nominal_trace": trace, **({"subset_costs": audit["subset_costs"]} if costs else {})}
 
 
 def benchmark_inputs(run, info, identity, implementations):
@@ -91,8 +100,10 @@ def benchmark_inputs(run, info, identity, implementations):
     return spec
 
 
-def collect(runs, store, *, gpu_log=None, period=15, coverage_from=None):
+def collect(runs, store, *, gpu_log=None, period=15, coverage_from=None, coverage_costs=False):
     """Recompute the last-save dev observations. Publish no trajectories or run paths."""
+    if coverage_costs and not coverage_from:
+        raise ValueError("--coverage-costs requires --coverage-from")
     identity, bounds = selection(store, "dev", False)
     ids = {b[0] for b in bounds}
     if len(ids) != SIZES["dev"] or identity["init"] != "p_init":
@@ -144,7 +155,7 @@ def collect(runs, store, *, gpu_log=None, period=15, coverage_from=None):
                 **{k: info[k] for k in ("external_adapter_sha256", "adapter_contract_sha256") if k in info},
                 **metrics,
                 **({"gpu_samples": gpu} if gpu else {}),
-                **({"nominal_trace": _coverage(source, info, saves, d)} if source else {}),
+                **(_coverage(source, info, saves, d, costs=coverage_costs) if source else {}),
                 "relative_to_nominal": checked_dev(dev_changes(clips), d["profiles"], len(ids)),
                 "profiles": {p: {k: d["profiles"][p][k] for k in MEASURES} for p in PROFILES},
             }

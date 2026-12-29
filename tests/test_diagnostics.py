@@ -116,6 +116,33 @@ def test_dashboard_resource_samples_are_optional_and_anonymous(tmp_path, monkeyp
     assert not any(key in json.dumps(result) for key in ("1970", "private", "CUDA", "secret-rig"))
 
 
+def test_diagnostic_costs_require_the_same_final_dev_replay(tmp_path, monkeypatch):
+    run, _, result = fixture(tmp_path, monkeypatch)
+    trace = [{"seconds": 130.1, "failure_floor": 2, "full_nominal": False}]
+    cost = {"dev": {"saves": 1}}
+
+    def audit(folder, *, reference, costs, trace):
+        assert folder == run and reference == result and costs and trace
+        return {
+            "nominal_trace": [{"seconds": 130.1, "failure_floor": 2, "full_nominal": False}],
+            "subset_costs": cost,
+        }
+
+    monkeypatch.setattr(diag, "coverage", audit)
+    with pytest.raises(ValueError, match="--coverage-from"):
+        diag.collect([run], tmp_path, coverage_costs=True)
+    source = run / "eval/ckpt_000003.pt/dev/summary.json"
+    source.parent.mkdir(parents=True)
+    save(source, result | {"policy_sha256": "f" * 64})
+    with pytest.raises(ValueError, match="same final dev"):
+        diag.collect([run], tmp_path, coverage_from=[run], coverage_costs=True)
+    save(source, result)
+    out = diag.collect([run], tmp_path, coverage_from=[run], coverage_costs=True)
+    assert out["runs"][0]["subset_costs"] == cost
+    assert out["runs"][0]["nominal_trace"] == trace
+    assert "private" not in json.dumps(out)
+
+
 def test_complete_dev_evidence_is_explicitly_unranked_and_private_details_stay_local(tmp_path, monkeypatch):
     run, _, _ = fixture(tmp_path, monkeypatch)
     result = diag.collect([run], tmp_path)

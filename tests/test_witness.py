@@ -1,6 +1,7 @@
 """A witnessed failure rules out a coverage claim. Passing this subset cannot certify one."""
 
 import hashlib
+import json
 from types import SimpleNamespace
 
 import numpy as np
@@ -229,6 +230,33 @@ def test_coverage_audit_exposes_outstanding_saves_without_enabling_a_ranking(tmp
     assert str(tmp_path) not in str(result)
     with pytest.raises(ValueError, match="full three-profile"):
         list(boards.load_runs([tmp_path], False))
+
+
+def test_trace_and_costs_use_a_single_verified_read_of_each_save(tmp_path, monkeypatch):
+    _saves(tmp_path, monkeypatch, [{"witness": 2}, {}, {"nominal": 0}, {"witness": 1}])
+    previous = boards.nominal_trace(tmp_path)
+    fingerprint, verify = boards.sha, boards.evidence
+    called = []
+
+    def digest(path):
+        if path.parent.name == "weights":
+            called.append(path.name)
+        return fingerprint(path)
+
+    def timed(*args):
+        d = verify(*args)
+        d["profiles"]["nominal"]["steps"] = 90
+        return d | {"replay_s": 4.11, "workers": 1}
+
+    monkeypatch.setattr(boards, "sha", digest)
+    monkeypatch.setattr(boards, "evidence", timed)
+    combined = boards.coverage(tmp_path, costs=True, trace=True)
+    assert len(set(called)) == len(called) == 4
+    assert combined.pop("nominal_trace") == previous
+    assert combined == boards.coverage(tmp_path, costs=True)
+    assert "ckpt_" not in json.dumps(combined)
+    with pytest.raises(ValueError, match="Incompatible"):
+        boards.coverage(tmp_path, costs=True, trace=True, reference={"ort": "wrong"})
 
 
 def test_coverage_audit_distinguishes_no_pass_from_no_measurements(tmp_path, monkeypatch):

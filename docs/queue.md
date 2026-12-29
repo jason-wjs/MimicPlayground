@@ -290,6 +290,10 @@ count across rounds. Lists may overlap, so their counts never add up.
 ### Measure which checks helped
 
 Run `.venv/bin/mplay coverage "$RUN" --costs` to audit completed subsets.
+Add `--trace` to record the failure lower bound and the full-replay flag
+for each timed save. Requesting both outputs together hashes each
+checkpoint only once and uses the same evidence for the trace and costs.
+Both options leave the underlying replays and the ranked results untouched.
 For each stage, `clip_replays` counts a motion once per condition and
 `steps` counts executed control steps, including interrupted rollouts.
 `replay_s` sums recorded replay durations across saves. It excludes

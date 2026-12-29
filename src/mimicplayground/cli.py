@@ -57,6 +57,7 @@ def main():
     c = sub.add_parser("coverage", help="Audit nominal speedrun evidence without starting a replay")
     c.add_argument("run", type=Path)
     c.add_argument("--costs", action="store_true", help="Include measured subset work and unique exclusions")
+    c.add_argument("--trace", action="store_true", help="Include nominal failure bounds for every save")
     replay_benchmark.configure(sub, xml)
     c = sub.add_parser("archive", help="Copy a completed training run to private storage or verify a copy")
     c.add_argument("run", type=Path)
@@ -156,6 +157,7 @@ def main():
     c.add_argument("--gpu-log", type=Path, help="Timestamped GPU samples from the same host and reservation")
     c.add_argument("--gpu-period", type=int, default=15, help="Seconds between GPU samples")
     c.add_argument("--coverage-from", nargs="+", type=Path, help="Audit earlier saves in these original runs")
+    c.add_argument("--coverage-costs", action="store_true", help="Include subset costs in the same audit")
     c.add_argument("--out", required=True, type=Path)
     c = sub.add_parser("latency-study", help="Compare two guarded CPU replays for each G1 policy")
     c.add_argument("--pair", nargs=2, type=Path, action="append", required=True, metavar=("RUN", "REPEAT"))
@@ -235,7 +237,12 @@ def main():
             raise FileExistsError(a.out)
         if a.cmd == "diagnostics":
             summary = diagnostics.collect(
-                a.runs, a.store, gpu_log=a.gpu_log, period=a.gpu_period, coverage_from=a.coverage_from
+                a.runs,
+                a.store,
+                gpu_log=a.gpu_log,
+                period=a.gpu_period,
+                coverage_from=a.coverage_from,
+                coverage_costs=a.coverage_costs,
             )
         elif a.cmd == "latency-study":
             summary = latency_study.collect(a.pair, a.store)
@@ -250,7 +257,7 @@ def main():
         count = len(a.pair) if a.cmd == "latency-study" else len(a.runs)
         result = {"runs": count, "clips": summary["clips"], "out": str(a.out)}
     elif a.cmd == "coverage":
-        result = coverage(a.run, costs=a.costs)
+        result = coverage(a.run, costs=a.costs, trace=a.trace)
     elif a.cmd == "robots":
         result = [r.describe(a.assets) for r in ROBOTS]
     elif a.cmd == "verify":
