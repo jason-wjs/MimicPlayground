@@ -64,3 +64,30 @@ The importer checks source totals and the reference schedule, requires
 the same export, simulator and nominal failure count, and cross-checks
 the ranked conditions and training-library breakdown when supplied.
 A final replay replaces the nominal-only timing file for that policy.
+
+## Do the same motions fail at different training seeds?
+
+We specified this follow-up after examining the first XMimic seed
+and drawing failure candidates from the other two partial replays,
+before counting matches across complete replays. It is exploratory.
+Use the final Official policies at seeds 1, 2 and 3 for each of
+XMimic, MimicNow and PartyMimic. Compare the same global motion IDs
+within each tracker, source and condition. Keep each tracker separate.
+
+The primary comparison uses the complete Motion Decode block under
+nominal dynamics. Among motions that fail at least once, how many
+fail at all three seeds? Also count failures at exactly one and
+exactly two seeds. Report all counts, including the motions that
+never fail, and leave the fraction undefined when no motion fails.
+One motion contributes one outcome, even if all three policies fail.
+
+Repeat the comparison on BONES and 100STYLE and at the six scheduled
+horizons above. Apply the same analysis to each stress condition when
+all three final replays are available. No incomplete seed enters a
+three-seed count. Retain both the planned duration band and each
+seed's failure interval in a joint histogram. The histogram must
+recover every single-seed count in every duration and failure band.
+
+This measures repeatability on training motions. Multiple windows
+can come from one recording. Seed agreement alone cannot separate
+reference difficulty, controller limitations and simulator effects.
