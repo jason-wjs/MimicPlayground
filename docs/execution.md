@@ -64,6 +64,12 @@ the last save and failed attempts. An in-progress run without a save
 contributes zero. If the cutoff precedes a completed run's final save,
 the earlier selected weight must also match its digest.
 
+For the six-hour NablaMimic study the trainer stops at 21,600 seconds.
+The GPU ledger uses its external observer limit of 22,800 seconds, which
+includes setup and file writes. A cutoff at 21,600 observer seconds can
+therefore select an earlier save than the trainer's final one. The
+official and Budget30 clocks retain their 1,800-second limit.
+
 In each `training` block, `completed_s` and `ongoing_s` distinguish runs
 finished by the cutoff from runs still in progress at that point.
 `covered_pct` divides their sum by the entire reserved device time,

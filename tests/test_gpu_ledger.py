@@ -73,6 +73,33 @@ def test_observer_time_is_not_counted_twice(tmp_path):
             summary(tmp_path, group)
 
 
+def test_native_training_clock_uses_its_external_observer_for_device_time(tmp_path):
+    job = run(tmp_path, "native", saves=(21580, 21654))
+    info = json.loads((job / "run.json").read_bytes())
+    info.update(
+        method="nablamimic", recipe="native6h", budget_s=21600, observer_limit_s=22800, timing_eligible=False
+    )
+    save(job / "run.json", info)
+    trace = tmp_path / "trace.csv"
+    trace.write_text("100,5,70,4000,140\n21760,5,0,0,65\n")
+
+    def measure(cut):
+        data = gpu_window.summarize(trace, [5], start=100, end=100 + cut, runs=[job])
+        return data["overall"]["training"]["fleet"]
+
+    assert measure(21600)["ongoing_s"] == 21580
+    assert measure(21660)["completed_s"] == 21654
+    for change in (
+        {"timing_eligible": True},
+        {"observer_limit_s": 40000},
+        {"method": "other"},
+        {"recipe": "budget30"},
+    ):
+        save(job / "run.json", info | change)
+        with pytest.raises(ValueError):
+            measure(21660)
+
+
 @pytest.mark.parametrize("problem", ["outside", "late", "ledger", "naive", "multi", "uncertain", "future"])
 def test_reject_untraceable_training_windows(tmp_path, problem):
     r = run(tmp_path, "one", device=7 if problem == "outside" else 5)

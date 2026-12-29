@@ -34,6 +34,17 @@ def _interval(root, devices, start, end):
     budget = info["budget_s"]
     if type(budget) not in (float, int) or not math.isfinite(budget) or budget <= 0:
         raise ValueError("Invalid training allowance")
+    # This study stops on the trainer clock. The observer also measures setup and checkpoint I/O.
+    # Only this pinned research recipe has an allowance beyond the training clock.
+    if info.get("recipe") == "native6h":
+        if (
+            info.get("method") != "nablamimic"
+            or info.get("timing_eligible") is not False
+            or budget != 21600
+            or info.get("observer_limit_s") != 22800
+        ):
+            raise ValueError("Invalid native observer allowance")
+        budget = info["observer_limit_s"]
     checkpoint_log = root / "checkpoints.json"
     if not done and (not checkpoint_log.exists() or read(checkpoint_log) == []):
         return None
