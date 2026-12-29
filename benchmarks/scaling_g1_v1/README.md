@@ -42,25 +42,35 @@ Each row pairs BONES-SEED and Full-323K in that order. The clip count is the com
 | MimicNow official | Nominal | 295 | 2 → 0 | 20.47 → 17.44 | 16.19 → 14.40 |
 | MimicNow official | 20 ms delay | 294 | 3 → 1 | 21.14 → 18.32 | 20.57 → 22.36 |
 | MimicNow official | DR | 295 | 3 → 0 | 21.13 → 18.32 | 19.18 → 18.19 |
+| MimicNow 30 min | Nominal | 295 | 2 → 0 | 19.96 → 16.74 | 13.74 → 10.19 |
+| MimicNow 30 min | 20 ms delay | 294 | 3 → 0 | 21.04 → 17.73 | 19.27 → 17.61 |
+| MimicNow 30 min | DR | 296 | 0 → 0 | 21.37 → 18.05 | 17.11 → 14.61 |
 | PartyMimic official | Nominal | 291 | 8 → 0 | 11.23 → 9.91 | 30.40 → 27.53 |
 | PartyMimic official | 20 ms delay | 294 | 4 → 0 | 11.03 → 9.39 | 23.52 → 17.67 |
 | PartyMimic official | DR | 293 | 4 → 1 | 11.12 → 9.71 | 27.31 → 21.75 |
 
 With MimicNow's official recipe, median update counts fell from 4,465 to 3,688 as median checkpoint time stayed near 893 seconds. MPJPE fell on all three profiles. Under the 20 ms delay the root position error rose by 1.79 cm, so the improvement in local pose tracking did not extend to global position tracking in that condition.
 
+With 30 minutes of training, MimicNow's median update count fell from 8,564 to 5,800. Training on Full-323K reduced nominal error by 16.16% and eliminated the observed failures across all three profiles.
+
+PartyMimic completed 12,000 updates on both sets with its official recipe. Median time rose from 1,506.93 to 1,556.19 seconds. Full-323K training recovered all eight nominal failures and lowered MPJPE by 11.74% on the 291 clips completed by all six policies.
+
 ## Does more training time help on Full-323K?
 
-The [recipe comparison](recipes.json) keeps the training set fixed. On each profile, all six Full-323K XMimic policies from seeds 1–3 completed the same 296 held-out clips. Each delta is the 30-minute checkpoint's MPJPE minus the official checkpoint's MPJPE, in millimetres. Negative values indicate lower error with the 30-minute recipe.
+The [recipe comparison](recipes.json) keeps the training set fixed. Each row uses the same successful clips across both recipes and seeds 1–3 for that tracker and profile. The means and deltas report MPJPE in millimetres. Each delta subtracts the official checkpoint's error from the 30-minute checkpoint's error. Negative values favor the 30-minute recipe.
 
-| Profile | Shared successes | Official mean | 30-minute mean | Seed 1 Δ | Seed 2 Δ | Seed 3 Δ |
-|---|---:|---:|---:|---:|---:|---:|
-| Nominal | 296 | 10.864 | 8.824 | −2.192 | −1.958 | −1.969 |
-| 20 ms delay | 296 | 12.342 | 10.837 | −1.533 | −1.689 | −1.293 |
-| Domain randomization | 296 | 12.371 | 12.521 | +0.005 | −0.093 | +0.540 |
+| Tracker | Profile | Shared clips | Official mean | 30-minute mean | Seed 1 Δ | Seed 2 Δ | Seed 3 Δ |
+|---|---|---:|---:|---:|---:|---:|---:|
+| XMimic | Nominal | 296 | 10.864 | 8.824 | −2.192 | −1.958 | −1.969 |
+| XMimic | 20 ms delay | 296 | 12.342 | 10.837 | −1.533 | −1.689 | −1.293 |
+| XMimic | DR | 296 | 12.371 | 12.521 | +0.005 | −0.093 | +0.540 |
+| MimicNow | Nominal | 296 | 17.842 | 17.001 | −1.377 | −1.385 | +0.239 |
+| MimicNow | 20 ms delay | 295 | 18.763 | 18.011 | −1.161 | −1.380 | +0.286 |
+| MimicNow | DR | 296 | 18.762 | 18.054 | −1.117 | −1.350 | +0.342 |
 
-The longer recipe lowered nominal and delayed error in every seed. Domain randomization gave mixed results. Seed 3 accounted for most of the increase in mean error. Each comparison above uses its own shared success set, so the official Full-323K means can differ from the training-set comparison.
+XMimic's longer recipe lowered nominal and delayed error in every seed. Under randomized dynamics, seed 3 accounted for most of the increase in mean error. For MimicNow, the 30-minute recipe lowered error on every profile in seeds 1 and 2 and raised it slightly on every profile in seed 3.
 
-PartyMimic completed 12,000 updates on both sets. Median time rose from 1,506.93 to 1,556.19 seconds. Full-323K training recovered all eight nominal failures and lowered MPJPE by 11.74% on the 291 clips completed by all six policies.
+Each comparison uses its own shared success set. This is why the official Full-323K means can differ between the training-set comparison, recipe comparison and tracker cohorts.
 
 ## Comparing trackers on unseen sources
 
