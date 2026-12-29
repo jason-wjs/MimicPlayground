@@ -45,6 +45,9 @@ def _measurement(row, bound):
     i, lo, hi, _ = bound
     m = row["dr"]
     value = m["mpjpe_mm"]
+    # Episode.metrics returns np.float64. A recovered batch contains Python floats.
+    if isinstance(value, np.floating):
+        value = float(value)
     if row["id"] != i or type(value) not in (int, float) or not math.isfinite(value) or value < 0:
         raise ValueError("Invalid dynamics measurement")
     return [i, None if _failure(m, hi - lo - 1) else value]

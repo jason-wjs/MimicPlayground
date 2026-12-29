@@ -66,7 +66,15 @@ def test_resume_checks_inputs_and_scores_and_seals_only_complete_batches(tmp_pat
         run()
 
 
-@pytest.mark.parametrize("missing", ["bad", -1, float("inf")])
+def test_live_numpy_metric_matches_sealed_json_representation():
+    value = np.array([1.0, 2.0]).mean()
+    assert type(value) is np.float64
+    row = {"id": 7, "dr": {"mpjpe_mm": value, "failed": False, "steps": 5, "progress": 1}}
+    bound = (7, 2, 8, None)
+    assert runner._measurement(row, bound) == runner._measurement(json.loads(json.dumps(row)), bound)
+
+
+@pytest.mark.parametrize("missing", ["bad", True, -1, float("inf"), np.float64("nan")])
 def test_invalid_mpjpe_cannot_enter_completed_results(tmp_path, monkeypatch, missing):
     def simulate(job, timings=None):
         return [{"id": 7, "dr": {"mpjpe_mm": missing, "failed": False, "steps": 5, "progress": 1}}]
