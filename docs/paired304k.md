@@ -255,7 +255,8 @@ The [Stage 1 results](../benchmarks/paired304k_v1/stage1.json) cover
 296 held-out source intervals from 110 recordings. Each controller trained
 on all 303,789 training intervals for 12,000 updates. Save time includes
 initialization and on-device compilation. This is an unranked study with
-a matched update count. The elapsed times can differ between runs.
+a matched update count. Host load and compilation cache state varied.
+Treat the times as observed costs for these runs.
 
 | Seed | Robot | Save s | Completed at native duration | Completed at G1 duration | Lost / recovered |
 |---:|---|---:|---:|---:|---:|
@@ -265,6 +266,9 @@ a matched update count. The elapsed times can differ between runs.
 | 2 | G1 | 2,825.80 | 288 | 288 | 0 / 0 |
 | 2 | H2 | 3,316.58 | 288 | 288 | 0 / 0 |
 | 2 | A3 | 3,587.17 | 288 | 288 | 0 / 0 |
+| 3 | G1 | 2,786.31 | 286 | 286 | 0 / 0 |
+| 3 | H2 | 2,672.15 | 287 | 288 | 0 / 1 |
+| 3 | A3 | 2,982.27 | 289 | 290 | 0 / 1 |
 
 In seed 1, all three robots completed 285 intervals at native duration.
 Matching G1 duration changed one outcome. H2 fell on a motion that it
@@ -277,7 +281,20 @@ G1 and H2 completed one interval A3 missed. A3 completed another
 interval that both G1 and H2 missed. Both differences occurred at both
 durations and in both seeds. The same seven intervals remained incomplete
 in every replay. Another 284 passed every replay, leaving three intervals
-whose outcome changed between seeds. Seed 2 had no numerical stops.
+whose outcome changed between the first two seeds.
+
+In seed 3 matching G1 duration recovered one H2 motion and a
+different A3 motion. At native duration all three completed the same
+284 intervals. At G1 duration this rose to 286. A3 also finished one
+interval at both durations that none of the robots completed in the
+first two seeds. Neither seed 2 nor seed 3 had numerical stops.
+
+Across all 4,440 rollouts, 283 intervals passed all 15 checks each.
+One of the seven intervals with mixed results had the same outcome
+pattern in all three seeds. Only A3 ever finished it, at both
+durations. On two other intervals, H2 and A3 always finished but G1
+varied. Use the joint counts to distinguish changes with training seed
+from differences between robots.
 
 In the [explorer](../benchmarks/index.html#morph), choose **Changed
 outcomes only**. Each row groups source intervals with the same pattern
@@ -289,17 +306,18 @@ retargeting, control settings and optimization.
 ### Which reference motions remain hard across robots?
 
 The [reference audit](../benchmarks/paired304k_v1/diagnostics/difficulty.json)
-groups each held-out source interval by its ten outcomes across two
+groups each held-out source interval by its 15 outcomes across three
 seeds, three robots and two durations. G1 has one replay per seed.
-Seven intervals never completed. Their 70 attempts ended with 69 falls
+Six intervals never completed. Their 90 attempts ended with 89 falls
 and one numerical stop. None stopped during the first second. Median
-progress before the stop was 43.7% of control targets.
+progress before the stop was 33.0% of control targets. Four of the 33
+stops in the mixed group occurred within one second.
 
 | Completed replays per interval | Intervals | G1 / H2 / A3 drop, cm | G1 / H2 / A3 speed P99, m/s |
 |---|---:|---:|---:|
-| All | 284 | 2.4 / 3.2 / 3.0 | 1.42 / 1.66 / 1.68 |
-| Some | 5 | 9.6 / 13.2 / 11.9 | 2.74 / 3.11 / 3.18 |
-| None | 7 | 25.0 / 27.9 / 33.3 | 2.66 / 2.95 / 3.10 |
+| All | 283 | 2.4 / 3.2 / 3.0 | 1.42 / 1.67 / 1.69 |
+| Some | 7 | 9.6 / 13.2 / 11.9 | 1.13 / 1.19 / 1.30 |
+| None | 6 | 23.4 / 27.7 / 31.5 | 2.74 / 3.16 / 3.15 |
 
 Each value is the median of one measurement per native reference clip.
 At each frame, subtract the lower ankle body's height from pelvis height.
@@ -309,8 +327,11 @@ between adjacent frames by 20 ms. Pool the six tracks within each clip
 before taking the 99th percentile. Reference measurements include motion
 after any stop. We use no simulated positions to define these features.
 
-The mixed group has the highest median speed P99 on all three robots.
-The largest typical drop occurs in the group that never finished.
+The largest median drop and highest median speed P99 occur in the
+group that never finished. The speed ordering is sensitive to just a
+few motions. With the first two seeds alone, the five mixed intervals
+had the highest median speed P99 on every robot. With seed 3 included,
+the seven mixed intervals have the lowest on every robot.
 We selected these features after observing the outcomes. This small
 sample suggests a follow-up on vertical motion and changes in support.
 It does not isolate the role of speed, retargeting or control settings.

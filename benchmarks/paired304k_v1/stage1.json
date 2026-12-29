@@ -15,7 +15,7 @@
     "exporter_sha256": "7559152c380d6453247905f8e1de70b3dcb3de0ce911bafa60c1710f75072a70"
   },
   "clips": 296,
-  "common_completed": 284,
+  "common_completed": 283,
   "success_patterns": [
     {
       "seed": 1,
@@ -36,20 +36,35 @@
         "11010": 1,
         "11111": 287
       }
+    },
+    {
+      "seed": 3,
+      "counts": {
+        "00000": 6,
+        "00101": 2,
+        "01111": 2,
+        "10111": 1,
+        "11011": 1,
+        "11111": 284
+      }
     }
   ],
   "across_seeds": {
     "seeds": [
       1,
-      2
+      2,
+      3
     ],
     "counts": {
-      "0000000000": 7,
-      "0010100101": 1,
-      "0111111111": 2,
-      "1101011010": 1,
-      "1110111111": 1,
-      "1111111111": 284
+      "000000000000000": 6,
+      "000000000000101": 1,
+      "001010010100101": 1,
+      "011111111111011": 1,
+      "011111111111111": 1,
+      "110101101001111": 1,
+      "111011111110111": 1,
+      "111111111101111": 1,
+      "111111111111111": 283
     }
   },
   "runs": [
@@ -97,13 +112,13 @@
             "torque_sat_ratio": 6.716783216783218e-05
           },
           "common_mean": {
-            "max_tilt_deg": 11.861211267605633,
-            "pelvis_pos_err_m": 0.30964517605633807,
-            "torso_ori_err_deg": 1.8392781690140845,
-            "wrist_pos_err_m": 0.31105640845070426,
-            "ankle_pos_err_m": 0.31291823943661967,
-            "foot_slip_mps": 0.042447042253521125,
-            "torque_sat_ratio": 6.73943661971831e-05
+            "max_tilt_deg": 11.87502473498233,
+            "pelvis_pos_err_m": 0.30706197879858654,
+            "torso_ori_err_deg": 1.839904593639576,
+            "wrist_pos_err_m": 0.3084813780918728,
+            "ankle_pos_err_m": 0.3103283745583038,
+            "foot_slip_mps": 0.04243922261484099,
+            "torque_sat_ratio": 6.763250883392227e-05
           }
         }
       }
@@ -152,13 +167,13 @@
             "torque_sat_ratio": 0.0019506597222222223
           },
           "common_mean": {
-            "max_tilt_deg": 14.019158450704225,
-            "pelvis_pos_err_m": 0.5370738380281691,
-            "torso_ori_err_deg": 1.6602288732394368,
-            "wrist_pos_err_m": 0.5381574647887325,
-            "ankle_pos_err_m": 0.5388776056338028,
-            "foot_slip_mps": 0.06607514084507043,
-            "torque_sat_ratio": 0.0018605985915492959
+            "max_tilt_deg": 14.01763957597173,
+            "pelvis_pos_err_m": 0.5246469964664311,
+            "torso_ori_err_deg": 1.6574310954063607,
+            "wrist_pos_err_m": 0.5257448409893993,
+            "ankle_pos_err_m": 0.5264660070671378,
+            "foot_slip_mps": 0.06566522968197881,
+            "torque_sat_ratio": 0.0018625088339222612
           }
         },
         "g1_duration": {
@@ -190,13 +205,13 @@
             "torque_sat_ratio": 0.0022406968641114984
           },
           "common_mean": {
-            "max_tilt_deg": 13.905524647887324,
-            "pelvis_pos_err_m": 0.5523782394366198,
-            "torso_ori_err_deg": 1.7284471830985912,
-            "wrist_pos_err_m": 0.5535330985915492,
-            "ankle_pos_err_m": 0.5534410563380281,
-            "foot_slip_mps": 0.06848640845070422,
-            "torque_sat_ratio": 0.0021761971830985914
+            "max_tilt_deg": 13.904544169611308,
+            "pelvis_pos_err_m": 0.5410355830388692,
+            "torso_ori_err_deg": 1.7254982332155475,
+            "wrist_pos_err_m": 0.5422060777385159,
+            "ankle_pos_err_m": 0.5421078798586573,
+            "foot_slip_mps": 0.06804522968197879,
+            "torque_sat_ratio": 0.0021796466431095404
           }
         }
       },
@@ -262,13 +277,13 @@
             "torque_sat_ratio": 8.784722222222222e-06
           },
           "common_mean": {
-            "max_tilt_deg": 14.275147887323943,
-            "pelvis_pos_err_m": 0.4367677464788732,
-            "torso_ori_err_deg": 1.713573943661972,
-            "wrist_pos_err_m": 0.43862021126760564,
-            "ankle_pos_err_m": 0.4381828169014084,
-            "foot_slip_mps": 0.04434771126760563,
-            "torque_sat_ratio": 3.415492957746479e-06
+            "max_tilt_deg": 14.281187279151943,
+            "pelvis_pos_err_m": 0.43260650176678445,
+            "torso_ori_err_deg": 1.7092296819787987,
+            "wrist_pos_err_m": 0.43446572438162545,
+            "ankle_pos_err_m": 0.4339590106007067,
+            "foot_slip_mps": 0.04427409893992933,
+            "torque_sat_ratio": 3.4275618374558307e-06
           }
         },
         "g1_duration": {
@@ -300,13 +315,13 @@
             "torque_sat_ratio": 1.0208333333333334e-05
           },
           "common_mean": {
-            "max_tilt_deg": 14.231362676056339,
-            "pelvis_pos_err_m": 0.4532467605633803,
-            "torso_ori_err_deg": 1.814950704225352,
-            "wrist_pos_err_m": 0.4553858450704225,
-            "ankle_pos_err_m": 0.45456109154929575,
-            "foot_slip_mps": 0.04756588028169014,
-            "torque_sat_ratio": 5.035211267605634e-06
+            "max_tilt_deg": 14.236805653710247,
+            "pelvis_pos_err_m": 0.44984441696113076,
+            "torso_ori_err_deg": 1.8107279151943465,
+            "wrist_pos_err_m": 0.4519909540636043,
+            "ankle_pos_err_m": 0.4510945229681979,
+            "foot_slip_mps": 0.04748420494699646,
+            "torque_sat_ratio": 5.053003533568904e-06
           }
         }
       },
@@ -370,13 +385,13 @@
             "torque_sat_ratio": 0.00011784722222222222
           },
           "common_mean": {
-            "max_tilt_deg": 11.931235915492957,
-            "pelvis_pos_err_m": 0.31012834507042253,
-            "torso_ori_err_deg": 1.8506478873239438,
-            "wrist_pos_err_m": 0.31185897887323943,
-            "ankle_pos_err_m": 0.3120355633802817,
-            "foot_slip_mps": 0.04310302816901408,
-            "torque_sat_ratio": 0.00011538732394366195
+            "max_tilt_deg": 11.945406360424027,
+            "pelvis_pos_err_m": 0.3078281625441696,
+            "torso_ori_err_deg": 1.8523957597173146,
+            "wrist_pos_err_m": 0.30957628975265017,
+            "ankle_pos_err_m": 0.309725371024735,
+            "foot_slip_mps": 0.04312554770318021,
+            "torque_sat_ratio": 0.00011579505300353354
           }
         }
       }
@@ -425,13 +440,13 @@
             "torque_sat_ratio": 0.0021097569444444445
           },
           "common_mean": {
-            "max_tilt_deg": 13.934362676056338,
-            "pelvis_pos_err_m": 0.5581718661971832,
-            "torso_ori_err_deg": 1.6017535211267606,
-            "wrist_pos_err_m": 0.5594481338028169,
-            "ankle_pos_err_m": 0.5587880281690141,
-            "foot_slip_mps": 0.06301239436619717,
-            "torque_sat_ratio": 0.002083450704225352
+            "max_tilt_deg": 13.93678445229682,
+            "pelvis_pos_err_m": 0.5433800353356891,
+            "torso_ori_err_deg": 1.5997844522968196,
+            "wrist_pos_err_m": 0.5446766784452296,
+            "ankle_pos_err_m": 0.5439372791519435,
+            "foot_slip_mps": 0.06244141342756185,
+            "torque_sat_ratio": 0.0020867491166077735
           }
         },
         "g1_duration": {
@@ -463,13 +478,13 @@
             "torque_sat_ratio": 0.002354722222222222
           },
           "common_mean": {
-            "max_tilt_deg": 13.884154929577464,
-            "pelvis_pos_err_m": 0.5814066197183099,
-            "torso_ori_err_deg": 1.709193661971831,
-            "wrist_pos_err_m": 0.5827952112676057,
-            "ankle_pos_err_m": 0.5810482746478873,
-            "foot_slip_mps": 0.06598524647887324,
-            "torque_sat_ratio": 0.0023238732394366196
+            "max_tilt_deg": 13.887371024734982,
+            "pelvis_pos_err_m": 0.5700454770318022,
+            "torso_ori_err_deg": 1.7080848056537101,
+            "wrist_pos_err_m": 0.5714533922261484,
+            "ankle_pos_err_m": 0.5696231802120141,
+            "foot_slip_mps": 0.06552321554770318,
+            "torque_sat_ratio": 0.0023274911660777385
           }
         }
       },
@@ -533,13 +548,13 @@
             "torque_sat_ratio": 9.861111111111112e-06
           },
           "common_mean": {
-            "max_tilt_deg": 14.259619718309859,
-            "pelvis_pos_err_m": 0.45050936619718307,
-            "torso_ori_err_deg": 1.7408345070422533,
-            "wrist_pos_err_m": 0.4524975704225352,
-            "ankle_pos_err_m": 0.45150408450704227,
-            "foot_slip_mps": 0.04520612676056338,
-            "torque_sat_ratio": 4.577464788732394e-06
+            "max_tilt_deg": 14.265968197879857,
+            "pelvis_pos_err_m": 0.4297533215547703,
+            "torso_ori_err_deg": 1.733565371024735,
+            "wrist_pos_err_m": 0.431754628975265,
+            "ankle_pos_err_m": 0.430693851590106,
+            "foot_slip_mps": 0.04464240282685512,
+            "torque_sat_ratio": 4.593639575971731e-06
           }
         },
         "g1_duration": {
@@ -571,13 +586,13 @@
             "torque_sat_ratio": 1.3333333333333333e-05
           },
           "common_mean": {
-            "max_tilt_deg": 14.218154929577466,
-            "pelvis_pos_err_m": 0.4643935211267605,
-            "torso_ori_err_deg": 1.8227218309859157,
-            "wrist_pos_err_m": 0.4666092605633803,
-            "ankle_pos_err_m": 0.4651301056338028,
-            "foot_slip_mps": 0.048210809859154935,
-            "torque_sat_ratio": 9.049295774647886e-06
+            "max_tilt_deg": 14.224286219081272,
+            "pelvis_pos_err_m": 0.44675021201413423,
+            "torso_ori_err_deg": 1.8154169611307422,
+            "wrist_pos_err_m": 0.44897971731448766,
+            "ankle_pos_err_m": 0.44743558303886927,
+            "foot_slip_mps": 0.047703851590106004,
+            "torque_sat_ratio": 9.081272084805653e-06
           }
         }
       },
@@ -594,6 +609,277 @@
           "ankle_pos_err_m": 0.012760347222222223,
           "foot_slip_mps": 0.0031194791666666662,
           "torque_sat_ratio": 3.4722222222222224e-06
+        }
+      }
+    },
+    {
+      "robot": "g1",
+      "protocol": "paired304k-g1-sparse5-v1",
+      "seed": 3,
+      "updates": 12000,
+      "simulation_capacity": {
+        "upstream_njmax": 500,
+        "njmax": 1536,
+        "nconmax": 128
+      },
+      "checkpoint_s": 2786.308550491929,
+      "checkpoint_sha256": "ddb438b5a126316f84942cb094ebe58c0f9a999abe635212916bcbf8de62ca85",
+      "policy_sha256": "5b4cd4ba74a802fa645285af594fecc51c11563fcde31b0c6b0d6c2575181bcc",
+      "onnx_max_abs_err": 1.6689300537109375e-05,
+      "profiles": {
+        "native": {
+          "clips": 296,
+          "completed": 286,
+          "fell": 10,
+          "numerical_stops": 0,
+          "warning_counts": {},
+          "total_steps": 269776,
+          "completed_steps": 264751,
+          "step_fraction": 0.98137343573928,
+          "completion_macro": 0.9808397797417345,
+          "prefix_mean": {
+            "max_tilt_deg": 13.560283783783785,
+            "pelvis_pos_err_m": 0.31502719594594597,
+            "torso_ori_err_deg": 1.879402027027027,
+            "wrist_pos_err_m": 0.3163915202702703,
+            "ankle_pos_err_m": 0.31809212837837836,
+            "foot_slip_mps": 0.04441591216216216,
+            "torque_sat_ratio": 9.466216216216215e-05
+          },
+          "complete_mean": {
+            "max_tilt_deg": 12.046111888111888,
+            "pelvis_pos_err_m": 0.31624713286713285,
+            "torso_ori_err_deg": 1.8632412587412586,
+            "wrist_pos_err_m": 0.31758646853146855,
+            "ankle_pos_err_m": 0.3194525874125874,
+            "foot_slip_mps": 0.04405783216783216,
+            "torque_sat_ratio": 8.402097902097902e-05
+          },
+          "common_mean": {
+            "max_tilt_deg": 11.902240282685513,
+            "pelvis_pos_err_m": 0.30361010600706717,
+            "torso_ori_err_deg": 1.8390989399293283,
+            "wrist_pos_err_m": 0.3049696819787986,
+            "ankle_pos_err_m": 0.3068334628975265,
+            "foot_slip_mps": 0.043248515901060075,
+            "torque_sat_ratio": 7.66077738515901e-05
+          }
+        }
+      }
+    },
+    {
+      "robot": "h2",
+      "protocol": "paired304k-h2-sparse5-v1",
+      "seed": 3,
+      "updates": 12000,
+      "simulation_capacity": {
+        "upstream_njmax": 500,
+        "njmax": 1536,
+        "nconmax": 160
+      },
+      "checkpoint_s": 2672.145090032369,
+      "checkpoint_sha256": "d630326626e730e536c1a87d379f3afa2b2ecc1868b8c07e061427a6f8328554",
+      "policy_sha256": "117030aca18013d70b2f0aaee803555236949993ccfdeb79009ad3dda688bffe",
+      "onnx_max_abs_err": 4.5299530029296875e-06,
+      "profiles": {
+        "native": {
+          "clips": 296,
+          "completed": 287,
+          "fell": 9,
+          "numerical_stops": 0,
+          "warning_counts": {},
+          "total_steps": 317586,
+          "completed_steps": 312874,
+          "step_fraction": 0.9851630739390276,
+          "completion_macro": 0.9840439700048939,
+          "prefix_mean": {
+            "max_tilt_deg": 15.619641891891892,
+            "pelvis_pos_err_m": 0.5542432432432433,
+            "torso_ori_err_deg": 1.6398412162162164,
+            "wrist_pos_err_m": 0.5553287837837838,
+            "ankle_pos_err_m": 0.5546670270270271,
+            "foot_slip_mps": 0.06327712837837837,
+            "torque_sat_ratio": 0.0022344594594594595
+          },
+          "complete_mean": {
+            "max_tilt_deg": 14.279662020905922,
+            "pelvis_pos_err_m": 0.5623641463414634,
+            "torso_ori_err_deg": 1.6146480836236934,
+            "wrist_pos_err_m": 0.5633345296167247,
+            "ankle_pos_err_m": 0.5631293379790941,
+            "foot_slip_mps": 0.06306473867595817,
+            "torque_sat_ratio": 0.0022117770034843203
+          },
+          "common_mean": {
+            "max_tilt_deg": 14.043554770318021,
+            "pelvis_pos_err_m": 0.5286729681978798,
+            "torso_ori_err_deg": 1.5957632508833923,
+            "wrist_pos_err_m": 0.5296599293286219,
+            "ankle_pos_err_m": 0.5292403886925796,
+            "foot_slip_mps": 0.06183678445229682,
+            "torque_sat_ratio": 0.0021397526501766785
+          }
+        },
+        "g1_duration": {
+          "clips": 296,
+          "completed": 288,
+          "fell": 8,
+          "numerical_stops": 0,
+          "warning_counts": {},
+          "total_steps": 269776,
+          "completed_steps": 266294,
+          "step_fraction": 0.9870929956704821,
+          "completion_macro": 0.9861728790246779,
+          "prefix_mean": {
+            "max_tilt_deg": 15.363307432432432,
+            "pelvis_pos_err_m": 0.5662405743243244,
+            "torso_ori_err_deg": 1.7234222972972975,
+            "wrist_pos_err_m": 0.5673986148648649,
+            "ankle_pos_err_m": 0.5660952027027027,
+            "foot_slip_mps": 0.06628361486486486,
+            "torque_sat_ratio": 0.0026246283783783785
+          },
+          "complete_mean": {
+            "max_tilt_deg": 14.182784722222223,
+            "pelvis_pos_err_m": 0.5762990972222223,
+            "torso_ori_err_deg": 1.708784722222222,
+            "wrist_pos_err_m": 0.577330173611111,
+            "ankle_pos_err_m": 0.5763859027777778,
+            "foot_slip_mps": 0.06643333333333333,
+            "torque_sat_ratio": 0.0026238541666666667
+          },
+          "common_mean": {
+            "max_tilt_deg": 13.951325088339223,
+            "pelvis_pos_err_m": 0.5495833922261485,
+            "torso_ori_err_deg": 1.682148409893993,
+            "wrist_pos_err_m": 0.5506277385159011,
+            "ankle_pos_err_m": 0.5494577385159011,
+            "foot_slip_mps": 0.06467689045936395,
+            "torque_sat_ratio": 0.0025289045936395765
+          }
+        }
+      },
+      "duration_change": {
+        "both_completed": 287,
+        "lost": 0,
+        "recovered": 1,
+        "both_failed": 8,
+        "delta_common": {
+          "max_tilt_deg": -0.13509407665505221,
+          "pelvis_pos_err_m": 0.011680069686411153,
+          "torso_ori_err_deg": 0.08551916376306622,
+          "wrist_pos_err_m": 0.011744529616724736,
+          "ankle_pos_err_m": 0.011008815331010443,
+          "foot_slip_mps": 0.0027956445993031357,
+          "torque_sat_ratio": 0.0003923693379790941
+        }
+      }
+    },
+    {
+      "robot": "a3",
+      "protocol": "paired304k-a3-sparse5-v1",
+      "seed": 3,
+      "updates": 12000,
+      "simulation_capacity": {
+        "upstream_njmax": 600,
+        "njmax": 1536,
+        "nconmax": 192
+      },
+      "checkpoint_s": 2982.2664181888103,
+      "checkpoint_sha256": "72d3a8aefc835a00413c1e544f8abc9a2164af9cb727833290c314c7612eab43",
+      "policy_sha256": "46cc740902f4d18b056f8d49eb21f03a27b43240465d0a9930957066beb01997",
+      "onnx_max_abs_err": 4.76837158203125e-06,
+      "profiles": {
+        "native": {
+          "clips": 296,
+          "completed": 289,
+          "fell": 7,
+          "numerical_stops": 0,
+          "warning_counts": {},
+          "total_steps": 308980,
+          "completed_steps": 305699,
+          "step_fraction": 0.9893811897210175,
+          "completion_macro": 0.9883813615041195,
+          "prefix_mean": {
+            "max_tilt_deg": 15.818547297297297,
+            "pelvis_pos_err_m": 0.44638239864864865,
+            "torso_ori_err_deg": 1.8357128378378382,
+            "wrist_pos_err_m": 0.4481245945945946,
+            "ankle_pos_err_m": 0.4482673986486487,
+            "foot_slip_mps": 0.04640706081081081,
+            "torque_sat_ratio": 1.4391891891891892e-05
+          },
+          "complete_mean": {
+            "max_tilt_deg": 14.732539792387541,
+            "pelvis_pos_err_m": 0.44609373702422145,
+            "torso_ori_err_deg": 1.8179342560553635,
+            "wrist_pos_err_m": 0.4477937716262975,
+            "ankle_pos_err_m": 0.44808778546712796,
+            "foot_slip_mps": 0.04633716262975778,
+            "torque_sat_ratio": 1.8339100346020764e-06
+          },
+          "common_mean": {
+            "max_tilt_deg": 14.291848056537104,
+            "pelvis_pos_err_m": 0.4221069611307421,
+            "torso_ori_err_deg": 1.788844522968198,
+            "wrist_pos_err_m": 0.4238656890459364,
+            "ankle_pos_err_m": 0.4241726501766785,
+            "foot_slip_mps": 0.04530356890459364,
+            "torque_sat_ratio": 1.8727915194346293e-06
+          }
+        },
+        "g1_duration": {
+          "clips": 296,
+          "completed": 290,
+          "fell": 6,
+          "numerical_stops": 0,
+          "warning_counts": {},
+          "total_steps": 269776,
+          "completed_steps": 267215,
+          "step_fraction": 0.9905069390902081,
+          "completion_macro": 0.9893737761188252,
+          "prefix_mean": {
+            "max_tilt_deg": 15.65116216216216,
+            "pelvis_pos_err_m": 0.463849222972973,
+            "torso_ori_err_deg": 1.9339527027027028,
+            "wrist_pos_err_m": 0.4658503716216216,
+            "ankle_pos_err_m": 0.46547199324324334,
+            "foot_slip_mps": 0.049675777027027024,
+            "torque_sat_ratio": 1.1520270270270272e-05
+          },
+          "complete_mean": {
+            "max_tilt_deg": 14.719875862068966,
+            "pelvis_pos_err_m": 0.46905300000000005,
+            "torso_ori_err_deg": 1.9279793103448277,
+            "wrist_pos_err_m": 0.4709872413793103,
+            "ankle_pos_err_m": 0.47077489655172416,
+            "foot_slip_mps": 0.04987244827586206,
+            "torque_sat_ratio": 1.1758620689655174e-05
+          },
+          "common_mean": {
+            "max_tilt_deg": 14.267540636042405,
+            "pelvis_pos_err_m": 0.4476211660777385,
+            "torso_ori_err_deg": 1.885031802120141,
+            "wrist_pos_err_m": 0.4496116607773852,
+            "ankle_pos_err_m": 0.4494309540636042,
+            "foot_slip_mps": 0.04859565371024734,
+            "torque_sat_ratio": 7.173144876325088e-06
+          }
+        }
+      },
+      "duration_change": {
+        "both_completed": 289,
+        "lost": 0,
+        "recovered": 1,
+        "both_failed": 6,
+        "delta_common": {
+          "max_tilt_deg": -0.02858131487889264,
+          "pelvis_pos_err_m": 0.01994820069204152,
+          "torso_ori_err_deg": 0.09724221453287198,
+          "wrist_pos_err_m": 0.020192560553633217,
+          "ankle_pos_err_m": 0.01965913494809688,
+          "foot_slip_mps": 0.0033079238754325255,
+          "torque_sat_ratio": 5.259515570934256e-06
         }
       }
     }
