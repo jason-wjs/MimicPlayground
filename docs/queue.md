@@ -427,6 +427,31 @@ failed, so inspect the queue status as well. The filter is unavailable
 for `final` and `latency`. Always evaluate the last eligible checkpoint
 for those two stages, even when an earlier checkpoint reached the target.
 
+### Budget one full nominal replay
+
+If CPU time is limited, submit just the first save still in contention.
+For a completed run, this matches **First pending save** in the
+[coverage history](results.md#inspect-earlier-saves) as long as the
+local evidence agrees with the published history.
+
+```bash
+.venv/bin/mplay queue add "$Q" "$RUN" --stage nominal --unresolved 100 \
+  --select next --python "$EXPORT_PY" --store "$STORE"
+```
+
+At submission, the queue verifies the checkpoint ledger, weights and
+current nominal evidence. It stores one filename in observer order.
+Submitting the same file explicitly with the same options returns the
+same job. At dispatch, the queue verifies that the save can still
+change the record. If new evidence rules it out, the job scores zero
+checkpoints. It cannot spend the budget on a later save.
+
+After a failed replay, submit the command again to choose the next
+candidate. Once the first pass is certified or every save is ruled out,
+submission returns `state: skipped` and writes no job. Use
+`mplay coverage "$RUN"` to distinguish the two cases. With a different
+threshold the next candidate may also differ.
+
 Check what remains while another job is scoring the same run.
 
 ```bash

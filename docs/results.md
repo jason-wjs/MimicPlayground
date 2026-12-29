@@ -362,6 +362,8 @@ two reports agree on the selected milestone. The slider starts on the
 first save that still needs evidence, the certified pass if there is one,
 or the last save if the target was ruled out. **First pending save**
 returns to the earliest unresolved checkpoint after you move the slider.
+With the private run available, [queue a single nominal replay](queue.md#budget-one-full-nominal-replay)
+to evaluate that checkpoint.
 
 For example, the BONES Budget30 XMimic seed 1 save at 1,793.75 s
 completed all motions. A successful final replay alone cannot establish

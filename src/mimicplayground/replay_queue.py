@@ -211,7 +211,19 @@ def add(args):
             raise ValueError("Use --unresolved only for nominal coverage or subset stages")
         job["unresolved"] = level
     default = ["all"] if args.smoke or level is not None else ["last"]
-    job.update(stage=args.stage, select=args.select or default, batch=args.batch)
+    selection = args.select or default
+    if "next" in selection:
+        from .boards import unresolved
+
+        if selection != ["next"] or level is None or args.stage != "nominal":
+            raise ValueError("Use --select next alone with --stage nominal and --unresolved")
+        # Pin before hashing so a retry keeps the explicit file's identity.
+        pending, _ = unresolved(args.run, level)
+        if not pending:
+            args.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+            return {"state": "skipped", "reason": "no_unresolved_checkpoint", "unresolved": level}
+        selection = [pending[0]]
+    job.update(stage=args.stage, select=selection, batch=args.batch)
     if args.reuse_nominal:
         job["reuse_nominal"] = True
     ident = hashlib.sha256(json.dumps(job, sort_keys=True).encode()).hexdigest()
@@ -420,7 +432,11 @@ def configure(sub, default_xml):
     c.add_argument("--adapter", type=Path, help="Trusted external training adapter for export")
     c.add_argument("--stage", choices=STAGES, default="final")
     c.add_argument("--failures-from", type=Path)
-    c.add_argument("--select", nargs="+")
+    c.add_argument(
+        "--select",
+        nargs="+",
+        help="last, all, checkpoint files, or next to pin one pending save for --stage nominal --unresolved",
+    )
     c.add_argument(
         "--unresolved",
         choices=tuple(BONES.milestones),

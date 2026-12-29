@@ -108,6 +108,57 @@ def test_conditional_jobs_keep_distinct_identities_and_do_not_skip_required_stag
         submit("--stage", "nominal", "--unresolved", "98")
 
 
+def test_next_nominal_freezes_one_save_and_skips_it_if_new_evidence_arrives(tmp_path, monkeypatch, capsys):
+    from mimicplayground import boards, replay_queue
+
+    run, queue = tmp_path / "run", tmp_path / "queue"
+    run.mkdir()
+    save(run / "run.json", {"status": "completed", "scope": "bones129k"})
+    files = ["ckpt_2.npz", "ckpt_10.npz"]
+    save(run / "checkpoints.json", [{"file": name} for name in files])
+    candidates = files.copy()
+
+    def pending(root, threshold):
+        assert root == run and threshold == "99.99"
+        return candidates.copy(), 12
+
+    monkeypatch.setattr(boards, "unresolved", pending)
+    args = ("add", queue, run, "--store", tmp_path, "--python", sys.executable)
+
+    def submit(name="next"):
+        return mplay(
+            monkeypatch, capsys, *args, "--stage", "nominal", "--unresolved", "99.99", "--select", name
+        )
+
+    job = submit()
+    assert job["job"]["select"] == [files[0]]
+    assert job == submit() == submit(files[0])
+    candidates.pop(0)
+    # A queued job never consumes the next candidate in place of a disqualified one.
+    assert replay_queue.score_run(replay_queue._args(job))["scored"] == 0
+    new = submit()
+    assert new["job"]["select"] == [files[1]] and new["id"] != job["id"]
+    candidates.clear()
+    assert submit() == {"state": "skipped", "reason": "no_unresolved_checkpoint", "unresolved": "99.99"}
+    assert replay_queue.status(queue)["counts"] == {"queued": 2}
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ("--stage", "nominal", "--select", "next"),
+        ("--stage", "quick", "--unresolved", "100", "--select", "next"),
+        ("--stage", "nominal", "--unresolved", "100", "--select", "next", "last"),
+    ],
+)
+def test_next_requires_a_single_nominal_target(tmp_path, monkeypatch, capsys, extra):
+    save(tmp_path / "run.json", {"status": "completed"})
+    args = ("add", tmp_path / "q", tmp_path, "--store", tmp_path, "--python", sys.executable)
+    with pytest.raises(ValueError, match="--select next"):
+        mplay(monkeypatch, capsys, *args, *extra)
+    assert not (tmp_path / "q").exists()
+
+
 def test_limits_account_for_quota_affinity_and_reclaimable_pages(tmp_path):
     from mimicplayground.replay_queue import MemoryPressure, capacity, limits
 
