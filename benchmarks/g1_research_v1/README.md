@@ -99,6 +99,51 @@ and 0.296 mm. This tradeoff held across all three seeds at every save.
 Median time through the final save was 951 seconds for the control and
 959 seconds with delay training, both using a warm compiler cache.
 
+## Can a joint reward recover the early cost of delay training?
+
+Nine new training runs stopped at 3,000 updates. In each of seeds 1–3
+we trained all three variants on one physical H100. The
+[short delay study](early-delay.json) compares a zero-delay control
+with a randomized training delay. The [joint reward study](early-delay-joint.json)
+uses those same delay policies and adds a joint-position reward of 0.3.
+The control has the same 3,000-update horizon. The longer experiment
+above has its own training schedule.
+
+At 3,000 updates every policy finished all 512 development motions in
+each condition. The table gives the median **within-seed** change from
+the first policy to the second. For the last row we compared the two
+endpoints directly on all 512 successes. Medians of changes need not add.
+
+| Training change | Nominal ΔMPJPE, mm | Delayed ΔMPJPE, mm | Randomized ΔMPJPE, mm | Nominal Δroot drift, cm | Delayed Δroot drift, cm |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control → delay | +0.536 | −4.124 | −0.592 | +0.462 | −3.302 |
+| Delay → delay and joint reward | −0.413 | −0.447 | −0.571 | +0.207 | +0.215 |
+| Control → delay and joint reward | +0.123 | −4.398 | −0.817 | +0.413 | −2.984 |
+
+Adding joint reward reduced the mean nominal error in all three seeds
+by 0.413, 0.012 and 0.445 mm. It reduced joint-angle error under every
+condition in all three seeds. In seed 2 the delayed and randomized mean
+position errors rose by 0.025 and 0.015 mm.
+
+Against the zero-delay control, the combined policy reduced delayed
+error by 4.398, 4.100 and 4.927 mm. Nominal changes were +0.123, +0.563
+and −0.018 mm. Nominal root drift increased in every seed, by 0.328,
+0.793 and 0.413 cm. A controller choice still depends on the delay it
+will face and how much horizontal drift the task permits.
+
+The 1,000-update saves had different success sets. In seeds 1 and 3,
+the delay policy lost one nominal motion, one delayed motion and two
+randomized motions relative to the control. The combined policy recovered
+each of those losses. In the [explorer](../index.html#studies), select
+**Joint reward with delay training**, choose a seed and switch between
+conditions to see the shared motion count for each comparison.
+
+The two delay settings started with matching compiler cache records.
+Adding joint reward changed the starting cache records for seeds 2
+and 3. Even with the same starting cache in seed 1, compiling the
+joint variant took 452.9 seconds against 0.1 for delay alone. Compare
+quality at matched updates. These timings cannot establish a speed advantage.
+
 ## Read a report
 
 Each JSON file records one contrast. Each entry in `pairs` holds one training

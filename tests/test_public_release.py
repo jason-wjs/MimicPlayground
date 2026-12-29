@@ -1,11 +1,46 @@
 import json
 from pathlib import Path
+from statistics import median
 
 import pytest
 
-from mimicplayground import dashboard
+from mimicplayground import dashboard, research_view
 
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
+
+
+def test_early_delay_contrasts_share_the_same_trained_middle_arm_and_final_motions():
+    root = COHORTS.parents[1] / "g1_research_v1"
+    files = [root / name for name in ("early-delay.json", "early-delay-joint.json")]
+    a, b = [json.loads(f.read_bytes()) for f in files]
+    sides = [research_view.rows(d) for d in (a, b)]
+    assert (a["contrast"], b["contrast"]) == ("delay_randomization", "delay_joint_reward")
+    for key in (*research_view.DIGESTS, "iterations", "commit", "mujoco", "ort", "device_matching"):
+        assert a[key] == b[key]
+    assert a["iterations"] == 3000 and a["device_matching"]["devices"] == 3
+    assert len(a["pairs"]) == len(b["pairs"]) == 9
+    for x, y in zip(a["pairs"], b["pairs"], strict=True):
+        assert x["seed"] == y["seed"] and x["candidate"] == y["baseline"]
+    assert all(d["same_cache_start"] for d in sides[0])
+    assert all(d["same_cache_start"] == (d["seed"] == 1) for d in sides[1])
+    for profile, local, drift in (
+        ("nominal", 0.1228, 0.4131),
+        ("delay20", -4.3979, -2.9843),
+        ("dr", -0.8172, -0.4141),
+    ):
+        deltas = {}
+        for control, joint in zip(*sides, strict=True):
+            if control["points"][0]["update"] != 3000:
+                continue
+            x, y = (d["profiles"][profile] for d in (control, joint))
+            assert x["common_success"] == y["common_success"] == 512
+            assert x["rows"][1] == y["rows"][0]
+            deltas[control["seed"]] = {
+                k: y["rows"][1][k] - x["rows"][0][k] for k in ("mpjpe_mm", "root_xy_cm")
+            }
+        assert set(deltas) == {1, 2, 3}
+        assert median(d["mpjpe_mm"] for d in deltas.values()) == pytest.approx(local, abs=0.00005)
+        assert median(d["root_xy_cm"] for d in deltas.values()) == pytest.approx(drift, abs=0.00005)
 
 
 def test_training_inventory_separates_archived_runs_from_the_reservation():
