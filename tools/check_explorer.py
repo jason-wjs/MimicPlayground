@@ -240,6 +240,25 @@ def check(page, source, width):
                     data = study.get("outcomes")
                     assert page.locator("#morphOverlap").is_visible() == bool(data)
                     if data:
+                        for mode in ("changed", "incomplete", "all"):
+                            page.locator("#morphSubset").select_option(mode)
+                            patterns = {
+                                flags: count
+                                for flags, count in data["joint"].items()
+                                if (mode != "changed" or flags[1:3] != flags[3:])
+                                and (mode != "incomplete" or flags != "11111")
+                            }
+                            counts = page.locator("#morphPatternRows th").all_text_contents()
+                            assert list(map(int, counts)) == sorted(patterns.values(), reverse=True)
+                            assert page.locator("#morphPatternRows td .good").count() == sum(
+                                key.count("1") for key in patterns
+                            )
+                            assert (
+                                page.locator("#morphCount")
+                                .inner_text()
+                                .startswith(f"{sum(patterns.values())} of ")
+                            )
+                            layout()
                         for profile in ("native", "g1_duration"):
                             page.locator("#morphDuration").select_option(profile)
                             counts = page.locator("#morphBreakdown strong").all_text_contents()

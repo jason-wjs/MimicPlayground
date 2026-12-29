@@ -28,6 +28,8 @@ The minimum ranked dataset is the complete [MimicNow selection](https://github.c
 | [Paired-304K](docs/paired304k.md) | 303,789 per robot | Matched source intervals retargeted to Unitree G1, Unitree H2 and AgiBot A3 |
 | [Held-out](benchmarks/scaling_g1_v1/) | 296 | Transfer to unseen recordings, reported separately from library coverage |
 
+The [cross-robot study](docs/paired304k.md#what-changes-when-playback-duration-is-held-fixed) trains a separate policy for each robot. Compare the same 296 held-out intervals at the retargeted duration and again at G1 duration. The [explorer](benchmarks/index.html#morph) shows which outcomes changed.
+
 The [GPU runner](docs/execution.md) records saved checkpoints and training costs. The [CPU queue](docs/queue.md) verifies and resumes replay batches independently. [Replay measurements](benchmarks/cpu_replay_v1/) compare CPU throughput and check per-motion agreement. The [research recipes](docs/research.md) preserve the published baselines. See also [memory layouts](docs/training-memory.md) and [robot definitions](src/mimicplayground/robots.py).
 
 ## Start on CPU

@@ -95,6 +95,26 @@ def test_pairing_tracks_shared_losses_across_robots_and_both_durations(tmp_path)
     assert trial["outcomes"]["native"] == {"111": 3, "011": 1, "110": 1, "101": 1, "000": 290}
     assert trial["outcomes"]["g1_duration"] == {"111": 3, "011": 2, "100": 2, "000": 289}
     assert trial["outcomes"]["both"] == 3
+    assert trial["outcomes"]["joint"] == d["success_patterns"][0]["counts"]
+
+
+def test_released_stage1_agrees_with_both_grids_and_preserves_seed_one():
+    [first, *rest] = paired_view.series([AUDIT, AUDIT.with_name("stage1.json")])["trials"]
+    assert first["recipe"] == "stage1" and first["seed"] == 1
+    assert first["outcomes"]["joint"] == {
+        "00000": 7,
+        "00101": 1,
+        "01111": 2,
+        "11010": 1,
+        "11101": 1,
+        "11111": 284,
+    }
+    assert first["outcomes"]["both"] == 284
+    assert first["common"] <= 284
+    assert [row["native"]["completed"] for row in first["rows"]] == [286, 288, 288]
+    assert [row["g1_duration"]["completed"] for row in first["rows"]] == [286, 287, 288]
+    assert [row["native"]["numerical_stops"] for row in first["rows"]] == [0, 0, 1]
+    assert all(t["common"] == first["common"] for t in rest)
 
 
 @pytest.mark.parametrize("error", ["trials", "seed", "counts", "value", "duration", "global", "alias"])

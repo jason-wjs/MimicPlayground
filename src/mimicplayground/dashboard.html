@@ -126,6 +126,17 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #morphOverlap h3{margin:0}
 #morphOverlap .axis{margin:10px 0}
 #morphBreakdown{display:grid;gap:9px;margin:14px 0}
+#morphPatterns{margin-top:20px;max-width:735px}
+#morphPatterns :is(th,td){position:static;text-align:center;padding:6px 2px;box-shadow:none}
+#morphPatterns table{table-layout:fixed;min-width:0;font-size:13px}
+#morphPatterns td span{display:block;padding:3px 0;color:var(--muted);background:var(--fog);border-radius:4px}
+#morphPatterns td span.good{color:var(--accent);background:var(--wash)}
+#morphPatterns .grid{margin-top:10px}
+#morphPatterns th:last-child{width:20%}
+#morphPatterns th:first-child{width:16%}
+#morphPatterns thead tr:first-child th[colspan]{width:24%}
+#morphPatterns td:last-child{color:var(--alert);font-size:12px}
+@media(max-width:460px){#morphPatterns table{font-size:11px}#morphPatterns td:last-child{font-size:11px}}
 .pattern{display:grid;grid-template-columns:140px minmax(30px,1fr) 38px;gap:12px;align-items:center}
 .pattern strong{text-align:right}
 .pattern .measure{height:13px;margin:0}
@@ -705,6 +716,26 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </div>
       <div id="morphBreakdown" aria-live="polite"></div>
       <p id="morphShared"></p>
+      <div id="morphPatterns">
+        <div class="row">
+          <h3>Which outcomes changed with duration?</h3>
+          <label class="stacked">Show<select id="morphSubset">
+            <option value="all">All motions</option>
+            <option value="incomplete">Any incomplete replay</option>
+            <option value="changed">Changed outcomes only</option>
+          </select></label>
+        </div>
+        <p id="morphCount" aria-live="polite"></p>
+        <div class="grid">
+          <table aria-label="Counts by robot and duration. A check means completed.">
+            <thead>
+              <tr><th rowspan="2">Count</th><th rowspan="2">G1</th><th colspan="2">Native</th><th colspan="2">Match G1</th><th rowspan="2">Changed</th></tr>
+              <tr><th>H2</th><th>A3</th><th>H2</th><th>A3</th></tr>
+            </thead>
+            <tbody id="morphPatternRows"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </section>
   <section id="compute" hidden>
@@ -1973,11 +2004,32 @@ if(paired){
   };
   const base=["step_fraction","completion_macro","completed","fell","numerical_stops","completed_steps","total_steps"];
   const trial=()=>paired.trials[Number(get("morphGroup").value)];
+  function patternTable(data){
+    const body=get("morphPatternRows"),filter=get("morphSubset").value;
+    body.replaceChildren();
+    let count=0;
+    for(const [bits,n] of Object.entries(data.joint).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))){
+      const changed=["H2","A3"].filter((name,i)=>bits[1+i]!==bits[3+i]);
+      if((filter==="changed"&&!changed.length)||(filter==="incomplete"&&bits==="11111"))continue;
+      count+=n;
+      const row=node("tr",body);
+      node("th",row,fmt(n)).scope="row";
+      for(const flag of bits){
+        const ok=flag==="1",cell=node("span",node("td",row),ok?"✓":"×",ok?"good":"");
+        cell.setAttribute("role","img");
+        cell.setAttribute("aria-label",ok?"Completed":"Incomplete");
+      }
+      node("td",row,changed.join(", ")||"—");
+    }
+    text("morphCount",fmt(count)+" of "+fmt(paired.heldout)+" motions. Each row groups identical outcomes. ✓ means completed and × means incomplete. G1 uses one replay.");
+  }
+  get("morphSubset").onchange=()=>patternTable(trial().outcomes);
   function overlap(){
     const data=trial().outcomes,chart=get("morphBreakdown");
     chart.replaceChildren();
     get("morphOverlap").hidden=!data;
     if(!data)return;
+    patternTable(data);
     const outcomes=data[get("morphDuration").value];
     const combinations=[["111","All three"],["110","G1 and H2 only"],["101","G1 and A3 only"],
       ["011","H2 and A3 only"],["100","G1 only"],["010","H2 only"],["001","A3 only"],["000","None"]];

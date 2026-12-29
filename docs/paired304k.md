@@ -192,11 +192,19 @@ physical falls, numerical stops and completions separately. Warnings
 during initial pose projection, multiple or unsupported warnings, and
 an unexplained discontinuity in simulation time invalidate the replay.
 
-For example, a repeated A3 native-duration rollout triggered a bad
+In the first matched A3 run, a native-duration rollout triggered a bad
 acceleration warning at 11.638 s on the simulation clock, including the
 initial closed-chain projection. The older check recorded a fall after
 584 successful control intervals. The per-interval check stopped at
 566, before the affected interval. Both classifications are incomplete.
+
+We replayed the same seed 1 export from scratch on both time grids. Only
+the evaluation version and replay source digest changed between manifests.
+All 295 other native-duration results and all 296 G1-duration results
+matched record for record. The number of completed motions stayed at 288
+in each condition. In the native condition the eight incomplete motions
+now comprise seven falls and one numerical stop.
+
 Replay all controllers and the standing control with the new evaluator.
 Older results and partial journals cannot be combined with this version.
 
@@ -231,6 +239,35 @@ reports the total number of executed steps divided by all available targets.
 | G1 | 15,405 | 269,776 | 5.71% | 5.71% |
 | H2 | 20,033 | 317,586 | 6.31% | 7.43% |
 | A3 | 19,840 | 308,980 | 6.42% | 7.35% |
+
+### What changes when playback duration is held fixed?
+
+The [Stage 1 results](../benchmarks/paired304k_v1/stage1.json) cover
+296 held-out source intervals from 110 recordings. Each controller trained
+on all 303,789 training intervals for 12,000 updates. Save time includes
+initialization and on-device compilation. This is an unranked study with
+a matched update count. The elapsed times can differ between runs.
+
+| Seed | Robot | Save s | Completed at native duration | Completed at G1 duration | Lost / recovered |
+|---:|---|---:|---:|---:|---:|
+| 1 | G1 | 3,079.78 | 286 | 286 | 0 / 0 |
+| 1 | H2 | 2,924.20 | 288 | 287 | 1 / 0 |
+| 1 | A3 | 2,980.16 | 288 | 288 | 0 / 0 |
+
+In seed 1, all three robots completed 285 intervals at native duration.
+Matching G1 duration changed one outcome. H2 fell on a motion that it
+had completed at native duration. The other 284 shared completions
+persisted. Seven intervals were incomplete in all five replays. The A3
+numerical stop above counts as incomplete.
+
+In the [explorer](../benchmarks/index.html#morph), choose **Changed
+outcomes only**. Each row groups source intervals with the same pattern
+of five results. This exposes wins and losses even when a robot’s
+completion count stays constant. Only aggregate counts are published.
+The policies were trained separately. Differences include robot dynamics,
+retargeting, control settings and optimization.
+
+### Rebuild the controller cohort
 
 The release tool verifies the goal arrays, clip order, fall steps, input
 hashes and reported metrics. It checks that every robot used the same

@@ -334,7 +334,7 @@ mkdir -p runs/reports
   --start-studies benchmarks/g1_starts_v1/*.json \
   --studies benchmarks/g1_studies_v1/*.json \
   --curves benchmarks/g1_curves_v1/*.json \
-  --paired benchmarks/paired304k_v1/data.json benchmarks/paired304k_v1/standing_pd.json \
+  --paired benchmarks/paired304k_v1/{data,stage1,standing_pd}.json \
   --out runs/tracker-results.html
 ```
 

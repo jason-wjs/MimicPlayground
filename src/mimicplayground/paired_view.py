@@ -170,7 +170,12 @@ def _patterns(data, pairs, seeds, common):
         for flags, n in counts.items():
             native[flags[:3]] += n
             matched[flags[0] + flags[3:]] += n
-        result[seed] = {"native": dict(native), "g1_duration": dict(matched), "both": counts.get("11111", 0)}
+        result[seed] = {
+            "native": dict(native),
+            "g1_duration": dict(matched),
+            "both": counts.get("11111", 0),
+            "joint": counts,
+        }
     if set(result) != seeds:
         raise ValueError("Missing robot outcomes for a seed")
     totals = [row["both"] for row in result.values()]
