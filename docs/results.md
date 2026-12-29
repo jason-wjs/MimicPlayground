@@ -150,6 +150,16 @@ It requires a verified native timeline and may select a policy saved
 after the corresponding wall-clock cutoff. Changing the horizontal
 axis in the explorer only redraws the same selected policies.
 
+The experiment selector lists the first and last requested times or
+updates. For a tracker with frequent early failures, include a second
+history that starts later. The longer history shows when failures
+declined. The shorter one can retain a much larger set of common
+motions for measuring accuracy. The dashboard cross-checks the two
+histories against each other. It rejects conflicting policy hashes,
+clocks or failure counts, a transition with two different outcomes,
+and a cutoff that skipped a known save. Compare errors within a single
+history because changing the time window changes the motion set.
+
 Failures, newly lost motions and recoveries use all 512 dev motions.
 Transitions refer to the previous selected checkpoint in the same seed
 and condition. The common set includes only motions completed at every

@@ -2,6 +2,8 @@
 
 import math
 import re
+from bisect import bisect_right
+from collections import defaultdict
 
 from . import nabla_trace
 from .catalog import for_scope
@@ -156,6 +158,43 @@ def _match_dev(raw, run, ref):
         raise ValueError("Last curve point differs from verified dev results")
 
 
+def _check_windows(windows):
+    """A run can have several histories with different success sets and cutoffs."""
+    if len(windows) < 2:
+        return
+    inputs = ("implementation", "fixture_sha256", "ids_sha256", "xml_sha256", "mujoco", "ort")
+    first = windows[0][0]
+    saves, transitions = {}, {}
+    for raw, record in windows:
+        if any(raw[k] != first[k] for k in inputs):
+            raise ValueError("Overlapping histories have different training or replay inputs")
+        previous = None
+        for point in record["points"]:
+            t = point["checkpoint_s"]
+            outcomes = [point["profiles"][k] for k in PROFILES]
+            facts = {k: point.get(k) for k in ("update", "trainer_s", "checkpoint_sha256", "policy_sha256")}
+            facts["failures"] = [row["failed"] for row in outcomes]
+            if saves.setdefault(t, facts) != facts:
+                raise ValueError("Overlapping histories disagree on a saved policy")
+            if previous is not None:
+                changes = [(row["lost"], row["recovered"]) for row in outcomes]
+                if transitions.setdefault((previous, t), changes) != changes:
+                    raise ValueError("Overlapping histories disagree on a transition")
+            previous = t
+    times = sorted(saves)
+    updates = [saves[t]["update"] for t in times if saves[t]["update"] is not None]
+    trainers = [saves[t]["trainer_s"] for t in times if saves[t]["trainer_s"] is not None]
+    if updates != sorted(set(updates)) or trainers != sorted(set(trainers)):
+        raise ValueError("Overlapping histories report conflicting clocks")
+    for raw, record in windows:
+        if raw["axis"] == "updates":
+            continue
+        clock = trainers if raw["axis"] == "trainer_before" else times
+        for cut, point in zip(raw["targets"], record["points"], strict=True):
+            if times[bisect_right(clock, cut) - 1] != point["checkpoint_s"]:
+                raise ValueError("Overlapping histories reveal a skipped save before a cutoff")
+
+
 def series(paths, diagnostics=(), *, traces=()):
     """Require feasible outcome transitions and exclude user-supplied labels, paths and digests."""
     pending = nabla_trace.index(traces)
@@ -166,7 +205,7 @@ def series(paths, diagnostics=(), *, traces=()):
         dataset = read(path)
         for run in dataset["runs"]:
             refs[dataset["scope"], run["method"], run["recipe"], run["seed"]] = dataset, run
-    groups, seen = [], set()
+    groups, seen, histories = [], set(), defaultdict(list)
     for path in paths:
         raw = read(path)
         header = _header(raw)
@@ -174,7 +213,8 @@ def series(paths, diagnostics=(), *, traces=()):
         for record in raw["runs"]:
             seed = _count(record["seed"])
             key = (raw["scope"], header["method"], header["recipe"], seed)
-            identity = (*key, header["layout"], header["budget_s"], header["axis"], tuple(header["targets"]))
+            run_key = (*key, header["layout"], header["budget_s"])
+            identity = (*run_key, header["axis"], tuple(header["targets"]))
             if identity in seen:
                 raise ValueError("Duplicate curve seed or report")
             seen.add(identity)
@@ -188,6 +228,7 @@ def series(paths, diagnostics=(), *, traces=()):
                 prior_cut = cut
                 possible_failures += added
             _match_dev(raw, record, refs.get(key))
+            histories[run_key].append((raw, record))
             run = {"seed": seed, "points": points}
             if (
                 header["recipe"] == "native6h"
@@ -200,6 +241,8 @@ def series(paths, diagnostics=(), *, traces=()):
         if header["clips"] - header["common_success"] > possible_failures:
             raise ValueError("Shared set excludes more motions than could have failed")
         groups.append(header | {"runs": sorted(runs, key=lambda r: r["seed"])})
+    for windows in histories.values():
+        _check_windows(windows)
     if pending:
         raise ValueError("Each native training trace needs the corresponding fixed-update learning curve")
     return groups

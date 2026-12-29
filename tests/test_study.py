@@ -512,6 +512,46 @@ def test_learning_curve_view_preserves_units_and_removes_private_fields(curve_fi
         series([curve_file, curve_file])
 
 
+@pytest.mark.parametrize(
+    "change", ["none", "policy", "observer", "update", "implementation", "failed", "transition", "skipped"]
+)
+def test_learning_curve_matches_overlapping_windows(trial, tmp_path, change):
+    from mimicplayground import curve_view, learning_curve
+
+    run = trial("stream-fp32")
+    _switch_outcomes(run, 4000, {1})
+    path, other = tmp_path / "by-update.json", tmp_path / "by-time.json"
+    actual = learning_curve.collect([run], tmp_path, updates=[2000, 4000, 5000])
+    save(path, actual)
+    report = learning_curve.collect([run], tmp_path, before=[600, 900])
+    first, last = report["runs"][0]["points"]
+    assert report["common_success"] > actual["common_success"]
+    if change == "none":
+        save(other, report)
+        assert len(curve_view.series([path, other])) == 2
+        return
+    if change == "policy":
+        first["policy_sha256"] = "8" * 64
+    elif change == "observer":
+        first["checkpoint_s"] += 1
+    elif change == "update":
+        last["update"] += 1
+    elif change == "implementation":
+        report["implementation"]["commit"] = "f" * 40
+    elif change == "failed":
+        first["profiles"]["nominal"]["failed"] = 0
+        last["profiles"]["nominal"]["lost"] = 1
+    elif change == "transition":
+        report = learning_curve.collect([run], tmp_path, before=[600, 800, 900])
+        report["runs"][0]["points"][1]["profiles"]["nominal"].update(lost=0, recovered=0)
+    elif change == "skipped":
+        report["targets"][0] = 800
+    save(other, report)
+    for order in ([path, other], [other, path]):
+        with pytest.raises(ValueError, match="Overlapping"):
+            curve_view.series(order)
+
+
 def test_learning_curve_view_checks_existing_result_for_the_same_policy(trial, tmp_path):
     from mimicplayground import curve_view, learning_curve
 
