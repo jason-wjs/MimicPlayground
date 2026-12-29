@@ -51,6 +51,36 @@ The panel matches time cuts for duration experiments and update counts
 for fixed-update experiments. Final saves in a time-limited precision
 study can have different update counts. Seed 0 stays separate.
 
+## Compare saved policies along a training run
+
+Use `mplay learning-curve` with completed G1 runs of the same method,
+implementation, recipe, dataset and budget. Each requested save needs
+its own three-condition `dev` replay. Keep the weights, ONNX files,
+parity checks, clock ledger and per-motion logs in the run directory.
+
+```bash
+.venv/bin/mplay learning-curve "$RUN" --store "$BONES" \
+  --updates 43000 43500 43750 44000 44500 --out runs/by-update.json
+
+.venv/bin/mplay learning-curve "$RUN1" "$RUN2" --store "$BONES" \
+  --before 1800 10800 21600 --out runs/by-clock.json
+```
+
+The first example selects exact updates from a long NablaMimic run.
+The second compares two seeds using the last durable save at or before
+each observer time in seconds. Each cutoff must select a distinct save.
+For native six-hour runs the output also records the trainer time just
+before each save. Setup and checkpoint I/O can separate the two clocks.
+
+Failures, newly lost motions and recoveries use all 512 dev motions.
+Transitions refer to the previous selected checkpoint in the same seed
+and condition. The common set includes only motions completed at every
+selected checkpoint, seed and condition. Each successful replay of the
+same motion must have the same length. Error and actuator metrics give
+each common motion equal weight. When none qualify the measurements are
+null. Adding a seed can change this set and every displayed error.
+These aggregates are diagnostics and cannot certify a leaderboard result.
+
 ## Check development results while full replays run
 
 First score the final checkpoint of each run on the development split, either

@@ -224,3 +224,192 @@ def test_reject_invalid_pairs(trial, tmp_path, case):
         study.collect(runs, tmp_path, update=4000)
     with pytest.raises(ValueError):
         study.collect(runs, tmp_path, update=1000)
+
+
+def _switch_outcomes(run, step, failures, profile="nominal"):
+    folder = run / f"eval/ckpt_{step:06d}.pt/dev"
+    path = folder / "clips.jsonl"
+    rows = list(map(json.loads, path.read_text().splitlines()))
+    for i, row in enumerate(rows):
+        bad = i in failures
+        row[profile].update(
+            failed=bad,
+            progress=0.4 if bad else 1,
+            steps=1 if bad else 2,
+            mpjpe_mm=100 if bad else i,
+        )
+    # The match must use clip identity, regardless of worker completion order.
+    path.write_text("".join(json.dumps(r) + "\n" for r in reversed(rows)))
+    summary = read(folder / "summary.json")
+    summary["profiles"][profile] = aggregate([r[profile] for r in rows])
+    save(folder / "summary.json", summary)
+
+
+def test_checkpoint_curve_pairs_each_transition_and_uses_a_fixed_success_set(trial, tmp_path):
+    from mimicplayground.learning_curve import collect
+
+    a, b = [trial("stream-fp32", seed=i) for i in (0, 1)]
+    _switch_outcomes(a, 4000, {1})
+    _switch_outcomes(b, 5000, {2}, "dr")
+    result = collect([b, a], tmp_path, updates=[2000, 4000, 5000])
+    assert result["diagnostic_only"] and result["common_success"] == 1
+    assert [item["seed"] for item in result["runs"]] == [0, 1]
+    points = result["runs"][0]["points"]
+    assert [p["checkpoint_s"] for p in points] == [505.2, 752.1, 890.4]
+    assert [p["update"] for p in points] == [2000, 4000, 5000]
+    outcomes = [p["profiles"]["nominal"] for p in points]
+    assert [p["failed"] for p in outcomes] == [1, 1, 1]
+    assert [p["lost"] for p in outcomes] == [None, 1, 1]
+    assert [p["recovered"] for p in outcomes] == [None, 1, 1]
+    assert [p["shared"]["mpjpe_mm"] for p in outcomes] == [20, 3, 20]
+    assert outcomes[1]["shared"]["target_rate_rad_s"] == 3
+    assert result["common_steps"] == 2
+    assert not any(k in json.dumps(result) for k in ("private", "secret-run", "ckpt_", "1001,", "2002,"))
+
+
+def test_checkpoint_curve_observer_cuts_preserve_failures_with_no_shared_success(trial, tmp_path):
+    from mimicplayground.learning_curve import collect
+
+    run = trial("stream-fp32")
+    _switch_outcomes(run, 5000, set(range(4)))
+    result = collect([run], tmp_path, before=[600, 900])
+    assert result["common_success"] == 0 and result["targets"] == [600, 900]
+    assert result["common_steps"] == 0
+    a, b = [p["profiles"]["nominal"] for p in result["runs"][0]["points"]]
+    assert a["shared"] is None and b["shared"] is None
+    assert b["failed"] == 4 and b["lost"] == 3 and b["recovered"] == 0
+
+
+def test_checkpoint_curve_rejects_shifted_success_lengths_even_when_totals_agree(trial, tmp_path):
+    from mimicplayground.learning_curve import collect
+
+    run = trial("stream-fp32")
+    path = run / "eval/ckpt_004000.pt/dev/clips.jsonl"
+    rows = list(map(json.loads, path.read_text().splitlines()))
+    rows[1]["nominal"]["steps"] -= 1
+    rows[2]["nominal"]["steps"] += 1
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(ValueError, match="length"):
+        collect([run], tmp_path, updates=[2000, 4000])
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {},
+        {"updates": [2000]},
+        {"updates": [2000, 3000]},
+        {"updates": [5000, 4000]},
+        {"updates": [2000, 4000], "before": [600, 900]},
+        {"before": [100, 900]},
+        {"before": [600, 700]},
+        {"before": [600, 901]},
+        {"updates": [True, 4000]},
+    ],
+)
+def test_checkpoint_curve_refuses_missing_ambiguous_or_repeated_saves(trial, tmp_path, args):
+    from mimicplayground.learning_curve import collect
+
+    with pytest.raises(ValueError):
+        collect([trial("stream-fp32")], tmp_path, **args)
+
+
+def test_checkpoint_curve_isolates_implementations_and_checks_each_weight(trial, tmp_path):
+    from mimicplayground.learning_curve import collect
+
+    a = trial("stream-fp32")
+    for other in (a, trial("compact-qd", seed=2)):
+        with pytest.raises(ValueError):
+            collect([a, other], tmp_path, updates=[2000, 4000])
+    (a / "weights/ckpt_002000.pt").write_text("changed")
+    with pytest.raises(ValueError, match="checkpoint"):
+        collect([a], tmp_path, updates=[2000, 4000])
+
+
+def test_checkpoint_curve_cli_stays_diagnostic_for_a_benchmark_run(trial, tmp_path, monkeypatch):
+    from mimicplayground.cli import main
+
+    run = trial("stream-fp32")
+    info = read(run / "run.json")
+    info.update(recipe="budget30", budget_s=1800, timing_eligible=True)
+    save(run / "run.json", info)
+    out = tmp_path / "curves" / "my-curve.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "mplay",
+            "learning-curve",
+            str(run),
+            "--store",
+            str(tmp_path),
+            "--before",
+            "600",
+            "1800",
+            "--out",
+            str(out),
+        ],
+    )
+    main()
+    result = read(out)
+    assert result["diagnostic_only"] and result["recipe"] == "budget30"
+    assert result["axis"] == "before" and result["observer_limit_s"] == 1800
+    assert result["runs"][0]["points"][-1]["checkpoint_s"] == 890.4
+    with pytest.raises(FileExistsError):
+        main()
+    (run / "pilot.txt").touch()
+    from mimicplayground.learning_curve import collect
+
+    with pytest.raises(ValueError, match="pilot"):
+        collect([run], tmp_path, updates=[2000, 5000])
+
+
+def test_checkpoint_curve_native_exposes_both_clocks_and_verifies_all_stamps(trial, tmp_path):
+    from mimicplayground.learning_curve import collect
+
+    root = trial("stream-fp32")
+    info = read(root / "run.json")
+    info.update(
+        method="nablamimic",
+        recipe="native6h",
+        training_reference=None,
+        budget_s=21600,
+        observer_limit_s=22800,
+        nabla_adapter_sha256="9" * 64,
+        nabla_train_sha256="8" * 64,
+        native_wrapper_sha256="7" * 64,
+    )
+    ledger = read(root / "checkpoints.json")
+    stamps = []
+    for ck, t in zip(ledger, [15500, 15600, 21601], strict=True):
+        old = ck["file"]
+        name = old.replace(".pt", ".npz")
+        (root / "weights" / old).rename(root / "weights" / name)
+        export = (root / "eval" / old).rename(root / "eval" / name) / "export.json"
+        ck.update(file=name, seconds=t + 60)
+        save(export, read(export) | ck)
+        stamps.append(
+            {
+                "file": name,
+                "updates": int(name[5:11]),
+                "sha256": ck["sha256"],
+                "observer_s": ck["seconds"],
+                "trainer_s": t,
+            }
+        )
+    save(root / "checkpoints.json", ledger)
+    timeline = root / "native_timeline.json"
+    clocks = {"checkpoints": stamps, "final": ledger[-1]["file"], "timing_eligible": False}
+    save(timeline, clocks)
+    info["native_timeline_sha256"] = sha(timeline)
+    save(root / "run.json", info)
+    result = collect([root], tmp_path, before=[15600, 21600, 22800])
+    assert [p["trainer_s"] for p in result["runs"][0]["points"]] == [15500, 15600, 21601]
+    assert result["observer_limit_s"] == 22800 and result["budget_s"] == 21600
+    clocks["checkpoints"][1]["observer_s"] += 1
+    save(timeline, clocks)
+    with pytest.raises(ValueError, match="timeline"):
+        collect([root], tmp_path, updates=[2000, 5000])
+    info["native_timeline_sha256"] = sha(timeline)
+    save(root / "run.json", info)
+    with pytest.raises(ValueError, match="clocks"):
+        collect([root], tmp_path, updates=[2000, 5000])

@@ -74,6 +74,34 @@ def _coverage(source, info, saves, dev):
     return trace
 
 
+def benchmark_inputs(run, info, identity, implementations):
+    """Admit completed benchmark runs on the same store as the selected dev clips."""
+    spec = for_scope(info["scope"])
+    seed = info["seed"]
+    if (
+        spec.protocol != identity["protocol"]
+        or info["protocol"] != spec.protocol
+        or info["recipe"] not in ("budget30", "official")
+        or type(seed) is not int
+        or seed < 0
+        or info["status"] != "completed"
+        or info["budget_s"] != RULES["budget_s"]
+        or info.get("timing_eligible", True) is not True
+        or (run / "pilot.txt").exists()
+        or "H100" not in info["gpu"]
+        or not re.fullmatch("[a-f0-9]{40}(?:[a-f0-9]{24})?", info["commit"])
+        or not re.fullmatch("[a-f0-9]{64}", info["adapter_sha256"])
+        or any(
+            info.get(k) != identity[k]
+            for k in ("revision", "states", "fixture_sha256", "index_sha256", "names_sha256")
+            if k in identity
+        )
+    ):
+        raise ValueError("Incompatible training run")
+    identify(info, implementations)
+    return spec
+
+
 def collect(runs, store, *, gpu_log=None, period=15, coverage_from=None):
     """Recompute the last-save dev observations. Publish no trajectories or run paths."""
     identity, bounds = selection(store, "dev", False)
@@ -92,38 +120,17 @@ def collect(runs, store, *, gpu_log=None, period=15, coverage_from=None):
     rows = []
     for run in runs:
         info = read(run / "run.json")
-        spec = for_scope(info["scope"])
         recipe, seed, method = info["recipe"], info["seed"], info["method"]
-        if (
-            spec.protocol != identity["protocol"]
-            or (dataset and spec != dataset)
-            or info["protocol"] != spec.protocol
-            or recipe not in ("budget30", "official")
-            or type(seed) is not int
-            or seed < 0
-            or info["status"] != "completed"
-            or info["budget_s"] != RULES["budget_s"]
-            or info.get("timing_eligible") is False
-            or (run / "pilot.txt").exists()
-            or "H100" not in info["gpu"]
-            or not re.fullmatch("[a-f0-9]{40,64}", info["commit"])
-            or not re.fullmatch("[a-f0-9]{64}", info["adapter_sha256"])
-            or any(info.get(k) != identity[k] for k in ("revision", "states", "fixture_sha256"))
-            or (method, recipe, seed) in seen
-        ):
+        spec = benchmark_inputs(run, info, identity, methods.setdefault(recipe, {}))
+        if (dataset and spec != dataset) or (method, recipe, seed) in seen:
             raise ValueError("Duplicate or incompatible training run")
-        identify(info, methods.setdefault(recipe, {}))
         dataset = spec
         seen.add((method, recipe, seed))
         saves = ledger(run, info["budget_s"])
         ck, n = saves[-1], len(saves)
         d = evidence(run / "eval" / ck["file"], "dev", ck, info, expected_ids=ids)
         actual = {k: d[k] for k in ("mujoco", "ort", "xml_sha256")}
-        if (
-            any(d.get(k) != v for k, v in identity.items())
-            or any(info.get(k) != identity.get(k) for k in ("index_sha256", "names_sha256") if k in identity)
-            or (runtime and runtime != actual)
-        ):
+        if any(d.get(k) != v for k, v in identity.items()) or (runtime and runtime != actual):
             raise ValueError("Different replay selections or solver versions")
         runtime = actual
         source = sources.pop((spec.scope, method, recipe, seed), None)

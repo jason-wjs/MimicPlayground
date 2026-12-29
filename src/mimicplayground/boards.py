@@ -13,6 +13,11 @@ from .train import training_metrics
 
 
 def evidence(folder, stage, ck, info, *, expected_ids=None):
+    return replay_evidence(folder, stage, ck, info, expected_ids=expected_ids)[0]
+
+
+def replay_evidence(folder, stage, ck, info, *, expected_ids=None):
+    """Return the verified summary and the exact private rows used to check it."""
     path = folder / stage
     d, clips = replay(path)
     if stage.startswith("witness-"):
@@ -65,7 +70,7 @@ def evidence(folder, stage, ck, info, *, expected_ids=None):
             limit = SIZES[source] if source in WITNESS_SPLITS else 0
         if d["count"] > limit or d["ids_sha256"] != selection_digest(sorted(clips)):
             raise ValueError("Inconsistent witness selection")
-    return d
+    return d, clips
 
 
 def load_runs(roots, smoke):

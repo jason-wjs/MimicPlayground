@@ -162,6 +162,13 @@ def main():
     cut.add_argument(
         "--update", type=int, help="Compare both PartyMimic layouts at this update and at the end"
     )
+    c = sub.add_parser("learning-curve", help="Track dev failures and shared accuracy across G1 saves")
+    c.add_argument("runs", nargs="+", type=Path)
+    c.add_argument("--store", required=True, type=Path)
+    c.add_argument("--out", required=True, type=Path)
+    axis = c.add_mutually_exclusive_group(required=True)
+    axis.add_argument("--updates", nargs="+", type=int, help="Match these exact update numbers")
+    axis.add_argument("--before", nargs="+", type=int, help="Match last durable saves by observer seconds")
     c = sub.add_parser("report", help="Build both leaderboards and the Pareto frontier")
     c.add_argument("runs", nargs="+", type=Path)
     c.add_argument("--smoke", action="store_true")
@@ -203,8 +210,8 @@ def main():
                 raise ValueError("Use --benchmarks on its own or specify individual report inputs")
             inputs = release_inputs(a.benchmarks)
         result = build(out=a.out, **inputs)
-    elif a.cmd in {"diagnostics", "study", "latency-study"}:
-        from . import diagnostics, latency_study, study
+    elif a.cmd in {"diagnostics", "study", "latency-study", "learning-curve"}:
+        from . import diagnostics, latency_study, learning_curve, study
         from .evaluate import save
 
         if a.out.exists():
@@ -215,6 +222,8 @@ def main():
             )
         elif a.cmd == "latency-study":
             summary = latency_study.collect(a.pair, a.store)
+        elif a.cmd == "learning-curve":
+            summary = learning_curve.collect(a.runs, a.store, before=a.before, updates=a.updates)
         else:
             summary = study.collect(a.runs, a.store, before=a.before, update=a.update)
         a.out.parent.mkdir(exist_ok=True, parents=True)

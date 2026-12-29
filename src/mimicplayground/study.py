@@ -4,7 +4,7 @@ import re
 from collections import defaultdict
 from functools import partial
 
-from .boards import evidence
+from .boards import replay_evidence
 from .catalog import FULL, for_scope
 from .compare import compare, read
 from .data import sha
@@ -48,11 +48,11 @@ def _loader(run, info):
     return int(lines[0][2])
 
 
-def _point(run, ck, info, split, ids, runtime):
+def point_evidence(run, ck, info, split, ids, runtime):
     folder = run / "eval" / ck["file"]
     if sha(run / "weights" / ck["file"]) != ck["sha256"]:
         raise ValueError("Changed study checkpoint")
-    result = evidence(folder, "dev", ck, info, expected_ids=ids)
+    result, rows = replay_evidence(folder, "dev", ck, info, expected_ids=ids)
     if any(result.get(k) != v for k, v in split.items()):
         raise ValueError("Unexpected development selection")
     for key in ("mujoco", "ort", "xml_sha256"):
@@ -67,7 +67,12 @@ def _point(run, ck, info, split, ids, runtime):
     match = re.fullmatch(r"ckpt_(\d+)\.(pt|npz)", ck["file"])
     if match:
         point["update"] = int(match[1])
-    return point, folder / "dev"
+    return point, rows
+
+
+def _point(run, ck, info, split, ids, runtime):
+    point, _ = point_evidence(run, ck, info, split, ids, runtime)
+    return point, run / "eval" / ck["file"] / "dev"
 
 
 def _difference(left, right):
@@ -110,7 +115,7 @@ def _duration(saves, cuts, check):
     return pairs
 
 
-def _inputs(info, split, precision):
+def study_inputs(info, split, precision):
     dataset = for_scope(info["scope"])
     method, seed, recipe = info["method"], info["seed"], info["recipe"]
     native = recipe == "native6h" and method == "nablamimic"
@@ -184,7 +189,7 @@ def collect(runs, store, *, update=None, before=None):
     by_seed = defaultdict(dict)
     for run in runs:
         info = read(run / "run.json")
-        inputs = _inputs(info, split, precision)
+        inputs = study_inputs(info, split, precision)
         if cohort and cohort != inputs:
             raise ValueError("Mixed implementations or clocks")
         cohort = inputs
