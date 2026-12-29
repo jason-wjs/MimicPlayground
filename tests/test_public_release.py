@@ -374,18 +374,18 @@ def test_bones_cross_condition_witnesses_account_for_unsuccessful_screening():
         assert not any(witness["unique_exclusions"].values())
 
 
-def test_full_candidates_share_at_least_81_motion_checks_without_certifying_them():
+def test_full_candidates_share_at_least_88_motion_checks_without_certifying_them():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
     formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
     points = [p for r in formal for p in r["nominal_trace"]]
     assert len(points) == 568
-    assert sum(p["failure_floor"] > 0 for p in points) >= 555
+    assert sum(p["failure_floor"] > 0 for p in points) >= 560
     for method, label, seed, added, remaining in (
         ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5 + 3 * 9, 0),
-        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + 7 + 5, 1),
-        ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 12, 5),
-        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * 12, 7),
+        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + 19, 1),
+        ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 19, 0),
+        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * 19, 7),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"

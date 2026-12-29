@@ -1159,10 +1159,10 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 104,
-          "clip_replays": 1526,
-          "steps": 910420,
-          "replay_s": 1162.9385232888162,
+          "replays": 105,
+          "clip_replays": 1533,
+          "steps": 915810,
+          "replay_s": 1174.3474050499499,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
@@ -1447,7 +1447,7 @@
         },
         {
           "seconds": 1231.6490024998784,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -1477,7 +1477,7 @@
         },
         {
           "seconds": 1519.6354998983443,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -1502,7 +1502,7 @@
         },
         {
           "seconds": 1561.6715341806412,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -1537,12 +1537,12 @@
         },
         {
           "seconds": 1771.618196953088,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
           "seconds": 1793.7188278920949,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         }
       ],
@@ -1563,17 +1563,17 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 126,
-          "clip_replays": 1694,
-          "steps": 1104397,
-          "replay_s": 1505.2119168266654,
+          "replays": 131,
+          "clip_replays": 1729,
+          "steps": 1128240,
+          "replay_s": 1557.6122177429497,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 55
+            "100": 60
           }
         }
       },
@@ -5053,10 +5053,10 @@
         },
         "witness": {
           "saves": 66,
-          "replays": 215,
-          "clip_replays": 1950,
-          "steps": 1683147,
-          "replay_s": 3229.9142561890185,
+          "replays": 222,
+          "clip_replays": 1999,
+          "steps": 1720877,
+          "replay_s": 3399.5779015906155,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {

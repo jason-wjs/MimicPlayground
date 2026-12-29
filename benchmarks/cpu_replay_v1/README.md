@@ -271,13 +271,19 @@ After the first XMimic official nominal replay completed, we used it
 alongside 2,649 sealed batches from the other two seeds and the same
 16 development policies. All 13 remaining saves passed the five new
 motions. The 65 rollouts used 41,444 control steps and 178.59 seconds
-on one worker. This brings the common screen to 81 motions.
+on one worker. This brought the common screen to 81 motions.
+
+At 3,207 sealed batches across the two remaining nominal replays,
+seven new motions brought the screen to 88. Each of the five
+remaining MimicNow seed 3 saves failed at least one. The 13 candidates
+made 91 attempts, taking 66,963 control steps and 233.47 seconds on
+one worker.
 
 The [development audit](../g1_dev_v1/full323k.json) records the
-accumulated costs. Of 568 Budget30 saves across seeds 1–3, 555 have
-at least one nominal failure. Thirteen saves remain unresolved.
-XMimic seed 3 accounts for seven, MimicNow seed 2 for one and MimicNow
-seed 3 for five. No subset success
+accumulated costs. Of 568 Budget30 saves across seeds 1–3, 560 have
+at least one nominal failure. Eight saves remain unresolved.
+Seven are from XMimic seed 3 and one from MimicNow seed 2.
+No subset success
 enters the full-library leaderboard. The largest observed failure
 count among these 568 saves was 22, below the 32 allowed at 99.99%.
 
