@@ -739,6 +739,7 @@ def release_inputs(root):
         "reservation": reservation if reservation.is_file() else None,
         "latency_studies": sorted((root / "cpu_replay_v1").glob("latency-*.json")),
         "recipe_pairs": sorted((root / "g1_recipe_pairs_v1").glob("*.json")),
+        "library_pairs": sorted((root / "g1_library_pairs_v1").glob("*.json")),
         "start_studies": sorted((root / "g1_starts_v1").glob("*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
         "curves": sorted((root / "g1_curves_v1").glob("*.json")),
@@ -767,6 +768,7 @@ def build(
     paired=None,
     latency_studies=None,
     recipe_pairs=None,
+    library_pairs=None,
     start_studies=None,
     curves=None,
     nabla_traces=None,
@@ -785,6 +787,7 @@ def build(
         reservation_view,
         study_view,
     )
+    from . import library_pairs as library_view
     from . import recipe_pairs as pair_view
 
     if (scaling_sources or scaling_recipes) and not scaling:
@@ -797,6 +800,7 @@ def build(
     if len(groups) != len(labels):
         raise ValueError("Build a single report for each dataset, recipe and cohort")
     pair_view.attach(recipe_pairs or [], ranked)
+    library_view.attach(library_pairs or [], ranked)
     doc = render(
         groups,
         scaling=scaling_series(scaling, sources=scaling_sources, recipes=scaling_recipes)

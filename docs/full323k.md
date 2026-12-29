@@ -70,6 +70,43 @@ For each profile, `by_subset` reports the usual clip-weighted metrics. `observed
 
 Two additional means apply only to the retargeted extension. `extension_source_macro` groups windows by exact source path. `extension_qpos_macro` groups byte-identical 30 Hz qpos trajectories. Each mean first averages measurements within a group, including failed clips up to termination, and then gives every observed group equal weight. These diagnostics do not modify the benchmark scores.
 
+## Did the larger library change tracking on BONES?
+
+The two libraries share 129,514 BONES motions. For each one, the clip ID,
+control rows and corrected starting joint positions agree. The two
+`initial[:129514]` arrays in the pinned evaluation fixtures have the
+same shape (129,514 × 29), float32 type and SHA-256 digest
+`5597643bef0dd8040fe6ac7fcaa1c5deeb1218f6efcd4ee0e0476f429d711882`
+in C order. Randomized dynamics use the same global clip ID for the
+random seed.
+
+Use two published final policies with the same method, formal seed,
+recipe and upstream revision. Pass their private `final` replay folders
+in training-library order, BONES first. Both must have completed the
+entire training library under all three conditions.
+
+```bash
+.venv/bin/mplay library-pair "$BONES_FINAL" "$FULL_FINAL" \
+  --bones "$BONES_REPORT" --full "$FULL_REPORT" --method xmimic --seed 1 \
+  --out runs/library-xm-official-s1.json
+```
+
+The report checks both simulator records and the two final policy
+digests. It pairs successes and failures by motion ID. A loss is a
+BONES motion completed only by the policy trained on BONES. A recovery
+goes the other way. Paired errors use motions both policies completed.
+The separate source table includes every motion through its last
+executed step. Its three failure counts sum to the Full-323K total,
+and its clip-weighted mean must reproduce the published local MPJPE.
+
+Put the aggregate under `benchmarks/g1_library_pairs_v1/` and rebuild
+the [explorer](results.md#rebuild-the-published-explorer). Select
+either final save and expand **BONES → Full-323K**. The panel flags
+different training implementations, including changes to data loaders.
+Save times, data composition and dataset size can all change. This
+diagnostic measures tracking on shared training motions. Each policy
+keeps its own ranking and full-library denominator.
+
 ## Separate held-out check
 
 The original hold-out manifest supplies 296 candidate G1 clips outside the training extension. There is no observed overlap with the extension by source path, normalized recording label or exact qpos. The separate [window audit](../benchmarks/scaling_g1_v1/overlap.json) searched every training clip, including the unchanged BONES-SEED prefix. It found zero exact copies of a complete held-out 50 Hz joint sequence, even inside longer clips. The audit ignores the root transform and all velocities. It can miss partial copies, time shifts from resampling, new retargets and other near duplicates. This is a small test of transfer to the reserved sources. It never certifies training coverage.

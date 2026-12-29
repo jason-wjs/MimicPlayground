@@ -149,6 +149,13 @@ def main():
     c.add_argument("--method", required=True)
     c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
     c.add_argument("--out", type=Path, required=True)
+    c = sub.add_parser("library-pair", help="Compare the BONES motions in two full training libraries")
+    c.add_argument("replays", nargs=2, type=Path, help="Final replay directories, BONES then Full-323K")
+    c.add_argument("--bones", type=Path, required=True, help="BONES comparison report")
+    c.add_argument("--full", type=Path, required=True, help="Full-323K report for the same recipe")
+    c.add_argument("--method", required=True)
+    c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
+    c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")
     c.add_argument("reports", type=Path, nargs="*", help="Release directories or aggregate report JSON files")
     c.add_argument("--benchmarks", type=Path, help="Rebuild all published panels from a benchmarks directory")
@@ -168,6 +175,7 @@ def main():
     c.add_argument("--reservation", type=Path, help="Anonymous gpu-window-v1 report with training ledger")
     c.add_argument("--latency-studies", type=Path, nargs="+", help="Two guarded replays for dev policies")
     c.add_argument("--recipe-pairs", type=Path, nargs="+", help="Matched official and Budget30 replays")
+    c.add_argument("--library-pairs", type=Path, nargs="+", help="Matched BONES and Full-323K replays")
     c.add_argument("--start-studies", type=Path, nargs="+", help="Source-paired Full-323K start conditions")
     c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
     c.add_argument(
@@ -270,6 +278,10 @@ def main():
         from .recipe_pairs import publish
 
         result = publish(a)
+    elif a.cmd == "library-pair":
+        from .library_pairs import publish
+
+        result = publish(a)
     elif a.cmd == "dashboard":
         from .dashboard import build, release_inputs
 
@@ -294,6 +306,7 @@ def main():
             "paired",
             "latency_studies",
             "recipe_pairs",
+            "library_pairs",
             "start_studies",
         )
         inputs = {"paths": a.reports, **{k: getattr(a, k) for k in panels}}

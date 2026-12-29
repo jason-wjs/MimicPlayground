@@ -64,7 +64,7 @@ def identity(raw, spec):
                 fixture_sha256=full.FIXTURE_SHA, index_sha256=full.INDEX_SHA, names_sha256=full.NAMES_SHA
             )
         else:
-            expected["fixture_sha256"] = "1499ee5644dd5ef9854a6175ed4df85b56b3389f27df34b14a38d910814230b2"
+            expected["fixture_sha256"] = full.PREFIX_FIXTURE_SHA
         if any(entry.get(k) != v for k, v in expected.items()):
             raise ValueError("Unexpected training library in paired transfer study")
 

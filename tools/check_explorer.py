@@ -99,6 +99,24 @@ def check(page, source, width):
         else:
             assert page.locator("#recipeChange").count() == 0
         for pos, row in enumerate(policies):
+            if "library_pair" not in row:
+                continue
+            rows.nth(pos).locator("button").click()
+            comparison = row["library_pair"]
+            page.locator("#libraryComparison summary").click()
+            detail = page.locator("#libraryComparison").inner_text()
+            assert ("Training code also differs" in detail) == comparison["different_code"]
+            for name, change in comparison["profiles"].items():
+                page.locator("#libraryCondition").select_option(name)
+                info = page.locator("#libraryChange").inner_text()
+                excluded = comparison["clips"] - change["common"]
+                assert f"{excluded - change['lost']:,} → {excluded - change['recovered']:,} failures" in info
+                assert f"{change['common']:,} shared" in info
+                for block in comparison["by_subset"][name].values():
+                    assert f"{block['clips']:,} clips" in info and f"{block['failed']:,} failed" in info
+                layout()
+            break
+        for pos, row in enumerate(policies):
             if "recipe_mismatch" in row:
                 rows.nth(pos).locator("button").click()
                 assert page.locator("#recipeChange").count() == 0

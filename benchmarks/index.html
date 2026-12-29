@@ -84,9 +84,11 @@ dl{display:grid;grid-template-columns:1fr auto;row-gap:7px;font-size:13px}
 dt{color:var(--muted)}
 dd{margin:0;font-weight:660}
 #inspect p{font-size:13px}
-#saveCondition,#recipeCondition{display:block;width:100%;margin-top:6px}
-#saveChange,#recipeChange{margin:10px 0 0;font-size:13px;line-height:1.55}
-:is(#saveChange,#recipeChange) :is(strong,small){display:block}
+#saveCondition,#recipeCondition,#libraryCondition{display:block;width:100%;margin-top:6px}
+#saveChange,#recipeChange,#libraryChange{margin:10px 0 0;font-size:13px;line-height:1.55}
+:is(#saveChange,#recipeChange,#libraryChange) :is(strong,small){display:block}
+#libraryChange .source{padding:5px 0;border-bottom:1px solid var(--rule)}
+#inspect details{margin-top:14px}
 #note{font-size:13px;line-height:1.5;max-width:85ch}
 .axis{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
 .axis label{flex:1}
@@ -1150,14 +1152,15 @@ function compareSaves(box,r,last){
   compareMotionChanges(box,item,"save",value(r,"seconds")+" → "+value(last,"seconds")+" (last save)");
 }
 function compareMotionChanges(box,item,kind,stamp){
-  const recipes=kind==="recipe", picker=node("select",box);picker.id=kind+"Condition";
-  picker.setAttribute("aria-label",recipes?"Compare official and Budget30 final policies under one condition":
-    "Compare this checkpoint with the last save under one condition");
+  const picker=node("select",box);picker.id=kind+"Condition";
+  const descriptions={save:"Compare this checkpoint with the last save",recipe:"Compare official and Budget30 final policies",
+    library:"Compare the original BONES motions after training on each library"};
+  picker.setAttribute("aria-label",descriptions[kind]+" under one condition");
   options(picker.id,[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized dynamics"]],"nominal");
   const info=node("div",box);info.id=kind+"Change";info.setAttribute("aria-live","polite");
   function compare(){
     const profile=picker.value, data=item.profiles[profile];
-    const excluded=current().clips-data.common;
+    const excluded=(item.clips??current().clips)-data.common;
     info.replaceChildren();
     node("small",info,stamp);
     node("strong",info,fmt(excluded-data.lost)+" → "+fmt(excluded-data.recovered)+" failures");
@@ -1166,12 +1169,21 @@ function compareMotionChanges(box,item,kind,stamp){
     if(data.common){
       node("div",info,"MPJPE "+data.mpjpe_mm.map(m=>fmt(m,2)).join(" → ")+" mm");
       node("div",info,"Drift "+data.root_xy_cm.map(m=>fmt(m,2)).join(" → ")+" cm");
-      if(recipes){
+      if("better" in data){
         const signed=v=>(v>0?"+":"")+fmt(v,2);
         const same=data.common-data.better-data.worse;
         node("small",info,"Local error per shared motion");
         node("div",info,fmt(data.better)+" lower · "+fmt(data.worse)+" higher"+(same?" · "+fmt(same)+" unchanged":""));
         node("div",info,"Median change "+signed(data.median_delta_mm)+" mm · P95 "+signed(data.p95_delta_mm)+" mm");
+      }
+    }
+    if(kind==="library"){
+      node("h3",info,"Full-323K by source");
+      node("small",info,"All motions, including steps before a failure");
+      for(const [key,label] of [["bones_seed","BONES"],["motion_decode","Motion Decode"],["100style","100STYLE"]]){
+        const s=item.by_subset[profile][key], row=node("div",info,"","source");
+        node("strong",row,label+" · "+fmt(s.clips)+" clips");
+        node("div",row,fmt(s.failed)+" failed · "+fmt(s.mpjpe_mm,2)+" mm MPJPE");
       }
     }
   }
@@ -1279,6 +1291,13 @@ function inspect(r){
   }else if(last.recipe_mismatch){
     node("h3",box,"Official → Budget30");
     node("p",box,"Both runs have full results. Pairing requires matching settings for "+last.recipe_mismatch.join(" and ")+". These settings differ between the runs.","recipeMismatch");
+  }
+  if(last.library_pair){
+    const item=last.library_pair, panel=node("details",box);panel.id="libraryComparison";
+    node("summary",panel,"BONES → Full-323K");
+    node("p",panel,"Same seed and recipe. Both policies replay the original "+fmt(item.clips)+" BONES motions."+
+      (item.different_code?" Training code also differs.":""));
+    compareMotionChanges(panel,item,"library",item.seconds.map(s=>fmt(s,2)+" s").join(" → "));
   }
   if(Number.isFinite(r.shards_loaded))node("p",box,sampler(r)+" Actual sampling can cover fewer motions.");
   const pair=g.comparisons[r.method]?.seeds[String(r.seed)];
