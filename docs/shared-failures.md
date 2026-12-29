@@ -80,6 +80,38 @@ recover each policy's all-motion errors. Empty sets have no mean. Check
 the aggregate against the full replay, and against the ranked results
 when those policies also have complete three-condition reports.
 
+## What happens to the original BONES motions after training on Full?
+
+We specified this additional comparison after observing all BONES
+Official final policies and the three nominal Full-323K XMimic replays,
+before the first complete nominal Full-323K MimicNow or PartyMimic
+result. Use the same nine policies described above. Pair each with the
+last Official save of the same method and seed trained on BONES-129K.
+NablaMimic has no matching three-seed Full-323K cohort.
+
+Use nominal control on the identical 129,514-motion BONES block.
+For each policy, average local MPJPE in millimeters across the motions
+**all 18 policies** finished. The primary quantity for each method is
+the mean of its three paired differences, Full training minus BONES
+training. Give seeds equal weight and show each difference. A positive
+change means higher error on the original library. Repeat for horizontal
+root drift in centimeters. As a sensitivity check use all motions,
+including the executed part of each failure.
+
+For coverage, count lost motions, recovered motions and motions that
+failed both times for each seed across **all 129,514**. A loss means
+the policy trained on BONES finished the motion and its partner
+trained on Full failed it. Check the individual totals against both
+source reports. Shared errors alone can hide losses on difficult clips.
+
+This addresses retention on the training library. The
+[held-out study](../benchmarks/scaling_g1_v1/) measures transfer to new
+recordings. Changing the library can also change save time, number of
+updates and loader behavior. Neither comparison isolates dataset size
+as the cause. The [six-policy comparison](full323k.md) uses a separate
+intersection for each method and condition. Only complete three-condition
+replays can enter that comparison or the ranked results.
+
 ## Reproduce the comparison
 
 Build the [individual and within-method tables](failure-timing.md#reproduce-the-overlap-table)
