@@ -1,0 +1,72 @@
+# Where did the four H100s spend their time?
+
+During 18 h 4 min 46 s of monitoring, 126 completed training runs
+accounted for **68.688 of 72.318 GPU hours**. This covers 94.98% of
+the measured allocation. The mean device utilization was 85.30%.
+The two quantities answer different questions.
+
+Open **Compute** in the [offline explorer](../index.html#compute) to
+inspect a slot or time interval. The [aggregate record](reservation.json)
+covers 23:55:14 on December 28 through 18:00:00 on December 29, 2026
+in Beijing time. The last training process finished at 17:53:37.
+The denominator includes the remaining minutes.
+
+| Slot | Runs | Training hours through save | Share of allocation | Mean GPU utilization | Time at ≥80% utilization |
+|---|---:|---:|---:|---:|---:|
+| 0 | 16 | 17.008 | 94.08% | 88.23% | 86.44% |
+| 1 | 26 | 16.133 | 89.23% | 78.22% | 69.56% |
+| 2 | 48 | 17.692 | 97.86% | 86.11% | 83.59% |
+| 3 | 36 | 17.855 | 98.76% | 88.64% | 88.66% |
+| Fleet | 126 | 68.688 | 94.98% | 85.30% | 82.06% |
+
+## Which training runs contributed?
+
+The [training ledger](../../src/mimicplayground/gpu_ledger.py) clips
+each launch to the window, checks checkpoint digests and rejects
+overlapping intervals on one card. Each interval ends at the last
+eligible save. It includes initialization and compilation. It excludes
+time waiting for a device, failed attempts, and time after a save
+when no further eligible checkpoint followed.
+
+| Training runs | Runs | GPU hours through save |
+|---|---:|---:|
+| MimicNow | 20 | 10.997 |
+| NablaMimic | 16 | 18.956 |
+| NablaMimic rotation pilots | 2 | 0.318 |
+| PartyMimic | 27 | 13.994 |
+| Cross-robot PartyMimic | 11 | 9.594 |
+| XMimic | 15 | 3.707 |
+| XMimic research | 35 | 11.121 |
+
+The counts include calibration, short studies and repeats. The
+[cross-robot runs](../../docs/paired304k.md) include the two initial
+G1 and H2 trials and nine matched runs. The preliminary A3 run with
+constraint overflow, memory allocation checks and debug jobs were
+excluded. Three selected attempts failed, and three runs ended before
+monitoring began. All six contributed zero seconds. Totals use unrounded
+intervals. These hours describe the mix of experiments scheduled on
+these cards. Use the individual [training clocks](../official_g1_v1/)
+to compare methods.
+
+Two [rotation pilots](../../docs/nabla-full.md) trained to 352 updates
+and saved actors. Removing both leaves 68.369 GPU hours and 94.54%
+coverage. Charging the additional 10 min 14 s back to 23:45 as wholly
+unused on all four cards lowers that estimate to 93.66%.
+
+## What did the devices report?
+
+The [sampler](../../docs/execution.md#check-utilization-across-a-reservation)
+covered all 260,344 device seconds using 15-second readings. A reading
+holds until the next sample for at most 16 seconds. The final window
+lasts just 286 seconds. The devices had at least 1 GiB allocated for
+98.13% of observed time. Estimated board energy was 24.61 kWh.
+
+The measurements include all users. Another process used slot 0
+after release at the two readings at 17:59:14 and 17:59:29. Those
+samples contributed 0.0115 percentage points to mean fleet utilization
+and zero seconds to this project's training ledger.
+
+Over 65,085 seconds the host cgroup averaged 44.40 CPU cores, with a
+sampled peak of 163.85 GiB of anonymous memory. The OOM and OOM-kill
+counters stayed flat. Anonymous memory excludes the file cache.
+CPU MuJoCo replays continued after this window.

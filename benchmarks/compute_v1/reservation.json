@@ -1,0 +1,3625 @@
+{
+  "schema": "gpu-window-v1",
+  "period_s": 15,
+  "duration_s": 65086,
+  "devices": 4,
+  "overall": {
+    "start_s": 0,
+    "end_s": 65086,
+    "slots": [
+      {
+        "observed_s": 65086,
+        "missing_s": 0,
+        "utilization_pct": 88.23324524475309,
+        "busy_pct": 86.43794364379437,
+        "resident_pct": 98.34987554927326,
+        "power_w": 375.06820591217775,
+        "peak_sampled_mib": 75635
+      },
+      {
+        "observed_s": 65086,
+        "missing_s": 0,
+        "utilization_pct": 78.2171588360016,
+        "busy_pct": 69.56488338505977,
+        "resident_pct": 97.18833543311926,
+        "power_w": 283.51083981194114,
+        "peak_sampled_mib": 75481
+      },
+      {
+        "observed_s": 65086,
+        "missing_s": 0,
+        "utilization_pct": 86.10573702485942,
+        "busy_pct": 83.58786835878684,
+        "resident_pct": 98.41747841317641,
+        "power_w": 336.8692642042836,
+        "peak_sampled_mib": 78569
+      },
+      {
+        "observed_s": 65086,
+        "missing_s": 0,
+        "utilization_pct": 88.64155117844084,
+        "busy_pct": 88.66269243769781,
+        "resident_pct": 98.5741941431337,
+        "power_w": 365.78247825953355,
+        "peak_sampled_mib": 78569
+      }
+    ],
+    "fleet": {
+      "observed_s": 260344,
+      "missing_s": 0,
+      "utilization_pct": 85.29942307101373,
+      "busy_pct": 82.0633469563347,
+      "resident_pct": 98.13247088467566,
+      "power_w": 340.307697046984,
+      "peak_sampled_mib": 78569
+    },
+    "training": {
+      "slots": [
+        {
+          "completed_s": 61230.426439762115,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 3855.5735602378845,
+          "covered_pct": 94.07618603042454,
+          "completed_runs": 16,
+          "ongoing_runs": 0
+        },
+        {
+          "completed_s": 58077.866272211075,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 7008.133727788925,
+          "covered_pct": 89.23250203148308,
+          "completed_runs": 26,
+          "ongoing_runs": 0
+        },
+        {
+          "completed_s": 63690.93288588524,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 1395.0671141147614,
+          "covered_pct": 97.85657881247155,
+          "completed_runs": 48,
+          "ongoing_runs": 0
+        },
+        {
+          "completed_s": 64277.013095378876,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 808.9869046211243,
+          "covered_pct": 98.75704928153347,
+          "completed_runs": 36,
+          "ongoing_runs": 0
+        }
+      ],
+      "fleet": {
+        "completed_s": 247276.2386932373,
+        "ongoing_s": 0.0,
+        "unaccounted_s": 13067.761306762695,
+        "covered_pct": 94.98057903897816,
+        "completed_runs": 126,
+        "ongoing_runs": 0
+      }
+    }
+  },
+  "windows": [
+    {
+      "start_s": 0,
+      "end_s": 1800,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 71.78888888888889,
+          "busy_pct": 71.38888888888889,
+          "resident_pct": 97.44444444444444,
+          "power_w": 271.9264944444445,
+          "peak_sampled_mib": 68197
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 89.72111111111111,
+          "busy_pct": 88.22222222222223,
+          "resident_pct": 97.5,
+          "power_w": 316.3798333333333,
+          "peak_sampled_mib": 37115
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 74.25333333333333,
+          "busy_pct": 68.05555555555556,
+          "resident_pct": 92.44444444444444,
+          "power_w": 312.53650555555555,
+          "peak_sampled_mib": 74671
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 78.92611111111111,
+          "busy_pct": 80.61111111111111,
+          "resident_pct": 95.72222222222223,
+          "power_w": 360.52060555555556,
+          "peak_sampled_mib": 74673
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 78.67236111111112,
+        "busy_pct": 77.06944444444444,
+        "resident_pct": 95.77777777777777,
+        "power_w": 315.3408597222222,
+        "peak_sampled_mib": 74673
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1230.1734664440155,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 569.8265335559845,
+            "covered_pct": 68.34297035800085,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1758.3032953739166,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 41.696704626083374,
+            "covered_pct": 97.68351640966203,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1674.6620564460754,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 125.33794355392456,
+            "covered_pct": 93.03678091367085,
+            "completed_runs": 6,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1737.2844688892365,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 62.71553111076355,
+            "covered_pct": 96.51580382717981,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 6400.423287153244,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 799.576712846756,
+          "covered_pct": 88.89476787712839,
+          "completed_runs": 12,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 1800,
+      "end_s": 3600,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 63.291666666666664,
+          "busy_pct": 55.388888888888886,
+          "resident_pct": 89.16666666666667,
+          "power_w": 282.0767333333333,
+          "peak_sampled_mib": 68195
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.20666666666666,
+          "busy_pct": 97.5,
+          "resident_pct": 97.5,
+          "power_w": 414.88717222222226,
+          "peak_sampled_mib": 74671
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 75.4011111111111,
+          "busy_pct": 76.44444444444444,
+          "resident_pct": 93.27777777777777,
+          "power_w": 334.17715555555554,
+          "peak_sampled_mib": 74675
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.81444444444445,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 431.84671111111106,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 83.42847222222223,
+        "busy_pct": 82.33333333333333,
+        "resident_pct": 94.98611111111111,
+        "power_w": 365.74694305555556,
+        "peak_sampled_mib": 74675
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1033.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 767.0,
+            "covered_pct": 57.388888888888886,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1752.3342068195343,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 47.6657931804657,
+            "covered_pct": 97.35190037886302,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1674.7455065250397,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 125.25449347496033,
+            "covered_pct": 93.04141702916887,
+            "completed_runs": 6,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 6260.079713344574,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 939.920286655426,
+          "covered_pct": 86.9455515742302,
+          "completed_runs": 10,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 3600,
+      "end_s": 5400,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 71.64055555555555,
+          "busy_pct": 58.27777777777778,
+          "resident_pct": 96.61111111111111,
+          "power_w": 307.43634444444444,
+          "peak_sampled_mib": 61527
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 86.67833333333333,
+          "busy_pct": 80.72222222222223,
+          "resident_pct": 96.66666666666667,
+          "power_w": 358.64348333333334,
+          "peak_sampled_mib": 74671
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.93,
+          "busy_pct": 97.5,
+          "resident_pct": 100.0,
+          "power_w": 417.34545555555553,
+          "peak_sampled_mib": 74673
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.765,
+          "busy_pct": 98.27777777777777,
+          "resident_pct": 100.0,
+          "power_w": 422.5586888888889,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 88.00347222222223,
+        "busy_pct": 83.69444444444444,
+        "resident_pct": 98.31944444444444,
+        "power_w": 376.4959930555555,
+        "peak_sampled_mib": 74673
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1756.7885031700134,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 43.21149682998657,
+            "covered_pct": 97.59936128722296,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1746.7513060569763,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 53.24869394302368,
+            "covered_pct": 97.04173922538757,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1782.5984137058258,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 17.401586294174194,
+            "covered_pct": 99.03324520587921,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1796.2738871574402,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 3.7261128425598145,
+            "covered_pct": 99.7929937309689,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7082.412110090256,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 117.58788990974426,
+          "covered_pct": 98.36683486236467,
+          "completed_runs": 8,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 5400,
+      "end_s": 7200,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 69.53611111111111,
+          "busy_pct": 58.22222222222222,
+          "resident_pct": 95.77777777777777,
+          "power_w": 300.6182333333333,
+          "peak_sampled_mib": 61495
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 88.66388888888889,
+          "busy_pct": 87.38888888888889,
+          "resident_pct": 95.77777777777777,
+          "power_w": 310.44542222222225,
+          "peak_sampled_mib": 32125
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.655,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 100.0,
+          "power_w": 417.9725611111111,
+          "peak_sampled_mib": 74673
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.36944444444444,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 99.16666666666667,
+          "power_w": 426.7270277777778,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 88.30611111111111,
+        "busy_pct": 85.98611111111111,
+        "resident_pct": 97.68055555555556,
+        "power_w": 363.9408111111111,
+        "peak_sampled_mib": 74673
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1721.9128215312958,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 78.08717846870422,
+            "covered_pct": 95.66182341840532,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1735.8407218456268,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 64.15927815437317,
+            "covered_pct": 96.43559565809038,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1791.06307387352,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 8.936926126480103,
+            "covered_pct": 99.50350410408444,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1795.554560661316,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 4.445439338684082,
+            "covered_pct": 99.75303114785089,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7044.371177911758,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 155.62882208824158,
+          "covered_pct": 97.83848858210776,
+          "completed_runs": 8,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 7200,
+      "end_s": 9000,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 67.16388888888889,
+          "busy_pct": 56.44444444444444,
+          "resident_pct": 96.66666666666667,
+          "power_w": 290.26767222222225,
+          "peak_sampled_mib": 61521
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 88.64055555555555,
+          "busy_pct": 83.11111111111111,
+          "resident_pct": 97.44444444444444,
+          "power_w": 343.87596666666667,
+          "peak_sampled_mib": 32283
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.04055555555556,
+          "busy_pct": 98.33333333333333,
+          "resident_pct": 100.0,
+          "power_w": 416.4111,
+          "peak_sampled_mib": 74673
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.28,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 422.5156833333333,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 87.28125,
+        "busy_pct": 84.47222222222223,
+        "resident_pct": 98.52777777777777,
+        "power_w": 368.2676055555555,
+        "peak_sampled_mib": 74673
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1752.168047428131,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 47.8319525718689,
+            "covered_pct": 97.34266930156284,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1748.9058928489685,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 51.094107151031494,
+            "covered_pct": 97.16143849160936,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1787.8605773448944,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 12.13942265510559,
+            "covered_pct": 99.32558763027191,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7088.934517621994,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 111.06548237800598,
+          "covered_pct": 98.45742385586102,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 9000,
+      "end_s": 10800,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 80.13444444444444,
+          "busy_pct": 73.16666666666667,
+          "resident_pct": 98.33333333333333,
+          "power_w": 341.9209388888889,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 89.82222222222222,
+          "busy_pct": 89.11111111111111,
+          "resident_pct": 98.33333333333333,
+          "power_w": 321.1918166666667,
+          "peak_sampled_mib": 32125
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 71.25,
+          "busy_pct": 68.88888888888889,
+          "resident_pct": 99.16666666666667,
+          "power_w": 332.54900555555554,
+          "peak_sampled_mib": 76425
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.45777777777778,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 100.0,
+          "power_w": 429.6866,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 84.9161111111111,
+        "busy_pct": 82.58333333333333,
+        "resident_pct": 98.95833333333333,
+        "power_w": 356.33709027777775,
+        "peak_sampled_mib": 76425
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 863.9774670600891,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 936.0225329399109,
+            "covered_pct": 47.99874817000495,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1760.8944191932678,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 39.10558080673218,
+            "covered_pct": 97.82746773295932,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1475.9325678348541,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 324.0674321651459,
+            "covered_pct": 81.99625376860301,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1796.7733886241913,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 3.226611375808716,
+            "covered_pct": 99.82074381245508,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 5897.577842712402,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 1302.4221572875977,
+          "covered_pct": 81.91080337100558,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 10800,
+      "end_s": 12600,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 87.64166666666667,
+          "busy_pct": 88.33333333333333,
+          "resident_pct": 98.33333333333333,
+          "power_w": 375.8978222222222,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.29888888888888,
+          "busy_pct": 98.33333333333333,
+          "resident_pct": 98.33333333333333,
+          "power_w": 408.4720277777778,
+          "peak_sampled_mib": 74671
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 74.02555555555556,
+          "busy_pct": 71.44444444444444,
+          "resident_pct": 98.33333333333333,
+          "power_w": 295.9216388888889,
+          "peak_sampled_mib": 78561
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.76444444444445,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 432.0822611111111,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 89.43263888888889,
+        "busy_pct": 89.52777777777777,
+        "resident_pct": 98.75,
+        "power_w": 378.0934375,
+        "peak_sampled_mib": 78561
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1078.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 722.0,
+            "covered_pct": 59.888888888888886,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1753.227017402649,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 46.772982597351074,
+            "covered_pct": 97.40150096681383,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1766.5575995445251,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 33.44240045547485,
+            "covered_pct": 98.14208886358473,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 6397.784616947174,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 802.2153830528259,
+          "covered_pct": 88.85811967982187,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 12600,
+      "end_s": 14400,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.32833333333333,
+          "busy_pct": 96.66666666666667,
+          "resident_pct": 100.0,
+          "power_w": 409.35467222222223,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 93.14222222222222,
+          "busy_pct": 92.44444444444444,
+          "resident_pct": 98.33333333333333,
+          "power_w": 342.45112222222224,
+          "peak_sampled_mib": 74671
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 91.44333333333333,
+          "busy_pct": 90.72222222222223,
+          "resident_pct": 100.0,
+          "power_w": 323.7183166666666,
+          "peak_sampled_mib": 78569
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 64.86666666666666,
+          "busy_pct": 65.55555555555556,
+          "resident_pct": 99.16666666666667,
+          "power_w": 306.5245277777778,
+          "peak_sampled_mib": 74713
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 86.44513888888889,
+        "busy_pct": 86.34722222222223,
+        "resident_pct": 99.375,
+        "power_w": 345.5121597222222,
+        "peak_sampled_mib": 78569
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1761.9857594966888,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 38.01424050331116,
+            "covered_pct": 97.88809774981604,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1790.7931988239288,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 9.206801176071167,
+            "covered_pct": 99.48851104577382,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1759.902801990509,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 40.09719800949097,
+            "covered_pct": 97.77237788836162,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7112.681760311127,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 87.31823968887329,
+          "covered_pct": 98.78724667098787,
+          "completed_runs": 8,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 14400,
+      "end_s": 16200,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 94.17888888888889,
+          "busy_pct": 93.27777777777777,
+          "resident_pct": 100.0,
+          "power_w": 407.34608888888886,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.19166666666666,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 99.16666666666667,
+          "power_w": 395.4583111111111,
+          "peak_sampled_mib": 74671
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 61.14333333333333,
+          "busy_pct": 52.111111111111114,
+          "resident_pct": 99.16666666666667,
+          "power_w": 249.3240388888889,
+          "peak_sampled_mib": 78569
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.73944444444444,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 425.66305,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 87.56333333333333,
+        "busy_pct": 86.13888888888889,
+        "resident_pct": 99.58333333333333,
+        "power_w": 369.44787222222226,
+        "peak_sampled_mib": 78569
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1758.0258030891418,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 41.974196910858154,
+            "covered_pct": 97.66810017161899,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1785.298632144928,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 14.701367855072021,
+            "covered_pct": 99.18325734138489,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7143.32443523407,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 56.675564765930176,
+          "covered_pct": 99.21283937825098,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 16200,
+      "end_s": 18000,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.74666666666667,
+          "busy_pct": 96.66666666666667,
+          "resident_pct": 100.0,
+          "power_w": 405.25301666666667,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 86.51833333333333,
+          "busy_pct": 78.05555555555556,
+          "resident_pct": 97.5,
+          "power_w": 364.7309777777778,
+          "peak_sampled_mib": 74671
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 90.12944444444445,
+          "busy_pct": 88.22222222222223,
+          "resident_pct": 100.0,
+          "power_w": 320.8248722222222,
+          "peak_sampled_mib": 78569
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.14222222222222,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 100.0,
+          "power_w": 418.0025,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 92.38416666666667,
+        "busy_pct": 90.52777777777777,
+        "resident_pct": 99.375,
+        "power_w": 377.20284166666664,
+        "peak_sampled_mib": 78569
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1770.2099668979645,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 29.790033102035522,
+            "covered_pct": 98.34499816099803,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1789.7603464126587,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 10.239653587341309,
+            "covered_pct": 99.43113035625882,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1797.1038773059845,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 2.896122694015503,
+            "covered_pct": 99.83910429477692,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7157.074190616608,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 42.925809383392334,
+          "covered_pct": 99.40380820300844,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 18000,
+      "end_s": 19800,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 95.14833333333333,
+          "busy_pct": 95.72222222222223,
+          "resident_pct": 100.0,
+          "power_w": 408.8463277777778,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 33.55444444444444,
+          "busy_pct": 21.11111111111111,
+          "resident_pct": 92.44444444444444,
+          "power_w": 189.6975222222222,
+          "peak_sampled_mib": 46765
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 83.90222222222222,
+          "busy_pct": 80.66666666666667,
+          "resident_pct": 99.16666666666667,
+          "power_w": 319.1481388888889,
+          "peak_sampled_mib": 78569
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.64555555555556,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 431.47912222222226,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 77.81263888888888,
+        "busy_pct": 74.375,
+        "resident_pct": 97.90277777777777,
+        "power_w": 337.29277777777776,
+        "peak_sampled_mib": 78569
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 468.51767086982727,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 1331.4823291301727,
+            "covered_pct": 26.02875949276818,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1782.401413679123,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 17.598586320877075,
+            "covered_pct": 99.02230075995128,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 5850.91908454895,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 1349.0809154510498,
+          "covered_pct": 81.26276506317987,
+          "completed_runs": 6,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 19800,
+      "end_s": 21600,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.77222222222223,
+          "busy_pct": 98.33333333333333,
+          "resident_pct": 100.0,
+          "power_w": 407.30204444444445,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 23.662777777777777,
+          "busy_pct": 0.8333333333333334,
+          "resident_pct": 98.27777777777777,
+          "power_w": 140.1516611111111,
+          "peak_sampled_mib": 46765
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 91.35333333333334,
+          "busy_pct": 90.72222222222223,
+          "resident_pct": 99.16666666666667,
+          "power_w": 302.3467833333333,
+          "peak_sampled_mib": 78569
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 66.18666666666667,
+          "busy_pct": 66.33333333333333,
+          "resident_pct": 98.33333333333333,
+          "power_w": 312.53461666666664,
+          "peak_sampled_mib": 74717
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 69.49375,
+        "busy_pct": 64.05555555555556,
+        "resident_pct": 98.94444444444444,
+        "power_w": 290.5837763888889,
+        "peak_sampled_mib": 78569
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 844.3238079547882,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 955.6761920452118,
+            "covered_pct": 46.90687821971046,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1792.9252860546112,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 7.074713945388794,
+            "covered_pct": 99.6069603363673,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1788.295821905136,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 11.704178094863892,
+            "covered_pct": 99.34976788361867,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 6225.5449159145355,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 974.4550840854645,
+          "covered_pct": 86.4659016099241,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 21600,
+      "end_s": 23400,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.83666666666667,
+          "busy_pct": 98.33333333333333,
+          "resident_pct": 100.0,
+          "power_w": 407.3087333333333,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 38.05277777777778,
+          "busy_pct": 36.77777777777778,
+          "resident_pct": 100.0,
+          "power_w": 185.08764444444444,
+          "peak_sampled_mib": 53255
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 90.68888888888888,
+          "busy_pct": 89.33333333333333,
+          "resident_pct": 99.16666666666667,
+          "power_w": 371.83223333333336,
+          "peak_sampled_mib": 78567
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.72333333333333,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 427.7169666666667,
+          "peak_sampled_mib": 74667
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 81.07541666666667,
+        "busy_pct": 81.11111111111111,
+        "resident_pct": 99.79166666666667,
+        "power_w": 347.98639444444444,
+        "peak_sampled_mib": 78567
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1792.1874589920044,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 7.8125410079956055,
+            "covered_pct": 99.56596994400024,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7192.187458992004,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 7.8125410079956055,
+          "covered_pct": 99.89149248600006,
+          "completed_runs": 5,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 23400,
+      "end_s": 25200,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.07222222222222,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 100.0,
+          "power_w": 407.6304166666667,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 85.79388888888889,
+          "busy_pct": 68.27777777777777,
+          "resident_pct": 97.5,
+          "power_w": 265.30873888888885,
+          "peak_sampled_mib": 53255
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 91.08944444444444,
+          "busy_pct": 89.77777777777777,
+          "resident_pct": 99.16666666666667,
+          "power_w": 324.49357222222227,
+          "peak_sampled_mib": 78569
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 71.255,
+          "busy_pct": 72.22222222222223,
+          "resident_pct": 99.38888888888889,
+          "power_w": 331.7688111111111,
+          "peak_sampled_mib": 74707
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 86.5526388888889,
+        "busy_pct": 82.36111111111111,
+        "resident_pct": 99.01388888888889,
+        "power_w": 332.30038472222225,
+        "peak_sampled_mib": 78569
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1228.3639161586761,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 571.6360838413239,
+            "covered_pct": 68.24243978659312,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1790.397617816925,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 9.602382183074951,
+            "covered_pct": 99.4665343231625,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1791.0859394073486,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 8.914060592651367,
+            "covered_pct": 99.50477441151936,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 6609.84747338295,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 590.1525266170502,
+          "covered_pct": 91.80343713031874,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 25200,
+      "end_s": 27000,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.16,
+          "busy_pct": 95.72222222222223,
+          "resident_pct": 100.0,
+          "power_w": 407.9476833333333,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 49.37222222222222,
+          "busy_pct": 44.27777777777778,
+          "resident_pct": 100.0,
+          "power_w": 198.4325388888889,
+          "peak_sampled_mib": 56087
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 90.475,
+          "busy_pct": 89.94444444444444,
+          "resident_pct": 99.16666666666667,
+          "power_w": 369.1435833333333,
+          "peak_sampled_mib": 78569
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.59444444444445,
+          "busy_pct": 100.0,
+          "resident_pct": 99.77777777777777,
+          "power_w": 427.55875,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 83.65041666666667,
+        "busy_pct": 82.48611111111111,
+        "resident_pct": 99.73611111111111,
+        "power_w": 350.7706388888889,
+        "peak_sampled_mib": 78569
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 0.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 1800.0,
+            "covered_pct": 0.0,
+            "completed_runs": 0,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1782.4280667304993,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 17.571933269500732,
+            "covered_pct": 99.02378148502774,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 5382.428066730499,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 1817.5719332695007,
+          "covered_pct": 74.75594537125693,
+          "completed_runs": 4,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 27000,
+      "end_s": 28800,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.23166666666667,
+          "busy_pct": 97.44444444444444,
+          "resident_pct": 100.0,
+          "power_w": 409.20093888888886,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 85.24888888888889,
+          "busy_pct": 73.44444444444444,
+          "resident_pct": 94.16666666666667,
+          "power_w": 260.7574333333333,
+          "peak_sampled_mib": 56087
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 91.01388888888889,
+          "busy_pct": 89.05555555555556,
+          "resident_pct": 100.0,
+          "power_w": 321.0400277777778,
+          "peak_sampled_mib": 78567
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.99166666666666,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 99.16666666666667,
+          "power_w": 414.30348333333336,
+          "peak_sampled_mib": 74703
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 92.87152777777777,
+        "busy_pct": 89.77777777777777,
+        "resident_pct": 98.33333333333333,
+        "power_w": 351.3254708333333,
+        "peak_sampled_mib": 78567
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 467.44200110435486,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 1332.5579988956451,
+            "covered_pct": 25.969000061353047,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1790.7252259254456,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 9.274774074554443,
+            "covered_pct": 99.48473477363586,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1797.188024520874,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 2.8119754791259766,
+            "covered_pct": 99.84377914004855,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 5855.355251550674,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 1344.6447484493256,
+          "covered_pct": 81.32437849375937,
+          "completed_runs": 6,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 28800,
+      "end_s": 30600,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.17055555555555,
+          "busy_pct": 98.33333333333333,
+          "resident_pct": 100.0,
+          "power_w": 412.2747166666667,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 46.825,
+          "busy_pct": 37.388888888888886,
+          "resident_pct": 100.0,
+          "power_w": 197.41686666666666,
+          "peak_sampled_mib": 46411
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 88.03611111111111,
+          "busy_pct": 79.0,
+          "resident_pct": 100.0,
+          "power_w": 366.7711777777778,
+          "peak_sampled_mib": 78567
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.675,
+          "busy_pct": 97.38888888888889,
+          "resident_pct": 99.11111111111111,
+          "power_w": 381.45045000000005,
+          "peak_sampled_mib": 74711
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 82.17666666666666,
+        "busy_pct": 78.02777777777777,
+        "resident_pct": 99.77777777777777,
+        "power_w": 339.47830277777774,
+        "peak_sampled_mib": 78567
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1780.5080087184906,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 19.4919912815094,
+            "covered_pct": 98.9171115954717,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1792.4275579452515,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 7.572442054748535,
+            "covered_pct": 99.57930877473619,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7172.935566663742,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 27.064433336257935,
+          "covered_pct": 99.62410509255197,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 30600,
+      "end_s": 32400,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.53722222222223,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 411.5116333333333,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 85.2161111111111,
+          "busy_pct": 69.38888888888889,
+          "resident_pct": 95.83333333333333,
+          "power_w": 269.73375,
+          "peak_sampled_mib": 46411
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 92.36444444444444,
+          "busy_pct": 89.83333333333333,
+          "resident_pct": 100.0,
+          "power_w": 323.34524444444446,
+          "peak_sampled_mib": 78565
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.83333333333333,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 429.42650555555554,
+          "peak_sampled_mib": 74671
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 93.73777777777778,
+        "busy_pct": 89.80555555555556,
+        "resident_pct": 98.95833333333333,
+        "power_w": 358.5042833333333,
+        "peak_sampled_mib": 78565
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1785.718570947647,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 14.281429052352905,
+            "covered_pct": 99.20658727486928,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1790.2372097969055,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 9.762790203094482,
+            "covered_pct": 99.45762276649475,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7175.955780744553,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 24.044219255447388,
+          "covered_pct": 99.666052510341,
+          "completed_runs": 6,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 32400,
+      "end_s": 34200,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 92.77777777777777,
+          "busy_pct": 94.11111111111111,
+          "resident_pct": 99.16666666666667,
+          "power_w": 390.56255555555555,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 88.7,
+          "busy_pct": 81.77777777777777,
+          "resident_pct": 100.0,
+          "power_w": 276.2595277777778,
+          "peak_sampled_mib": 56931
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 86.4011111111111,
+          "busy_pct": 82.33333333333333,
+          "resident_pct": 99.11111111111111,
+          "power_w": 359.1616388888889,
+          "peak_sampled_mib": 78565
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.91555555555556,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 99.16666666666667,
+          "power_w": 396.60001111111114,
+          "peak_sampled_mib": 74717
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 91.4486111111111,
+        "busy_pct": 89.34722222222223,
+        "resident_pct": 99.36111111111111,
+        "power_w": 355.64593333333335,
+        "peak_sampled_mib": 78565
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1796.5203766822815,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 3.479623317718506,
+            "covered_pct": 99.80668759346008,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1778.139815568924,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 21.86018443107605,
+            "covered_pct": 98.78554530938466,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1795.1069431304932,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 4.893056869506836,
+            "covered_pct": 99.72816350724962,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7169.767135381699,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 30.23286461830139,
+          "covered_pct": 99.58009910252359,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 34200,
+      "end_s": 36000,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.72,
+          "busy_pct": 98.33333333333333,
+          "resident_pct": 100.0,
+          "power_w": 409.9493277777778,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 66.43722222222222,
+          "busy_pct": 44.5,
+          "resident_pct": 95.83333333333333,
+          "power_w": 221.69516666666667,
+          "peak_sampled_mib": 56931
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 90.46555555555555,
+          "busy_pct": 89.05555555555556,
+          "resident_pct": 100.0,
+          "power_w": 330.19062777777776,
+          "peak_sampled_mib": 78567
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.00944444444444,
+          "busy_pct": 98.27777777777777,
+          "resident_pct": 98.27777777777777,
+          "power_w": 365.06190000000004,
+          "peak_sampled_mib": 74717
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 87.90805555555555,
+        "busy_pct": 82.54166666666667,
+        "resident_pct": 98.52777777777777,
+        "power_w": 331.7242555555556,
+        "peak_sampled_mib": 78567
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1785.2811696529388,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 14.718830347061157,
+            "covered_pct": 99.18228720294104,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1791.7188279628754,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 8.281172037124634,
+            "covered_pct": 99.53993488682642,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1789.7145638465881,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 10.285436153411865,
+            "covered_pct": 99.42858688036601,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7166.714561462402,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 33.285438537597656,
+          "covered_pct": 99.53770224253337,
+          "completed_runs": 8,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 36000,
+      "end_s": 37800,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.38888888888889,
+          "busy_pct": 97.5,
+          "resident_pct": 100.0,
+          "power_w": 410.3314777777778,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.90277777777777,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 100.0,
+          "power_w": 311.4868611111111,
+          "peak_sampled_mib": 54239
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 82.06277777777778,
+          "busy_pct": 79.83333333333333,
+          "resident_pct": 99.16666666666667,
+          "power_w": 274.5334277777778,
+          "peak_sampled_mib": 78567
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 73.60222222222222,
+          "busy_pct": 74.66666666666667,
+          "resident_pct": 95.77777777777777,
+          "power_w": 310.8662111111111,
+          "peak_sampled_mib": 75483
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 87.98916666666666,
+        "busy_pct": 87.79166666666667,
+        "resident_pct": 98.73611111111111,
+        "power_w": 326.8044944444444,
+        "peak_sampled_mib": 78567
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1790.052271604538,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 9.947728395462036,
+            "covered_pct": 99.44734842247433,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1775.0034301280975,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 24.996569871902466,
+            "covered_pct": 98.6113016737832,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1766.8806879520416,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 33.119312047958374,
+            "covered_pct": 98.16003821955786,
+            "completed_runs": 4,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7131.936389684677,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 68.06361031532288,
+          "covered_pct": 99.05467207895384,
+          "completed_runs": 10,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 37800,
+      "end_s": 39600,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.75777777777778,
+          "busy_pct": 98.27777777777777,
+          "resident_pct": 100.0,
+          "power_w": 408.9552888888889,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 64.82388888888889,
+          "busy_pct": 42.833333333333336,
+          "resident_pct": 94.94444444444444,
+          "power_w": 217.71517777777777,
+          "peak_sampled_mib": 47451
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 85.46222222222222,
+          "busy_pct": 82.38888888888889,
+          "resident_pct": 99.16666666666667,
+          "power_w": 279.3548388888889,
+          "peak_sampled_mib": 78567
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 51.842777777777776,
+          "busy_pct": 52.05555555555556,
+          "resident_pct": 99.16666666666667,
+          "power_w": 279.8080111111111,
+          "peak_sampled_mib": 75481
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 74.72166666666666,
+        "busy_pct": 68.88888888888889,
+        "resident_pct": 98.31944444444444,
+        "power_w": 296.4583291666667,
+        "peak_sampled_mib": 78567
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1779.404587507248,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 20.595412492752075,
+            "covered_pct": 98.85581041706934,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1795.8905415534973,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 4.1094584465026855,
+            "covered_pct": 99.77169675297208,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7175.295129060745,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 24.70487093925476,
+          "covered_pct": 99.65687679251035,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 39600,
+      "end_s": 41400,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.48833333333333,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 100.0,
+          "power_w": 408.36432222222226,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 80.45277777777778,
+          "busy_pct": 70.72222222222223,
+          "resident_pct": 91.55555555555556,
+          "power_w": 261.66881666666666,
+          "peak_sampled_mib": 47451
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 84.58888888888889,
+          "busy_pct": 81.55555555555556,
+          "resident_pct": 99.16666666666667,
+          "power_w": 274.40510555555556,
+          "peak_sampled_mib": 78565
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 81.9888888888889,
+          "busy_pct": 82.33333333333333,
+          "resident_pct": 99.16666666666667,
+          "power_w": 371.4698055555556,
+          "peak_sampled_mib": 75481
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 86.12972222222223,
+        "busy_pct": 83.44444444444444,
+        "resident_pct": 97.47222222222223,
+        "power_w": 328.97701250000006,
+        "peak_sampled_mib": 78565
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1790.871630191803,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 9.128369808197021,
+            "covered_pct": 99.49286834398906,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1769.4844992160797,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 30.515500783920288,
+            "covered_pct": 98.30469440089331,
+            "completed_runs": 3,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1778.8815002441406,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 21.118499755859375,
+            "covered_pct": 98.82675001356337,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7139.237629652023,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 60.762370347976685,
+          "covered_pct": 99.15607818961143,
+          "completed_runs": 8,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 41400,
+      "end_s": 43200,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.23333333333333,
+          "busy_pct": 98.27777777777777,
+          "resident_pct": 100.0,
+          "power_w": 409.6151111111111,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 65.75777777777778,
+          "busy_pct": 54.388888888888886,
+          "resident_pct": 100.0,
+          "power_w": 226.67184444444445,
+          "peak_sampled_mib": 56931
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 83.7461111111111,
+          "busy_pct": 78.88888888888889,
+          "resident_pct": 98.33333333333333,
+          "power_w": 342.05696111111115,
+          "peak_sampled_mib": 78565
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 80.98611111111111,
+          "busy_pct": 79.0,
+          "resident_pct": 99.16666666666667,
+          "power_w": 312.8326333333333,
+          "peak_sampled_mib": 74777
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 81.93083333333334,
+        "busy_pct": 77.63888888888889,
+        "resident_pct": 99.375,
+        "power_w": 322.79413750000003,
+        "peak_sampled_mib": 78565
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1781.09268283844,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 18.90731716156006,
+            "covered_pct": 98.94959349102444,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1779.7994275093079,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 20.20057249069214,
+            "covered_pct": 98.87774597273932,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7160.892110347748,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 39.1078896522522,
+          "covered_pct": 99.45683486594095,
+          "completed_runs": 6,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 43200,
+      "end_s": 45000,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.46888888888888,
+          "busy_pct": 95.83333333333333,
+          "resident_pct": 100.0,
+          "power_w": 407.37305,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 82.32277777777777,
+          "busy_pct": 70.16666666666667,
+          "resident_pct": 92.38888888888889,
+          "power_w": 252.47480555555558,
+          "peak_sampled_mib": 56931
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.49388888888889,
+          "busy_pct": 95.83333333333333,
+          "resident_pct": 100.0,
+          "power_w": 430.3221055555556,
+          "peak_sampled_mib": 61121
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 99.69166666666666,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 321.68835,
+          "peak_sampled_mib": 26855
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 93.74430555555556,
+        "busy_pct": 90.45833333333333,
+        "resident_pct": 98.09722222222223,
+        "power_w": 352.9645777777778,
+        "peak_sampled_mib": 75635
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1790.7651093006134,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 9.234890699386597,
+            "covered_pct": 99.48695051670074,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7190.765109300613,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 9.234890699386597,
+          "covered_pct": 99.87173762917519,
+          "completed_runs": 5,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 45000,
+      "end_s": 46800,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.34555555555555,
+          "busy_pct": 99.11111111111111,
+          "resident_pct": 100.0,
+          "power_w": 411.46267777777774,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 69.59444444444445,
+          "busy_pct": 59.94444444444444,
+          "resident_pct": 100.0,
+          "power_w": 235.76368333333335,
+          "peak_sampled_mib": 54239
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 87.60055555555556,
+          "busy_pct": 78.22222222222223,
+          "resident_pct": 99.16666666666667,
+          "power_w": 370.55400555555553,
+          "peak_sampled_mib": 61111
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 70.95944444444444,
+          "busy_pct": 68.94444444444444,
+          "resident_pct": 99.16666666666667,
+          "power_w": 257.32460000000003,
+          "peak_sampled_mib": 78565
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 81.375,
+        "busy_pct": 76.55555555555556,
+        "resident_pct": 99.58333333333333,
+        "power_w": 318.77624166666664,
+        "peak_sampled_mib": 78565
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1793.0214281082153,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 6.978571891784668,
+            "covered_pct": 99.61230156156752,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1785.1777384281158,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 14.822261571884155,
+            "covered_pct": 99.17654102378421,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7178.199166536331,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 21.800833463668823,
+          "covered_pct": 99.69721064633794,
+          "completed_runs": 6,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 46800,
+      "end_s": 48600,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.51555555555555,
+          "busy_pct": 98.27777777777777,
+          "resident_pct": 100.0,
+          "power_w": 409.9733555555556,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 77.54833333333333,
+          "busy_pct": 55.27777777777778,
+          "resident_pct": 99.11111111111111,
+          "power_w": 238.72567222222224,
+          "peak_sampled_mib": 54239
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 94.78777777777778,
+          "busy_pct": 89.88888888888889,
+          "resident_pct": 100.0,
+          "power_w": 381.7249,
+          "peak_sampled_mib": 32597
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 99.79833333333333,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 313.68635,
+          "peak_sampled_mib": 78565
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 92.4125,
+        "busy_pct": 85.86111111111111,
+        "resident_pct": 99.77777777777777,
+        "power_w": 336.02756944444445,
+        "peak_sampled_mib": 78565
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1791.6426610946655,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 8.357338905334473,
+            "covered_pct": 99.53570339414809,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7191.6426610946655,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 8.357338905334473,
+          "covered_pct": 99.88392584853702,
+          "completed_runs": 5,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 48600,
+      "end_s": 50400,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.38222222222223,
+          "busy_pct": 98.33333333333333,
+          "resident_pct": 100.0,
+          "power_w": 409.4589166666667,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 98.48055555555555,
+          "busy_pct": 98.38888888888889,
+          "resident_pct": 100.0,
+          "power_w": 309.12027222222224,
+          "peak_sampled_mib": 54283
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 81.93,
+          "busy_pct": 79.0,
+          "resident_pct": 99.16666666666667,
+          "power_w": 301.9477,
+          "peak_sampled_mib": 32317
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 83.47333333333333,
+          "busy_pct": 79.05555555555556,
+          "resident_pct": 99.16666666666667,
+          "power_w": 337.1432888888889,
+          "peak_sampled_mib": 78565
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 90.31652777777778,
+        "busy_pct": 88.69444444444444,
+        "resident_pct": 99.58333333333333,
+        "power_w": 339.41754444444445,
+        "peak_sampled_mib": 78565
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1792.5312390327454,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 7.468760967254639,
+            "covered_pct": 99.58506883515253,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1771.2712275981903,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 28.728772401809692,
+            "covered_pct": 98.40395708878835,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7163.802466630936,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 36.19753336906433,
+          "covered_pct": 99.49725648098521,
+          "completed_runs": 6,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 50400,
+      "end_s": 52200,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.94777777777777,
+          "busy_pct": 99.11111111111111,
+          "resident_pct": 100.0,
+          "power_w": 410.0097222222222,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 78.04722222222222,
+          "busy_pct": 56.22222222222222,
+          "resident_pct": 99.16666666666667,
+          "power_w": 240.6482388888889,
+          "peak_sampled_mib": 56931
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 99.83333333333333,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 332.45624444444445,
+          "peak_sampled_mib": 26855
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.09055555555555,
+          "busy_pct": 93.27777777777777,
+          "resident_pct": 100.0,
+          "power_w": 430.9806,
+          "peak_sampled_mib": 61213
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 93.22972222222222,
+        "busy_pct": 87.15277777777777,
+        "resident_pct": 99.79166666666667,
+        "power_w": 353.52370138888887,
+        "peak_sampled_mib": 75635
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1791.175974369049,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 8.824025630950928,
+            "covered_pct": 99.50977635383606,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7191.175974369049,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 8.824025630950928,
+          "covered_pct": 99.87744408845901,
+          "completed_runs": 5,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 52200,
+      "end_s": 54000,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 97.74833333333333,
+          "busy_pct": 99.16666666666667,
+          "resident_pct": 100.0,
+          "power_w": 411.4829722222222,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 91.4588888888889,
+          "busy_pct": 79.33333333333333,
+          "resident_pct": 98.33333333333333,
+          "power_w": 278.05918888888885,
+          "peak_sampled_mib": 56931
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 69.30166666666666,
+          "busy_pct": 67.11111111111111,
+          "resident_pct": 99.11111111111111,
+          "power_w": 256.90939444444444,
+          "peak_sampled_mib": 78567
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 89.46944444444445,
+          "busy_pct": 83.05555555555556,
+          "resident_pct": 99.11111111111111,
+          "power_w": 374.69800000000004,
+          "peak_sampled_mib": 61111
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 86.99458333333334,
+        "busy_pct": 82.16666666666667,
+        "resident_pct": 99.13888888888889,
+        "power_w": 330.2873888888889,
+        "peak_sampled_mib": 78567
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1790.322344303131,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 9.677655696868896,
+            "covered_pct": 99.46235246128506,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1784.8908233642578,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 15.109176635742188,
+            "covered_pct": 99.16060129801433,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1792.153012752533,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 7.846987247467041,
+            "covered_pct": 99.5640562640296,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7167.366180419922,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 32.633819580078125,
+          "covered_pct": 99.54675250583225,
+          "completed_runs": 7,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 54000,
+      "end_s": 55800,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 79.57944444444445,
+          "busy_pct": 74.55555555555556,
+          "resident_pct": 99.16666666666667,
+          "power_w": 350.2294611111111,
+          "peak_sampled_mib": 75635
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 87.95666666666666,
+          "busy_pct": 77.72222222222223,
+          "resident_pct": 100.0,
+          "power_w": 279.8626222222222,
+          "peak_sampled_mib": 54239
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 99.90833333333333,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 321.97324444444445,
+          "peak_sampled_mib": 78567
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 93.15444444444445,
+          "busy_pct": 87.94444444444444,
+          "resident_pct": 100.0,
+          "power_w": 376.6849722222222,
+          "peak_sampled_mib": 32237
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 90.14972222222222,
+        "busy_pct": 85.05555555555556,
+        "resident_pct": 99.79166666666667,
+        "power_w": 332.187575,
+        "peak_sampled_mib": 78567
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1795.6916635036469,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 4.308336496353149,
+            "covered_pct": 99.76064797242482,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7195.691663503647,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 4.308336496353149,
+          "covered_pct": 99.9401619931062,
+          "completed_runs": 5,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 55800,
+      "end_s": 57600,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 70.90444444444445,
+          "busy_pct": 60.333333333333336,
+          "resident_pct": 99.16666666666667,
+          "power_w": 310.2916,
+          "peak_sampled_mib": 61433
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 80.10888888888888,
+          "busy_pct": 57.94444444444444,
+          "resident_pct": 98.27777777777777,
+          "power_w": 248.99107777777778,
+          "peak_sampled_mib": 54239
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 89.85,
+          "busy_pct": 85.66666666666667,
+          "resident_pct": 99.11111111111111,
+          "power_w": 341.1633666666667,
+          "peak_sampled_mib": 78567
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 67.41777777777777,
+          "busy_pct": 62.44444444444444,
+          "resident_pct": 99.16666666666667,
+          "power_w": 268.70140555555554,
+          "peak_sampled_mib": 78569
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 77.07027777777778,
+        "busy_pct": 66.59722222222223,
+        "resident_pct": 98.93055555555556,
+        "power_w": 292.28686250000004,
+        "peak_sampled_mib": 78569
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1777.2012419700623,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 22.798758029937744,
+            "covered_pct": 98.73340233167012,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1791.7971980571747,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 8.202801942825317,
+            "covered_pct": 99.54428878095415,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1796.1769089698792,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 3.8230910301208496,
+            "covered_pct": 99.78760605388217,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1791.5066907405853,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 8.493309259414673,
+            "covered_pct": 99.52814948558807,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7156.682039737701,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 43.317960262298584,
+          "covered_pct": 99.39836166302364,
+          "completed_runs": 8,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 57600,
+      "end_s": 59400,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 69.34611111111111,
+          "busy_pct": 59.44444444444444,
+          "resident_pct": 99.16666666666667,
+          "power_w": 306.9627444444444,
+          "peak_sampled_mib": 61533
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 91.69222222222223,
+          "busy_pct": 90.94444444444444,
+          "resident_pct": 97.5,
+          "power_w": 297.8002722222222,
+          "peak_sampled_mib": 53879
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.06611111111111,
+          "busy_pct": 92.5,
+          "resident_pct": 100.0,
+          "power_w": 383.0394611111111,
+          "peak_sampled_mib": 32377
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 99.925,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 321.4166388888889,
+          "peak_sampled_mib": 78569
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 89.25736111111111,
+        "busy_pct": 85.72222222222223,
+        "resident_pct": 99.16666666666667,
+        "power_w": 327.30477916666666,
+        "peak_sampled_mib": 78569
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1720.8469941616058,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 79.15300583839417,
+            "covered_pct": 95.60261078675587,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1771.0181925296783,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 28.981807470321655,
+            "covered_pct": 98.38989958498213,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7091.865186691284,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 108.13481330871582,
+          "covered_pct": 98.49812759293451,
+          "completed_runs": 6,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 59400,
+      "end_s": 61200,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 67.73166666666667,
+          "busy_pct": 60.333333333333336,
+          "resident_pct": 98.33333333333333,
+          "power_w": 309.03203333333335,
+          "peak_sampled_mib": 75469
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 71.4961111111111,
+          "busy_pct": 58.388888888888886,
+          "resident_pct": 99.16666666666667,
+          "power_w": 304.0451666666667,
+          "peak_sampled_mib": 75479
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 79.35222222222222,
+          "busy_pct": 74.72222222222223,
+          "resident_pct": 98.33333333333333,
+          "power_w": 347.75615,
+          "peak_sampled_mib": 61259
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 82.89555555555556,
+          "busy_pct": 82.27777777777777,
+          "resident_pct": 98.27777777777777,
+          "power_w": 285.26242777777776,
+          "peak_sampled_mib": 78569
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 75.36888888888889,
+        "busy_pct": 68.93055555555556,
+        "resident_pct": 98.52777777777777,
+        "power_w": 311.52394444444445,
+        "peak_sampled_mib": 78569
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1762.7187390327454,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 37.28126096725464,
+            "covered_pct": 97.92881883515253,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1770.4952158927917,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 29.504784107208252,
+            "covered_pct": 98.36084532737732,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1791.9251856803894,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 8.074814319610596,
+            "covered_pct": 99.55139920446608,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1776.457708120346,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 23.54229187965393,
+            "covered_pct": 98.69209489557478,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7101.596848726273,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 98.40315127372742,
+          "covered_pct": 98.63328956564267,
+          "completed_runs": 8,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 61200,
+      "end_s": 63000,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 81.6661111111111,
+          "busy_pct": 81.44444444444444,
+          "resident_pct": 99.16666666666667,
+          "power_w": 367.87415,
+          "peak_sampled_mib": 75469
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 84.56833333333333,
+          "busy_pct": 84.0,
+          "resident_pct": 99.16666666666667,
+          "power_w": 380.0624722222222,
+          "peak_sampled_mib": 75481
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 96.59833333333333,
+          "busy_pct": 94.11111111111111,
+          "resident_pct": 100.0,
+          "power_w": 428.99693333333335,
+          "peak_sampled_mib": 61147
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 99.57777777777778,
+          "busy_pct": 100.0,
+          "resident_pct": 100.0,
+          "power_w": 335.4134055555556,
+          "peak_sampled_mib": 26855
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 90.60263888888889,
+        "busy_pct": 89.88888888888889,
+        "resident_pct": 99.58333333333333,
+        "power_w": 378.0867402777777,
+        "peak_sampled_mib": 75481
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1792.6605744361877,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 7.339425563812256,
+            "covered_pct": 99.59225413534377,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1792.447512626648,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 7.552487373352051,
+            "covered_pct": 99.58041736814711,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1800.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 0.0,
+            "covered_pct": 100.0,
+            "completed_runs": 1,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 7185.108087062836,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 14.891912937164307,
+          "covered_pct": 99.79316787587271,
+          "completed_runs": 6,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 63000,
+      "end_s": 64800,
+      "slots": [
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 81.37555555555555,
+          "busy_pct": 81.33333333333333,
+          "resident_pct": 88.05555555555556,
+          "power_w": 343.9658944444444,
+          "peak_sampled_mib": 74795
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 88.28666666666666,
+          "busy_pct": 88.11111111111111,
+          "resident_pct": 94.0,
+          "power_w": 376.3336888888889,
+          "peak_sampled_mib": 74773
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 61.84388888888889,
+          "busy_pct": 62.111111111111114,
+          "resident_pct": 90.61111111111111,
+          "power_w": 294.3511388888889,
+          "peak_sampled_mib": 74717
+        },
+        {
+          "observed_s": 1800,
+          "missing_s": 0,
+          "utilization_pct": 86.35111111111111,
+          "busy_pct": 86.38888888888889,
+          "resident_pct": 88.88888888888889,
+          "power_w": 323.38655,
+          "peak_sampled_mib": 74715
+        }
+      ],
+      "fleet": {
+        "observed_s": 7200,
+        "missing_s": 0,
+        "utilization_pct": 79.46430555555555,
+        "busy_pct": 79.48611111111111,
+        "resident_pct": 90.38888888888889,
+        "power_w": 334.5093180555555,
+        "peak_sampled_mib": 74795
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 1548.766544342041,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 251.23345565795898,
+            "covered_pct": 86.04258579678006,
+            "completed_runs": 5,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1681.1526365280151,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 118.84736347198486,
+            "covered_pct": 93.39736869600084,
+            "completed_runs": 2,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1636.4611971378326,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 163.53880286216736,
+            "covered_pct": 90.91451095210181,
+            "completed_runs": 5,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 1602.282725095749,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 197.7172749042511,
+            "covered_pct": 89.01570694976382,
+            "completed_runs": 7,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 6468.663103103638,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 731.3368968963623,
+          "covered_pct": 89.84254309866164,
+          "completed_runs": 19,
+          "ongoing_runs": 0
+        }
+      }
+    },
+    {
+      "start_s": 64800,
+      "end_s": 65086,
+      "slots": [
+        {
+          "observed_s": 286,
+          "missing_s": 0,
+          "utilization_pct": 10.437062937062937,
+          "busy_pct": 10.48951048951049,
+          "resident_pct": 10.48951048951049,
+          "power_w": 75.74104895104895,
+          "peak_sampled_mib": 1885
+        },
+        {
+          "observed_s": 286,
+          "missing_s": 0,
+          "utilization_pct": 0.0,
+          "busy_pct": 0.0,
+          "resident_pct": 0.0,
+          "power_w": 68.7909090909091,
+          "peak_sampled_mib": 0
+        },
+        {
+          "observed_s": 286,
+          "missing_s": 0,
+          "utilization_pct": 0.0,
+          "busy_pct": 0.0,
+          "resident_pct": 0.0,
+          "power_w": 69.35437062937062,
+          "peak_sampled_mib": 0
+        },
+        {
+          "observed_s": 286,
+          "missing_s": 0,
+          "utilization_pct": 0.0,
+          "busy_pct": 0.0,
+          "resident_pct": 0.0,
+          "power_w": 68.57916083916083,
+          "peak_sampled_mib": 0
+        }
+      ],
+      "fleet": {
+        "observed_s": 1144,
+        "missing_s": 0,
+        "utilization_pct": 2.609265734265734,
+        "busy_pct": 2.6223776223776225,
+        "resident_pct": 2.6223776223776225,
+        "power_w": 70.61637237762238,
+        "peak_sampled_mib": 1885
+      },
+      "training": {
+        "slots": [
+          {
+            "completed_s": 0.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 286.0,
+            "covered_pct": 0.0,
+            "completed_runs": 0,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 0.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 286.0,
+            "covered_pct": 0.0,
+            "completed_runs": 0,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 0.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 286.0,
+            "covered_pct": 0.0,
+            "completed_runs": 0,
+            "ongoing_runs": 0
+          },
+          {
+            "completed_s": 0.0,
+            "ongoing_s": 0.0,
+            "unaccounted_s": 286.0,
+            "covered_pct": 0.0,
+            "completed_runs": 0,
+            "ongoing_runs": 0
+          }
+        ],
+        "fleet": {
+          "completed_s": 0.0,
+          "ongoing_s": 0.0,
+          "unaccounted_s": 1144.0,
+          "covered_pct": 0.0,
+          "completed_runs": 0,
+          "ongoing_runs": 0
+        }
+      }
+    }
+  ],
+  "host": {
+    "span_s": 65085,
+    "cpu_cores": 44.40179386039794,
+    "peak_anon_bytes": 175933165568,
+    "oom": 0,
+    "oom_kill": 0
+  }
+}

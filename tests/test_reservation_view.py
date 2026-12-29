@@ -109,3 +109,24 @@ def test_release_can_include_a_reservation_without_any_cpu_profile(tmp_path, res
     path.write_text(json.dumps(reservation))
     assert dashboard.release_inputs(tmp_path)["reservation"] == path
     assert '"reservation":' in dashboard.render([{}], reservation=checked(reservation))
+
+
+def test_four_card_release_reconciles_training_time_and_full_sampling_window():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "benchmarks"
+    source = dashboard.release_inputs(root)["reservation"]
+    assert source == root / "compute_v1/reservation.json"
+    report = checked(json.loads(source.read_bytes()))
+    assert report["devices"] == 4 and report["period_s"] == 15
+    assert report["duration_s"] == 18 * 3600 + 4 * 60 + 46
+    assert len(report["windows"]) == 37
+    measured = report["overall"]["fleet"]
+    saved = report["overall"]["training"]["fleet"]
+    seconds = report["duration_s"] * report["devices"]
+    assert measured["observed_s"] + measured["missing_s"] == seconds
+    assert 0 < report["host"]["span_s"] <= report["duration_s"]
+    assert report["host"]["oom"] == report["host"]["oom_kill"] == 0
+    assert saved["ongoing_runs"] == saved["ongoing_s"] == 0
+    assert saved["completed_s"] + saved["unaccounted_s"] == pytest.approx(seconds)
+    assert saved["completed_s"] / seconds > 0.9
