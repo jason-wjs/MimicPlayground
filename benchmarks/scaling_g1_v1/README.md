@@ -179,16 +179,20 @@ Both schedules used the same motion cache, upstream revision and residual adapte
 
 ## One-hour library pairs
 
-The [one-hour report](long3600.json) covers seeds 1 and 2 for each tracker. Both sides of each pair trained on the same physical H100 with identical initial compiler cache contents and the same loader. Errors are measured on the motions completed by both policies for that seed and condition. The shared counts are in nominal, 20 ms delay and randomized order.
+The [one-hour report](long3600.json) covers seeds 1–3 for each tracker. Both sides of each pair trained on the same physical H100 with identical initial compiler cache contents and the same loader. Errors in the table use the motions completed by both policies for that seed and condition. The shared counts are in nominal, 20 ms delay and randomized order.
 
 | Tracker and seed | Updates, BONES → Full | Shared clips | Nominal MPJPE, mm | 20 ms MPJPE, mm | DR MPJPE, mm | Nominal root XY, cm |
 |---|---:|---:|---:|---:|---:|---:|
 | MimicNow 1 | 17,059 → 9,435 | 295 / 295 / 296 | 18.414 → 16.334 | 19.311 → 17.560 | 19.589 → 17.723 | 12.26 → 9.07 |
 | MimicNow 2 | 17,323 → 9,516 | 296 / 296 / 296 | 19.087 → 15.976 | 20.331 → 17.225 | 20.108 → 17.140 | 13.89 → 8.55 |
+| MimicNow 3 | 17,235 → 9,154 | 296 / 295 / 295 | 19.493 → 16.710 | 20.081 → 17.640 | 20.053 → 17.618 | 14.38 → 8.96 |
 | PartyMimic 1 | 28,825 → 25,150 | 295 / 296 / 296 | 10.682 → 9.396 | 10.934 → 9.197 | 11.065 → 9.641 | 30.57 → 26.99 |
 | PartyMimic 2 | 29,664 → 25,964 | 294 / 293 / 296 | 10.277 → 9.532 | 10.073 → 8.862 | 10.735 → 9.717 | 31.38 → 27.80 |
+| PartyMimic 3 | 29,724 → 25,709 | 293 / 295 / 295 | 10.227 → 9.429 | 10.232 → 8.933 | 10.508 → 9.348 | 28.36 → 26.97 |
 
-Across both seeds and all three conditions, the BONES-SEED policies failed on eight of 3,552 attempts. The Full-323K policies failed once, on a nominal PartyMimic rollout in seed 2. MimicNow's delayed root XY error rose slightly with Full-323K in both seeds even as local pose error fell. The [one-hour protocol](#one-hour-training-on-matched-hardware) keeps this research run separate from the 30-minute ranking.
+On the nominal clips completed by all six policies for each tracker, mean MPJPE fell from 18.753 to 16.202 mm for MimicNow (295 clips, 13.60%) and from 10.359 to 9.430 mm for PartyMimic (293 clips, 8.97%). Under the 20 ms delay, MimicNow's mean root XY error increased from 15.51 to 16.15 cm on 295 shared clips even as local pose error fell in all three seeds.
+
+Across both trackers and all conditions, the BONES-SEED policies failed on 15 of 5,328 attempts. The Full-323K policies failed once, on a nominal PartyMimic rollout in seed 2. The [one-hour protocol](#one-hour-training-on-matched-hardware) keeps this research run separate from the 30-minute ranking.
 
 The [four-cut curves](long_curve.json) compare the same references across time. Each row uses the nominal successes shared by all eight policies of that tracker and seed. Each cell gives BONES-SEED → Full-323K MPJPE in millimetres. The columns indicate observer limits. Actual checkpoint times can be earlier, particularly for [MimicNow](#how-does-transfer-change-during-the-hour).
 
