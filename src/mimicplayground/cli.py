@@ -46,6 +46,19 @@ def main():
     c = sub.add_parser("verify-results", help="Check a public benchmarks directory without private replays")
     c.add_argument("directory", type=Path)
     c = sub.add_parser(
+        "recover-replay", help="Check a complete replay against a second copy's interrupted journal"
+    )
+    c.add_argument("source", type=Path, help="Completed run with the original full-library evidence")
+    c.add_argument("target", type=Path, help="Copy of the same run with an interrupted replay")
+    c.add_argument("checkpoint", help="One exact filename from the training ledger")
+    c.add_argument("--stage", choices=("nominal", "final"), required=True)
+    c.add_argument("--store", type=Path, required=True)
+    c.add_argument("--xml", type=Path, default=xml)
+    c.add_argument("--publish", action="store_true", help="Copy the verified replay to an absent target")
+    c.add_argument(
+        "--allow-legacy", action="store_true", help="Accept a missing original evaluator fingerprint"
+    )
+    c = sub.add_parser(
         "nominate-failures", help="Freeze private witness IDs from replays or sealed full batches"
     )
     c.add_argument("sources", type=Path, nargs="+")
@@ -314,6 +327,19 @@ def main():
         from .release_check import verify
 
         result = verify(a.directory)
+    elif a.cmd == "recover-replay":
+        from .recovery import recover
+
+        result = recover(
+            a.source,
+            a.target,
+            a.checkpoint,
+            a.stage,
+            a.store,
+            a.xml,
+            publish=a.publish,
+            allow_legacy=a.allow_legacy,
+        )
     elif a.cmd == "nominate-failures":
         from .nominations import freeze
 

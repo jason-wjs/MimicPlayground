@@ -17,6 +17,40 @@ Reissue the command after an interruption. The worker count can change. The firs
 
 Only a complete replay is published by directory rename. The published directory contains the usual `summary.json` and `clips.jsonl`. The summary records the number of attempts and reused clips. Active seconds across recovered attempts exclude downtime and are a lower bound after an abrupt exit. They never enter the training clock. The queue and all partial results belong on private storage.
 
+### Recover from another copy of the same run
+
+If one copy already finished while another stopped partway through,
+verify the completed replay against the interrupted journal. Use
+the original checkpoint filename and the same XML and store. Leave
+the interrupted copy idle. A live writer holds an exclusive lock.
+
+```bash
+.venv/bin/mplay recover-replay "$COMPLETE_RUN" "$INTERRUPTED_RUN" "$CHECKPOINT" \
+  --stage nominal --store "$STORE" --xml "$XML"
+```
+
+The default command only checks the evidence. Add `--publish` to
+copy the original `summary.json` and `clips.jsonl` into the absent
+destination in one rename. A private `recovery.json` records both
+file checksums, the journal digest and the number of motions compared.
+The source and the partial journal remain intact. Run the interrupted
+queue again so it can validate the cached result and mark the job done.
+
+Both copies need the same training record, checkpoint ledger, weights
+and verified ONNX export. Recovery accepts a complete `nominal` or
+fresh three-condition `final` replay. It recomputes the aggregate,
+checks every motion duration and requires exact agreement on every
+sealed batch in the interrupted copy. This includes the composition
+and order of the batch. At least one seal is required. For a single
+copy or a mismatch, use the original resume command above.
+
+Some earlier complete reports lack the evaluator source hashes,
+NumPy version or parity fixture hash. Inspect the original environment
+before choosing `--allow-legacy`. The command lists missing fields,
+checks both exports and every shared result, and preserves the
+original report unchanged. Missing values remain unknown. Such a
+nominal replay still lacks the provenance required by `--reuse-nominal`.
+
 ## Submit and drain a finite queue
 
 ```bash
