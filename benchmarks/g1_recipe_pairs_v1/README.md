@@ -60,6 +60,18 @@ two still failed under Budget30.
 | 20 ms delay | 12 | 35 | 129,465 | 23.92 → 21.98 | 95,860 / 33,605 | −1.63 | +3.08 |
 | Randomized dynamics | 3 | 31 | 129,480 | 23.37 → 21.36 | 96,310 / 33,170 | −1.68 | +2.93 |
 
+For [seed 2](mn-s2.json), both policies completed every nominal motion.
+Budget30 lowered nominal error on 63.0% of them. With delay it lost
+six more motions than it recovered, even though the mean on shared
+successes fell by 0.95 mm. The 95th percentile of the delayed error
+change rose from +3.08 mm in seed 1 to +4.83 mm in seed 2.
+
+| Condition | Lost | Recovered | Shared successes | Mean local MPJPE, mm | Lower / higher error | Median change, mm | P95 change, mm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nominal | 0 | 0 | 129,514 | 20.80 → 19.77 | 81,636 / 47,878 | −0.83 | +4.14 |
+| 20 ms delay | 32 | 26 | 129,456 | 22.37 → 21.43 | 80,781 / 48,675 | −0.82 | +4.83 |
+| Randomized dynamics | 6 | 9 | 129,499 | 21.94 → 21.05 | 78,835 / 50,664 | −0.72 | +4.75 |
+
 ## PartyMimic on BONES-129K
 
 For [seed 1](party-s1.json), the last saves took 1,500.04 s and
