@@ -205,6 +205,12 @@ Paths, hardware identifiers, clip IDs and raw trajectories stay in the private
 run directory. The [research reports](../benchmarks/g1_research_v1/) describe
 the published comparisons.
 
+To reproduce the delay comparison, train `delay-control` and `delay` for 18,000
+updates with a 6,000-update interval for each seed. Score `ckpt_006000.npz`,
+`ckpt_012000.npz` and `ckpt_018000.npz`. Use the two delay runs in that order
+for each `--pair` and pass `--updates 6000 6000 --updates 12000 12000 --updates 18000 18000`
+to the publisher.
+
 ## Calibration example
 
 We trained two policies with XMimic `63858b80f0a8` on the full v003 BONES store.
@@ -247,8 +253,10 @@ cannot isolate the effect of delay training against the joint-reward example.
 The delay penalty fell from 4.874 to 0.310 mm. Five motions accounted for
 59% of the drop in delayed mean error. Nominal mean error rose by 3.09% and
 root drift rose from 5.070 to 5.444 cm. Both changes cross the protocol's
-regression limits on this split. The repeated runs test whether the tradeoff
-persists across seeds and training durations.
+regression limits on this split. The [three-seed comparison](../benchmarks/g1_research_v1/README.md#action-delay)
+found the same direction of change in nominal and delayed mean error at
+6,000, 12,000 and 18,000 updates. The median change at 18,000 updates was
++0.296 mm under nominal conditions and −3.023 mm with 20 ms delay.
 
 The control and candidate took 822.6 and 908.7 seconds through their last
 saves, including 490.4 and 564.7 seconds of compilation. Their ONNX SHA-256

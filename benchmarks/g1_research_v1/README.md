@@ -73,6 +73,32 @@ At 72,000 updates, the nominal 95th percentile of per-motion MPJPE fell by
 0.230, 0.525 and 0.153 mm. Only 193, 127 and 204 of the 512 motions improved.
 Mean error also rose under delay and randomized dynamics in every seed.
 
+## Action delay
+
+The [delay comparison](delay-randomization.json) changes the training delay
+from zero to a random choice of 0, 5, 10, 15 or 20 ms per episode. The control
+uses the same generic rollout, replay starts and gain randomization. The
+[training guide](../../docs/research.md#choose-one-intervention) explains why
+this comparison needs its own control.
+
+All six runs completed all 512 motions under every condition at each save.
+The delay penalty is the 20 ms error minus nominal error for one policy.
+Each cell is the median of the three within-seed changes.
+
+| Updates | Nominal ΔMPJPE (mm) | 20 ms delay ΔMPJPE (mm) | Randomized ΔMPJPE (mm) | Δ delay penalty (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| 6,000 | +0.449 | −3.136 | −0.676 | −3.585 |
+| 12,000 | +0.446 | −2.793 | −0.500 | −3.439 |
+| 18,000 | +0.296 | −3.023 | −0.460 | −3.348 |
+
+At 18,000 updates, the delay penalty fell from 3.651, 4.744 and 3.656 mm to
+0.303, 0.380 and 0.337 mm for seeds 1, 2 and 3. With 20 ms delay, 347, 384
+and 397 motions improved. The median per-motion changes were −0.959, −1.290
+and −1.387 mm. Under nominal conditions, mean error rose by 0.782, 0.286
+and 0.296 mm. This tradeoff held across all three seeds at every save.
+Median time through the final save was 951 seconds for the control and
+959 seconds with delay training, both using a warm compiler cache.
+
 ## Read a report
 
 Each JSON file records one contrast. Each entry in `pairs` holds one training
