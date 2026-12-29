@@ -86,5 +86,16 @@ Among the 129,217 shared successes, 59,395 had a higher local error.
 | 20 ms delay | 157 | 94 | 129,227 | 13.10 → 12.68 | 69,188 / 60,039 | −0.09 | +2.01 |
 | Randomized dynamics | 137 | 81 | 129,251 | 13.08 → 12.71 | 66,504 / 62,747 | −0.04 | +2.03 |
 
+For [seed 2](party-s2.json), mean local error also fell in each
+condition. Here the number of failures fell by 159 in nominal replay,
+46 with delay and 50 under randomized dynamics. Nominal tracking error
+still rose on 44.9% of shared successes.
+
+| Condition | Lost | Recovered | Shared successes | Mean local MPJPE, mm | Lower / higher error | Median change, mm | P95 change, mm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nominal | 59 | 218 | 129,188 | 12.60 → 12.37 | 71,217 / 57,971 | −0.12 | +1.86 |
+| 20 ms delay | 74 | 120 | 129,288 | 12.84 → 12.66 | 67,930 / 61,358 | −0.06 | +2.14 |
+| Randomized dynamics | 75 | 125 | 129,277 | 12.83 → 12.67 | 68,105 / 61,172 | −0.07 | +2.06 |
+
 Use the [publication instructions](../../docs/results.md#pair-the-two-recipes-on-the-full-library)
 to repeat this analysis. The public files contain no motion IDs.
