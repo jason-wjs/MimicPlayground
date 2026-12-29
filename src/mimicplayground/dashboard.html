@@ -136,6 +136,12 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #longHistory .legend b{font-size:16px}
 #longHistory .legend span:first-child b{color:var(--c1)}
 #longHistory .legend span:last-child b{color:var(--c2)}
+#longClock{margin-top:24px}
+#longClock .measure{position:relative;height:21px;overflow:hidden;margin:5px 0 10px;background:var(--rule)}
+#longClock i{position:absolute;height:100%;background:var(--c1)}
+#longClock i.screen{background:var(--c3)}
+#longClock .legend i{position:static;display:inline-block;width:11px;height:11px;margin-right:4px;border-radius:2px}
+#longClock .scale{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
 #morphOverlap{margin-top:22px}
 #morphOverlap h3{margin:0}
 #morphOverlap .axis{margin:10px 0}
@@ -501,6 +507,20 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         <table><thead><tr id="longHead"></tr></thead><tbody id="longValues"></tbody></table>
       </div>
       <small id="longHint"></small>
+    </div>
+    <div id="longClock" hidden>
+      <h3>How often did MimicNow check its training library?</h3>
+      <p>The trainer uses a world model to look for motions that need more practice. Each block marks a check. A new exam can start 60 seconds after the previous exam ends.</p>
+      <div class="legend"><span><i class="screen"></i>Initial screening</span><span><i></i>World-model exam</span></div>
+      <div id="examRails"></div>
+      <div class="scale"><span>0 min</span><span>15 min</span><span>30 min</span><span>45 min</span><span>60 min</span></div>
+      <div class="grid" role="region" aria-label="Time spent checking the training libraries" tabindex="0">
+        <table>
+          <thead><tr><th>Library</th><th>Screening</th><th>Exams</th><th>Median exam</th><th>All exams</th><th>Median updates/s</th><th>Peak tensor GiB</th></tr></thead>
+          <tbody id="examValues"></tbody>
+        </table>
+      </div>
+      <small>Times use the trainer clock and log rounding. Median update rate uses 50-update intervals. Peak memory covers PyTorch allocations. Predicted falls inside the trainer do not certify CPU MuJoCo coverage.</small>
     </div>
   </section>
   <section id="rotation" hidden>
@@ -1559,10 +1579,35 @@ if(longStudy){
     options("longMetric",measures,measures.some(([k])=>k===metric)?metric:"mpjpe");
     drawHistory();
   }
+  function showClocks(clocks){
+    get("longClock").hidden=!clocks;
+    const rails=get("examRails"),body=get("examValues");
+    rails.replaceChildren();body.replaceChildren();
+    if(!clocks)return;
+    for(const key of datasets){
+      const c=clocks[key],label=key==="full323k"?"Full-323K":"BONES-SEED",seconds=v=>fmt(v,1)+" s";
+      const line=node("div",rails,undefined,"row");
+      node("strong",line,label);
+      node("span",line,fmt(c.exam_s/36,1)+"% of the hour in exams");
+      const track=node("div",rails,undefined,"measure");
+      track.setAttribute("aria-hidden","true");
+      for(const [phase,end,duration] of c.timeline){
+        const block=node("i",track,undefined,phase);
+        block.style.left=(end-duration)/36+"%";
+        block.style.width=duration/36+"%";
+        block.title=seconds(duration)+" · ended at "+fmt(end)+" s";
+      }
+      const tr=node("tr",body);
+      node("th",tr,label);
+      for(const value of [seconds(c.screen_s),fmt(c.exams),seconds(c.median_s),seconds(c.exam_s),
+        fmt(c.rate,2),fmt(c.peak/2**30,2)])node("td",tr,value);
+    }
+  }
   function longView(){
     const data=longStudy[get("longMethod").value];
     const profile=data.profiles[get("longProfile").value];
     const r=pairTable("long",profile,Number(get("longSeed").value));
+    showClocks(data.clocks?.[r.seed]);
     active=r.history;pooled=profile.history;
     get("longHistory").hidden=!active;
     if(active){

@@ -20,7 +20,7 @@ def _actor(row, dataset, seed):
     return {"updates": updates, "seconds": seconds}
 
 
-def checked(raw, history=None):
+def checked(raw, history=None, clock=None):
     transfer_view.identity(
         raw,
         {"schema": "scaling-g1-long3600-v1", "study": "long3600", "budget_s": BUDGET},
@@ -47,4 +47,9 @@ def checked(raw, history=None):
         from .long_history_view import attach
 
         attach(history, raw, result, LAYOUT)
+    if clock is not None:
+        from . import mimicnow_clock
+
+        breakdown = mimicnow_clock.checked(clock, raw)
+        result["mimicnow"]["clocks"] = breakdown
     return result

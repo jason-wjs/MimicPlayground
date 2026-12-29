@@ -240,6 +240,16 @@ def check(page, source, width):
                     assert f"{pair[dataset]['updates']:,} updates" in bar
                     assert f"{pair[dataset]['failed']} of 296 failed" in bar
                 history = pair.get("history")
+                clocks = data.get("clocks", {}).get(seed)
+                assert page.locator("#longClock").is_visible() == bool(clocks)
+                if clocks:
+                    assert page.locator("#examRails .measure").count() == 2
+                    for i, key in enumerate(("bones129k", "full323k")):
+                        rail = page.locator("#examRails .measure").nth(i)
+                        assert rail.locator(".exam").count() == clocks[key]["exams"]
+                        assert rail.locator("i").count() == len(clocks[key]["timeline"])
+                        values = page.locator("#examValues tr").nth(i).locator("td")
+                        assert values.nth(3).inner_text() == f"{clocks[key]['exam_s']:,.1f} s"
                 assert page.locator("#longHistory").is_visible() == bool(history)
                 if history:
                     page.locator("#longPopulation").select_option("seed")

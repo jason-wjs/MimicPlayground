@@ -201,6 +201,42 @@ alongside the change in error on shared successes. The two libraries
 have different development samples. Use the same 296 held-out motions
 on both final policies for the [cross-library comparison](../benchmarks/scaling_g1_v1/).
 
+### Where MimicNow spends the hour
+
+The [clock audit](../benchmarks/scaling_g1_v1/mimicnow_clock.json) tracks
+each time MimicNow asks its world model to check every training clip.
+The first screening uses the current policy. Later exams use a frozen
+copy to select segments for further practice. The interval of 60 seconds
+starts **after** an exam ends. A longer exam therefore reduces both the
+number of exams and the time remaining for updates.
+
+| Seed | Training set | Initial screening | Exams | Median exam | Total exam time | Updates saved |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | BONES | 18.6 s | 36 | 23.9 s | 862.2 s | 17,059 |
+| 1 | Full | 86.4 s | 16 | 111.7 s | 1,787.8 s | 9,435 |
+
+The logged exam durations account for 24.0% and 49.7% of the two
+one-hour budgets after rounding. The median rate over 50-update logging
+intervals changed from 6.62 to 6.56 updates per second. That median
+can hide occasional long pauses. Use the number of
+saved updates and the [paired transfer results](../benchmarks/scaling_g1_v1/long3600.json)
+to interpret the entire run. A training-time risk prediction is not a
+CPU MuJoCo failure.
+
+To rebuild the timeline, pass both private archives for each seed in
+the [one-hour study](#one-hour-g1-studies). The builder verifies the
+commands, saved policies, streaming loader, physical device pairing,
+compiler cache and training log digests. It uses the trainer's logged
+durations, rounded to 0.1 s, and completion times, rounded to a second.
+The observer's save clock still determines all checkpoint selections.
+The trainer also reports overlapping CPU phase times, which cannot be
+added to obtain GPU compute time.
+
+```bash
+.venv/bin/python benchmarks/scaling_g1_v1/exam_time.py \
+  "$MN_BONES_S1" "$MN_FULL_S1" --out runs/mimicnow_clock.json
+```
+
 ### Compare one earlier save with the final save
 
 For a one-hour experiment, find the most recent checkpoint that was durable

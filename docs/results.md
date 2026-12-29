@@ -30,7 +30,9 @@ Use `scaling_g1_v1/long3600.json` for [one-hour library
 pairs](../benchmarks/scaling_g1_v1/long3600.py), or pass `--long-study`
 with individual reports. Add the corresponding
 [`long_curve.json`](../benchmarks/scaling_g1_v1/long_curve.py) in the same
-directory or pass `--long-curve` to include earlier checkpoints. This
+directory or pass `--long-curve` to include earlier checkpoints. Add
+`mimicnow_clock.json` or pass `--long-clock` for the corresponding
+[training costs](execution.md#where-mimicnow-spends-the-hour). This
 study has its own panel and stays outside all leaderboard calculations.
 To select specific inputs, use the individual options below in place
 of `--benchmarks`.
