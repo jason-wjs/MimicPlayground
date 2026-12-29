@@ -179,6 +179,25 @@ def check(page, source, width):
                             else:
                                 assert "%" not in text
                         layout()
+                    picker = page.locator("#drawSelect")
+                    assert picker.is_visible() == ("draws" in item)
+                    if "draws" in item:
+                        study = item["draws"]
+                        for key in ("1", "2", "3", "0", "all"):
+                            picker.select_option(key)
+                            text = page.locator("#drawResults").inner_text()
+                            for i, label in enumerate(("Cases", "Controls")):
+                                g = study[label.lower()]
+                                if key == "all":
+                                    count = g["certain"]
+                                    assert "percentage points" in text
+                                elif key == "0":
+                                    count = study["repeat"]["classifications"][i][0]
+                                    assert "matched exactly" in text
+                                else:
+                                    count = g["per_draw"][int(key) - 1]["Y"]
+                                assert f"{label} · {count:,} of {study['pairs']:,} positive" in text
+                            layout()
                 layout()
         for pos, row in enumerate(policies):
             if "library_pair" not in row:

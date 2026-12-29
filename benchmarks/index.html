@@ -90,7 +90,7 @@ dd{margin:0;font-weight:660}
 #libraryChange .source{padding:5px 0;border-bottom:1px solid var(--rule)}
 #recipeConsistency .strip{display:flex;height:9px;overflow:hidden;border-radius:3px;margin:8px 0}
 #recipeConsistency .dot{height:8px;width:8px}
-#recipeGroup{display:block;width:100%;margin-top:8px}
+#recipeGroup,#drawSelect{display:block;width:100%;margin-top:8px}
 #recipeGroupRows .groupMetric{padding:6px 0;border-bottom:1px solid var(--rule);line-height:1.45}
 #inspect details{margin-top:14px}
 #note{font-size:13px;line-height:1.5;max-width:85ch}
@@ -1180,6 +1180,49 @@ function recipeGroups(panel,groups,previous){
   picker.onchange=draw;draw();
   node("small",panel,"Percentages use shared successes in each group. Small groups can vary widely.");
 }
+function compareDraws(panel,item){
+  const section=node("div",panel);section.id="recipeDraws";
+  node("h3",section,"Does the regression persist?");
+  const n=item.pairs,pct=v=>fmt(100*v,2);
+  node("small",section,fmt(n)+" matched pairs · Diagnostic only");
+  node("p",section,"Cases had ≥5 mm higher Budget30 error in every seed. Controls did not. Each new draw changes the dynamics for the same six policies.");
+  const select=node("select",section);select.id="drawSelect";
+  select.setAttribute("aria-label","Choose a dynamics retest");
+  options("drawSelect",[["all","At least 2 of 3 new draws"],["1","New draw 1"],["2","New draw 2"],
+    ["3","New draw 3"],["0","Original draw repeated"]],"all");
+  const area=node("div",section);area.id="drawResults";area.setAttribute("aria-live","polite");
+  function render(){
+    area.replaceChildren();
+    const key=select.value;
+    [item.cases,item.controls].forEach((counts,i)=>{
+      const row=key==="all"?{Y:counts.certain,U:counts.possible-counts.certain}:
+        key==="0"?{Y:item.repeat.classifications[i][0],U:item.repeat.classifications[i][2]}:
+        counts.per_draw[Number(key)-1];
+      node("strong",area,(i?"Controls":"Cases")+" · "+fmt(row.Y)+" of "+fmt(n)+" positive");
+      const track=node("div",area,undefined,"strip");track.style.background="var(--rule)";
+      track.setAttribute("aria-hidden","true");
+      for(const [value,color] of [[row.Y,"var(--c3)"],[row.U,"var(--muted)"]]){
+        const bar=node("i",track);bar.style.width=100*value/n+"%";bar.style.background=color;
+      }
+      const rate=pct(row.Y/n)+(row.U?"–"+pct((row.Y+row.U)/n):"")+"%";
+      node("div",area,rate+" · "+fmt(row.U)+" undecided");
+    });
+    if(key==="all"){
+      const range=a=>a[0]===a[1]?pct(a[0]):pct(a[0])+" to "+pct(a[1]);
+      node("p",area,"Cases minus controls · "+range(item.bounds)+" percentage points. "+
+        fmt(item.paired[0][1])+" pairs positive only for the case, "+fmt(item.paired[1][0])+" only for the control.");
+      node("small",area,"All 18 replays completed for "+fmt(item.cases.complete)+" cases and "+
+        fmt(item.controls.complete)+" controls. A fall makes that draw unknown.");
+      node("p",area,"P95 matching gaps · "+fmt(item.steps.p95,1)+" control steps and "+
+        fmt(item.height_mm.p95,2)+" mm in starting height.");
+      if(item.remove)node("small",area,"After dropping any "+fmt(item.remove)+" pairs, the difference stays within "+
+        range(item.sensitivity)+" percentage points. This is a sensitivity check.");
+    }else if(key==="0"){
+      node("small",area,fmt(item.repeat.exact)+" of "+fmt(12*n)+" errors matched exactly after regrouping. This draw is excluded from the three new draws.");
+    }else node("small",area,"Positive requires a ≥5 mm regression in all three seeds. If any policy falls the comparison is undecided.");
+  }
+  select.onchange=render;render();
+}
 function compareAcrossSeeds(info,r,opened,group){
   const panel=node("details",info);panel.id="recipeConsistency";panel.open=opened;
   node("summary",panel,"Do changes repeat across seeds?");
@@ -1202,6 +1245,7 @@ function compareAcrossSeeds(info,r,opened,group){
       node("div",panel,"≥ "+mm+" mm · "+fmt(lower)+" lower · "+fmt(higher)+" higher");
     }
     if(r.groups)recipeGroups(panel,r.groups,group);
+    if(r.draws)compareDraws(panel,r.draws);
   }
   node("strong",panel,"Coverage on the full library");
   node("div",panel,fmt(r.lost_any)+" lost at least once · "+fmt(r.lost_all)+" in all three seeds");

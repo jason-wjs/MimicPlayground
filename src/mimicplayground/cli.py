@@ -198,6 +198,7 @@ def main():
     c.add_argument("--latency-studies", type=Path, nargs="+", help="Two guarded replays for dev policies")
     c.add_argument("--recipe-pairs", type=Path, nargs="+", help="Matched official and Budget30 replays")
     c.add_argument("--recipe-consistency", type=Path, nargs="+", help="All-seed per-motion recipe outcomes")
+    c.add_argument("--recipe-draws", type=Path, nargs="+", help="Matched follow-up under fresh dynamics")
     c.add_argument("--library-pairs", type=Path, nargs="+", help="Matched BONES and Full-323K replays")
     c.add_argument("--start-studies", type=Path, nargs="+", help="Source-paired Full-323K start conditions")
     c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
@@ -330,6 +331,7 @@ def main():
             "latency_studies",
             "recipe_pairs",
             "recipe_consistency",
+            "recipe_draws",
             "library_pairs",
             "start_studies",
         )

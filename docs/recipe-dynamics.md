@@ -113,3 +113,18 @@ represent their controls. The `repeat.classifications` rows instead
 represent the original cases and controls. Each row has the same three
 outcome columns. Failure vectors follow the six policies in command
 order. A motion counted by `possible` may already be in `certain`.
+
+## Add the aggregate to the explorer
+
+Place that one aggregate under `benchmarks/g1_recipe_pairs_v1/draws/`
+next to the `consistency/` folder. A custom dashboard build takes
+`--recipe-draws` alongside the three seed pairs, consistency table and
+two ranked groups. The reader checks the six policy identities and
+sample size, reconciles the per-draw counts with the outcome patterns
+and verifies the paired table against both groups.
+
+Open a final policy, select randomized dynamics for the recipe
+comparison and expand **Do changes repeat across seeds?**. Switch
+between the primary outcome, the three single draws and the repeated
+original. A range includes all possible resolutions of undecided cases.
+It does not express statistical confidence.

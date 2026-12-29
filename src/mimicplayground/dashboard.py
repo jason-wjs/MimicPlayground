@@ -740,6 +740,7 @@ def release_inputs(root):
         "latency_studies": sorted((root / "cpu_replay_v1").glob("latency-*.json")),
         "recipe_pairs": sorted((root / "g1_recipe_pairs_v1").glob("*.json")),
         "recipe_consistency": sorted((root / "g1_recipe_pairs_v1/consistency").glob("*.json")),
+        "recipe_draws": sorted((root / "g1_recipe_pairs_v1/draws").glob("*.json")),
         "library_pairs": sorted((root / "g1_library_pairs_v1").glob("*.json")),
         "start_studies": sorted((root / "g1_starts_v1").glob("*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
@@ -770,6 +771,7 @@ def build(
     latency_studies=None,
     recipe_pairs=None,
     recipe_consistency=None,
+    recipe_draws=None,
     library_pairs=None,
     start_studies=None,
     curves=None,
@@ -785,6 +787,7 @@ def build(
         fast_view,
         long_view,
         paired_view,
+        recipe_draw_view,
         research_view,
         reservation_view,
         study_view,
@@ -804,6 +807,7 @@ def build(
         raise ValueError("Build a single report for each dataset, recipe and cohort")
     pair_view.attach(recipe_pairs or [], ranked)
     consistent.attach(recipe_consistency or [], ranked, groups)
+    recipe_draw_view.attach(recipe_draws or [], ranked)
     library_view.attach(library_pairs or [], ranked)
     doc = render(
         groups,
