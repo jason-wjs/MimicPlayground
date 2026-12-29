@@ -303,6 +303,8 @@ def check(page, source, width):
                 if pick == "studyGroup":
                     page.locator("#studyMetric").select_option("p95_mpjpe_mm")
                     index = int(page.locator("#studyCase").input_value())
+                    if payload["studies"][index].get("devices"):
+                        assert "Each pair shares one H100" in page.locator("#studyQuestion").inner_text()
                     profile = page.locator("#studyProfile").input_value()
                     expected = payload["studies"][index]["profiles"][profile]["rows"]
                     changes = payload["studies"][index]["profiles"][profile].get("mpjpe_change_mm")

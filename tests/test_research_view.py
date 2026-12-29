@@ -65,6 +65,30 @@ def test_research_series_retains_seed_and_keeps_the_view_unranked(tmp_path):
         series([path, path])
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"devices": 3},
+        {"devices": 0},
+        {"devices": True},
+        {"gpu_model": "GPU-private"},
+        {"memory_mib": 10},
+        {"within_seed": False},
+        {"uuid": "private"},
+    ],
+)
+def test_matched_device_metadata_has_public_aggregate_fields_only(change):
+    data = study()
+    data["device_matching"] = {
+        "within_seed": True,
+        "gpu_model": "NVIDIA H100 80GB HBM3",
+        "memory_mib": 81559,
+        "devices": 2,
+    } | change
+    with pytest.raises(ValueError, match="device"):
+        rows(data)
+
+
 def test_research_repeat_view_keeps_variants_and_update_pairs_separate(tmp_path):
     path = tmp_path / "joint.json"
     data = study()

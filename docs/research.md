@@ -49,10 +49,43 @@ an effect persists as training continues.
 | `control` and `joint` | 72,000 | 6,000, 36,000, 72,000 | Does better joint-angle tracking reduce Cartesian error? |
 | `control` and `hard-moments` | 72,000 | 6,000, 36,000, 72,000 | Do more difficult starts reduce the P95 of per-motion MPJPE? |
 | `delay-control` and `delay` | 18,000 | 6,000, 12,000, 18,000 | Does the 20 ms perturbation add less error without losing nominal accuracy? |
+| `delay` and `delay-joint` | 3,000 | 1,000, 2,000, 3,000 | Can joint reward reduce the nominal cost of delay training while preserving delayed accuracy? |
 
 Report both absolute error and the change from nominal with delay. A lower
 penalty alone can result from higher nominal error. Inspect failure counts
 before comparing errors and retain all three seeds, including regressions.
+
+### Joint reward during delay training
+
+Run two new policies per seed with the same 3,000-update horizon. The
+primary endpoint is nominal MPJPE at update 3,000. Also report absolute
+MPJPE under 20 ms delay, the delay penalty, randomized dynamics, failure
+counts and joint error. The earlier saves are descriptive. If time permits,
+run a third `delay-control` arm with the same settings to measure the
+effect of delay training alone at this shorter horizon. Do not reuse an
+intermediate save from the 18,000-update experiment as a control.
+
+Run both members of each pair on one physical H100. Rotate the order of
+the two variants between seeds. Independent seeds may use different
+devices of identical model and memory. The comparison fixes updates.
+Compilation and startup times can differ, so it cannot estimate a speed
+advantage. Keep partial seed sets separate and display each seed.
+
+The optional `--device-per-seed` flag on `research_cohort` and
+`research_publish` enables this design. The default requires a single
+physical GPU throughout a study. The flag retains the within-pair
+identity check. The aggregate records the device model, memory and
+number of distinct GPUs and omits their identifiers.
+
+```bash
+arms=()
+for seed in 1 2 3; do
+  arms+=(--pair "runs/research/delay3-s$seed" "runs/research/delayjoint3-s$seed")
+done
+.venv/bin/python -m mimicplayground.research_publish "${arms[@]}" \
+  --store "$STORE" --device-per-seed --updates 1000 1000 --updates 2000 2000 \
+  --updates 3000 3000 --out runs/research/delay-joint.json
+```
 
 ## Train
 

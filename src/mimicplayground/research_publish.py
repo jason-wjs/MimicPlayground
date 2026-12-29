@@ -22,7 +22,7 @@ from .study import PUBLIC
 BASE = {"w_q_track": 0.0, "practice_moments": "0:0.3,850:0.2", "delay_max_substeps": 0}
 
 
-def _point(path, identity, common, lengths):
+def _point(path, identity, common, lengths, *, device_per_seed=False):
     run, info, cfg, update = evidence(path)
     replay = read(path / "summary.json")
     variant = info["recipe"].removeprefix("research-")
@@ -57,8 +57,11 @@ def _point(path, identity, common, lengths):
         settings[key] = type(cfg[key])(value)
     if any(cfg[k] != v for k, v in settings.items()):
         raise ValueError("Training settings differ from the research variant")
+    training_keys = ("commit", "monitor_sha256", "iterations")
+    if not device_per_seed:
+        training_keys += ("gpu",)
     for source, keys in (
-        (info, ("commit", "monitor_sha256", "iterations", "gpu")),
+        (info, training_keys),
         (replay, ("xml_sha256", "mujoco", "ort")),
     ):
         if any(common.setdefault(k, source[k]) != source[k] for k in keys):
@@ -102,7 +105,7 @@ def _aggregate(stats):
     return aggregate
 
 
-def publish(store, runs, updates):
+def publish(store, runs, updates, *, device_per_seed=False):
     """Rebuild every paired result before discarding paths, raw motion IDs and device identity."""
     if not updates or not runs:
         raise ValueError("Specify run pairs and checkpoint updates")
@@ -111,13 +114,17 @@ def publish(store, runs, updates):
     ids = np.array(sorted(lengths), dtype="<i8")
     expected = hashlib.sha256(ids.tobytes()).hexdigest()
     common, pairs = {}, []
-    point = cache(lambda path: _point(path, identity, common, lengths))
+    point = cache(lambda path: _point(path, identity, common, lengths, device_per_seed=device_per_seed))
     for before, after in updates:
         paths = [
             (a / "eval" / f"ckpt_{before:06d}.npz/dev", b / "eval" / f"ckpt_{after:06d}.npz/dev")
             for a, b in runs
         ]
-        cohort = paired_cohort(paths)
+        cohort = paired_cohort(paths, device_per_seed=device_per_seed)
+        if device_per_seed:
+            match = cohort["device_matching"]
+            if common.setdefault("device_matching", match) != match:
+                raise ValueError("Different device allocation across updates")
         checkpoints = {}
         for a, b in paths:
             seed, baseline = point(a)
@@ -138,7 +145,7 @@ def publish(store, runs, updates):
     first = pairs[0]
     variants = first["baseline"]["variant"], first["candidate"]["variant"]
     contrast = next((k for k, v in CONTRASTS.items() if v == variants), "training_duration")
-    common.pop("gpu")
+    common.pop("gpu", None)
     result = {
         **HEADER,
         **common,
@@ -161,8 +168,9 @@ def main():
         "--updates", type=int, nargs=2, action="append", required=True, metavar=("BEFORE", "AFTER")
     )
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--device-per-seed", action="store_true", help="Match physical H100s within each seed")
     args = p.parse_args()
-    result = publish(args.store, args.pair, args.updates)
+    result = publish(args.store, args.pair, args.updates, device_per_seed=args.device_per_seed)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     save(args.out, result)
 

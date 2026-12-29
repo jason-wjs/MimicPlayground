@@ -13,7 +13,7 @@ from mimicplayground.evaluate import save
 
 def warm(tmp_path):
     folder = tmp_path / "source"
-    for key in ("cuda", "mn", "triton", "inductor", "warp", "other"):
+    for key in ("cuda", "mn", "triton", "inductor", "warp", "xmimic", "nablaengine", "other"):
         sub = folder / key / "kernels"
         sub.mkdir(parents=True)
         (sub / "binary").write_bytes(key.encode())
@@ -37,6 +37,7 @@ def archive(folder, record):
     [
         ("mimicnow", {"cuda", "mn"}),
         ("partymimic", {"cuda", "inductor", "triton", "warp"}),
+        ("xmimic", {"cuda", "xmimic", "nablaengine"}),
     ],
 )
 def test_separate_writable_snapshots_match_original_bytes(tmp_path, method, keys):

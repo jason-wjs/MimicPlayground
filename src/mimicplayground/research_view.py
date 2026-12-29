@@ -25,6 +25,7 @@ CONTRASTS = {
     "joint_reward": ("control", "joint"),
     "hard_moments": ("control", "hard-moments"),
     "delay_randomization": ("delay-control", "delay"),
+    "delay_joint_reward": ("delay", "delay-joint"),
 }
 DIGESTS = ("states_sha256", "ids_sha256", "fixture_sha256", "xml_sha256", "monitor_sha256")
 ARTIFACTS = ("configuration_sha256", "adapter_sha256", "checkpoint_sha256", "policy_sha256", "check_sha256")
@@ -156,6 +157,21 @@ def rows(data):
     first = next(iter(cohorts.values()))
     if len(first) < 2 or any(seeds != first for seeds in cohorts.values()):
         raise ValueError("Expected repeated comparisons on the same seeds")
+    if "device_matching" in data:
+        match = data["device_matching"]
+        if (
+            not isinstance(match, dict)
+            or set(match) != {"within_seed", "gpu_model", "memory_mib", "devices"}
+            or match["within_seed"] is not True
+            or match["gpu_model"] not in ("NVIDIA H100 80GB HBM3", "NVIDIA H100 PCIe")
+            or type(match["memory_mib"]) is not int
+            or not 78000 <= match["memory_mib"] <= 84000
+            or type(match["devices"]) is not int
+            or not 1 <= match["devices"] <= len(first)
+        ):
+            raise ValueError("Expected matched research devices within each seed")
+        for row in result:
+            row.update(devices=match["devices"], iterations=stop)
     return result
 
 

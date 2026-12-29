@@ -11,7 +11,11 @@ from tempfile import TemporaryDirectory
 from .data import sha
 from .nominations import valid_digest
 
-TREES = {"mimicnow": ("cuda", "mn"), "partymimic": ("cuda", "inductor", "triton", "warp")}
+TREES = {
+    "mimicnow": ("cuda", "mn"),
+    "partymimic": ("cuda", "inductor", "triton", "warp"),
+    "xmimic": ("cuda", "xmimic", "nablaengine"),
+}
 RECORD = "cache-start.json"
 
 

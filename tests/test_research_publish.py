@@ -41,8 +41,13 @@ def make_run(path, seed, variant, identity):
         "ckpt_every": 6000,
         "bones_store": "/private/store",
         "log_dir": str(weights),
-        "w_q_track": 0.3 if variant == "joint" else 0.0,
+        "w_q_track": 0.3 if variant in ("joint", "delay-joint") else 0.0,
     }
+    if variant.startswith("delay"):
+        flags = research.VARIANTS[variant]
+        cfg.update({name[2:]: value for name, value in zip(flags[::2], flags[1::2], strict=True)})
+        cfg["w_q_track"] = float(cfg["w_q_track"])
+        cfg["delay_max_substeps"] = int(cfg["delay_max_substeps"])
     save(weights / "args.json", cfg)
     save(weights / "compile.json", {"compile_s": 1})
     for file in (weights / ck, folder / "policy.onnx", folder / "policy.check.npz"):
@@ -81,7 +86,8 @@ def make_run(path, seed, variant, identity):
     return path
 
 
-def test_publication_rechecks_private_files_without_exposing_paths_or_motion_ids(tmp_path, monkeypatch):
+@pytest.fixture
+def dev(monkeypatch):
     identity = {
         "scope": "subset",
         "split": "dev",
@@ -95,6 +101,11 @@ def test_publication_rechecks_private_files_without_exposing_paths_or_motion_ids
     targets = [(i, 0, 11, None) for i in range(SIZES["dev"])]
     monkeypatch.setattr(research_publish, "selection", lambda *_: (identity, targets))
     monkeypatch.setattr(research_publish, "Policy", lambda _: SimpleNamespace(parity=1e-6))
+    return identity
+
+
+def test_publication_rechecks_private_files_without_exposing_paths_or_motion_ids(tmp_path, dev):
+    identity = dev
     runs = [
         tuple(make_run(tmp_path / f"{name}-{s}", s, name, identity) for name in ("control", "joint"))
         for s in (1, 2)
@@ -126,3 +137,42 @@ def test_publication_rechecks_private_files_without_exposing_paths_or_motion_ids
     lengths[1] = 10
     with pytest.raises(ValueError, match="digest"):
         research_publish._point(dev, identity, {}, lengths)
+
+
+def test_delay_joint_compares_matched_devices_per_seed_and_conceals_identifiers(tmp_path, dev):
+    runs = [
+        tuple(make_run(tmp_path / f"{name}-{s}", s, name, dev) for name in ("delay", "delay-joint"))
+        for s in (1, 2, 3)
+    ]
+
+    def locate(run, index, model="NVIDIA H100 80GB HBM3", memory=81559):
+        path = run / "run.json"
+        gpu = f"{model}, {memory}, GPU-{index:08d}-0000-1111-2222-0123456789ab"
+        save(path, json.loads(path.read_bytes()) | {"gpu": gpu})
+
+    for i, pair in enumerate(runs):
+        for run in pair:
+            locate(run, i)
+    updates = [(6000, 6000)]
+    with pytest.raises(ValueError, match="settings"):
+        research_publish.publish(tmp_path, runs, updates)
+    data = research_publish.publish(tmp_path, runs, updates, device_per_seed=True)
+    assert data["contrast"] == "delay_joint_reward"
+    assert data["device_matching"] == {
+        "within_seed": True,
+        "gpu_model": "NVIDIA H100 80GB HBM3",
+        "memory_mib": 81559,
+        "devices": 3,
+    }
+    assert "GPU-" not in json.dumps(data)
+    records = research_publish.rows(data)
+    assert [row["seed"] for row in records] == [1, 2, 3]
+    assert all(row["devices"] == 3 and row["iterations"] == 6000 for row in records)
+    locate(runs[-1][1], 0)
+    with pytest.raises(ValueError, match="device"):
+        research_publish.publish(tmp_path, runs, updates, device_per_seed=True)
+    for pair in (("NVIDIA H100 80GB HBM3", 81000), ("NVIDIA H100 NVL", 81559), ("other", 81559)):
+        for run in runs[-1]:
+            locate(run, 2, *pair)
+        with pytest.raises(ValueError):
+            research_publish.publish(tmp_path, runs, updates, device_per_seed=True)
