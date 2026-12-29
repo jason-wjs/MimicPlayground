@@ -146,6 +146,58 @@ def test_capacity_treats_waiting_training_and_pending_publication_as_unknown(tmp
     assert queue(args)["work"]["remaining_steps"] is None
 
 
+def test_budget_a_named_early_save_without_charging_the_last_save_twice(tmp_path, monkeypatch):
+    path = pending(tmp_path, monkeypatch)
+    run = path.parents[2]
+    save(run / "run.json", {"scope": "bones129k", "protocol": "test", "status": "completed"})
+    early, last = path.parent.name, "ckpt_002400.npz"
+    save(run / "checkpoints.json", [{"file": early}, {"file": last}])
+    active = tmp_path / ("a" * 64 + ".json")
+    item = json.loads(active.read_bytes())
+    item["job"].update(select=[early], unresolved="100")
+    save(active, item)
+    waiting = tmp_path / ("b" * 64 + ".json")
+    second = item | {
+        "job": {"stage": "nominal", "run": str(run), "select": ["last"]},
+        "id": "b" * 64,
+        "state": "queued",
+    }
+    save(waiting, second)
+    args = SimpleNamespace(directory=tmp_path, operation="progress", steps_per_core_s=1000)
+    result = queue(args)
+    assert sorted(j["remaining_steps"] for j in result["jobs"]) == [9, 189]
+    assert result["work"]["estimated_jobs"] == 2
+    second["job"]["select"] = [early]
+    second["state"] = "running"
+    save(waiting, second)
+    with pytest.raises(ValueError, match="same replay"):
+        queue(args)
+
+
+def test_count_only_a_single_unambiguous_ledger_entry_for_waiting_jobs(tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    save(run / "run.json", {"scope": "bones129k", "protocol": "boneseed-g1-h100-v1", "status": "completed"})
+    first, last = "ckpt_001200.npz", "ckpt_001800.npz"
+    save(run / "checkpoints.json", [{"file": first}, {"file": last}])
+    key = "a" * 64
+    path = tmp_path / (key + ".json")
+    args = SimpleNamespace(directory=tmp_path, operation="progress", steps_per_core_s=1250)
+
+    def work(selection, **options):
+        job = {"stage": "nominal", "run": str(run), "select": selection, **options}
+        save(path, {"id": key, "job": job, "priority": 1, "submitted": 1, "state": "queued"})
+        return queue(args)["work"]
+
+    assert work([first])["remaining_steps"] == 47_204_016
+    assert work([first], stage="final", reuse_nominal=True)["remaining_steps"] == 2 * 47_204_016
+    for selection in ([first, last], ["all"], [], None, ["unknown"], ["../outside"]):
+        assert work(selection)["remaining_steps"] is None
+    assert work([first], unresolved="100")["omitted"] == {"selection": 1}
+    save(run / "checkpoints.json", [{"file": first}, {"file": first}])
+    assert work([first])["remaining_steps"] is None
+
+
 def test_parallel_progress_reads_the_same_sealed_parts_without_writing(tmp_path, monkeypatch):
     path = pending(tmp_path, monkeypatch, ("nominal", "delay20", "dr"), True)
     before = {p: p.read_bytes() for p in path.iterdir()}

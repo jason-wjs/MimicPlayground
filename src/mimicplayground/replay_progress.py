@@ -30,7 +30,15 @@ class WorkEstimate:
         if stage not in ("nominal", "final"):
             self.omitted["subset"] += 1
             return
-        if job.get("unresolved") is not None or job["select"] != ["last"]:
+        # A dynamic filter can skip the save until the dispatcher actually
+        # starts its journal. Earlier named saves otherwise cost the same as last.
+        selection = job.get("select")
+        if (
+            not isinstance(selection, list)
+            or len(selection) != 1
+            or selection == ["all"]
+            or (job.get("unresolved") is not None and (row["state"] != "running" or not row["partial"]))
+        ):
             self.omitted["selection"] += 1
             return
         try:
@@ -51,7 +59,15 @@ class WorkEstimate:
         if info["status"] != "completed" or info["scope"] in ("smoke", "subset"):
             raise ValueError("No final library selection")
         dataset = for_evidence(info["scope"], info["protocol"])
-        name = read(run / "checkpoints.json")[-1]["file"]
+        names = [c["file"] for c in read(run / "checkpoints.json")]
+        name = names[-1] if job["select"] == ["last"] else job["select"][0]
+        if (
+            not isinstance(name, str)
+            or name in ("", ".", "..")
+            or Path(name).name != name
+            or names.count(name) != 1
+        ):
+            raise ValueError("Expected one known checkpoint")
         folder = run / "eval" / name
         stage = job["stage"]
         profiles = PROFILES if stage == "final" else ("nominal",)

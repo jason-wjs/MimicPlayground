@@ -515,17 +515,21 @@ of 1,250 steps per CPU second, run
 
 The top-level `work` record gives `remaining_steps`, `core_hours`, the
 number of included jobs and the reasons for omissions. This estimate
-covers `nominal` and `final` jobs for the last save of a completed
-training run. A queued full three-condition job contributes three times
+covers `nominal` and `final` jobs for one save of a completed training
+run. Use `--select last` or a single file from the checkpoint ledger.
+A queued full three-condition job contributes three times
 the library's control steps. A job with `--reuse-nominal` contributes
 only two, assuming the nominal replay will pass verification. A running
 or interrupted job gets credit for every checksummed batch, including
 the unexecuted remainder of a motion that terminated early. Two queues
-targeting the same stage and save are rejected.
+targeting the same stage and save are rejected, even if one uses
+`last` and the other uses the filename.
 
-Check `omitted` before using the total. Subsets, other checkpoint
-selections, dynamic filters and jobs with unavailable evidence have no
-projection. If no jobs qualify the estimate is null. The calculation
+Check `omitted` before using the total. Subsets, multi-save selections
+and jobs with unavailable evidence have no projection. A job with
+`--unresolved` can still be skipped at dispatch. The estimate includes
+it only once a single selected save is running with a verifiable
+journal. If no jobs qualify the estimate is null. The calculation
 assumes that remaining motions run to completion at the chosen rate.
 It omits export, file checks and aggregation. Dividing core hours by
 your CPU allocation assumes all cores stay busy and the jobs can run

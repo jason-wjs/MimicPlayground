@@ -477,7 +477,7 @@ def configure(sub, default_xml):
     c.add_argument("--since", type=Path, help="Measure only work completed since a previous progress JSON")
     c.add_argument("--readers", type=int, default=1, help="Concurrent readers for sealed replay batches")
     c.add_argument(
-        "--steps-per-core-s", type=float, help="Estimate core hours for single final saves at this rate"
+        "--steps-per-core-s", type=float, help="Estimate core hours for single-checkpoint full replays"
     )
 
 
