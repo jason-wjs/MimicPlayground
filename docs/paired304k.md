@@ -172,9 +172,33 @@ the observer starts.
 Replay checks export parity, joint names, model hashes, control frequency
 and reference lengths. It reports completion count, mean per-clip completion,
 fraction of total steps, pose and orientation errors, foot slip and torque
-saturation. Prefix means include executed portions of failed clips. Complete
-means average only trajectories that reach the end. Compare errors across
-policies on the same completed trajectory IDs.
+saturation. Prefix means include clips that end in a physical fall.
+Complete means average only trajectories that reach the end. Compare
+errors across policies on the same completed trajectory IDs.
+
+### How replay handles a numerical stop
+
+The `paired-heldout-s0-v2` evaluation checks the MuJoCo warning counters
+and simulation clock after every 20 ms control interval. S0 resets its
+per-step flag at the next interval. Checking the flag only at the end of
+a motion can miss a mid-motion reset.
+
+A single bad position, velocity, acceleration or control warning ends
+the motion before S0 can measure the reset pose. Its target length stays
+in the denominator. Only fully completed earlier intervals contribute to
+progress. The motion cannot contribute to prefix errors, successful
+trajectories or any intersection of successes. Each profile reports
+physical falls, numerical stops and completions separately. Warnings
+during initial pose projection, multiple or unsupported warnings, and
+an unexplained discontinuity in simulation time invalidate the replay.
+
+For example, a repeated A3 native-duration rollout triggered a bad
+acceleration warning at 11.638 s on the simulation clock, including the
+initial closed-chain projection. The older check recorded a fall after
+584 successful control intervals. The per-interval check stopped at
+566, before the affected interval. Both classifications are incomplete.
+Replay all controllers and the standing control with the new evaluator.
+Older results and partial journals cannot be combined with this version.
 
 ## Compare results across robots
 

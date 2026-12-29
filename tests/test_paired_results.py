@@ -42,7 +42,7 @@ def inputs(tmp_path, monkeypatch):
         profiles = ["native"] + (["g1_duration"] if r.alias != "g1" else [])
         data = dict(
             protocol=r.protocol,
-            evaluation="paired-heldout-s0-v1",
+            evaluation=paired_replay.REPLAY,
             source_sha256=HELDOUT_SHA,
             robot=r.name,
             policy={"recipe": "standing-pd"},
@@ -181,6 +181,23 @@ def test_compare_durations_on_identical_completed_sources(tmp_path, monkeypatch)
     (runs[1][0] / "eval/ckpt_012000.pt/policy.onnx").write_bytes(b"changed policy")
     with pytest.raises(ValueError):
         results.summarize(tmp_path, [], runs)
+
+
+def test_instability_cannot_be_counted_as_a_completion_or_contribute_pose_metrics():
+    failure = {
+        "numerical_stop": "BADQACC",
+        "completed_steps": 2,
+        "total_steps": 4,
+        "fell": False,
+        "completion_ratio": 0.5,
+    }
+    normal = step(4, False, 0.05)
+    delta = results.duration_change([failure, normal], [normal, failure])
+    assert delta["both_completed"] == 0 and delta["delta_common"] is None
+    assert delta["lost"] == 1 and delta["recovered"] == 1
+    traces = {((1, robot), profile): [normal] for robot, profile in results.OUTCOMES}
+    traces[(1, "a3"), "g1_duration"] = [failure]
+    assert results._success_patterns(traces, 1)["counts"] == {"11110": 1}
 
 
 def test_control_is_target_independent(tmp_path, monkeypatch):

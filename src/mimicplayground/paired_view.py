@@ -6,6 +6,7 @@ from collections import Counter
 
 from .compare import read
 from .paired import COUNTS, HELDOUT, HELDOUT_SHA, TRAIN_SHA
+from .paired_replay import NUMERICAL
 from .paired_results import COUNT, MEASURES, OUTCOMES, REPLAY
 from .paired_train import simulation_capacity
 from .robots import ROBOTS
@@ -75,12 +76,18 @@ def _audit(data):
 
 def _profile(p, total, common):
     done = _count(p["completed"], COUNT)
+    stops = _count(p.get("numerical_stops"), COUNT)
+    fallen = _count(p["fell"], COUNT)
+    warnings = p.get("warning_counts")
     steps = _count(p["completed_steps"], total)
     fraction = steps / total
     if (
         p["clips"] != COUNT
         or p["total_steps"] != total
-        or _count(p["fell"], COUNT) != COUNT - done
+        or done + fallen + stops != COUNT
+        or not isinstance(warnings, dict)
+        or any(k not in NUMERICAL or not _count(v, COUNT) for k, v in warnings.items())
+        or sum(warnings.values()) != stops
         or not math.isclose(_number(p["step_fraction"]), fraction)
         or not done / COUNT <= _number(p["completion_macro"]) <= 1
         or common > done
@@ -93,6 +100,8 @@ def _profile(p, total, common):
         raise ValueError("Invalid torque saturation")
     return {
         "completed": done,
+        "numerical_stops": stops,
+        "fell": fallen,
         "total_steps": total,
         "completed_steps": steps,
         "step_fraction": fraction,

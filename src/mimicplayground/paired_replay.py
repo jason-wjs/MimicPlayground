@@ -5,6 +5,7 @@ import json
 import math
 import os
 import time
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,6 +21,8 @@ from .paired_goals import load
 from .robots import robot
 from .shards import publication, run_batches
 
+REPLAY = "paired-heldout-s0-v2"
+NUMERICAL = ("BADQPOS", "BADQVEL", "BADQACC", "BADCTRL")
 MEASURES = (
     "max_tilt_deg",
     "pelvis_pos_err_m",
@@ -57,27 +60,74 @@ def set_duration(kp, n):
     return data
 
 
+class _NumericalStop(Exception):
+    """Stop before S0 can measure an automatically reset state or advance another tick."""
+
+
 def simulate(evaluator, policy, ref, initial):
-    """S0 calls reset() before every clip. Supply the reference pose with zero velocities."""
+    """Start in the reference pose and check each PD interval before it can enter the metrics."""
     reset = evaluator.reset
+    step = evaluator._apply_pd_and_step
+    completed = 0
 
     def start():
         reset(root_pos=initial[:3], root_quat=initial[3:7], joint_pos=initial[7:])
+        if evaluator.data.warning.number.any():
+            raise ValueError("Simulation warning during S0 initial pose projection")
+
+    def checked_step(*args, step_idx, **kwargs):
+        nonlocal completed
+        if step_idx != completed:
+            raise ValueError("Unexpected S0 control step")
+        before = evaluator.data.time
+        saturation = step(*args, step_idx=step_idx, **kwargs)
+        # S0 clears last_step_blowup at the start of *every* control interval.
+        # After a bad state MuJoCo may auto-reset and appear stable at the end.
+        warnings = evaluator.data.warning.number
+        if warnings.any():
+            names = [name for name in NUMERICAL if warnings[getattr(mj.mjtWarning, "mjWARN_" + name)]]
+            if len(names) != 1 or int(warnings.sum()) != 1:
+                raise ValueError("Unexpected or multiple MuJoCo warnings in S0 replay")
+            raise _NumericalStop(names[0])
+        if evaluator.last_step_blowup or not math.isclose(evaluator.data.time - before, 0.02, abs_tol=1e-9):
+            raise ValueError("Unexplained reset or truncated S0 control interval")
+        completed += 1
+        return saturation
 
     evaluator.reset = start
+    evaluator._apply_pd_and_step = checked_step
     try:
         row = evaluator.eval_trajectory(ref, policy=policy)
-        if evaluator.last_step_blowup or row["total_steps"] != len(ref):
+        if (
+            evaluator.last_step_blowup
+            or row["total_steps"] != len(ref)
+            or row["completed_steps"] + int(row["fell"]) != completed
+        ):
             raise ValueError("Unstable or truncated S0 simulation")
         return row
+    except _NumericalStop as exc:
+        return {
+            "numerical_stop": str(exc),
+            "fell": False,
+            "completed_steps": completed,
+            "total_steps": len(ref),
+            "completion_ratio": round(completed / len(ref), 4),
+        }
     finally:
         evaluator.reset = reset
+        evaluator._apply_pd_and_step = step
+
+
+def successful(row):
+    return not row["fell"] and "numerical_stop" not in row
 
 
 def aggregate(rows):
     """Failed clips contribute to progress. A successful-trace error compares complete clips only."""
     if not rows:
         raise ValueError("Expected held-out measurements")
+    warnings = Counter()
+    measured = []
     for row in rows:
         done, n = row["completed_steps"], row["total_steps"]
         if (
@@ -85,28 +135,44 @@ def aggregate(rows):
             or type(done) is not int
             or n < 2
             or not 0 <= done <= n
-            or row["fell"] is not (done < n)
             or round(done / n, 4) != row["completion_ratio"]
-            or any(not math.isfinite(row[k]) or row[k] < 0 for k in MEASURES)
-            or row["torque_sat_ratio"] > 1
         ):
             raise ValueError("Inconsistent paired metrics, termination or coverage")
+        if "numerical_stop" in row:
+            if (
+                row["numerical_stop"] not in NUMERICAL
+                or row["fell"] is not False
+                or done == n
+                or any(k in row for k in MEASURES)
+            ):
+                raise ValueError("Invalid numerical stop or metrics after a failed simulation")
+            warnings[row["numerical_stop"]] += 1
+        else:
+            if (
+                row["fell"] is not (done < n)
+                or any(not math.isfinite(row[k]) or row[k] < 0 for k in MEASURES)
+                or row["torque_sat_ratio"] > 1
+            ):
+                raise ValueError("Inconsistent paired metrics or termination")
+            measured.append(row)
 
     def means(items):
         return {k: float(np.mean([row[k] for row in items])) for k in MEASURES} if items else None
 
-    complete = [row for row in rows if not row["fell"]]
+    complete = [row for row in measured if successful(row)]
     total = sum(row["total_steps"] for row in rows)
     completed = sum(row["completed_steps"] for row in rows)
     return {
         "clips": len(rows),
         "completed": len(complete),
-        "fell": len(rows) - len(complete),
+        "fell": len(measured) - len(complete),
+        "numerical_stops": sum(warnings.values()),
+        "warning_counts": dict(warnings),
         "total_steps": total,
         "completed_steps": completed,
         "step_fraction": completed / total,
         "completion_macro": float(np.mean([r["completed_steps"] / r["total_steps"] for r in rows])),
-        "prefix_mean": means(rows),
+        "prefix_mean": means(measured),
         "complete_mean": means(complete),
     }
 
@@ -244,7 +310,7 @@ def replay(a):
         policy_path, policy = None, {"recipe": "standing-pd"}
     inputs = {
         "protocol": r.protocol,
-        "evaluation": "paired-heldout-s0-v1",
+        "evaluation": REPLAY,
         "source_sha256": HELDOUT_SHA,
         "robot": r.name,
         "policy": policy,

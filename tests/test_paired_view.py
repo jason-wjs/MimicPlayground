@@ -69,6 +69,22 @@ def pattern_report(seeds=(1,)):
     return data
 
 
+def test_separate_physical_falls_and_numerical_stops(tmp_path):
+    d = pattern_report()
+    p = d["runs"][2]["profiles"]["native"]
+    p.update(fell=290, numerical_stops=1, warning_counts={"BADQACC": 1})
+    save(tmp_path / "example.json", d)
+    [trial] = paired_view.series([AUDIT, tmp_path / "example.json"])["trials"]
+    a3 = trial["rows"][2]["native"]
+    assert (a3["completed"], a3["fell"], a3["numerical_stops"]) == (5, 290, 1)
+    for bad in ({"warning_counts": {"unknown": 1}}, {"numerical_stops": 0}, {"fell": 291}):
+        invalid = deepcopy(d)
+        invalid["runs"][2]["profiles"]["native"].update(bad)
+        save(tmp_path / "bad.json", invalid)
+        with pytest.raises(ValueError):
+            paired_view.series([AUDIT, tmp_path / "bad.json"])
+
+
 def test_pairing_tracks_shared_losses_across_robots_and_both_durations(tmp_path):
     d = pattern_report()
     d["runs"].reverse()

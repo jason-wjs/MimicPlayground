@@ -630,7 +630,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <div id="morphBars" aria-live="polite"></div>
     <div class="grid" role="region" aria-label="Sparse5 playback duration and coverage" tabindex="0">
       <table>
-        <thead><tr><th>Robot</th><th>Library hours</th><th>Save s</th><th>Native targets</th><th>G1 targets</th><th>Completed at native speed</th><th>Completed at G1 speed</th><th>Lost</th><th>Recovered</th></tr></thead>
+        <thead><tr><th>Robot</th><th>Library hours</th><th>Save s</th><th>Native targets</th><th>G1 targets</th><th>Completed at native speed</th><th>Completed at G1 speed</th><th>Lost</th><th>Recovered</th><th>Numerical stops · native / G1</th></tr></thead>
         <tbody id="morphRows"></tbody>
       </table>
     </div>
@@ -1790,6 +1790,8 @@ if(paired){
     step_fraction:["Target steps completed","%",100,2],
     completion_macro:["Mean motion progress","%",100,2],
     completed:["Completed motions","",1,0],
+    fell:["Falls","",1,0],
+    numerical_stops:["Numerical stops","",1,0],
     completed_steps:["Executed target steps","",1,0],
     total_steps:["Total target steps","",1,0],
     wrist_pos_err_m:["Wrist error"," cm",100,2],
@@ -1800,7 +1802,7 @@ if(paired){
     foot_slip_mps:["Foot slip"," cm/s",100,2],
     torque_sat_ratio:["Torque saturation","%",100,3]
   };
-  const base=["step_fraction","completion_macro","completed","completed_steps","total_steps"];
+  const base=["step_fraction","completion_macro","completed","fell","numerical_stops","completed_steps","total_steps"];
   const trial=()=>paired.trials[Number(get("morphGroup").value)];
   function overlap(){
     const data=trial().outcomes,chart=get("morphBreakdown");
@@ -1846,9 +1848,11 @@ if(paired){
       const tr=node("tr",body);
       node("th",tr,name);
       for(const v of [fmt(data.hours,2),fmt(row.checkpoint_s,2),fmt(row.native.total_steps),fmt(row.g1_duration.total_steps),
-        fmt(row.native.completed),fmt(row.g1_duration.completed),fmt(row.lost),fmt(row.recovered)])node("td",tr,v);
+        fmt(row.native.completed),fmt(row.g1_duration.completed),fmt(row.lost),fmt(row.recovered),
+        fmt(row.native.numerical_stops)+" / "+fmt(row.g1_duration.numerical_stops)])node("td",tr,v);
     }
     text("morphNote","Lost and recovered count motions that changed outcome when switching to G1 duration. Each 50 Hz pose supplies a target. Library hours count transitions between poses."+
+      " A numerical stop ends a motion at the first unstable control step. It counts as incomplete and is recorded separately from a fall."+
       (t.common?"":" No motions completed across all controllers and conditions, so paired errors are unavailable."));
   }
   function morphChoices(){

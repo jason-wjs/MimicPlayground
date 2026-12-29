@@ -153,6 +153,15 @@ def check(page, source, width):
                 selector.select_option(index=i)
                 if pick == "morphGroup":
                     study = payload["paired"]["trials"][i]
+                    for metric in ("fell", "numerical_stops", "step_fraction"):
+                        page.locator("#morphMetric").select_option(metric)
+                        assert page.locator("#morphBars .measure").count() == 6
+                        layout()
+                    for j, row in enumerate(study["rows"]):
+                        stops = [row[p]["numerical_stops"] for p in ("native", "g1_duration")]
+                        assert page.locator("#morphRows tr").nth(j).locator("td").last.inner_text() == (
+                            f"{stops[0]} / {stops[1]}"
+                        )
                     data = study.get("outcomes")
                     assert page.locator("#morphOverlap").is_visible() == bool(data)
                     if data:

@@ -14,12 +14,11 @@ from .data import sha
 from .evaluate import save
 from .paired import HELDOUT, HELDOUT_SHA, TRAIN_SHA
 from .paired_goals import load
-from .paired_replay import MEASURES, aggregate
+from .paired_replay import MEASURES, REPLAY, aggregate, successful
 from .paired_train import read, simulation_capacity, validate
 from .robots import ROBOTS, robot
 
 COUNT = sum(HELDOUT.values())
-REPLAY = "paired-heldout-s0-v1"
 
 # G1 uses one playback. H2 and A3 each have a second playback on G1's time grid.
 OUTCOMES = (
@@ -34,14 +33,16 @@ OUTCOMES = (
 def _success_patterns(traces, seed):
     """Keep anonymous counts for each combination of completed playbacks on one source."""
     samples = [traces[(seed, robot), profile] for robot, profile in OUTCOMES]
-    counts = Counter("".join("0" if x["fell"] else "1" for x in row) for row in zip(*samples, strict=True))
+    counts = Counter(
+        "".join("1" if successful(x) else "0" for x in row) for row in zip(*samples, strict=True)
+    )
     return {"seed": seed, "counts": dict(sorted(counts.items()))}
 
 
 def duration_change(native, matched):
     """Distinguish a loss of coverage from an error change on shared successes."""
-    a = {i for i, row in enumerate(native) if not row["fell"]}
-    b = {i for i, row in enumerate(matched) if not row["fell"]}
+    a = {i for i, row in enumerate(native) if successful(row)}
+    b = {i for i, row in enumerate(matched) if successful(row)}
     both = sorted(a & b)
     return {
         "both_completed": len(both),
@@ -194,7 +195,7 @@ def summarize(work, controls, runs):
         records[key] = row
         for profile, steps in samples.items():
             traces[key, profile] = steps
-            common.intersection_update(i for i, step in enumerate(steps) if not step["fell"])
+            common.intersection_update(i for i, step in enumerate(steps) if successful(step))
     seeds = {key[0] for key in records}
     if len(records) != len(seeds) * len(ROBOTS) or (0 in seeds and len(seeds) > 1):
         raise ValueError("Require all robots for each seed and separate calibration")
