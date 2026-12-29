@@ -24,7 +24,18 @@ Every error comparison uses the shared successes within its row. The
 percentiles summarize per-motion differences, Budget30 minus official.
 Under randomization, mean error fell by 1.13 mm, yet error rose on
 31.6% of shared successes. The two aggregate failure counts also hide
-five new failures. One seed cannot establish a repeatable gain.
+five new failures.
+
+For [seed 2](xm-s2.json), the longer recipe recovered the single
+nominal failure and reduced error on 95.3% of the 129,513 shared
+nominal successes. With delay, seven motions failed under Budget30.
+Four of them had passed under the official recipe.
+
+| Condition | Lost | Recovered | Shared successes | Mean local MPJPE, mm | Lower / higher error | Median change, mm | P95 change, mm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nominal | 0 | 1 | 129,513 | 15.82 → 12.68 | 123,437 / 6,076 | −2.88 | −0.06 |
+| 20 ms delay | 4 | 33 | 129,474 | 18.29 → 15.43 | 108,519 / 20,955 | −2.14 | +1.64 |
+| Randomized dynamics | 2 | 15 | 129,495 | 17.37 → 16.02 | 91,880 / 37,615 | −1.39 | +3.96 |
 
 ## MimicNow on BONES-129K
 

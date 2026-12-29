@@ -21,12 +21,31 @@ written within budget.
 
 ## What a clean subset can miss
 
-Of the nine BONES official final policies from seeds 1–3, eight completed
+Among the nine BONES official final policies from XMimic, MimicNow
+and PartyMimic at seeds 1–3, eight completed
 every nominal development motion. Six of those eight later failed on
 the full library. Under 20 ms delay, all eight policies that passed the
 development check failed at least one full-library motion. These counts
 describe the observed policies and the fixed 512-clip selection. They
 do not estimate a failure rate for unseen policies.
+
+## How much of the library was available during training?
+
+NablaMimic's two BONES recipes both run for up to 30 minutes. In seed 1,
+the official policy saved at update 3,000 after its sampler had loaded
+16 of 65 shards containing 32,000 motions. Budget30 saved at update 2,880
+after loading all 129,514 motions. Both policies ran on the same 512
+development motions. Errors include the executed portion of failed clips.
+
+| Recipe | Save, s | Nominal failures | 20 ms failures | Randomized failures | Nominal MPJPE, mm |
+|---|---:|---:|---:|---:|---:|
+| Official | 1,779.20 | 10 | 13 | 15 | 29.00 |
+| Budget30 | 1,770.91 | 3 | 9 | 4 | 25.65 |
+
+The [training audit](../../docs/nabla.md) verifies when each shard became
+available. Individual motions may never be sampled. Rotation also changes
+how often the collector restarts, and the two recipes save at different
+intervals. This pair cannot isolate the effect of data exposure.
 
 ## When the number of failures stays the same
 

@@ -20,6 +20,7 @@ and [replay manifest](comparison/dataset_manifest.json).
 | MimicNow | 1 | 1,793.84 | 0 | 14 | 3 | 20.12 |
 | PartyMimic | 1 | 1,784.91 | 217 | 193 | 182 | 12.69 |
 | NablaMimic | 1 | 1,770.91 | 1,292 | 2,632 | 2,333 | 26.08 |
+| XMimic | 2 | 1,786.99 | 0 | 7 | 4 | 12.68 |
 
 XMimic seed 1 completed the library at update 42,000. One motion failed
 under both perturbations, leaving 129,490 motions that passed all three
@@ -33,6 +34,13 @@ On that intersection their mean delayed errors were 21.98 mm for MimicNow
 and 15.34 mm for XMimic. The [matched table](comparison/conditions.json)
 uses the intersection across every policy in the current report, which
 can shrink as runs arrive.
+
+XMimic also completed all nominal motions in seed 2. Against its
+[official policy at the same seed](../g1_recipe_pairs_v1/#xmimic-on-bones-129k),
+the Budget30 policy tracked 123,437 of the 129,513 shared nominal successes
+more closely. It recovered 33 delayed failures and introduced four.
+The last save establishes coverage at 1,786.99 s. Earlier saves remain
+unresolved.
 
 PartyMimic had the lowest mean nominal error of these four final
 policies in seed 1. It missed 217 motions. The [recipe comparison](../g1_recipe_pairs_v1/#partymimic-on-bones-129k)
