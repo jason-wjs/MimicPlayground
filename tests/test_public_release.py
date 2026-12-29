@@ -361,6 +361,7 @@ def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_al
     pairs = sources["recipe_pairs"]
     studies = sources["recipe_consistency"]
     assert root / "g1_recipe_pairs_v1/consistency/xm.json" in studies
+    assert root / "g1_recipe_pairs_v1/consistency/mn.json" in studies
     out = tmp_path / "recipes.html"
     dashboard.build(reports, out, recipe_pairs=pairs, recipe_consistency=studies)
     data = json.loads(out.read_text().split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
@@ -379,9 +380,34 @@ def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_al
         assert repeat["dr"]["groups"]["height"][2] == [116770, 116719, 1595, 793]
         assert repeat["delay20"]["lost_any"] == 26 and repeat["delay20"]["reversed"] == 4
         assert all(r["recipe_pair"]["consistency"] == repeat for r in matched if r["method"] == "xmimic")
+        mn = [r["recipe_pair"] for r in matched if r["method"] == "mimicnow"]
+        assert len(mn) == 3
+        for pair in mn:
+            nominal = pair["consistency"]["nominal"]
+            assert nominal["common"] == 129507 and nominal["better_all"] == 48566
+            assert nominal["minimum_mm"]["5"] == [1485, 32]
+            assert nominal["groups"]["height"][0] == [5788, 5786, 1177, 21]
+            assert pair["consistency"]["delay20"]["reversed"] == 5
         assert all("recipe_pair" not in p for p in group["pareto"])
     with pytest.raises(ValueError, match="Missing a full"):
         dashboard.build(reports[:1], tmp_path / "incomplete.html", recipe_pairs=pairs)
+
+
+def test_party_history_links_the_same_three_final_policies_despite_development_misses(tmp_path):
+    root = COHORTS.parents[1]
+    report = root / "official_g1_v1/comparison.json"
+    source = root / "g1_curves_v1/party-official-s123.json"
+    dest = tmp_path / "party.html"
+    dashboard.build([report], dest, curves=[source])
+    data = json.loads(dest.read_text().split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
+    (curve,) = data["curves"]
+    assert (curve["common_success"], curve["common_steps"]) == (495, 179502)
+    assert curve["targets"] == [240, 480, 720, 960, 1200, 1800]
+    final = [r["points"][-1] for r in curve["runs"]]
+    assert [p["profiles"]["nominal"]["failed"] for p in final] == [0, 1, 0]
+    assert sum(p["profiles"]["nominal"]["recovered"] for p in final) == 5
+    assert sum(p["profiles"]["nominal"]["lost"] for p in final) == 1
+    assert [p["matched_full"]["nominal"]["failed"] for p in final] == [131, 267, 171]
 
 
 def test_history_links_verified_final_and_earlier_frontier_policies(tmp_path):

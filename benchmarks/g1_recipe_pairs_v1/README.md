@@ -161,6 +161,42 @@ change rose from +3.08 mm in seed 1 to +4.83 mm in seed 2.
 | 20 ms delay | 32 | 26 | 129,456 | 22.37 → 21.43 | 80,781 / 48,675 | −0.82 | +4.83 |
 | Randomized dynamics | 6 | 9 | 129,499 | 21.94 → 21.05 | 78,835 / 50,664 | −0.72 | +4.75 |
 
+In [seed 3](mn-s3.json) the longer recipe recovered the one nominal
+failure and introduced three others. On the 129,510 motions both
+policies completed, 77.2% had lower nominal error. Under delay,
+recoveries outnumbered losses by 25.
+
+| Condition | Lost | Recovered | Shared successes | Mean local MPJPE, mm | Lower / higher error | Median change, mm | P95 change, mm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nominal | 3 | 1 | 129,510 | 21.47 → 19.62 | 99,998 / 29,512 | −1.68 | +2.46 |
+| 20 ms delay | 11 | 36 | 129,464 | 22.87 → 21.16 | 95,844 / 33,620 | −1.48 | +2.91 |
+| Randomized dynamics | 2 | 10 | 129,499 | 22.46 → 20.88 | 93,776 / 35,723 | −1.37 | +2.99 |
+
+### MimicNow across three seeds
+
+The [six-policy measurements](consistency/mn.json) compare the same
+motions across both recipes and all seeds within each condition. The
+last column counts changes of at least 5 mm in **each** of the three
+pairs. An increase or decrease smaller than 5 mm counts only in the
+direction columns.
+
+| Condition | All six succeeded | Lower every seed | Direction varied | Higher every seed | ≥ 5 mm, lower / higher |
+|---|---:|---:|---:|---:|---:|
+| Nominal | 129,507 | 48,566 | 77,063 | 3,878 | 1,485 / 32 |
+| 20 ms delay | 129,381 | 46,784 | 77,937 | 4,660 | 1,490 / 91 |
+| Randomized dynamics | 129,455 | 44,391 | 80,176 | 4,888 | 1,449 / 58 |
+
+Mean nominal error fell in every pair. On 59.5% of the 129,507
+shared nominal successes the direction depended on the seed. Of the
+1,485 motions with a reduction of at least 5 mm in every seed, 1,177
+started below a pelvis height of 0.55 m. These account for 20.3% of
+the 5,786 shared successes in that height group. Height, motion type
+and speed can vary together.
+
+With delay, 49 distinct motions were lost in at least one seed and 89
+recovered. Five motions belong to both sets. A loss at one seed and
+a recovery at another can cancel in an overall failure count.
+
 ## PartyMimic on BONES-129K
 
 For [seed 1](party-s1.json), the last saves took 1,500.04 s and

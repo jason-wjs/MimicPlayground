@@ -24,6 +24,7 @@ and [replay manifest](comparison/dataset_manifest.json).
 | MimicNow | 2 | 1,792.89 | 0 | 32 | 6 | 19.77 |
 | PartyMimic | 2 | 1,782.23 | 108 | 106 | 112 | 12.55 |
 | XMimic | 3 | 1,797.21 | 0 | 22 | 7 | 12.85 |
+| MimicNow | 3 | 1,792.52 | 3 | 14 | 5 | 19.62 |
 
 XMimic seed 1 completed the library at update 42,000. One motion failed
 under both perturbations, leaving 129,490 motions that passed all three
@@ -55,8 +56,11 @@ the [seven frontier criteria](../../docs/protocol.md#ranking-and-recommendation)
 In seed 2, MimicNow completed all nominal motions under both recipes.
 The [paired replays](../g1_recipe_pairs_v1/#mimicnow-on-bones-129k)
 show that extending the budget reduced mean nominal error by 1.03 mm.
-With delay, Budget30 recovered 26 motions and lost 32. The direction of
-the change in delayed coverage differs between the two seeds.
+With delay, Budget30 recovered 26 motions and lost 32. In seed 3,
+it recovered 36 and lost 11. That seed passed all 512 development
+motions in all conditions but lost three nominal motions on the
+full library. See the [three-seed analysis](../g1_recipe_pairs_v1/#mimicnow-across-three-seeds)
+for motions that consistently benefit from the longer training budget.
 
 PartyMimic had the lowest mean nominal error of these four final
 policies in seed 1. It missed 217 motions. The [recipe comparison](../g1_recipe_pairs_v1/#partymimic-on-bones-129k)

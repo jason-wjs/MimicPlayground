@@ -1,0 +1,60 @@
+{
+  "schema": "g1-official-budget30-pair-v1",
+  "scope": "bones129k",
+  "method": "mimicnow",
+  "seed": 3,
+  "pair_sha256": "babf9471f2d28636f873474c2861ccda604f74c7bd90f86404bd48626d33e1e2",
+  "profiles": {
+    "nominal": {
+      "lost": 3,
+      "recovered": 1,
+      "common": 129510,
+      "mpjpe_mm": [
+        21.472668288802478,
+        19.618186122009664
+      ],
+      "root_xy_cm": [
+        6.604277707685655,
+        5.434455341714144
+      ],
+      "better": 99998,
+      "worse": 29512,
+      "median_delta_mm": -1.676290387081119,
+      "p95_delta_mm": 2.4624452006101563
+    },
+    "delay20": {
+      "lost": 11,
+      "recovered": 36,
+      "common": 129464,
+      "mpjpe_mm": [
+        22.87384105623062,
+        21.15893142219853
+      ],
+      "root_xy_cm": [
+        10.356529525581758,
+        8.322547945795753
+      ],
+      "better": 95844,
+      "worse": 33620,
+      "median_delta_mm": -1.4808991059296952,
+      "p95_delta_mm": 2.9108662639608927
+    },
+    "dr": {
+      "lost": 2,
+      "recovered": 10,
+      "common": 129499,
+      "mpjpe_mm": [
+        22.4642644509826,
+        20.88453112893129
+      ],
+      "root_xy_cm": [
+        8.766573405030952,
+        7.333325717546808
+      ],
+      "better": 93776,
+      "worse": 35723,
+      "median_delta_mm": -1.3708148755545881,
+      "p95_delta_mm": 2.988559738200488
+    }
+  }
+}

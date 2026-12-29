@@ -85,6 +85,35 @@ seeds. Full nominal replays nevertheless found three failures in
 seed 1, zero in seed 2 and one in seed 3. The [official comparison](../official_g1_v1/)
 uses the full replays.
 
+## PartyMimic official on BONES-129K
+
+At each cutoff the [observer history](party-official-s123.json)
+selects the last saved policy in each of the three seeds. The save
+time and error columns show medians across seeds. Failure counts sum
+over the 1,536 attempts in each condition. All 18 policies finished
+the same 495 motions under all three conditions, with 179,502 steps
+per measurement on this shared set.
+
+| Cutoff s | Save s | Failures, nominal / delay / randomized | Nominal mm | Delay mm | Randomized mm |
+|---:|---:|---:|---:|---:|---:|
+| 240 | 223.86 | 20 / 21 / 19 | 20.339 | 20.195 | 20.071 |
+| 480 | 463.89 | 6 / 6 / 5 | 13.631 | 13.736 | 13.643 |
+| 720 | 703.79 | 3 / 4 / 6 | 12.734 | 13.201 | 12.854 |
+| 960 | 943.89 | 2 / 4 / 3 | 12.593 | 12.876 | 12.535 |
+| 1,200 | 1,183.89 | 5 / 4 / 2 | 12.224 | 12.598 | 12.320 |
+| 1,800 | 1,506.93 | 1 / 2 / 3 | 11.942 | 12.161 | 12.019 |
+
+From the 960 s cutoff to 1,200 s, median nominal error fell and three
+new nominal failures appeared across seeds 1 and 2. The final save at
+update 12,000 recovered five motions and lost one. Seeds 1 and 3 both
+finished the nominal sample at that point. The [same final policies](../official_g1_v1/#three-seed-results)
+missed 131 and 171 motions, respectively, on the complete library.
+
+```bash
+.venv/bin/mplay learning-curve "$PARTY1" "$PARTY2" "$PARTY3" --store "$STORE" \
+  --before 240 480 720 960 1200 1800 --out runs/party-official-history.json
+```
+
 ## NablaMimic native six-hour runs on BONES-129K
 
 The [two-seed observer history](nabla-native6h-s01-time.json) holds

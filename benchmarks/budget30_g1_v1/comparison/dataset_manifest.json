@@ -79,6 +79,30 @@
       "policy_sha256": "42e9ea3d030c9d2b43c2893e58055d6bf3c87dff961c347ebad4709e51f8bf0b",
       "replay_s": 3562.019432928413
     },
+    "mimicnow-budget30-s3": {
+      "upstream": "5b88138e0ceebb16f29b692da0d216090c216c86",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          2.3540470799999995,
+          2.7598493999999985
+        ],
+        "trace_sha256": [
+          "bba0dca27fa67a7cb39dbe56167270b480ad7ab8c5e32acd62eccda33be06dd4",
+          "9ea33b43c86888e2468331c1adc44081f4058cbcf73b408533cb48f056c15516"
+        ],
+        "guard_sha256": [
+          "2900f7601c3cbb9943a083a25cc3e3f3a111ff5c6d4b5a5e114653ef7d5c797a",
+          "01158f029d452e7d0e070c7207f6c60bf6abcdc8e7026b3901cc071fe6b4e19f"
+        ]
+      },
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "063f210b60ef8ddd9c723a233a6c2295e7a9ed89bc60875bee2bb14b0257bded",
+      "policy_sha256": "fe11e16d4ba7c1c65a31f5868cda852d8d132bda40d13f63c0cd3f5303cb58dc",
+      "replay_s": 9384.620984639972
+    },
     "nablamimic-budget30-s1": {
       "upstream": "bfbb2a6773b4776c17402a34a93ec7589d9c7c18",
       "latency_pair": {

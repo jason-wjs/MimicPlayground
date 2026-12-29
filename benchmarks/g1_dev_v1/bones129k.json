@@ -1418,7 +1418,7 @@
         },
         {
           "seconds": 780.506055265665,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -1588,8 +1588,8 @@
         },
         {
           "seconds": 1792.517670892179,
-          "failure_floor": 0,
-          "full_nominal": false
+          "failure_floor": 3,
+          "full_nominal": true
         }
       ],
       "subset_costs": {
@@ -1622,17 +1622,17 @@
           }
         },
         "screen": {
-          "saves": 3,
-          "clip_replays": 12288,
-          "steps": 4453432,
-          "replay_s": 643.8084295354784,
+          "saves": 7,
+          "clip_replays": 28672,
+          "steps": 10391093,
+          "replay_s": 1497.7600460126996,
           "min_workers": 6,
           "max_workers": 6,
           "unique_exclusions": {
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 0
+            "100": 1
           }
         },
         "tail": {
