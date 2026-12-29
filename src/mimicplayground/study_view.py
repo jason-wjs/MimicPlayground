@@ -69,20 +69,30 @@ def _comparisons(pair, precision, limit):
         if peaks[0] - peaks[1] != pair["sampled_mib_saved"]:
             raise ValueError("Study memory difference does not match observed peaks")
         loader = [_integer(r["loader_peak_bytes"], 1) / 2**20 for r in stats]
-        cases = [(key, pair[key]) for key in ("fixed_update", "last_save")]
+        earlier = pair.get("earlier_updates", [])
+        if not isinstance(earlier, list):
+            raise ValueError("Expected ordered precision comparisons")
+        cases = [("fixed_update", _integer(item["update"], 1), item) for item in earlier]
+        cases += [("fixed_update", update, pair["fixed_update"]), ("last_save", None, pair["last_save"])]
+        fixed = None
     else:
         loader = []
-        cases = [("duration", p) for p in pair["prefixes"]]
+        cases = [("duration", None, p) for p in pair["prefixes"]]
     if not cases:
         raise ValueError("Missing comparison")
     last, prior = None, 0
-    for kind, case in cases:
+    for kind, target, case in cases:
         points = [_checkpoint(case[s], limit) for s in SIDES]
         cut = None
         if precision:
             if kind == "fixed_update":
-                if any(p.get("update") != update for p in points):
+                if any(p.get("update") != target for p in points):
                     raise ValueError("Unmatched updates in fixed-update view")
+                if fixed and any(
+                    p["checkpoint_s"] <= f["checkpoint_s"] or p["update"] <= f["update"]
+                    for p, f in zip(points, fixed, strict=True)
+                ):
+                    raise ValueError("Expected increasing fixed updates and save times")
                 fixed = points
             elif any(
                 p["checkpoint_s"] < f["checkpoint_s"]
@@ -160,10 +170,18 @@ def series(paths):
             and layout is not None
         ):
             raise ValueError("Expected an unranked G1 training study")
+        targets = None
         for group in data["pairs"]:
             seed = _integer(group["seed"])
-            for case in _comparisons(group, precision, 22800 if native else budget):
-                key = (spec.scope, method, seed, budget, layout, case["kind"], case["cut"])
+            cases = list(_comparisons(group, precision, 22800 if native else budget))
+            if precision:
+                steps = [case["points"][0]["update"] for case in cases[:-1]]
+                if targets is not None and targets != steps:
+                    raise ValueError("Expected the same fixed updates in every seed")
+                targets = steps
+            for case in cases:
+                position = case["points"][0]["update"] if case["kind"] == "fixed_update" else case["cut"]
+                key = (spec.scope, method, seed, budget, layout, case["kind"], position)
                 if key in seen:
                     raise ValueError("Duplicate study comparison")
                 seen.add(key)

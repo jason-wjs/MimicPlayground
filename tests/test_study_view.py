@@ -120,6 +120,43 @@ def test_empty_shared_success_allows_failure_counts_only(tmp_path):
     assert p["rows"] == [{"failed": 512}, {"failed": 506}]
 
 
+def multi_update():
+    data = layouts()
+    base = data["pairs"][0]
+    early = deepcopy(base["fixed_update"])
+    for k in ("baseline", "candidate"):
+        early[k].update(update=1000, checkpoint_s=412.82)
+    base["earlier_updates"] = [early | {"update": 1000}]
+    data["pairs"] = [deepcopy(base) | {"seed": s} for s in (1, 2, 3)]
+    return data
+
+
+def test_multiple_precision_targets_never_repeat_the_last_save_or_cross_seed_groups(tmp_path):
+    rows = view(multi_update(), tmp_path)
+    assert len(rows) == 9
+    assert [r["points"][0]["update"] for r in rows] == [1000, 2000, 4177] * 3
+    assert len({r["repeat"] for r in rows}) == 3
+    for i in range(3):
+        assert rows[i]["repeat"] == rows[i + 3]["repeat"] == rows[i + 6]["repeat"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda pair: pair["earlier_updates"][0]["candidate"].update(checkpoint_s=710),
+        lambda pair: pair["earlier_updates"][0].update(update=1200),
+        lambda pair: pair["earlier_updates"][0]["baseline"].update(update=10),
+        lambda pair: pair["earlier_updates"].append(pair["earlier_updates"][0]),
+        lambda pair: pair.pop("earlier_updates"),
+    ],
+)
+def test_reject_bad_fixed_update_positions_before_comparing_repeats(change, tmp_path):
+    d = multi_update()
+    change(d["pairs"][1])
+    with pytest.raises(ValueError):
+        view(d, tmp_path)
+
+
 def test_native_trainer_can_save_after_six_observer_hours(tmp_path):
     d = sample()
     d.update(method="nablamimic", recipe="native6h", training_reference=None, budget_s=21600)

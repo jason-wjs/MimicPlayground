@@ -3,6 +3,7 @@
 import re
 from collections import defaultdict
 from functools import partial
+from itertools import pairwise
 
 from .boards import replay_evidence
 from .catalog import FULL, for_scope
@@ -86,18 +87,21 @@ def _difference(left, right):
     return {"baseline": a, "candidate": b, "profiles": result["profiles"]}
 
 
-def _precision(sides, update):
+def _precision(sides, updates):
     if set(sides) != set(LAYOUTS):
         raise ValueError("Each seed needs both PartyMimic layouts")
     left, right = (sides[k] for k in LAYOUTS)
     if left["setup"] != right["setup"]:
         raise ValueError("Only joint velocity precision may differ within a seed")
+    update = updates[-1]
+    earlier = [{"update": n, **_difference(left["at"][n], right["at"][n])} for n in updates[:-1]]
     return {
         "update": update,
         "layouts": {k: sides[k]["metrics"] for k in LAYOUTS},
         "sampled_mib_saved": left["metrics"]["gpu"]["peak_sampled_mib"]
         - right["metrics"]["gpu"]["peak_sampled_mib"],
-        "fixed_update": _difference(left["at"], right["at"]),
+        **({"earlier_updates": earlier} if earlier else {}),
+        "fixed_update": _difference(left["at"][update], right["at"][update]),
         "last_save": _difference(left["last"], right["last"]),
     }
 
@@ -172,15 +176,20 @@ def study_inputs(info, split, precision):
 def collect(runs, store, *, update=None, before=None):
     """Use one algorithm, library, observer and budget. Keep each seed visible."""
     precision = update is not None
+    updates = list(update) if isinstance(update, (list, tuple)) else [update]
     if (
         not runs
         or precision == (before is not None)
         or precision
-        and (type(update) is not int or update <= 0)
+        and (
+            not updates
+            or any(type(n) is not int or n <= 0 for n in updates)
+            or updates != sorted(set(updates))
+        )
         or not precision
         and (not before or any(type(cut) is not int or cut <= 0 for cut in before))
     ):
-        raise ValueError("Supply runs and either a fixed update or one or more observer cuts")
+        raise ValueError("Supply runs and either increasing fixed updates or one or more observer cuts")
     split, bounds = selection(store, "dev", False)
     ids = {item[0] for item in bounds}
     if split["init"] != "p_init" or len(ids) != SIZES["dev"]:
@@ -206,21 +215,25 @@ def collect(runs, store, *, update=None, before=None):
             stats["loader_peak_bytes"] = _loader(run, info)
             args = read(run / "weights/args.json")
             args.pop("log_dir", None)
-            ck = next((c for c in saves if c["file"] == f"ckpt_{update:06d}.pt"), None)
-            if layout in entry or args["seed"] != info["seed"] or ck is None:
+            by_name = {ck["file"]: ck for ck in saves}
+            targets = [by_name.get(f"ckpt_{n:06d}.pt") for n in updates]
+            if layout in entry or args["seed"] != info["seed"] or None in targets:
                 raise ValueError("Duplicated layout, seed mismatch or absent update")
+            if any(a["seconds"] >= b["seconds"] for a, b in pairwise(targets)):
+                raise ValueError("Training updates occurred out of observer order")
+            at = {n: check(ck) for n, ck in zip(updates, targets, strict=True)}
             entry[layout] = {
                 "setup": (info["gpu"], info["gpu_sample_interval_s"], args, read(run / "environment.json")),
                 "metrics": stats,
-                "at": check(ck),
-                "last": check(saves[-1]),
+                "at": at,
+                "last": at[updates[-1]] if targets[-1] == saves[-1] else check(saves[-1]),
             }
         else:
             if entry:
                 raise ValueError("Duplicate study seed")
             entry.update(metrics=stats, prefixes=_duration(saves, before, check))
     pairs = [
-        {"seed": seed, **(_precision(sides, update) if precision else sides)}
+        {"seed": seed, **(_precision(sides, updates) if precision else sides)}
         for seed, sides in sorted(by_seed.items())
     ]
     return {

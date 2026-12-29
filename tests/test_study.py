@@ -147,6 +147,51 @@ def test_duration_uses_the_last_durable_save_before_the_cut(trial, tmp_path):
             study.collect([run], tmp_path, before=cuts)
 
 
+def test_many_precision_cuts_share_one_last_save_and_roundtrip_the_cli(trial, tmp_path, monkeypatch):
+    import sys
+
+    from mimicplayground import cli
+
+    a, b = trial("stream-fp32"), trial("compact-qd")
+    out = tmp_path / "public.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "mplay",
+            "study",
+            str(a),
+            str(b),
+            "--update",
+            "2000",
+            "--update",
+            "4000",
+            "--store",
+            str(tmp_path),
+            "--out",
+            str(out),
+        ],
+    )
+    cli.main()
+    report = read(out)
+    single = study.collect([a, b], tmp_path, update=4000)
+    earlier = study.collect([a, b], tmp_path, update=2000)
+    (pair,) = report["pairs"]
+    assert pair.pop("earlier_updates") == [{"update": 2000, **earlier["pairs"][0]["fixed_update"]}]
+    assert report == single
+    assert single == study.collect([a, b], tmp_path, update=[4000])
+    assert "private" not in json.dumps(report)
+
+
+@pytest.mark.parametrize(
+    "updates", [[], [True, 4000], [2000, 2000], [2000, 3000], [4000, 2000], [2000, -1], "4000"]
+)
+def test_precision_cuts_must_be_ordered_and_present_on_both_sides(trial, tmp_path, updates):
+    a, b = trial("stream-fp32"), trial("compact-qd")
+    with pytest.raises(ValueError):
+        study.collect([a, b], tmp_path, update=updates)
+
+
 def test_duration_rejects_mixed_layouts_and_mislabelled_telemetry(trial, tmp_path):
     left = trial("stream-fp32")
     right = trial("compact-qd", seed=2)

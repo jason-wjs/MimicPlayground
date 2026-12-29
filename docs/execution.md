@@ -174,13 +174,20 @@ in a longer training schedule is a within-run comparison. It cannot replace
 an independent Budget30 submission.
 
 For PartyMimic precision studies use [paired runs](training-memory.md).
-The command below requires a development replay of `ckpt_004000.pt` and of
-the last save in **both** runs. Choose the update before examining quality.
+Choose the updates before examining quality. This example requires
+development replays of `ckpt_002000.pt`, `ckpt_004000.pt` and the last
+eligible save in **both** runs.
 
 ```bash
-.venv/bin/mplay study "$FP32" "$PACKED" --update 4000 \
+.venv/bin/mplay study "$FP32" "$PACKED" --update 2000 --update 4000 \
   --store "$FULL_STORE" --out runs/velocity-study.json
 ```
+
+Pass all six directories to compare both layouts across three seeds.
+Repeat `--update` in increasing order to include earlier comparisons.
+The last fixed target remains in `fixed_update`, with any earlier ones in
+`earlier_updates`. Each pair has just one `last_save` comparison, even
+with several targets. The explorer groups repeats by exact update number.
 
 For each seed, both layouts must use the same GPU, environment, training
 arguments and clock limit. Keep compiler caches equally warm and alternate

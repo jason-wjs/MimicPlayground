@@ -172,7 +172,10 @@ def main():
     cut = c.add_mutually_exclusive_group(required=True)
     cut.add_argument("--before", nargs="+", type=int, help="Observer seconds for earlier saves in each run")
     cut.add_argument(
-        "--update", type=int, help="Compare both PartyMimic layouts at this update and at the end"
+        "--update",
+        type=int,
+        action="append",
+        help="Compare both PartyMimic layouts at this update (repeat in increasing order) and at the end",
     )
     c = sub.add_parser("learning-curve", help="Track dev failures and shared accuracy across G1 saves")
     c.add_argument("runs", nargs="+", type=Path)
