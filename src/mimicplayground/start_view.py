@@ -2,6 +2,7 @@
 
 import re
 
+from . import start_population
 from .catalog import FULL
 from .compare import RULES, read
 from .start_probe import HORIZONS, METHODS, SCHEMA
@@ -80,10 +81,14 @@ def _method(block, name, lookup, count):
 def attach(paths, datasets, sources):
     """Different recipes may be shown together only for identical recording pairs."""
     match = None
+    paired, followups = {}, []
     for path in paths:
         if FULL.scope not in sources:
             raise ValueError("Paired starts need matching Full-323K development results")
         report = read(path)
+        if report.get("schema") == start_population.SCHEMA:
+            followups.append(report)
+            continue
         dev = sources[FULL.scope]
         recipe, count = report["recipe"], report["pairs"]
         studies = datasets[FULL.scope].setdefault("starts", {})
@@ -112,3 +117,37 @@ def attach(paths, datasets, sources):
             "pairs": count,
             "methods": {m: _method(report["methods"][m], m, lookup, count) for m in METHODS},
         }
+        paired[recipe] = report
+    if followups:
+        _populations(followups, paired, datasets[FULL.scope], sources[FULL.scope]["runs"])
+
+
+def _populations(followups, paired, dataset, runs):
+    seen = set()
+    denominators = None
+    for item in followups:
+        digest = item["policy_sha256"]
+        matches = [
+            row for raw, row in zip(runs, dataset["runs"], strict=True) if raw["policy_sha256"] == digest
+        ]
+        if len(matches) != 1 or "failure_timing" not in matches[0] or digest in seen:
+            raise ValueError("Missing or duplicate complete start population replay")
+        seen.add(digest)
+        row = matches[0]
+        recipe, method, seed = row["recipe"], row["method"], row["seed"]
+        if recipe not in paired or method not in METHODS or seed not in RULES["formal_seeds"]:
+            raise ValueError("Missing paired policy for full population")
+        study = paired[recipe]
+        trial = next(t for t in study["methods"][method]["trials"] if t["seed"] == seed)
+        windows = start_population.checked(
+            item, study, trial, row["failure_timing"]["nominal"]["motion_decode"]
+        )
+        sizes = {
+            (g, t): (v["clips"], v["recordings"]) for g, b in item["groups"].items() for t, v in b.items()
+        }
+        if denominators is not None and sizes != denominators:
+            raise ValueError("Different start populations between policies")
+        denominators = sizes
+        dataset["starts"][recipe].setdefault("population", []).append(
+            {"method": method, "seed": seed, "windows": windows}
+        )

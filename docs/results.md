@@ -470,6 +470,15 @@ The builder reads `g1_starts_v1/*.json` or explicit `--start-studies`
 files with the matching `--diagnostics`. It rejects missing seeds,
 different policy digests or inconsistent failure counts.
 
+For policies with complete nominal replays, **Which starts do the
+pairs miss?** compares the share of low, slow starts with their share
+of failures. Change the horizon to update both the pairs and the whole
+population. The first bar counts clips and the second counts failures.
+To include this follow-up, pass the `g1_starts_v1/population/*.json`
+files alongside the paired reports and include the matching
+`--failure-timing` reports. The builder checks clip and failure totals
+against the timing report, and the paired counts against both replays.
+
 For runs on the same host and within the same reservation, pass the
 [timestamped GPU log](execution.md#check-utilization-across-a-reservation)
 to attach device measurements to the verified final checkpoint.
@@ -616,7 +625,8 @@ mkdir -p runs/reports
   --nabla-recipes benchmarks/scaling_g1_v1/nabla_recipes.json \
   --diagnostics benchmarks/g1_dev_v1/{bones129k,full323k}.json \
   --latency-studies benchmarks/cpu_replay_v1/latency-*.json \
-  --start-studies benchmarks/g1_starts_v1/*.json \
+  --start-studies benchmarks/g1_starts_v1/{,population/}*.json \
+  --failure-timing benchmarks/g1_failure_timing_v1/*.json \
   --studies benchmarks/g1_studies_v1/*.json \
   --curves benchmarks/g1_curves_v1/*.json \
   --paired benchmarks/paired304k_v1/{data,stage1,standing_pd}.json \

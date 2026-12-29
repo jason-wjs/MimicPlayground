@@ -664,8 +664,8 @@ def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=(), fail
         sources[spec.scope] = data
     if trials:
         raise ValueError("A timing study references an unknown development policy")
-    start_view.attach(start_studies, datasets, sources)
     horizons.attach(failure_timing, datasets, sources, ranked)
+    start_view.attach(start_studies, datasets, sources)
     return list(datasets.values())
 
 
@@ -757,7 +757,8 @@ def release_inputs(root):
         "recipe_consistency": sorted((root / "g1_recipe_pairs_v1/consistency").glob("*.json")),
         "recipe_draws": sorted((root / "g1_recipe_pairs_v1/draws").glob("*.json")),
         "library_pairs": sorted((root / "g1_library_pairs_v1").glob("*.json")),
-        "start_studies": sorted((root / "g1_starts_v1").glob("*.json")),
+        "start_studies": sorted((root / "g1_starts_v1").glob("*.json"))
+        + sorted((root / "g1_starts_v1/population").glob("*.json")),
         "failure_timing": sorted((root / "g1_failure_timing_v1").glob("*.json")),
         "nabla_access": sorted((root / "g1_nabla_access_v1").glob("*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),

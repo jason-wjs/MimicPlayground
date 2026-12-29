@@ -1053,9 +1053,22 @@ def check(page, source, width):
                     assert page.locator("#startBars strong").all_text_contents() == expected
                     assert page.locator("#startRows tr").count() == len(outcomes)
                     assert page.locator("#startConsistent").is_visible()
+                    followups = starts.get("population", [])
+                    assert page.locator("#startPopulation").is_visible() == bool(followups)
+                    cards = page.locator("#populationRows article")
+                    assert cards.count() == len(followups)
+                    for i_card, row in enumerate(followups):
+                        m = row["windows"][horizon]
+                        card = cards.nth(i_card).inner_text()
+                        assert f"{m['low']:,} / {m['eligible']:,}" in card
+                        assert f"{m['low_failed']:,} / {m['failed']:,}" in card
+                        assert f"disagreed on {m['disagreements']:,} of {starts['pairs'] * 2:,}" in card
                     layout()
                 page.locator("#devSeed").select_option("2")
                 assert page.locator("#startRows tr").count() == 3
+                assert page.locator("#populationRows article").count() == sum(
+                    r["seed"] == 2 for r in followups
+                )
                 assert page.locator("#startConsistent").is_hidden()
                 page.locator("#devProfile").select_option("dr")
                 assert page.locator("#starts").is_hidden()

@@ -21,20 +21,27 @@ from .score import verified_policy
 
 FRAMES = 110
 HORIZONS = (25, 50, 100)
+SLOW_MPS = 0.05
 METHODS = ("mimicnow", "partymimic", "xmimic")
 SCHEMA = "full-start-height-v1"
 
 
-def pair_ids(motions, starts, excluded):
-    """Use each recording once. Keep the closest pair in root speed with a strict time gap."""
+def start_bands(motions, starts):
+    """Use the same vectorized float32 comparisons for pairs and the full population."""
     if starts.shape != (len(motions), 76) or not np.isfinite(starts).all():
         raise ValueError("Invalid starting states")
-    drop = {motions[i].get("source_sha256") for i in excluded}
     speed = np.linalg.norm(starts[:, 12:15], axis=1)
     low = starts[:, 2] < 0.55
     high = (starts[:, 2] >= 0.75) & (starts[:, 2] <= 0.85)
+    return speed, low, high
+
+
+def pair_ids(motions, starts, excluded):
+    """Use each recording once. Keep the closest pair in root speed with a strict time gap."""
+    speed, low, high = start_bands(motions, starts)
+    drop = {motions[i].get("source_sha256") for i in excluded}
     groups = defaultdict(lambda: ([], []))
-    for i in np.flatnonzero((speed <= 0.05) & (low | high)).tolist():
+    for i in np.flatnonzero((speed <= SLOW_MPS) & (low | high)).tolist():
         c = motions[i]
         if c.get("subset") != "motion_decode" or c["resampled_frames"] < FRAMES:
             continue

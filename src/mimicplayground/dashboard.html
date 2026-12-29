@@ -270,9 +270,11 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #orderSummary table{table-layout:fixed;width:100%}
 #orderSummary :is(th,td){white-space:normal;overflow-wrap:anywhere}
 #orderSummary th:first-child{position:static;box-shadow:none}
-#orderDetail{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
-#orderDetail article{border:1px solid var(--rule);border-radius:8px;padding:14px;font-size:14px}
-#orderDetail p{margin:6px 0 0;font-size:inherit}
+:is(#orderDetail,#populationRows){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+:is(#orderDetail,#populationRows) article{border:1px solid var(--rule);border-radius:8px;padding:14px;font-size:14px}
+:is(#orderDetail,#populationRows) p{margin:6px 0 0;font-size:inherit}
+#populationRows .measure{height:9px;margin-bottom:12px}
+#populationRows .measure div{background:var(--c1)}
 @media(max-width:620px){
   #orderSummary :is(th,td){padding:8px 3px;font-size:clamp(10px,3.3vw,13px)}
 }
@@ -824,6 +826,14 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </div>
       <p id="startNote"></p>
       <p id="startConsistent"></p>
+      <section id="startPopulation" hidden>
+        <h3>Which starts do the pairs miss?</h3>
+        <p>The full replay includes Motion Decode clips without a partner from the same recording.
+          We keep all clips with at least 110 frames outside the original discovery recordings.
+          The bars show how many clips start low and slow (at most 0.05 m/s) and how many
+          failures come from those clips. Both scales run from 0 to 100%.</p>
+        <div id="populationRows" aria-live="polite"></div>
+      </section>
     </details>
     <details id="timings" hidden>
       <summary>Controller latency on two CPU cores</summary>
@@ -2397,6 +2407,25 @@ if(dev.length){
   options("devDataset",dev.map((g,i)=>[i,g.title]));
   options("devProfile",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized"]]);
   options("devMetric",Object.entries(measures).map(([k,v])=>[k,v[0]]));
+  function populationView(study,seed,horizon){
+    const rows=(study.population||[]).filter(r=>seed==="comparison"||String(r.seed)===seed);
+    const root=get("populationRows");
+    root.replaceChildren();
+    get("startPopulation").hidden=!rows.length;
+    for(const row of rows){
+      const m=row.windows[horizon],card=node("article",root);
+      node("strong",card,title(row)+" · "+Number(horizon)/50+" s");
+      for(const [label,count,total] of [["Share of clips",m.low,m.eligible],["Share of failures",m.low_failed,m.failed]]){
+        const percent=total?100*count/total:null;
+        const suffix=total?" ("+fmt(percent,2)+"%)":"";
+        node("p",card,label+" · "+fmt(count)+" / "+fmt(total)+suffix);
+        if(total)node("div",node("div",card,undefined,"measure")).style.width=percent+"%";
+      }
+      node("p",card,"Low, slow failures in the paired sample · "+fmt(m.paired_low_failed)+" of "+fmt(m.low_failed)+
+        ". At reference height, "+fmt(m.reference_failed)+" of "+fmt(m.reference)+" slow starts failed.");
+      node("p",card,"Short and full replays disagreed on "+fmt(m.disagreements)+" of "+fmt(2*study.pairs)+" starts.");
+    }
+  }
   function startView(seed,profile){
     const d=dataset().starts?.[get("devRecipe").value],time=get("startTime");
     const bars=get("startBars"),body=get("startRows");
@@ -2430,6 +2459,7 @@ if(dev.length){
         return display(method)+" "+fmt(x.low)+" / "+fmt(x.reference);
       });
       text("startConsistent","Recordings that failed in all three seeds (low / reference) · "+summary.join(" · "));
+      populationView(d,seed,time.value);
     }
     time.onchange=draw;draw();
   }

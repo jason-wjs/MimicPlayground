@@ -210,7 +210,9 @@ def main():
     c.add_argument("--recipe-consistency", type=Path, nargs="+", help="All-seed per-motion recipe outcomes")
     c.add_argument("--recipe-draws", type=Path, nargs="+", help="Matched follow-up under fresh dynamics")
     c.add_argument("--library-pairs", type=Path, nargs="+", help="Matched BONES and Full-323K replays")
-    c.add_argument("--start-studies", type=Path, nargs="+", help="Source-paired Full-323K start conditions")
+    c.add_argument(
+        "--start-studies", type=Path, nargs="+", help="Full-323K paired starts and optional population checks"
+    )
     c.add_argument("--failure-timing", type=Path, nargs="+", help="Full-323K exposure and failure windows")
     c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
     c.add_argument(

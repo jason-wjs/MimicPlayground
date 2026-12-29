@@ -25,8 +25,9 @@ This rules out 99.99% for this entire seed.
 Motion Decode had 5.56 times as many failures per motion as BONES
 and 2.33 times as many per simulated hour. Thirty of its failures
 occurred during the first second. Longer exposure alone cannot account
-for those early failures. The [paired start analysis](../../docs/start-height.md)
-studies one potential explanation on a different selection.
+for those early failures. The [start-height analysis](../../docs/start-height.md#which-starts-do-the-pairs-miss)
+accounts for all 190,172 Motion Decode motions and separates those
+used to select the height and speed thresholds.
 
 The denominator at each horizon includes clips long enough to reach it,
 even if the policy fell earlier. No Motion Decode or 100STYLE clip reaches

@@ -58,9 +58,8 @@ terminated in all three seeds by two seconds.
 The [verified counts](../benchmarks/g1_starts_v1/official.json) show that
 the same low start failed within half a second for all three XMimic
 seeds. The other 732 low starts reached two seconds for all three.
-Failures were rare outside the discovery recordings. Height alone gives
-little guidance about which motions to prioritize for replay. The test
-leaves later failures and starts above the speed limit unmeasured.
+Failures were rare in the selected pairs. This test leaves recordings
+without a partner, later failures and faster starts unmeasured.
 
 ## Budget30 results
 
@@ -112,6 +111,43 @@ benchmark evidence. This follow-up uses the same training library and
 policies as the first study. It measures how the selection changes
 the observed rates and provides no independent test of a cause.
 
+### Which starts do the pairs miss?
+
+The [first XMimic policy](../benchmarks/g1_starts_v1/population/xm-official-s1.json)
+failed on 32 of the 190,165 Motion Decode motions that last at least
+two seconds. Seventeen of these failures came from recordings used to
+design the study. Seven short motions did not reach this window.
+
+After both exclusions, **4,044 of 190,050 starts (2.13%)** were slow
+and low. They accounted for **12 of 15 failures (80%)** by two seconds.
+All 12 occurred in the first half second and came from 10 of the 1,197
+recordings with such a start. The policy completed 4,032 of these clips.
+The height and speed thresholds can help order a search for failures,
+but most motions they select still succeed.
+
+| Start group, seed 1 | Clips | Recordings | Failed by 0.5 s | By 1 s | By 2 s | Recordings with a failure by 2 s | Failed by end |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Short | 7 | 7 | 0 | 0 | — | — | 0 |
+| Discovery recording | 115 | 14 | 15 | 17 | 17 | 10 | 20 |
+| Slow, low | 4,044 | 1,197 | 12 | 12 | 12 | 10 | 12 |
+| Slow, reference | 111,273 | 82,183 | 0 | 0 | 0 | 0 | 12 |
+| Slow, other | 1,658 | 714 | 0 | 0 | 0 | 0 | 0 |
+| Faster, low | 599 | 508 | 1 | 1 | 1 | 1 | 2 |
+| Faster, reference | 69,591 | 23,230 | 0 | 0 | 0 | 0 | 0 |
+| Faster, other | 2,885 | 2,550 | 0 | 0 | 2 | 2 | 3 |
+
+Each clip appears once. Recordings may appear in multiple groups.
+The 12 failures of slow reference-height starts all occurred **after**
+two seconds. This difference would disappear if we only compared the
+end-of-motion counts for the two slow height bands.
+
+Among the 733 paired low starts, one failed by two seconds. The other
+3,311 slow, low starts contributed 11 failures. The two replay lengths
+agreed for all 1,466 paired clips at all three horizons. Here the
+selection changed which failures were visible, even though the measured
+outcomes for the shared starts agreed. In the [explorer](../benchmarks/index.html#dev),
+open **Paired starts** under Full-323K, Official and nominal control.
+
 ## Reproduce a cohort
 
 Start with the [validated store](full323k.md), the final development
@@ -145,3 +181,27 @@ table adds up to the number of pairs. Under `consistent`, a count for
 one side requires termination on that side for all three seeds. The
 exclusive counts additionally require success on the other side in
 all three seeds. These consistency measures overlap.
+
+### Compare short and full replays
+
+Run the paired study first. Set `FULL_REPLAY` to the matching
+[nominal or three-condition replay](queue.md) of all 323,439 motions.
+Use the same store, XML and discovery file. Run from the checkout.
+
+```bash
+.venv/bin/python -m mimicplayground.start_population \
+  --store "$FULL_STORE" --xml "$XML" --exclude "$DISCOVERY" \
+  --prefix "$PRIVATE/starts/official/xmimic-s1" --replay "$FULL_REPLAY" \
+  --out "$PRIVATE/xm-official-s1.json"
+```
+
+Repeat with the corresponding prefix, replay and output for each seed.
+The command checks the original pairs, both sets of per-motion records,
+the policy and export check, simulator, runtime and evaluation code.
+In `prefix_vs_full` each 2 × 2 table has the short result on the rows
+and the full result on the columns. Index 0 means no failure through
+that horizon and index 1 means failure. The two off-diagonal cells
+count disagreements in opposite directions. In `groups` the duration
+test uses the planned number of control steps, including for motions
+that terminate early. Only the counts and public study identifiers
+leave the private replay directory.

@@ -9,6 +9,113 @@ from mimicplayground import dashboard
 from mimicplayground.compare import read
 
 DEV = Path(__file__).resolve().parents[1] / "benchmarks/g1_dev_v1/full323k.json"
+STUDIES = DEV.parents[1] / "g1_starts_v1"
+POLICY = "xm-official-s1.json"
+CHECK = STUDIES / "population" / POLICY
+TIMING = DEV.parents[1] / "g1_failure_timing_v1" / POLICY
+
+
+def test_population_requires_paired_and_full_evidence_in_either_order():
+    paths = [CHECK, STUDIES / "official.json"]
+    d = dashboard.dev_groups([DEV], start_studies=paths, failure_timing=[TIMING])
+    assert d == dashboard.dev_groups([DEV], start_studies=paths[::-1], failure_timing=[TIMING])
+    (row,) = d[0]["starts"]["official"]["population"]
+    assert (row["method"], row["seed"]) == ("xmimic", 1)
+    assert row["windows"]["100"] == {
+        "eligible": 190050,
+        "failed": 15,
+        "low": 4044,
+        "low_failed": 12,
+        "reference": 111273,
+        "reference_failed": 0,
+        "paired_low_failed": 1,
+        "disagreements": 0,
+    }
+    assert row["windows"]["25"]["failed"] == 13
+    assert "sha256" not in json.dumps(row)
+    for studies, timing in ((paths, []), ([CHECK], [TIMING]), (paths + [CHECK], [TIMING])):
+        with pytest.raises(ValueError):
+            dashboard.dev_groups([DEV], start_studies=studies, failure_timing=timing)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "ids",
+        "policy",
+        "runtime",
+        "window",
+        "source",
+        "drop",
+        "contradiction",
+        "matrix",
+        "total",
+        "extra",
+        "monotone",
+        "nominal",
+        "metadata",
+        "shape",
+        "negative",
+        "wrong_type",
+        "sum",
+    ],
+)
+def test_population_is_bound_to_the_same_pairs_and_full_replay(tmp_path, change):
+    p = read(CHECK)
+    g = p["groups"]
+    if change == "ids":
+        p["selection_sha256"] = "a" * 64
+    elif change == "policy":
+        p["policy_sha256"] = "a" * 64
+    elif change == "runtime":
+        p["runtime"]["numpy"] = "other"
+    elif change == "window":
+        g["faster_other"]["50"]["failed"] = 1
+        g["faster_other"]["50"]["failed_recordings"] = 1
+    elif change == "source":
+        g["slow_low"]["100"]["failed_recordings"] = 13
+    elif change == "drop":
+        del g["discovery"]
+    elif change == "contradiction":
+        p["prefix_vs_full"]["100"]["reference"] = [[732, 1], [0, 0]]
+    elif change == "matrix":
+        p["prefix_vs_full"]["100"]["low"] = [[730, 0], [0, 3]]
+    elif change == "total":
+        g["slow_reference"]["full"]["failed"] += 1
+    elif change == "extra":
+        g["slow_low"]["25"]["private"] = "motion"
+    elif change == "monotone":
+        g["slow_low"]["25"]["failed"] += 1
+    elif change == "nominal":
+        p["profile"] = "dr"
+    elif change == "metadata":
+        p["pairs"] = 734
+    elif change == "shape":
+        p["prefix_vs_full"]["100"]["low"] = [[732], [0, 1]]
+    elif change == "negative":
+        p["prefix_vs_full"]["100"]["low"] = [[733, -1], [1, 0]]
+    elif change == "wrong_type":
+        g["faster_low"]["100"]["failed"] = True
+    elif change == "sum":
+        p["prefix_vs_full"]["25"]["low"][0][0] -= 1
+    path = tmp_path / "study.json"
+    path.write_text(json.dumps(p))
+    with pytest.raises(ValueError):
+        dashboard.dev_groups([DEV], start_studies=[path, STUDIES / "official.json"], failure_timing=[TIMING])
+
+
+def test_show_disagreement_instead_of_assuming_full_replay_is_identical(tmp_path):
+    p = read(CHECK)
+    for matrix in p["prefix_vs_full"].values():
+        matrix["low"] = [[731, 1], [1, 0]]
+    path = tmp_path / "study.json"
+    path.write_text(json.dumps(p))
+    (d,) = dashboard.dev_groups(
+        [DEV], start_studies=[STUDIES / "official.json", path], failure_timing=[TIMING]
+    )
+    row = d["starts"]["official"]["population"][0]["windows"]["100"]
+    assert row["disagreements"] == 2
+    assert row["paired_low_failed"] == 1
 
 
 def sample():
