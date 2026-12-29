@@ -670,9 +670,11 @@ def render(
     long_study=None,
 ):
     """The only dynamic HTML is safe JSON plus a fixed set of relative download links."""
+    from .boards import FRONTIER_METRICS
+
     if not groups:
         raise ValueError("At least one result group is required")
-    payload = {"version": 1, "groups": groups, "scaling": scaling or []}
+    payload = {"version": 1, "groups": groups, "scaling": scaling or [], "frontier_metrics": FRONTIER_METRICS}
     if dev:
         payload["dev"] = dev
     if cpu_profiles:

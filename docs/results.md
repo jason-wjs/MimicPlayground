@@ -73,6 +73,21 @@ Limits apply together to unrounded measurements. A missing measurement
 cannot satisfy a limit. Changing a limit leaves the original Pareto set,
 method summaries and readiness for recommendation unchanged.
 
+Select a point in **Trade-offs**, **Pareto frontier** or **Robustness**
+and open **Why this result?** beneath the chart. For a fully covered save
+the selector lists other frontier saves in that experiment. A dominating
+save is selected first when available. Compare the seven criteria with
+delay failures, root drift and P99 control time. A policy can be better
+on any of these last three measures while missing the frontier.
+
+For example, choose **Budget30** and click XMimic seed 3. Seed 1 matches
+its seven failures with randomized dynamics and has lower values on
+the other six criteria. Seed 3 still has a lower P99. The differences
+use the unrounded measurements, including when the displayed values
+round to the same number. The comparison spans the complete experiment
+even if the other seed is hidden. Check **Robustness** to compare errors
+on motions that every final policy completed.
+
 For a question about training consistency, select a comparison group
 in **Trade-offs** or **Robustness**. Check **Require all three seeds to
 meet the limits**. Each method must have a final eligible save for each

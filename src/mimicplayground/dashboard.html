@@ -276,6 +276,25 @@ tbody tr[data-selected=true]{background:var(--wash)}
 details{border-top:1px solid var(--rule);padding:14px 0}
 summary{cursor:pointer;font-size:14px;font-weight:600}
 details p{max-width:86ch;margin:9px 0}
+#frontierEvidence{margin-top:14px;padding-bottom:0}
+#frontierEvidence summary{color:var(--accent);overflow-wrap:anywhere}
+#frontierPair{margin-top:10px}
+#frontierPair .stacked{max-width:100%;grid-template-columns:minmax(0,1fr)}
+#frontierOther{min-width:0;width:100%}
+#frontierSelected{overflow-wrap:anywhere}
+#frontierEvidence :is(th,td){padding:8px 12px}
+#frontierEvidence tbody+tbody tr:first-child{border-top:2px solid var(--rule)}
+#frontierContext{color:var(--muted)}
+@media(max-width:705px){
+  #frontierPair .stacked{width:100%}
+  #frontierOther{font-size:13px;padding-inline:6px}
+  #frontierEvidence table{white-space:normal;font-size:clamp(11px,3.6vw,14px);table-layout:fixed}
+  #frontierEvidence :is(th,td){position:static;overflow-wrap:anywhere;padding:6px 3px}
+  #frontierEvidence th:first-child{width:30%;box-shadow:none;padding-left:6px}
+  #frontierEvidence thead th{font-size:clamp(10px,3.2vw,12px)}
+  #frontierEvidence :is(th,td):last-child{display:none}
+  #frontierEvidence :is(th,td):nth-child(4){width:26%;padding-right:6px}
+}
 footer{border-top:1px solid var(--rule);padding-top:18px}
 footer a{margin:4px 15px 4px 0;display:inline-block}
 [hidden]{display:none!important}
@@ -392,6 +411,23 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     </div>
     <aside id="inspect" aria-live="polite"></aside>
   </div>
+  <details id="frontierEvidence" hidden>
+    <summary id="frontierTitle"></summary>
+    <div class="row" id="frontierPair">
+      <div><small>Selected save</small><h3 id="frontierSelected"></h3></div>
+      <label class="stacked">Compare with a frontier save<select id="frontierOther"></select></label>
+    </div>
+    <p id="frontierReason" aria-live="polite"></p>
+    <div id="frontierMetrics">
+      <div class="grid" role="region" tabindex="0" aria-label="Differences between selected and frontier saves">
+        <table>
+          <thead><tr><th>Metric</th><th>Selected</th><th>Other</th><th>Delta</th><th>Frontier criterion</th></tr></thead>
+          <tbody id="frontierRows"></tbody><tbody id="frontierContext"></tbody>
+        </table>
+      </div>
+      <small>Differences subtract the comparison from the selected save. Negative means lower. Saturation changes are in percentage points. Only the first seven rows determine dominance. The comparison uses unrounded values from the full experiment, including saves hidden by filters.</small>
+    </div>
+  </details>
   <section>
     <div class="section-title"><h2 id="tableTitle"></h2><small id="status"></small></div>
     <div class="grid" role="region" tabindex="0" aria-label="Detailed results">
@@ -930,7 +966,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
 <script>
 "use strict";
 const get = id => document.getElementById(id);
-const {groups,scaling,dev=[],cohorts=[],studies=[],curves=[],paired,fast_study:rotation,long_study:longStudy,
+const {groups,scaling,frontier_metrics:objectives,dev=[],cohorts=[],studies=[],curves=[],paired,fast_study:rotation,long_study:longStudy,
   cpu_profiles:cpuProfiles=[],reservation} = JSON.parse(get("mplay-data").textContent);
 const names = {xmimic:"XMimic",mimicnow:"MimicNow",partymimic:"PartyMimic",nablamimic:"NablaMimic"};
 const display = id => Object.hasOwn(names,id) ? names[id] : id;
@@ -1156,7 +1192,62 @@ function historyLink(box,row){
   link.id="inspectHistory";
   link.onclick=()=>openHistory(best,get("saveCondition")?.value||get("recipeCondition")?.value||"nominal");
 }
+function frontierEvidence(r){
+  const panel=get("frontierEvidence"),select=get("frontierOther");
+  panel.hidden=!r||state.view==="speed"||state.view==="curve";
+  if(panel.hidden)return;
+  const stamp=p=>title(p)+" · "+value(p,"seconds");
+  const complete=p=>objectives.every(k=>Number.isFinite(p[k]));
+  const compare=current().pareto.filter(p=>keyOf(p)!==keyOf(r)&&complete(p));
+  const eligible=!r.failed&&complete(r);
+  const dominates=(p,q)=>objectives.every(k=>p[k]<=q[k])&&objectives.some(k=>p[k]<q[k]);
+  const better=eligible?compare.filter(p=>dominates(p,r)):[];
+  const status=r.failed?"failed":isFront(r)?"frontier":better.length?"dominated":"unknown";
+  panel.dataset.status=status;
+  const verdict={
+    failed:"Nominal coverage incomplete",frontier:"On the frontier",
+    dominated:better.length+" frontier "+(better.length===1?"save dominates":"saves dominate")+" this save",
+    unknown:"No dominance comparison available"
+  };
+  text("frontierTitle","Why this result? · "+stamp(r)+" · "+verdict[status]);
+  text("frontierSelected",stamp(r));
+  get("frontierPair").hidden=get("frontierMetrics").hidden=!eligible||!compare.length;
+  if(get("frontierPair").hidden){
+    text("frontierReason",r.failed?"Frontier entry requires zero nominal failures. This save failed "+
+      fmt(r.failed)+" of "+fmt(current().clips)+" motions.":"No other frontier save with all seven measurements is available.");
+    return;
+  }
+  const peers=better.length?better:compare;
+  const first=peers.find(p=>p.run===r.run)||peers.find(p=>p.seed===r.seed)||peers[0];
+  options("frontierOther",compare.map(p=>[keyOf(p),stamp(p)]),keyOf(first));
+  function refresh(){
+    const other=compare.find(p=>keyOf(p)===select.value);
+    const lower=objectives.filter(k=>r[k]<other[k]).length,higher=objectives.filter(k=>r[k]>other[k]).length;
+    const reason=dominates(other,r)?"The comparison save dominates the selected save.":
+      dominates(r,other)?"The selected save dominates the comparison save.":
+      !lower&&!higher?"The saves match on every criterion.":"Each save is better on at least one criterion.";
+    const tally=[lower+" lower",higher+" higher",(objectives.length-lower-higher)+" tied"];
+    text("frontierReason",reason+" Selected values · "+tally.join(" · "));
+    for(const [target,keys] of [["frontierRows",objectives],["frontierContext",["delay20_failed","root_xy_cm","p99_ms"]]]){
+      const body=get(target);body.replaceChildren();
+      for(const k of keys){
+        const tr=node("tr",body),a=val(r,k),b=val(other,k);
+        const sign=a===null||b===null?"missing":r[k]<other[k]?"lower":r[k]>other[k]?"higher":"equal";
+        tr.dataset.key=k;tr.dataset.direction=sign;
+        node("th",tr,label(k)).scope="row";
+        node("td",tr,value(r,k,false));node("td",tr,value(other,k,false));
+        const delta=Math.abs(a-b),precision=metrics[k][2];
+        const amount=delta&&delta<10**(-precision)?delta.toPrecision(2):fmt(delta,precision);
+        const difference=sign==="missing"?"—":sign==="equal"?"0":(sign==="lower"?"−":"+")+amount+(k==="saturation"?" pp":"");
+        node("td",tr,difference,sign==="lower"?"good":sign==="higher"?"warn":"");
+        node("td",tr,objectives.includes(k)?"Yes":"No");
+      }
+    }
+  }
+  select.onchange=refresh;refresh();
+}
 function inspect(r){
+  frontierEvidence(r);
   const box=get("inspect");box.replaceChildren();
   if(!r){node("h3",box,"No matching rows");node("p",box,"Adjust the filters or choose a different experiment.");return}
   const speed=state.view==="speed",curve=state.view==="curve";

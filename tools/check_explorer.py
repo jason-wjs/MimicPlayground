@@ -27,10 +27,62 @@ def check(page, source, width):
         page.locator(f'[data-view="{name}"]').click()
         layout()
 
+    def compare_frontier(group):
+        keys = payload["frontier_metrics"]
+        panel = page.locator("#frontierEvidence")
+        front = group["pareto"]
+        visited = set()
+        for i, row in enumerate(group["fixed"]):
+
+            def same(a, reference=row):
+                return (a["run"], a["seconds"]) == (reference["run"], reference["seconds"])
+
+            candidates = [p for p in front if not same(p)]
+            dominators = [
+                p
+                for p in candidates
+                if all(p[k] <= row[k] for k in keys) and any(p[k] < row[k] for k in keys)
+            ]
+            status = "failed" if row["failed"] else "frontier" if any(map(same, front)) else "dominated"
+            if status in visited:
+                continue
+            visited.add(status)
+            rows.nth(i).locator("button").click()
+            assert panel.is_visible() and panel.get_attribute("data-status") == status
+            panel.locator("summary").click()
+            select = panel.locator("select")
+            assert select.is_visible() == bool(candidates and not row["failed"])
+            if select.is_visible():
+                assert select.locator("option").count() == len(candidates)
+                if dominators:
+                    assert "dominates" in page.locator("#frontierReason").inner_text()
+                for pos in {0, len(candidates) - 1}:
+                    select.select_option(index=pos)
+                    actual = panel.locator("tbody tr").evaluate_all(
+                        "rows => rows.map(tr => [tr.dataset.key,tr.dataset.direction])"
+                    )
+                    name, seconds = select.input_value().rsplit("@", 1)
+                    other = next(p for p in candidates if p["run"] == name and p["seconds"] == float(seconds))
+                    assert len(actual) == 10 and [k for k, _ in actual[:7]] == keys
+                    if width <= 705:
+                        assert panel.locator(".grid").evaluate("el=>el.scrollWidth<=el.clientWidth")
+                    for k, sign in actual:
+                        expected = (
+                            "missing"
+                            if None in (row.get(k), other.get(k))
+                            else (
+                                "lower" if row[k] < other[k] else "higher" if row[k] > other[k] else "equal"
+                            )
+                        )
+                        assert sign == expected, (sign, expected, k)
+            layout()
+            panel.locator("summary").click()
+
     for index, group in enumerate(payload["groups"]):
         page.locator("#group").select_option(index=index)
         policies = group["fixed"]
         assert rows.count() == len(policies)
+        compare_frontier(group)
         pair = next(((i, r["recipe_pair"]) for i, r in enumerate(policies) if "recipe_pair" in r), None)
         if pair:
             pos, comparison = pair
@@ -87,6 +139,7 @@ def check(page, source, width):
         budget = page.locator('[data-limit="seconds"]')
         budget.fill("0")
         assert rows.count() == 0 and "No matching" in page.locator("#inspect").inner_text()
+        assert page.locator("#frontierEvidence").is_hidden()
         assert page.locator("#recipeChange").count() == 0
         cutoff = min(p["seconds"] for p in policies)
         budget.fill(str(cutoff))

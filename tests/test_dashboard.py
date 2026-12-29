@@ -169,6 +169,22 @@ def sample():
     return {"scope": BONES.scope, "fixed_budget": [row], "pareto": [row], "speedrun": [speed], "gates": None}
 
 
+def test_explorer_uses_the_rankers_objectives_for_comparing_frontier_saves():
+    from mimicplayground import boards, dashboard
+
+    raw = sample()
+    doc = dashboard.render([dashboard.group(raw)])
+    data = json.loads(doc.split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
+    keys = data["frontier_metrics"]
+    assert keys == ["seconds", "mpjpe_mm", "joint_deg", "dr_failed", "dr_mpjpe_mm", "saturation", "rate"]
+    point = raw["fixed_budget"][0]
+    for name in keys:
+        assert boards.dominates(point, point | {name: point[name] + 1e-8})
+    for name in ("delay20_failed", "root_xy_cm", "p99_ms"):
+        assert not boards.dominates(point, point | {name: point[name] + 1})
+    assert 'id="frontierEvidence"' in doc
+
+
 def test_safe_standalone_explorer_preserves_certification_and_frontier(tmp_path):
     from mimicplayground.dashboard import load_group, render
 

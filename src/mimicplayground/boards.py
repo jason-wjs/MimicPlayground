@@ -11,6 +11,8 @@ from .nominations import valid_digest
 from .score import STAGES, WITNESS_SPLITS, selection_digest, verified_digest
 from .train import CKPT, training_metrics
 
+FRONTIER_METRICS = ("seconds", "mpjpe_mm", "joint_deg", "dr_failed", "dr_mpjpe_mm", "saturation", "rate")
+
 
 def checkpoint_ledger(root, budget):
     """Validate filenames, observer order and digests before opening any weight."""
@@ -374,8 +376,7 @@ def coverage(root, *, costs=False, trace=False, reference=None):
 
 
 def dominates(a, b):
-    keys = ("seconds", "mpjpe_mm", "joint_deg", "dr_failed", "dr_mpjpe_mm", "saturation", "rate")
-    return all(a[k] <= b[k] for k in keys) and any(a[k] < b[k] for k in keys)
+    return all(a[k] <= b[k] for k in FRONTIER_METRICS) and any(a[k] < b[k] for k in FRONTIER_METRICS)
 
 
 def boards(runs, gates=None):
