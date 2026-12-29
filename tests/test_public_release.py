@@ -221,7 +221,7 @@ def test_budget30_first_pass_is_distinct_from_the_nominal_quality_gain_at_the_la
     assert runs[1]["milestones"]["99.99"]["seconds"] == runs[1]["time_to_coverage_s"]
     assert runs[3]["milestones"]["99.99"]["status"] == "certified"
     assert runs[3]["milestones"]["99.99"]["seconds"] == pytest.approx(61.06689060)
-    assert runs[3]["milestones"]["100"]["observed_s"] > 61.07
+    assert median(r["time_to_coverage_s"] for r in runs.values()) == pytest.approx(87.6964112)
     checks = [
         (
             1,
@@ -249,6 +249,19 @@ def test_budget30_first_pass_is_distinct_from_the_nominal_quality_gain_at_the_la
             -2.373931,
             0.07706705,
         ),
+        (
+            3,
+            87.69641120,
+            26.62952060,
+            121771,
+            7743,
+            15.371177,
+            12.850583,
+            4.850321,
+            3.301247,
+            -2.247380,
+            0.15334809,
+        ),
     ]
     for seed, seconds, gap, better, worse, m1, m2, d1, d2, p50, p95 in checks:
         speed = runs[seed]
@@ -264,6 +277,8 @@ def test_budget30_first_pass_is_distinct_from_the_nominal_quality_gain_at_the_la
         assert paired["root_xy_cm"] == pytest.approx([d1, d2])
         assert paired["median_delta_mm"] == pytest.approx(p50)
         assert paired["p95_delta_mm"] == pytest.approx(p95)
+        first, last = paired["mpjpe_mm"]
+        assert round(100 * (1 - last / first), 1) == (17.0, 17.2, 16.4)[seed - 1]
 
 
 def test_budget30_xmimic_final_success_does_not_require_a_frontier_entry():

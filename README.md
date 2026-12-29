@@ -16,6 +16,13 @@ all nominal motions, including the executed portion of a failed motion.
 A dash marks a missing result. See the underlying [Official](benchmarks/official_g1_v1/comparison/fixed_budget.csv)
 and [Budget30](benchmarks/budget30_g1_v1/comparison/fixed_budget.csv) tables.
 
+Across three XMimic Budget30 runs, the first policy to complete all
+129,514 motions under nominal control took **87.70 seconds** of training
+at the median, with a range of 61.11–112.98 seconds. By the last save,
+mean local MPJPE had fallen another 16.4–17.2%. See the
+[paired checkpoints](benchmarks/budget30_g1_v1/#what-did-xmimic-gain-after-full-coverage)
+for the gains and regressions.
+
 Open the [leaderboard](benchmarks/index.html) locally in a browser. It works offline. Start with the [Official speedrun](benchmarks/index.html#board/bones129k/official/comparison/speed), the [Budget30 Pareto frontier](benchmarks/index.html#board/bones129k/budget30/comparison/pareto) or [robustness under delay and dynamics changes](benchmarks/index.html#board/bones129k/budget30/comparison/robust). The [development results](docs/results.md) show how checkpoints perform on fixed 512-clip samples while full replays run. The [training studies](benchmarks/g1_studies_v1/) track motions recovered or lost with more training.
 
 ## One H100 · 30 minutes · 129,514 motions

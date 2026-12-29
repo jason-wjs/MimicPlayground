@@ -6355,7 +6355,7 @@
         {
           "seconds": 87.69641119986773,
           "failure_floor": 0,
-          "full_nominal": false
+          "full_nominal": true
         },
         {
           "seconds": 114.32692893221974,

@@ -160,17 +160,17 @@ to inspect the trade-offs under each condition.
 
 ### What did XMimic gain after full coverage?
 
-The first complete BONES pass came at **61.11 seconds** in seed 1
-and **112.98 seconds** in seed 2. In seed 3 the save at 61.07 seconds
-missed just one motion. That meets 99.99% and rules out 100% at that save.
-The final policy passed. The earliest full pass is still unresolved. The
-[speedrun table](comparison/speedrun.csv) keeps these targets separate.
+Across three seeds, the median time of the first save that completed
+every BONES motion was **87.70 seconds**. In seed 3 the save at 61.07
+seconds missed just one motion, despite passing all 403 regression
+clips. Its next save finished the full library. The [speedrun
+table](comparison/speedrun.csv) keeps 99.99% and 100% separate.
 
 | Seed | First 99.99% | First 100% | Update at 100% | Time since prior save |
 |---|---:|---:|---:|---:|
 | 1 | 61.11 s | 61.11 s | 1,200 | 30.24 s |
 | 2 | Unresolved | 112.98 s | 2,400 | 25.45 s |
-| 3 | 61.07 s | Unresolved | — | — |
+| 3 | 61.07 s | 87.70 s | 1,800 | 26.63 s |
 
 BONES permits 12 failures at 99.99%. The first save in each seed
 had at least 16, 15 and 16 failures respectively. The next two saves
@@ -180,19 +180,23 @@ round](../cpu_replay_v1/#can-a-larger-screen-rule-out-9999) ruled out
 passing time names a durable checkpoint. It cannot locate convergence
 between saves.
 
-The last policies kept nominal coverage. Relative to the first
-certified pass, mean local MPJPE fell by **17.0%** in seed 1 and
-**17.2%** in seed 2. Some individual motions got worse.
+The three last policies kept nominal coverage. Relative to the first
+certified pass, mean local MPJPE fell by **17.0%, 17.2% and 16.4%**
+in seeds 1, 2 and 3. Between 93.7% and 94.5% of motions improved in
+each seed. All three distributions still have a positive 95th percentile
+of the error change.
 
 | Seed | First → last save, s | Local MPJPE, mm | Root XY, cm | New failures |
 |---|---:|---:|---:|---:|
 | 1 | 61.11 → 1,793.75 | 15.44 → 12.81 | 5.11 → 3.30 | 0 |
 | 2 | 112.98 → 1,786.99 | 15.32 → 12.68 | 4.72 → 3.33 | 0 |
+| 3 | 87.70 → 1,797.21 | 15.37 → 12.85 | 4.85 → 3.30 | 0 |
 
 | Seed | Extra seconds | Motions with lower MPJPE | Higher MPJPE | Median change, mm | P95 change, mm |
 |---|---:|---:|---:|---:|---:|
 | 1 | 1,732.64 | 121,313 | 8,201 | −2.30 | +0.20 |
 | 2 | 1,674.00 | 122,410 | 7,104 | −2.37 | +0.08 |
+| 3 | 1,709.51 | 121,771 | 7,743 | −2.25 | +0.15 |
 
 Each [paired result](comparison/conditions.json) uses the same 129,514
 motions at two saves of one training run. Changes subtract the first

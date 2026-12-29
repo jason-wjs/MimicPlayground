@@ -49,6 +49,53 @@
       ]
     },
     {
+      "run": "xmimic-budget30-s3",
+      "method": "xmimic",
+      "seed": 3,
+      "time_to_coverage_s": 87.69641119986773,
+      "resolution_s": 26.62952059879899,
+      "time_to_quality_s": null,
+      "milestones": {
+        "99": {
+          "seconds": null,
+          "observed_s": 61.066890601068735,
+          "status": "unresolved"
+        },
+        "99.9": {
+          "seconds": null,
+          "observed_s": 61.066890601068735,
+          "status": "unresolved"
+        },
+        "99.99": {
+          "seconds": 61.066890601068735,
+          "observed_s": 61.066890601068735,
+          "status": "certified"
+        },
+        "100": {
+          "seconds": 87.69641119986773,
+          "observed_s": 87.69641119986773,
+          "status": "certified"
+        }
+      },
+      "screen": [
+        {
+          "seconds": 597.4178308062255,
+          "failed": 0,
+          "mpjpe_mm": 13.737167205317435
+        },
+        {
+          "seconds": 1174.6047233343124,
+          "failed": 0,
+          "mpjpe_mm": 13.307358800730503
+        },
+        {
+          "seconds": 1797.2099669016898,
+          "failed": 0,
+          "mpjpe_mm": 12.812818148248837
+        }
+      ]
+    },
+    {
       "run": "xmimic-budget30-s2",
       "method": "xmimic",
       "seed": 2,
@@ -351,53 +398,6 @@
           "seconds": 1782.2270173691213,
           "failed": 1,
           "mpjpe_mm": 12.717162009676102
-        }
-      ]
-    },
-    {
-      "run": "xmimic-budget30-s3",
-      "method": "xmimic",
-      "seed": 3,
-      "time_to_coverage_s": null,
-      "resolution_s": null,
-      "time_to_quality_s": null,
-      "milestones": {
-        "99": {
-          "seconds": null,
-          "observed_s": 61.066890601068735,
-          "status": "unresolved"
-        },
-        "99.9": {
-          "seconds": null,
-          "observed_s": 61.066890601068735,
-          "status": "unresolved"
-        },
-        "99.99": {
-          "seconds": 61.066890601068735,
-          "observed_s": 61.066890601068735,
-          "status": "certified"
-        },
-        "100": {
-          "seconds": null,
-          "observed_s": 1797.2099669016898,
-          "status": "unresolved"
-        }
-      },
-      "screen": [
-        {
-          "seconds": 597.4178308062255,
-          "failed": 0,
-          "mpjpe_mm": 13.737167205317435
-        },
-        {
-          "seconds": 1174.6047233343124,
-          "failed": 0,
-          "mpjpe_mm": 13.307358800730503
-        },
-        {
-          "seconds": 1797.2099669016898,
-          "failed": 0,
-          "mpjpe_mm": 12.812818148248837
         }
       ]
     },

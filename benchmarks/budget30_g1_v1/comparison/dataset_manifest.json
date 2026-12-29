@@ -345,6 +345,14 @@
       "policy_sha256": "f23b756e8a6e6d70b4b1f8a6c77c8bc2506396dd0a92177059fb1ea6ac4bc09c",
       "mpjpe_mm": 15.436910478021083,
       "root_xy_cm": 5.114867355351885
+    },
+    "xmimic-budget30-s3": {
+      "seconds": 87.69641119986773,
+      "stage": "nominal",
+      "checkpoint_sha256": "a5d61560c0d2cfc1336afd118ea608a2a05582b95807cac696bb5abc442db879",
+      "policy_sha256": "dd38fbe89d8ee77f908889cbe5afb816580cac9bf8eb5f3ea7761a299a3ea05f",
+      "mpjpe_mm": 15.371177318154013,
+      "root_xy_cm": 4.850321075009429
     }
   }
 }
