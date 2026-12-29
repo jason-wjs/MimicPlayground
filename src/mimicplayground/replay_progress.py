@@ -192,6 +192,21 @@ def _check_counters(state, total):
         raise ValueError("Invalid progress counters")
 
 
+def _listing(path, state):
+    """Retry the cheap listing once if a new batch was sealed during the read."""
+    for _ in range(2):
+        files = list(path.glob("[0-9]" * 8 + ".part"))
+        after = read(path / "progress.json")
+        if after == state and len(files) == state["parts"]:
+            return state, files
+        if any(after[k] != state[k] for k in ("attempt", "workers", "resumed_clips")) or any(
+            after[k] < state[k] for k in ("active_s", "parts", "clips")
+        ):
+            break
+        state = after
+    return state, None
+
+
 def inspect(path, *, dispatcher=None, readers=1, counters_only=False):
     """Use committed parts only. A single reading can project only a coherent first attempt."""
     manifest = (path / "inputs.json").read_bytes()
@@ -232,8 +247,12 @@ def inspect(path, *, dispatcher=None, readers=1, counters_only=False):
             "clip_fraction": 0.0,
             "projected_remaining_s": None,
         }
+    files = None
     if counters_only:
         _check_counters(state, inputs["clips"])
+    elif inputs["split"] == "full" and inputs["scope"] not in ("smoke", "subset"):
+        # Never rescan all checksums just because the writer sealed another batch.
+        state, files = _listing(path, state)
     active, clips = state["active_s"], state["clips"]
     info = {
         "checkpoint": path.parent.name,
@@ -251,14 +270,9 @@ def inspect(path, *, dispatcher=None, readers=1, counters_only=False):
     }
     if counters_only:
         return info | {"status": "counters_only", "parts": state["parts"]}
-    if inputs["split"] != "full" or inputs["scope"] in ("smoke", "subset"):
+    if files is None:
         return info
     dataset = for_evidence(inputs["scope"], inputs["protocol"])
-    files = list(path.glob("[0-9]" * 8 + ".part"))
-    # Check the short directory listing. Reading all completed batches can
-    # take longer than the interval between two seals on a busy machine.
-    if len(files) != state["parts"] or read(progress) != state:
-        return info
     if not profiles or inputs["clips"] != dataset.clips or not math.isfinite(active):
         raise ValueError("Invalid full replay")
     count, scheduled, executed = _completed(

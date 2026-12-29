@@ -741,7 +741,11 @@ By default one thread reads completed batches. On a network filesystem,
 `--readers 4` can overlap file reads. The scan keeps one pending batch
 per reader and verifies every checksum and motion ID. It never starts
 simulation workers or writes to the journal. Reader count affects query
-cost only. Try a single reader first when batches are already in memory.
+cost only. If the writer seals a batch during the directory listing,
+the reader retries that listing once before checking file contents.
+It reads each selected batch once. If the count still differs or the
+worker pool restarts, the reader leaves work and rate estimates blank.
+Try a single reader first when batches are already in memory.
 
 On hosts with large memory-mapped stores, use `--memory-wait-seconds 45` to
 allow a brief cache reclamation stall to clear. Each check pauses new submissions

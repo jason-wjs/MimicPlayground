@@ -559,6 +559,72 @@ def test_no_interval_estimate_across_discontinuous_work(tmp_path, monkeypatch, c
 
 
 @pytest.mark.parametrize("readers", [1, 3])
+@pytest.mark.parametrize("when", ["during", "after"])
+def test_a_new_seal_during_listing_gets_a_coherent_work_estimate(tmp_path, monkeypatch, readers, when):
+    path = pending(tmp_path, monkeypatch)
+    manifest = json.loads((path / "inputs.json").read_text())["inputs"]
+    journal = Journal(path, manifest, 1, 1)
+    data = json.loads((path / "progress.json").read_text())
+    glob = type(path).glob
+    listings = scans = 0
+
+    def racing_listing(folder, pattern):
+        nonlocal listings
+        if folder != path or not pattern.endswith(".part"):
+            return glob(folder, pattern)
+        listings += 1
+        result = list(glob(folder, pattern))
+        if listings == 1:
+            journal.seal(2, [{"id": 2, "nominal": {"steps": 3, "progress": 0.5}}])
+            save(path / "progress.json", data | {"parts": 3, "clips": 3, "active_s": 72})
+            if when == "during":
+                result = list(glob(folder, pattern))
+        return iter(result)
+
+    completed = progress._completed
+
+    def once(*args):
+        nonlocal scans
+        scans += 1
+        return completed(*args)
+
+    monkeypatch.setattr(type(path), "glob", racing_listing)
+    monkeypatch.setattr(progress, "_completed", once)
+    obs = progress.inspect(path, readers=readers)
+    assert (obs["completed_clips"], obs["active_s"]) == (3, 72)
+    assert (obs["completed_steps"], obs["executed_steps"]) == (186, 143)
+    assert obs["projected_remaining_s"] == pytest.approx(3 * 72 / 143)
+    assert listings == 2 and scans == 1
+
+
+def test_live_listing_retry_is_bounded_and_does_not_cross_attempts(tmp_path, monkeypatch):
+    path = pending(tmp_path, monkeypatch)
+    data = json.loads((path / "progress.json").read_text())
+    glob = type(path).glob
+    listings = 0
+
+    def changing(folder, pattern):
+        nonlocal listings
+        listings += 1
+        assert listings <= 2
+        save(path / "progress.json", data | {"active_s": 70 + listings})
+        return glob(folder, pattern)
+
+    monkeypatch.setattr(type(path), "glob", changing)
+    obs = progress.inspect(path)
+    assert listings == 2
+    assert obs["work_fraction"] is None and "completed_steps" not in obs
+
+    def restarted(folder, pattern):
+        save(path / "progress.json", data | {"attempt": data["attempt"] + 1, "active_s": 1})
+        return glob(folder, pattern)
+
+    monkeypatch.setattr(type(path), "glob", restarted)
+    obs = progress.inspect(path)
+    assert obs["work_fraction"] is None and "window_sha256" not in obs
+
+
+@pytest.mark.parametrize("readers", [1, 3])
 def test_sealing_another_part_during_checksum_scan_preserves_the_snapshot(tmp_path, monkeypatch, readers):
     path = pending(tmp_path, monkeypatch)
     completed = progress._completed
