@@ -1,72 +1,94 @@
 {
   "schema": "g1-paired-conditions-v1",
-  "manifest_sha256": "015291e5e27ffd29448dd46ca12548a1dde66f144cc06d8b981f3cf3af2b3a34",
-  "common": 125353,
+  "manifest_sha256": "89ee7b42beb9a7c4e5249a66c010a2204f057b395d534941dc965b5e4f4c5168",
+  "common": 125113,
   "runs": {
     "mimicnow-budget30-s1": {
       "nominal": {
-        "mpjpe_mm": 19.826496377141098,
-        "root_xy_cm": 5.479076592850016
+        "mpjpe_mm": 19.75153344821697,
+        "root_xy_cm": 5.468280459834571
       },
       "delay20": {
         "lost": 14,
         "recovered": 0,
-        "mpjpe_mm": 21.59904564222973,
-        "root_xy_cm": 8.515709152233574,
-        "worse": 89932,
-        "p95_delta_mm": 7.205902516111117
+        "mpjpe_mm": 21.523403449042863,
+        "root_xy_cm": 8.507561725226179,
+        "worse": 89752,
+        "p95_delta_mm": 7.203868999024191
       },
       "dr": {
         "lost": 3,
         "recovered": 0,
-        "mpjpe_mm": 21.021924726909365,
-        "root_xy_cm": 7.305313574203247,
-        "worse": 91407,
-        "p95_delta_mm": 4.908231603345653
+        "mpjpe_mm": 20.947000708288364,
+        "root_xy_cm": 7.296692723946952,
+        "worse": 91245,
+        "p95_delta_mm": 4.905287439062562
       }
     },
     "nablamimic-budget30-s1": {
       "nominal": {
-        "mpjpe_mm": 24.952696957851202,
-        "root_xy_cm": 13.0072430311003
+        "mpjpe_mm": 24.83170246699458,
+        "root_xy_cm": 12.969455531939207
       },
       "delay20": {
         "lost": 1830,
         "recovered": 490,
-        "mpjpe_mm": 27.277430547882386,
-        "root_xy_cm": 16.788213615098545,
-        "worse": 102702,
-        "p95_delta_mm": 9.449437495688764
+        "mpjpe_mm": 27.159250333424495,
+        "root_xy_cm": 16.74739321279903,
+        "worse": 102573,
+        "p95_delta_mm": 9.422636203168858
       },
       "dr": {
         "lost": 1525,
         "recovered": 484,
-        "mpjpe_mm": 26.80243009087175,
-        "root_xy_cm": 15.455571057129125,
-        "worse": 96462,
-        "p95_delta_mm": 7.5751000259056624
+        "mpjpe_mm": 26.682380425382803,
+        "root_xy_cm": 15.41948861529105,
+        "worse": 96324,
+        "p95_delta_mm": 7.56017081999222
+      }
+    },
+    "partymimic-budget30-s1": {
+      "nominal": {
+        "mpjpe_mm": 12.061616014625772,
+        "root_xy_cm": 14.533473526648478
+      },
+      "delay20": {
+        "lost": 101,
+        "recovered": 125,
+        "mpjpe_mm": 12.254407641344594,
+        "root_xy_cm": 12.31478936890558,
+        "worse": 65458,
+        "p95_delta_mm": 2.476650812227888
+      },
+      "dr": {
+        "lost": 85,
+        "recovered": 120,
+        "mpjpe_mm": 12.278320760261451,
+        "root_xy_cm": 13.066379154345551,
+        "worse": 76394,
+        "p95_delta_mm": 2.1442830787001106
       }
     },
     "xmimic-budget30-s1": {
       "nominal": {
-        "mpjpe_mm": 12.524632758041808,
-        "root_xy_cm": 3.1972754957270997
+        "mpjpe_mm": 12.441050182677637,
+        "root_xy_cm": 3.1748350921384696
       },
       "delay20": {
         "lost": 18,
         "recovered": 0,
-        "mpjpe_mm": 14.971346032489862,
-        "root_xy_cm": 5.419326828773769,
-        "worse": 118441,
-        "p95_delta_mm": 7.119617004977493
+        "mpjpe_mm": 14.88908757075794,
+        "root_xy_cm": 5.400081302924232,
+        "worse": 118258,
+        "p95_delta_mm": 7.118444734939065
       },
       "dr": {
         "lost": 7,
         "recovered": 0,
-        "mpjpe_mm": 15.719187445726282,
-        "root_xy_cm": 5.865290713584908,
-        "worse": 118310,
-        "p95_delta_mm": 7.880656955986983
+        "mpjpe_mm": 15.639090697912733,
+        "root_xy_cm": 5.847395482436778,
+        "worse": 118149,
+        "p95_delta_mm": 7.882486386167264
       }
     }
   }

@@ -82,6 +82,30 @@
       "policy_sha256": "e49c6230e742c409fd1c73b8535d61e37845c9a776ee1da763e77b7627cd0a50",
       "replay_s": 46493.049657702446
     },
+    "partymimic-budget30-s1": {
+      "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          2.2581945999999964,
+          2.427959679999999
+        ],
+        "trace_sha256": [
+          "fe6d2f0f3ea7561d4048a5617f397ed5fbd088cee5fe76509f5944e834a0e345",
+          "7e782b9e881c2e25b8ee79f864cddd9c3b2421538fa8a54c8adfb04271b1bcca"
+        ],
+        "guard_sha256": [
+          "87a45e34052ce99d69307f3075ca2dd5afa0399014997c60f377614b62c5a40f",
+          "3593b1a39e188a66d17254d8fa047fb2bf501b8f1a10d5af22d331ee99fcc912"
+        ]
+      },
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": "dd2cce06d7378317e6f918b01336e5585f47b2d9e0f16152401a5c55b8e6f819",
+      "checkpoint_sha256": "797b8011f5230ef2b81aa9b255a499fd5a9fcecc91849904c5e4fd0fb5c9d495",
+      "policy_sha256": "48e1c3deb00bc71434bf8a4717de6db48b32a4f839225764d0a471a9d85a886c",
+      "replay_s": 3071.323502600193
+    },
     "xmimic-budget30-s1": {
       "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
       "latency_pair": {

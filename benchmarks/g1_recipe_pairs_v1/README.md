@@ -40,5 +40,19 @@ two still failed under Budget30.
 | 20 ms delay | 12 | 35 | 129,465 | 23.92 → 21.98 | 95,860 / 33,605 | −1.63 | +3.08 |
 | Randomized dynamics | 3 | 31 | 129,480 | 23.37 → 21.36 | 96,310 / 33,170 | −1.68 | +2.93 |
 
+## PartyMimic on BONES-129K
+
+For [seed 1](party-s1.json), the last saves took 1,500.04 s and
+1,784.91 s. The longer recipe reduced mean local error and increased
+the number of failures in every condition. Under nominal dynamics,
+166 new failures and 80 recoveries account for the net increase of 86.
+Among the 129,217 shared successes, 59,395 had a higher local error.
+
+| Condition | Lost | Recovered | Shared successes | Mean local MPJPE, mm | Lower / higher error | Median change, mm | P95 change, mm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nominal | 166 | 80 | 129,217 | 12.92 → 12.48 | 69,822 / 59,395 | −0.09 | +1.82 |
+| 20 ms delay | 157 | 94 | 129,227 | 13.10 → 12.68 | 69,188 / 60,039 | −0.09 | +2.01 |
+| Randomized dynamics | 137 | 81 | 129,251 | 13.08 → 12.71 | 66,504 / 62,747 | −0.04 | +2.03 |
+
 Use the [publication instructions](../../docs/results.md#pair-the-two-recipes-on-the-full-library)
 to repeat this analysis. The public files contain no motion IDs.
