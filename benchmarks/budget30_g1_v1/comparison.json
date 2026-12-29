@@ -20,9 +20,9 @@
           "status": "unresolved"
         },
         "99.99": {
-          "seconds": null,
+          "seconds": 61.11122725531459,
           "observed_s": 61.11122725531459,
-          "status": "unresolved"
+          "status": "certified"
         },
         "100": {
           "seconds": 61.11122725531459,
@@ -45,6 +45,53 @@
           "seconds": 1793.7513060159981,
           "failed": 0,
           "mpjpe_mm": 12.7425097261617
+        }
+      ]
+    },
+    {
+      "run": "xmimic-budget30-s2",
+      "method": "xmimic",
+      "seed": 2,
+      "time_to_coverage_s": 112.98329189419746,
+      "resolution_s": 25.450039885938168,
+      "time_to_quality_s": null,
+      "milestones": {
+        "99": {
+          "seconds": null,
+          "observed_s": 112.98329189419746,
+          "status": "unresolved"
+        },
+        "99.9": {
+          "seconds": null,
+          "observed_s": 112.98329189419746,
+          "status": "unresolved"
+        },
+        "99.99": {
+          "seconds": null,
+          "observed_s": 112.98329189419746,
+          "status": "unresolved"
+        },
+        "100": {
+          "seconds": 112.98329189419746,
+          "observed_s": 112.98329189419746,
+          "status": "certified"
+        }
+      },
+      "screen": [
+        {
+          "seconds": 595.5532214157283,
+          "failed": 0,
+          "mpjpe_mm": 13.571935824890776
+        },
+        {
+          "seconds": 1178.8120387271047,
+          "failed": 0,
+          "mpjpe_mm": 12.872519374610992
+        },
+        {
+          "seconds": 1786.9857595413923,
+          "failed": 0,
+          "mpjpe_mm": 12.580270029119877
         }
       ]
     },
@@ -194,53 +241,6 @@
       ]
     },
     {
-      "run": "xmimic-budget30-s2",
-      "method": "xmimic",
-      "seed": 2,
-      "time_to_coverage_s": null,
-      "resolution_s": null,
-      "time_to_quality_s": null,
-      "milestones": {
-        "99": {
-          "seconds": null,
-          "observed_s": 1786.9857595413923,
-          "status": "unresolved"
-        },
-        "99.9": {
-          "seconds": null,
-          "observed_s": 1786.9857595413923,
-          "status": "unresolved"
-        },
-        "99.99": {
-          "seconds": null,
-          "observed_s": 1786.9857595413923,
-          "status": "unresolved"
-        },
-        "100": {
-          "seconds": null,
-          "observed_s": 1786.9857595413923,
-          "status": "unresolved"
-        }
-      },
-      "screen": [
-        {
-          "seconds": 595.5532214157283,
-          "failed": 0,
-          "mpjpe_mm": 13.571935824890776
-        },
-        {
-          "seconds": 1178.8120387271047,
-          "failed": 0,
-          "mpjpe_mm": 12.872519374610992
-        },
-        {
-          "seconds": 1786.9857595413923,
-          "failed": 0,
-          "mpjpe_mm": 12.580270029119877
-        }
-      ]
-    },
-    {
       "run": "mimicnow-budget30-s2",
       "method": "mimicnow",
       "seed": 2,
@@ -364,18 +364,18 @@
       "milestones": {
         "99": {
           "seconds": null,
-          "observed_s": 1797.2099669016898,
+          "observed_s": 61.066890601068735,
           "status": "unresolved"
         },
         "99.9": {
           "seconds": null,
-          "observed_s": 1797.2099669016898,
+          "observed_s": 61.066890601068735,
           "status": "unresolved"
         },
         "99.99": {
-          "seconds": null,
-          "observed_s": 1797.2099669016898,
-          "status": "unresolved"
+          "seconds": 61.066890601068735,
+          "observed_s": 61.066890601068735,
+          "status": "certified"
         },
         "100": {
           "seconds": null,

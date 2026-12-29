@@ -215,20 +215,55 @@ def test_official_robustness_uses_joint_completions_and_counts_switches():
 def test_budget30_first_pass_is_distinct_from_the_nominal_quality_gain_at_the_last_save():
     root = COHORTS.parents[1]
     group = dashboard.load_group(root / "budget30_g1_v1/comparison.json")
-    name = "xmimic-budget30-s1"
-    speed = next(r for r in group["speed"] if r["run"] == name)
-    assert speed["time_to_coverage_s"] == pytest.approx(61.1112272553)
-    assert speed["resolution_s"] == pytest.approx(30.2416225746)
-    assert speed["milestones"]["99.99"]["status"] == "unresolved"
-    assert speed["milestones"]["100"]["status"] == "certified"
-    assert all(row["run"] != name or row["seconds"] > speed["time_to_coverage_s"] for row in group["pareto"])
-    paired = group["conditions"]["after_coverage"][name]
-    assert (paired["common"], paired["lost"]) == (129514, 0)
-    assert (paired["better"], paired["worse"]) == (121313, 8201)
-    assert paired["mpjpe_mm"] == pytest.approx([15.43691, 12.808402])
-    assert paired["root_xy_cm"] == pytest.approx([5.114867, 3.301581])
-    assert paired["median_delta_mm"] == pytest.approx(-2.297608)
-    assert paired["p95_delta_mm"] == pytest.approx(0.20255494)
+    times = {r["run"]: r for r in group["speed"]}
+    runs = {r["seed"]: times[r["run"]] for r in group["fixed"] if r["method"] == "xmimic"}
+    assert runs[1]["milestones"]["99.99"]["status"] == "certified"
+    assert runs[1]["milestones"]["99.99"]["seconds"] == runs[1]["time_to_coverage_s"]
+    assert runs[3]["milestones"]["99.99"]["status"] == "certified"
+    assert runs[3]["milestones"]["99.99"]["seconds"] == pytest.approx(61.06689060)
+    assert runs[3]["milestones"]["100"]["observed_s"] > 61.07
+    checks = [
+        (
+            1,
+            61.11122726,
+            30.24162257,
+            121313,
+            8201,
+            15.436910,
+            12.808402,
+            5.114867,
+            3.301581,
+            -2.297608,
+            0.20255494,
+        ),
+        (
+            2,
+            112.98329189,
+            25.45003989,
+            122410,
+            7104,
+            15.317538,
+            12.683586,
+            4.723203,
+            3.333332,
+            -2.373931,
+            0.07706705,
+        ),
+    ]
+    for seed, seconds, gap, better, worse, m1, m2, d1, d2, p50, p95 in checks:
+        speed = runs[seed]
+        name = speed["run"]
+        assert speed["time_to_coverage_s"] == pytest.approx(seconds)
+        assert speed["resolution_s"] == pytest.approx(gap)
+        assert speed["milestones"]["100"]["status"] == "certified"
+        assert all(row["run"] != name or row["seconds"] > seconds for row in group["pareto"])
+        paired = group["conditions"]["after_coverage"][name]
+        assert (paired["common"], paired["lost"]) == (129514, 0)
+        assert (paired["better"], paired["worse"]) == (better, worse)
+        assert paired["mpjpe_mm"] == pytest.approx([m1, m2])
+        assert paired["root_xy_cm"] == pytest.approx([d1, d2])
+        assert paired["median_delta_mm"] == pytest.approx(p50)
+        assert paired["p95_delta_mm"] == pytest.approx(p95)
 
 
 def test_budget30_xmimic_final_success_does_not_require_a_frontier_entry():
@@ -517,13 +552,29 @@ def test_official_nabla_candidates_have_replayed_counterexamples_on_bones():
 def test_bones_cross_condition_witnesses_account_for_unsuccessful_screening():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/bones129k.json").read_bytes())["runs"]
+    table = (root / "cpu_replay_v1/README.md").read_text().split("| Original failures |", 1)[1]
+    lines = table.split("\n\n", 1)[0].splitlines()[2:]
+    extra = [tuple(float(v.replace(",", "")) for v in line.split("|")[1:-1]) for line in lines]
+    assert [x[:4] for x in extra] == [(1, 600, 9, 16), (2, 1200, 1, 0), (2, 1800, 2, 2), (3, 600, 6, 16)]
+    assert sum(x[4] for x in extra) == 2137289
+    assert sum(x[5] for x in extra) == pytest.approx(3986.24, abs=0.02)
+    times = []
     for seed, saves in enumerate((67, 66, 66), 1):
         row = next(r for r in rows if (r["method"], r["seed"], r["recipe"]) == ("xmimic", seed, "budget30"))
         witness = row["subset_costs"]["witness"]
-        assert witness["saves"] == saves
-        assert witness["clip_replays"] == 24 * saves
-        assert witness["steps"] == 4929 * saves
-        assert not any(witness["unique_exclusions"].values())
+        checks = [x for x in extra if x[0] == seed]
+        assert witness["saves"] == saves + len(checks)
+        assert witness["clip_replays"] == 24 * saves + 1370 * len(checks)
+        assert witness["steps"] == 4929 * saves + sum(x[4] for x in checks)
+        assert witness["min_workers"] == witness["max_workers"] == 1
+        assert witness["unique_exclusions"] == {"99": 0, "99.9": 0, "99.99": int(seed != 2), "100": 0}
+        for _, update, old, new, *_ in checks:
+            obs = row["nominal_trace"][int(update // 600) - 1]
+            assert obs["failure_floor"] >= max(old, new)
+            if not obs["full_nominal"]:
+                assert obs["failure_floor"] == max(old, new)
+        times.append(witness["replay_s"])
+    assert sum(times) == pytest.approx(1813.61 + 3986.24, abs=0.01)
 
 
 def test_full_witness_table_accounts_for_every_round_after_alignment():

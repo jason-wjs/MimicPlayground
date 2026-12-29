@@ -104,6 +104,38 @@ recorded seconds on one worker. A failure under perturbation alone
 cannot rule out a nominal pass. Only full nominal replays can close
 the gap between a possible pass and a certified speed record.
 
+### Can a larger screen rule out 99.99%?
+
+For this [follow-up](../../docs/after-coverage.md#follow-up-on-the-9999-milestone)
+we selected four XMimic Budget30 saves with one to 12 known failures.
+These saves were outside the 199 candidates for perfect coverage.
+We combined failures under all three conditions from 20 policies
+across XMimic, MimicNow and PartyMimic. Each save got a fresh nominal
+replay of the same **1,370 distinct motions**.
+
+| Seed | Update | Original failures | Failures on 1,370 | Control steps | Single-worker replay seconds |
+|---|---:|---:|---:|---:|---:|
+| 1 | 600 | 9 | 16 | 532,876 | 1,068.60 |
+| 2 | 1,200 | 1 | 0 | 535,430 | 975.77 |
+| 2 | 1,800 | 2 | 2 | 535,405 | 1,199.85 |
+| 3 | 600 | 6 | 16 | 533,578 | 742.02 |
+
+The two saves at update 600 exceeded the allowance of 12 failures.
+The larger screen missed the known failure at seed 2, update 1,200.
+The two lists can overlap. We use the larger failure count as a lower
+bound and never add them. These 5,480 rollouts cost 2,137,289 control
+steps and 3,986.24 recorded seconds. The [development audit](../g1_dev_v1/bones129k.json)
+includes both rounds. A full replay can resolve a threshold even if
+neither screen rules it out.
+
+Matching motion IDs after the test shows why the distinction matters.
+The old tail and the 1,370-motion list shared 130 motions, and the two
+replays agreed on all 130 outcomes at each save. The numbers of failures
+on both lists were 7, 0, 2 and 5 in table order. At update 600, the two
+policies each failed 16 of the 1,370 motions but shared just **4 of the
+28 distinct failures**. Equal failure counts can hide different errors.
+These overlaps describe the selected motions only.
+
 ### Recovering a duplicate CPU replay
 
 Two CPU jobs working on separate copies of the same XMimic Budget30

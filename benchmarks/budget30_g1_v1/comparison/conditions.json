@@ -17,6 +17,23 @@
       "worse": 8201,
       "median_delta_mm": -2.2976078187554316,
       "p95_delta_mm": 0.20255493713840897
+    },
+    "xmimic-budget30-s2": {
+      "lost": 0,
+      "recovered": 0,
+      "common": 129514,
+      "mpjpe_mm": [
+        15.317537540194111,
+        12.683586144271702
+      ],
+      "root_xy_cm": [
+        4.723203309528625,
+        3.33333244935868
+      ],
+      "better": 122410,
+      "worse": 7104,
+      "median_delta_mm": -2.3739305164859825,
+      "p95_delta_mm": 0.07706705340789546
     }
   },
   "decision_inputs": [
@@ -3007,7 +3024,7 @@
       }
     }
   },
-  "manifest_sha256": "185a48e52366b54b12fdb4f4c3397a261d988e17e2dbf09ddb7b9ddee79aa499",
+  "manifest_sha256": "b4f12d0978de3c39eab1bccb6f28f90adb4e7508ec01824119dac75a139af803",
   "common": 118824,
   "runs": {
     "mimicnow-budget30-s1": {

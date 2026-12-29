@@ -99,3 +99,20 @@ early saves. Report costs, failures and which saves the new list
 rules out at 99.99%. Use the largest individual count because the
 subsets can overlap. No subset can prove a pass or change a certified
 100% result in this selection.
+
+The [screening audit](../benchmarks/cpu_replay_v1/#can-a-larger-screen-rule-out-9999)
+reports the counts and compute cost for each of the four saves.
+Where this leaves a save unresolved, replay the whole library in
+chronological order until the first eligible pass. Keep this extra
+work separate from the subset cost.
+
+To check overlap after the test, use the verified private `tail` and
+`witness` directories for each save. Read the same two directories for
+each seed with [`replay_evidence`](../src/mimicplayground/boards.py),
+passing the recorded checkpoint, the training manifest and the frozen
+candidate IDs for the witness. Each result contains a summary and a
+dictionary keyed by motion ID. Require matching evaluator settings and
+equal nominal failure flags on the shared IDs. Intersect the failed
+IDs to count repeated errors. At update 600, compare the two witness
+failure sets from seeds 1 and 3 the same way. Publish only the counts.
+This retrospective check does not change the preselected lower bound.

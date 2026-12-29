@@ -330,6 +330,14 @@
     }
   },
   "first_passes": {
+    "xmimic-budget30-s2": {
+      "seconds": 112.98329189419746,
+      "stage": "nominal",
+      "checkpoint_sha256": "2221cfc2af4b098cf29f8a551c616ba7845348ea03e525e0fca59858a634858a",
+      "policy_sha256": "63502b775fa01f7919a0cb049c54ca3c6fe2bd77cf3b5b1106941d93edfc07fd",
+      "mpjpe_mm": 15.317537540194108,
+      "root_xy_cm": 4.723203309528604
+    },
     "xmimic-budget30-s1": {
       "seconds": 61.11122725531459,
       "stage": "nominal",

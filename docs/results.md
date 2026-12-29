@@ -534,9 +534,10 @@ to evaluate that checkpoint.
 
 For example, the BONES Budget30 XMimic seed 1 save at 1,793.75 s
 completed all motions. Earlier evidence moved the [certified time](../benchmarks/budget30_g1_v1/#what-did-xmimic-gain-after-full-coverage)
-to 61.11 s. The save at 30.87 s failed at least nine motions, enough
-to rule out 100%. At 99.99%, the same library allows 12 failures.
-The first passing time for this less stringent threshold is still open.
+to 61.11 s. A regression check found nine failures at 30.87 s. A
+[second screen](../benchmarks/cpu_replay_v1/#can-a-larger-screen-rule-out-9999)
+found 16, enough to exceed the 12 failures allowed at 99.99%.
+Both thresholds now have the same first certified save in seed 1.
 
 Use `--coverage-from` to audit selected runs against their original
 checkpoints. Each source must contain the complete set of saved weights.

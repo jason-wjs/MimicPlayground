@@ -46,8 +46,8 @@ XMimic also completed all nominal motions in seed 2. Against its
 [official policy at the same seed](../g1_recipe_pairs_v1/#xmimic-on-bones-129k),
 the Budget30 policy tracked 123,437 of the 129,513 shared nominal successes
 more closely. It recovered 33 delayed failures and introduced four.
-The last save establishes coverage at 1,786.99 s. Earlier saves remain
-unresolved.
+The first complete pass at 112.98 s preceded the last save by
+1,674.00 s.
 
 All three XMimic final policies completed every nominal motion.
 Under a 20 ms delay, 33 distinct motions failed in at least one seed
@@ -160,28 +160,47 @@ to inspect the trade-offs under each condition.
 
 ### What did XMimic gain after full coverage?
 
-The [speedrun](comparison/speedrun.csv) certifies the first complete
-pass of seed 1 at **61.11 seconds**, update 1,200. Its only earlier
-save, at 30.87 seconds, had at least nine confirmed failures. The
-30.24-second interval between saves limits the resolution of the
-record. Nine failures rule out 100% at that earlier save but leave
-99.99% open, since BONES permits 12 failures at that threshold.
+The first complete BONES pass came at **61.11 seconds** in seed 1
+and **112.98 seconds** in seed 2. In seed 3 the save at 61.07 seconds
+missed just one motion. That meets 99.99% and rules out 100% at that save.
+The final policy passed. The earliest full pass is still unresolved. The
+[speedrun table](comparison/speedrun.csv) keeps these targets separate.
 
-The last policy still completed all 129,514 motions. An additional
-1,732.64 seconds of training lowered mean local MPJPE by **17.0%**.
-Local error fell on 121,313 motions and rose on 8,201. The median
-per-motion change was −2.30 mm, while the 95th percentile was
-+0.20 mm. A lower mean can hide a tail of regressions.
+| Seed | First 99.99% | First 100% | Update at 100% | Time since prior save |
+|---|---:|---:|---:|---:|
+| 1 | 61.11 s | 61.11 s | 1,200 | 30.24 s |
+| 2 | Unresolved | 112.98 s | 2,400 | 25.45 s |
+| 3 | 61.07 s | Unresolved | — | — |
+
+BONES permits 12 failures at 99.99%. The first save in each seed
+had at least 16, 15 and 16 failures respectively. The next two saves
+in seed 2 had at least one and two. The [additional screening
+round](../cpu_replay_v1/#can-a-larger-screen-rule-out-9999) ruled out
+99.99% on both first saves that were still in contention. A first
+passing time names a durable checkpoint. It cannot locate convergence
+between saves.
+
+The last policies kept nominal coverage. Relative to the first
+certified pass, mean local MPJPE fell by **17.0%** in seed 1 and
+**17.2%** in seed 2. Some individual motions got worse.
 
 | Seed | First → last save, s | Local MPJPE, mm | Root XY, cm | New failures |
 |---|---:|---:|---:|---:|
 | 1 | 61.11 → 1,793.75 | 15.44 → 12.81 | 5.11 → 3.30 | 0 |
+| 2 | 112.98 → 1,786.99 | 15.32 → 12.68 | 4.72 → 3.33 | 0 |
 
-These [paired nominal results](comparison/conditions.json) compare
-saves in one training run. The first policy has no stress or latency
-measurement in this report. The [analysis plan](../../docs/after-coverage.md)
-excludes incomplete certificates. Use **Speedrun** at 100% in the
-explorer to inspect individual runs.
+| Seed | Extra seconds | Motions with lower MPJPE | Higher MPJPE | Median change, mm | P95 change, mm |
+|---|---:|---:|---:|---:|---:|
+| 1 | 1,732.64 | 121,313 | 8,201 | −2.30 | +0.20 |
+| 2 | 1,674.00 | 122,410 | 7,104 | −2.37 | +0.08 |
+
+Each [paired result](comparison/conditions.json) uses the same 129,514
+motions at two saves of one training run. Changes subtract the first
+error from the last for each motion. These early policies have no
+stress or latency measurements in this report. The [analysis
+plan](../../docs/after-coverage.md) excludes incomplete certificates.
+Open [Speedrun](../index.html#board/bones129k/budget30/comparison/speed)
+at 100% to inspect each pair.
 
 ### Does XMimic qualify against MimicNow?
 
