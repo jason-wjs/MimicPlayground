@@ -4,6 +4,49 @@ import argparse
 import csv
 import json
 from pathlib import Path
+from statistics import median
+
+
+def check_shared_errors(page, rows, errors):
+    runs = {(r["method"], r["seed"]): r for r in rows}
+    for source in ("motion_decode", "100style", "bones_seed", "library"):
+        page.locator("#errorSource").select_option(source)
+        data = errors[source]
+        for sample in ("all", "common"):
+            page.locator("#errorSample").select_option(sample)
+            n = data["common_clips"] if sample == "common" else data["clips"]
+            assert f"{n:,} of {data['clips']:,}" in page.locator("#errorScope").inner_text()
+            expected = []
+            for m, method in enumerate(("xmimic", "mimicnow", "partymimic")):
+                for seed in range(1, 4):
+                    i = m * 3 + seed - 1
+                    run = runs[method, seed]
+                    failures = run["failure_timing"]["nominal"]
+                    blocks = failures.values() if source == "library" else [failures[source]]
+                    values = [run["checkpoint_s"], sum(b["failed"] for b in blocks)]
+                    for key in ("mpjpe_mm", "root_xy_cm"):
+                        values.append(data[sample][key][i] if n else None)
+                    expected.append(values)
+            for mode in ("seeds", "median"):
+                page.locator("#errorMode").select_option(mode)
+                actual = page.locator("#errorRows tr").evaluate_all(
+                    "rows => rows.map(r => Array.from(r.querySelectorAll('td'), c => c.textContent))"
+                )
+                if mode == "median":
+                    expected = [
+                        [
+                            median(col) if col[0] is not None else None
+                            for col in zip(*expected[i : i + 3], strict=True)
+                        ]
+                        for i in (0, 3, 6)
+                    ]
+                for display_row, values in zip(actual, expected, strict=True):
+                    for text, number in zip(display_row, values, strict=True):
+                        if number is None:
+                            assert text == "—"
+                        else:
+                            assert abs(float(text.replace(",", "")) - number) <= 0.00501
+                assert page.locator("#sharedErrors .grid").evaluate("el => el.scrollWidth <= el.clientWidth")
 
 
 def check_view_links(page, source, groups):
@@ -1146,6 +1189,10 @@ def check(page, source, width):
                 across = next((r["shared_failures"] for r in selected_rows if "shared_failures" in r), None)
                 show_shared = bool(across and condition == "nominal" and selected == "comparison")
                 assert show_shared == page.locator("#sharedFailures").is_visible()
+                errors_panel = next((r["shared_errors"] for r in selected_rows if "shared_errors" in r), None)
+                assert (show_shared and bool(errors_panel)) == page.locator("#sharedErrors").is_visible()
+                if show_shared and errors_panel:
+                    check_shared_errors(page, selected_rows, errors_panel)
                 if show_shared:
                     for subset in ("bones_seed", "100style", "motion_decode"):
                         page.locator("#sharedSource").select_option(subset)
@@ -1175,6 +1222,7 @@ def check(page, source, width):
                                         assert rate == "—"
                     page.locator("#devSeed").select_option("1")
                     assert not page.locator("#sharedFailures").is_visible()
+                    assert not page.locator("#sharedErrors").is_visible()
                     page.locator("#devSeed").select_option(selected)
                     assert page.locator("#sharedFailures .grid").evaluate(
                         "el => el.scrollWidth <= el.clientWidth"

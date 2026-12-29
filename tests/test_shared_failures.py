@@ -50,6 +50,135 @@ def panel(monkeypatch):
     return trials, cohorts, records
 
 
+@pytest.fixture
+def accuracy_panel(panel, monkeypatch):
+    trials, _, _ = panel
+    # Two common completions in the first block, just one in the second.
+    # All three seeds of the last tracker are the only failures at i = 1.
+    monkeypatch.setattr(timing, "SOURCES", {"bones_seed": (3, 198), "motion_decode": (5, 2952)})
+    for j, (meta, motions, rows) in enumerate(trials):
+        for i, motion in enumerate(motions):
+            if i >= 3:
+                motion["subset"] = "motion_decode"
+            failed = i not in (0, 2, 7) and (i != 1 or j >= 6)
+            steps = 1 if failed else motion["resampled_frames"] - 1
+            rows[i]["nominal"].update(
+                failed=failed, steps=steps, mpjpe_mm=2 * i + 10 * j, root_xy_cm=30 - i - j
+            )
+        totals = meta["profiles"]["nominal"]
+        for metric in ("steps", "failed", "mpjpe_mm", "root_xy_cm"):
+            total = sum(r["nominal"][metric] for r in rows.values())
+            totals[metric] = total if metric in ("steps", "failed") else total / len(rows)
+    cohorts = [overlap.collect(None, range(i, i + 3)) for i in (0, 3, 6)]
+    records = [timing.collect(None, i) for i in range(9)]
+    return trials, cohorts, records
+
+
+def test_paired_errors_use_one_shared_set_and_weight_by_motion_across_sources(accuracy_panel):
+    _, cohorts, records = accuracy_panel
+    data = shared.collect(None, range(9), cohorts, paired_errors=True)
+    result = shared.checked(data, cohorts, records)
+    means = result["paired_errors"]
+    assert means["bones_seed"]["common_clips"] == 2
+    assert means["motion_decode"]["common_clips"] == 1
+    assert means["library"]["common_clips"] == 3
+    assert means["library"]["clips"] == 8
+    for j in range(9):
+        assert means["library"]["common"]["mpjpe_mm"][j] == pytest.approx(6 + 10 * j)
+        assert means["library"]["common"]["root_xy_cm"][j] == pytest.approx(27 - j)
+        assert means["library"]["all"]["mpjpe_mm"][j] == pytest.approx(7 + 10 * j)
+        assert means["library"]["all"]["root_xy_cm"][j] == pytest.approx(26.5 - j)
+        assert means["motion_decode"]["common"]["mpjpe_mm"][j] == 14 + 10 * j
+    assert "paired_errors" not in shared.collect(None, range(9), cohorts)
+    assert "/private" not in json.dumps(data)
+
+
+@pytest.mark.parametrize("bad", ["negative", "nan", "bool", "shape", "extra", "all", "common", "other"])
+def test_paired_errors_check_metrics_and_reconcile_source_and_full_means(accuracy_panel, bad):
+    _, cohorts, records = accuracy_panel
+    data = shared.collect(None, range(9), cohorts, paired_errors=True)
+    errors = data["paired_errors"]
+    group = errors["motion_decode"]
+    v = group["common"]["mpjpe_mm"]
+    if bad == "shape":
+        v.pop()
+    elif bad == "extra":
+        group["common"]["path"] = "/private"
+    elif bad == "all":
+        errors["all"]["root_xy_cm"][-1] += 0.01
+    elif bad in ("common", "other"):
+        group[bad]["root_xy_cm"][2] += 1
+    else:
+        v[-1] = {"negative": -1, "nan": float("nan"), "bool": True}[bad]
+    with pytest.raises(ValueError):
+        shared.checked(data, cohorts, records)
+
+
+def test_paired_errors_require_valid_nominal_measurements(accuracy_panel):
+    trials, cohorts, _ = accuracy_panel
+    metrics = trials[-1][-1][7]["nominal"]
+    for bad in (None, True, -1, float("inf")):
+        metrics["mpjpe_mm"] = bad
+        with pytest.raises(ValueError, match="nominal"):
+            shared.collect(None, range(9), cohorts, paired_errors=True)
+    metrics["mpjpe_mm"] = 1.0
+    with pytest.raises(ValueError, match="Different all-motion error"):
+        shared.collect(None, range(9), cohorts, paired_errors=True)
+
+
+def test_no_shared_completions_leaves_library_mean_undefined(panel):
+    trials, cohorts, records = panel
+    for meta, _, rows in trials:
+        for row in rows.values():
+            row["nominal"].update(mpjpe_mm=22.0, root_xy_cm=5.0)
+        meta["profiles"]["nominal"].update(mpjpe_mm=22.0, root_xy_cm=5.0)
+    data = shared.collect(None, range(9), cohorts, paired_errors=True)
+    result = shared.checked(data, cohorts, records)["paired_errors"]["library"]
+    assert result["common_clips"] == 0 and result["common"] is None
+    assert result["all"]["mpjpe_mm"] == [22.0] * 9
+
+
+def test_empty_common_set_and_unanimous_success_have_no_invented_observations(accuracy_panel):
+    trials, _, _ = accuracy_panel
+    for meta, motions, rows in trials:
+        for i, row in rows.items():
+            row["nominal"].update(failed=i < 3, steps=motions[i]["resampled_frames"] - 1)
+        meta["profiles"]["nominal"].update(failed=3, steps=3150)
+    cohorts = [overlap.collect(None, range(i, i + 3)) for i in (0, 3, 6)]
+    records = [timing.collect(None, i) for i in range(9)]
+    data = shared.collect(None, range(9), cohorts, paired_errors=True)
+    assert data["paired_errors"]["bones_seed"]["common"] is None
+    assert data["paired_errors"]["motion_decode"]["other"] is None
+    view = shared.checked(data, cohorts, records)["paired_errors"]
+    assert view["library"]["common"] == view["motion_decode"]["all"]
+    data["paired_errors"]["bones_seed"]["common"] = view["library"]["all"]
+    with pytest.raises(ValueError, match="Empty"):
+        shared.checked(data, cohorts, records)
+
+
+@pytest.mark.parametrize("changed", ["root_xy_cm", "mpjpe_mm", "source", None])
+def test_shared_errors_check_ordered_ranked_policies_and_library_pairs(accuracy_panel, changed):
+    trials, cohorts, records = accuracy_panel
+    data = shared.collect(None, range(9), cohorts, paired_errors=True)
+    rows = [{"method": shared.METHODS[j // 3], "recipe": "official", "seed": 1 + j % 3} for j in range(9)]
+    policies = {r["policy_sha256"]: (r, row) for r, row in zip(records, rows, strict=True)}
+    block = {"mpjpe_mm": 82}
+    ranked_row = dict(trials[8][0]["profiles"]["nominal"])
+    ranked_row["library_pair"] = {"by_subset": {"nominal": {"bones_seed": block}}}
+    ranked = {(FULL.scope, "partymimic", "official", 3): ({}, ranked_row)}
+    if changed == "source":
+        block["mpjpe_mm"] += 1
+    elif changed:
+        ranked_row[changed] += 1
+    if changed:
+        with pytest.raises(ValueError, match="disagree"):
+            shared.attach(data, policies, cohorts, ranked=ranked)
+        return
+    shared.attach(data, policies, cohorts, ranked=ranked)
+    assert rows[0]["shared_errors"]["library"]["common_clips"] == 3
+    assert all("shared_errors" not in row for row in rows[1:])
+
+
 def test_joint_population_recovers_each_three_way_count_at_every_horizon(panel):
     trials, cohorts, records = panel
     data = shared.collect(None, range(9), cohorts)
@@ -163,7 +292,7 @@ def test_attachment_requires_all_formal_official_policies_and_all_three_seed_tab
     groups = [write(i, c) for i, c in enumerate(cohorts)]
     inputs = [write(i + 3, r) for i, r in enumerate(records)]
     path = tmp_path / "all.json"
-    opts = SimpleNamespace(replays=range(9), overlaps=groups, out=path, store=None)
+    opts = SimpleNamespace(replays=range(9), overlaps=groups, out=path, store=None, paired_errors=False)
     shared.publish(opts)
     with pytest.raises(FileExistsError):
         shared.publish(opts)

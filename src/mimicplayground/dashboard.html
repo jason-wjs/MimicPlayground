@@ -223,6 +223,19 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #exposureBars b{font-size:13px}
 #exposureBars .devBar{grid-template-columns:130px minmax(30px,1fr) 74px}
 #sharedFailures .axis label{min-width:min(180px,100%)}
+#sharedErrors .axis label{min-width:min(170px,100%)}
+#sharedErrors table{table-layout:fixed;white-space:normal}
+#sharedErrors th:first-child{width:24%}
+#sharedErrors :is(th,td){font-size:13px;padding:9px 8px}
+#errorRows .measure{height:5px}
+@media(max-width:615px){
+  #sharedErrors thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #sharedErrors :is(table,tbody){display:block}
+  #sharedErrors tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #sharedErrors th:first-child{width:auto;grid-column:1 / -1;padding:9px 5px 3px}
+  #sharedErrors td{padding:4px 3px 9px;text-align:left;font-size:12px;letter-spacing:-0.15px}
+  #sharedErrors td:before{content:attr(data-label);display:block;color:var(--muted);font-size:11px}
+}
 #sharedSummary{font-weight:600;color:var(--ink)}
 #sharedFailures table{white-space:normal;table-layout:fixed}
 #sharedFailures th:first-child{width:43%}
@@ -790,6 +803,34 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </table>
       </div>
       <p>Lost motions passed under nominal control and failed in this condition. Recovered motions did the reverse. The two MPJPE columns use only motions that passed both tests for that policy. Their sample can vary by row.</p>
+    </details>
+    <details id="sharedErrors" open hidden>
+      <summary>How accurately do nine policies track the same motions?</summary>
+      <p>Full-323K · Official · nominal control. Compare the last saves of three trackers at seeds 1–3. Training times differ. These comparisons do not qualify a policy for the leaderboard.</p>
+      <div class="axis">
+        <label class="stacked">Motions<select id="errorSource">
+          <option value="library">Full library</option>
+          <option value="bones_seed">BONES-SEED</option>
+          <option value="motion_decode">Motion Decode</option>
+          <option value="100style">100STYLE</option>
+        </select></label>
+        <label class="stacked">Average errors over<select id="errorSample">
+          <option value="common">All nine completed</option>
+          <option value="all">All motions</option>
+        </select></label>
+        <label class="stacked">Rows<select id="errorMode">
+          <option value="median">Median of three seeds</option>
+          <option value="seeds">Individual seeds</option>
+        </select></label>
+      </div>
+      <p id="errorScope" aria-live="polite"></p>
+      <div class="grid" role="region" aria-label="Full library errors, training time and failures" tabindex="0">
+        <table>
+          <thead><tr><th>Tracker</th><th>Save time (s)</th><th>Failures</th><th>MPJPE (mm)</th><th>Drift (cm)</th></tr></thead>
+          <tbody id="errorRows"></tbody>
+        </table>
+      </div>
+      <p>Failures cover every motion in the selection. Error means weight motions equally. Bars start at zero and use the largest displayed value in each column. A dash means no shared completions.</p>
     </details>
     <details id="sharedFailures" open hidden>
       <summary>Which trackers fail on the same motions?</summary>
@@ -2685,12 +2726,47 @@ if(dev.length){
     text("devPairedNote","Paired results for "+pairs.length+" of "+rows.length+" selected policies. "+
       (swapped?swapped+(swapped===1?" policy kept its":" policies kept their")+" failure count but failed on different motions.":""));
   }
+  function sharedErrorsView(rows,methods,data){
+    get("sharedErrors").hidden=!data;
+    if(!data)return;
+    const source=get("errorSource"),sample=get("errorSample"),mode=get("errorMode");
+    const ordered=methods.flatMap(m=>[1,2,3].map(seed=>rows.find(r=>r.method===m&&r.seed===seed)));
+    function draw(){
+      const set=data[source.value],common=sample.value==="common",means=set[sample.value];
+      const n=common?set.common_clips:set.clips;
+      text("errorScope","Errors on "+fmt(n)+" of "+fmt(set.clips)+" motions. "+
+        (common?"Every policy finished the selected motions.":"Failed motions contribute their executed steps."));
+      const values=ordered.map((r,i)=>{
+        const all=r.failure_timing.nominal;
+        const failed=source.value==="library"?Object.values(all).reduce((s,b)=>s+b.failed,0):all[source.value].failed;
+        return [r.checkpoint_s,failed,means?.mpjpe_mm[i],means?.root_xy_cm[i]];
+      });
+      const entries=mode.value==="seeds"?ordered.map((r,i)=>[r.method,title(r),values[i]]):methods.map((m,i)=>{
+        const group=values.slice(i*3,i*3+3);
+        return [m,display(m),group[0].map((_,j)=>group.map(row=>row[j]).sort((a,b)=>a-b)[1])];
+      });
+      const labels=["Save (s)","Failures","Pose (mm)","Drift (cm)"];
+      const peaks=labels.map((_,j)=>Math.max(...entries.map(e=>e[2][j]||0)));
+      const body=get("errorRows");body.replaceChildren();
+      for(const [method,label,metrics] of entries){
+        const tr=node("tr",body);node("th",tr,label);
+        metrics.forEach((value,j)=>{
+          const cell=node("td",tr,fmt(value,j===1?0:2));cell.dataset.label=labels[j];
+          if(!Number.isFinite(value))return;
+          const bar=node("div",node("div",cell,undefined,"measure"));
+          bar.style.width=(peaks[j]?100*value/peaks[j]:0)+"%";bar.style.background=palette(method);
+        });
+      }
+    }
+    source.onchange=sample.onchange=mode.onchange=draw;draw();
+  }
   function sharedFailuresView(rows,profile){
     const methods=["xmimic","mimicnow","partymimic"];
     const data=rows.find(r=>r.shared_failures)?.shared_failures;
     const visible=data && profile==="nominal" &&
       methods.every(m=>rows.filter(r=>r.method===m && r.failure_timing?.nominal).length===3);
     get("sharedFailures").hidden=!visible;
+    sharedErrorsView(rows,methods,visible&&rows.find(r=>r.shared_errors)?.shared_errors);
     if(!visible)return;
     const source=get("sharedSource"), threshold=get("sharedThreshold"), horizon=get("sharedWindow");
     if(!horizon.options.length){

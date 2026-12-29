@@ -93,7 +93,7 @@ uses nominal control.
 .venv/bin/mplay shared-failures \
   "$XM1" "$XM2" "$XM3" "$MN1" "$MN2" "$MN3" "$PARTY1" "$PARTY2" "$PARTY3" \
   --store "$FULL_STORE" --overlaps "$XM_OVERLAP" "$MN_OVERLAP" "$PARTY_OVERLAP" \
-  --out runs/shared-official.json
+  --paired-errors --out runs/shared-official.json
 ```
 
 The command reads one replay at a time. It checks the motion source
@@ -102,6 +102,13 @@ The public file stores one row for each observed combination of
 scheduled duration band, nine failure intervals and a motion count.
 An interval of −1 means success. The nine entries follow the command
 order. The file contains no motion IDs, trajectories or file paths.
+
+With `--paired-errors`, the same pass through the replays also records
+the nine means for each metric in that order. The `paired_errors`
+object stores the complete library under `all`. Each source stores
+`common` (all nine completed), `other` (at least one policy failed)
+and `all`. An empty set is `null`. Omitting this flag preserves the
+counts-only comparison.
 
 Place the file next to the other tables in
 `benchmarks/g1_failure_timing_v1/`. The [release check](results.md#verify-a-release-offline)
@@ -112,3 +119,6 @@ choose Full-323K, Official, seeds 1–3 and nominal control. The default
 view uses the whole Motion Decode reference and at least two failing
 seeds per tracker. Change the source, minimum seeds or window to inspect
 the sensitivity checks. Selecting a single seed hides this comparison.
+In the accuracy table, choose **Individual seeds** to inspect the
+averages contributing to each median. Its controls use whole motions
+and are independent of the failure threshold and time window.

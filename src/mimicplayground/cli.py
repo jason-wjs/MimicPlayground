@@ -240,6 +240,9 @@ def main():
     c.add_argument(
         "--overlaps", type=Path, nargs=3, required=True, help="Three matching failure-overlap files"
     )
+    c.add_argument(
+        "--paired-errors", action="store_true", help="Compare errors on motions all nine policies complete"
+    )
     c.add_argument("--store", type=Path, required=True)
     c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")

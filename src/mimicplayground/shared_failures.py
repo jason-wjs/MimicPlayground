@@ -5,7 +5,7 @@ from collections import Counter
 
 import numpy as np
 
-from . import failure_overlap
+from . import failure_overlap, shared_errors
 from . import failure_timing as timing
 from .compare import read
 from .nominations import valid_digest
@@ -27,19 +27,24 @@ def _policy_groups(groups):
     return groups
 
 
-def collect(store, paths, cohorts):
+def collect(store, paths, cohorts, *, paired_errors=False):
     if len(paths) != 9 or len(cohorts) != 3:
         raise ValueError("Expected three replays per tracker and three overlap reports")
     groups = _policy_groups([c.get("policies") if isinstance(c, dict) else None for c in cohorts])
     # Keep the exact durations private and group them only after alignment.
     count = sum(n for n, _ in timing.SOURCES.values())
     matrix = np.empty((count, 11), dtype=np.int8)
+    values = np.empty((count, 9, 2), dtype=np.float64) if paired_errors else None
     lengths = np.empty(count, dtype=np.int32)
     sources = list(timing.SOURCES)
     records = []
     for column, path in enumerate(paths):
         obs = {}
-        record = timing.collect(store, path, observations=obs)
+        meta, motions, rows = timing.evidence(store, path)
+        record = timing.from_evidence(meta, motions, rows, observations=obs)
+        if values is not None:
+            shared_errors.fill(values[:, column], meta, rows)
+        del meta, motions, rows
         if len(obs) != count or record["policy_sha256"] != groups[column // 3][column % 3]:
             raise ValueError("Mismatched Full-323K replay selection or policy order")
         records.append(record)
@@ -65,6 +70,8 @@ def collect(store, paths, cohorts):
         "policies": groups,
         "sources": bins,
     }
+    if values is not None:
+        data["paired_errors"] = shared_errors.collect(values, matrix, sources)
     checked(data, cohorts, records)
     return data
 
@@ -114,7 +121,8 @@ def checked(data, cohorts, records):
             raise ValueError("Different reference schedules across trackers")
     if (
         not isinstance(data, dict)
-        or data.keys() != {"schema", "diagnostic_only", *ENVIRONMENT, "policies", "sources"}
+        or data.keys() - {"paired_errors"}
+        != {"schema", "diagnostic_only", *ENVIRONMENT, "policies", "sources"}
         or data["schema"] != SCHEMA
         or data["diagnostic_only"] is not True
         or any(r[k] != data[k] for r in records for k in ENVIRONMENT)
@@ -124,13 +132,16 @@ def checked(data, cohorts, records):
         or data["sources"].keys() != timing.SOURCES.keys()
     ):
         raise ValueError("Incompatible Full-323K tracker comparison")
-    return {
+    result = {
         key: _source(rows, [c["profiles"]["nominal"][key] for c in cohorts])
         for key, rows in data["sources"].items()
     }
+    if "paired_errors" in data:
+        result["paired_errors"] = shared_errors.checked(data["paired_errors"], result)
+    return result
 
 
-def attach(data, policies, overlaps):
+def attach(data, policies, overlaps, *, ranked=None):
     groups = _policy_groups(data.get("policies"))
     if any(k not in policies for g in groups for k in g):
         raise ValueError("Missing policies for the shared failure analysis")
@@ -146,12 +157,19 @@ def attach(data, policies, overlaps):
         ):
             raise ValueError("Expected one overlap per Official tracker in the specified order")
         cohorts.append(found[0])
-    records = [policies[k][0] for g in groups for k in g]
-    policies[groups[0][0]][1]["shared_failures"] = checked(data, cohorts, records)
+    records, rows = zip(*(policies[k] for g in groups for k in g), strict=True)
+    counts = checked(data, cohorts, records)
+    if "paired_errors" in counts:
+        view = counts.pop("paired_errors")
+        shared_errors.verify_ranked(view, rows, ranked or {})
+        rows[0]["shared_errors"] = view
+    rows[0]["shared_failures"] = counts
 
 
 def publish(args):
-    data = collect(args.store, args.replays, [read(p) for p in args.overlaps])
+    data = collect(
+        args.store, args.replays, [read(p) for p in args.overlaps], paired_errors=args.paired_errors
+    )
     with args.out.open("x") as f:
         json.dump(data, f, indent=2, allow_nan=False)
         f.write("\n")

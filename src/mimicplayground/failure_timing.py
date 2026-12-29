@@ -30,7 +30,10 @@ def duration_band(length):
 
 
 def collect(store, replay, *, observations=None):
-    meta, motions, rows = evidence(store, replay)
+    return from_evidence(*evidence(store, replay), observations=observations)
+
+
+def from_evidence(meta, motions, rows, *, observations=None):
     if (
         meta["scope"] != FULL.scope
         or meta["split"] != "full"
@@ -212,4 +215,4 @@ def attach(paths, datasets, sources, ranked):
     for cohort in cohorts:
         failure_overlap.attach(cohort, policies)
     for comparison in comparisons:
-        shared_failures.attach(comparison, policies, cohorts)
+        shared_failures.attach(comparison, policies, cohorts, ranked=ranked)
