@@ -141,6 +141,31 @@ def test_release_binds_primary_latency_and_preserves_the_original(completed, tmp
         path.write_bytes(previous)
 
 
+def test_gated_report_round_trips_the_distinct_first_pass_and_first_accurate_save(completed, tmp_path):
+    import csv
+
+    root, _, _ = completed
+    limits = {"mpjpe_mm": 18.5, "dr_failed": 0}
+    data = boards.boards(boards.load_runs([root], False), limits) | {"scope": BONES.scope}
+    report.release(tmp_path / "public", [root], data, None)
+    panel = dashboard.load_group(tmp_path / "public")
+    (speed,) = panel["speed"]
+    assert speed["time_to_coverage_s"] == 10
+    assert speed["time_to_quality_s"] == speed["quality"]["observed_s"] == 20
+    assert speed["quality"] == data["speedrun"][0]["quality"]
+    assert panel["gates"] == limits
+    with (tmp_path / "public/speedrun.csv").open() as f:
+        (row,) = csv.DictReader(f)
+    assert row["quality_status"] == "certified" and float(row["quality_observed_s"]) == 20
+    assert row["quality_next_save_s"] == "" and "metrics" not in "".join(row.values())
+    path = tmp_path / "public/dataset_manifest.json"
+    manifest = read(path)
+    manifest["quality_gates"]["mpjpe_mm"] = 18
+    save(path, manifest)
+    with pytest.raises(ValueError, match="quality"):
+        dashboard.load_group(tmp_path / "public")
+
+
 @pytest.mark.parametrize("timed", [True, False])
 def test_earlier_frontier_policy_has_its_own_provenance_and_optional_timing(completed, tmp_path, timed):
     root, early, last = completed

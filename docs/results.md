@@ -91,6 +91,43 @@ and empty cells for missing measurements.
 - **Learning curves** exports one row per 4,096-motion screening save.
   These rows carry no full-library certificate.
 
+### How soon did one checkpoint meet my quality limits?
+
+Select **Speedrun** and then **100% + my limits**. This option appears
+when the explorer has a checkpoint history for every listed run. Try
+a local MPJPE limit of 16 mm and a randomized-dynamics (DR) failure limit
+of 40. These example bounds were chosen after the experiments. Every
+limit must hold at the same save, alongside zero nominal failures and
+three complete replays. A single witnessed nominal failure disqualifies
+a save. Published measurements that already exceed a limit can also
+rule it out. Missing measurements cannot establish a pass.
+
+For example, [XMimic official seed 1](../benchmarks/official_g1_v1/comparison.json)
+first finished the library at 52.11 s with a local MPJPE of 16.015 mm.
+At 61.64 s it achieved 15.492 mm. Both saves had 23 DR failures. With
+the 16 mm limit, 61.64 s is the observed upper bound. The first save
+that still needs evidence is at 54.37 s. Moving the limit to 16.1 mm
+certifies the earlier 52.11 s save for this exploratory query.
+The filter never changes the official thresholds or ranking.
+
+For a planned comparison, [set the gates when publishing](running.md#quality-limits).
+Choose **100% + report limits** to inspect that decision. The CSV
+download distinguishes report limits from exploratory ones and includes
+the active bounds. Saturation uses a fraction from zero to one.
+
+| Evidence | What the time means |
+|---|---|
+| Certified | This save passed and every earlier save was ruled out. |
+| Unresolved | An earlier save needs evidence, or no pass is known and at least one save is still in contention. |
+| Not reached | Every save failed coverage or missed a limit. |
+
+The explorer uses the final saves, earlier frontier saves and published
+checkpoint checks. It leaves a save unresolved when a private replay
+has no corresponding public measurements. The next nominal check in
+the coverage history can differ from the first pending quality check.
+
+### Inspect a Pareto decision
+
 Select a point in **Trade-offs**, **Pareto frontier** or **Robustness**
 and open **Why this result?** beneath the chart. For a fully covered save
 the selector lists other frontier saves in that experiment. A dominating

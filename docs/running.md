@@ -130,4 +130,26 @@ Repeat training and scoring with seeds 1, 2 and 3. The private compare command t
 .venv/bin/mplay report runs/{party,mn,xm}-s{1,2,3} --baseline partymimic --out runs/release
 ```
 
-Open `runs/release/report.html` locally. Only the six aggregate files in that directory are intended for publication. A release is regenerated into a fresh directory. Optional `--gates` accepts a JSON file of numeric upper bounds on `mpjpe_mm`, `joint_deg`, `dr_failed`, `dr_mpjpe_mm`, `saturation` or `rate`. Freeze those bounds before comparing runs.
+Open `runs/release/report.html` locally. Only the aggregate files in that directory are intended for publication. Generate each release into a fresh directory.
+
+### Quality limits
+
+To measure time to quality, freeze a JSON file of numeric upper bounds
+before comparing runs. Pass it to `mplay report` with
+`--gates path/to/limits.json`. Valid keys are `mpjpe_mm`, `joint_deg`,
+`dr_failed` (a whole number), `dr_mpjpe_mm`, `saturation` (a fraction
+from zero to one) and `rate` (rad/s).
+For example, these limits require the same policy to meet both criteria.
+
+```json
+{"mpjpe_mm": 16, "dr_failed": 40}
+```
+
+The report records the bounds and a checkpoint history under
+`speedrun[].quality`. The CSV distinguishes the first certified time
+(`time_to_quality_s`) from an observed pass (`quality_observed_s`) and
+the earliest unresolved save (`quality_next_save_s`). The
+[explorer](results.md#how-soon-did-one-checkpoint-meet-my-quality-limits)
+also supports exploratory bounds. An older gated report without
+checkpoint checks remains readable, but needs regeneration for offline
+verification of its quality timing.

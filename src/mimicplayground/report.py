@@ -21,7 +21,14 @@ def write_csv(path, rows):
 
 
 def speed_row(row):
-    flat = {k: v for k, v in row.items() if k not in ("milestones", "screen")}
+    flat = {k: v for k, v in row.items() if k not in ("milestones", "screen", "quality")}
+    if "quality" in row:
+        proof = row["quality"]
+        flat.update(
+            quality_status=proof["status"],
+            quality_observed_s=proof["observed_s"],
+            quality_next_save_s=proof["next_save_s"],
+        )
     for level, metrics in row["milestones"].items():
         flat.update({f"t{level}_{k}": v for k, v in metrics.items()})
     return flat

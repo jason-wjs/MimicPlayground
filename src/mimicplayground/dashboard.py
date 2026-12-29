@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from statistics import mean, median, stdev
 
+from . import quality
 from .catalog import for_scope
 from .compare import RULES, read
 
@@ -242,7 +243,16 @@ def group(data, manifest=None, pairs=None):
             raise ValueError("Pareto entry lacks full nominal coverage or a matching run")
     if len(data["speedrun"]) != len(fixed) or {r["run"] for r in data["speedrun"]} != set(by_run):
         raise ValueError("Missing or duplicate speedrun evidence")
-    speeds = [_speed(r, by_run[r["run"]]) for r in data["speedrun"]]
+    speeds = []
+    gates = data.get("gates")
+    if manifest and (manifest.get("quality_gates") or {}) != (gates or {}):
+        raise ValueError("Manifest and report quality gates differ")
+    for r in data["speedrun"]:
+        last = by_run[r["run"]]
+        speed = _speed(r, last)
+        if proof := quality.verify(r, gates, last, front, spec):
+            speed["quality"] = proof
+        speeds.append(speed)
     methods = {r["method"] for r in fixed}
     baseline = (manifest or {}).get("baseline")
     if manifest and (

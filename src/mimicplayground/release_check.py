@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import boards, dashboard, full, report
+from . import boards, dashboard, full, quality, report
 from .catalog import BONES, for_scope
 from .compare import CONFIG, RULES, improvements, read, regression
 from .data import sha
@@ -139,12 +139,16 @@ def _traces(data, manifest, dev):
     count = 0
     for row in data["speedrun"]:
         last = fixed[row["run"]]
+        if data.get("gates") and not row.get("quality"):
+            raise ValueError("Release lacks a quality checkpoint history")
         if any(row[k] != last[k] for k in ("method", "seed")):
             raise ValueError("Speedrun identity differs from the fixed-budget policy")
         item = dev.get((data["scope"], last["recipe"], last["method"], last["seed"]))
         if not item or not item.get("nominal_trace"):
             continue
         trace = item["nominal_trace"]
+        if row.get("quality"):
+            quality.match_trace(row["quality"], trace)
         proof = manifest["runs"][last["run"]]
         if (
             any(

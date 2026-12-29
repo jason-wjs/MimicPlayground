@@ -1,9 +1,8 @@
 import argparse
 import json
-import math
 from pathlib import Path
 
-from . import execution, replay_benchmark, replay_queue
+from . import execution, quality, replay_benchmark, replay_queue
 from .boards import boards, coverage, load_runs, milestone
 from .catalog import BONES, FULL, for_scope, for_store
 from .compare import RULES, compare, read
@@ -407,11 +406,7 @@ def main():
         result = certify(a) if a.certify else score_run(a)
     else:
         gates = read(a.gates) if a.gates else None
-        if a.gates and (
-            not gates
-            or not set(gates) <= {"mpjpe_mm", "joint_deg", "dr_failed", "dr_mpjpe_mm", "saturation", "rate"}
-            or not all(math.isfinite(v) and v >= 0 for v in gates.values())
-        ):
+        if a.gates and not quality.valid(gates):
             p.error("Invalid quality gates")
         sources = None
         if a.latency_pair or a.latency_store:

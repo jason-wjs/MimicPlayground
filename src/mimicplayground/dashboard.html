@@ -64,7 +64,7 @@ nav button:focus-visible{outline-offset:-3px}
 .caps{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:10px;padding-top:10px}
 .caps input{width:100%;min-width:0;background:var(--surface);color:var(--ink);cursor:text;padding:8px 10px;border:1px solid var(--rule);border-radius:7px}
 .caps input:invalid{border-color:var(--alert)}
-#limits small{display:block;line-height:1.5;margin-top:9px}
+#limits small,#qualityLimits small:not([hidden]){display:block;line-height:1.5;margin-top:9px}
 #seedRule{margin-top:12px;align-items:center;gap:8px;flex-wrap:wrap}
 #seedRule:not([hidden]){display:flex}
 #seedRule small{margin-top:0}
@@ -410,6 +410,18 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         <label class="stacked" id="xLabel">Horizontal axis<select id="x"></select></label>
         <label class="stacked" id="yLabel">Vertical axis<select id="y"></select></label>
         <label class="stacked" id="levelLabel" hidden>Success threshold<select id="level"></select></label>
+      </div>
+      <div id="qualityLimits" hidden>
+        <div class="caps">
+          <label class="stacked">Local MPJPE (mm)<input data-target="mpjpe_mm" type="number" min="0" step="any" placeholder="Any"></label>
+          <label class="stacked">DR failures<input data-target="dr_failed" type="number" min="0" step="1" placeholder="Any"></label>
+          <label class="stacked">DR MPJPE (mm)<input data-target="dr_mpjpe_mm" type="number" min="0" step="any" placeholder="Any"></label>
+          <label class="stacked">Joint MAE (°)<input data-target="joint_deg" type="number" min="0" step="any" placeholder="Any"></label>
+          <label class="stacked">Saturation (0–1)<input data-target="saturation" type="number" min="0" max="1" step="any" placeholder="Any"></label>
+          <label class="stacked">Target rate (rad/s)<input data-target="rate" type="number" min="0" step="any" placeholder="Any"></label>
+        </div>
+        <small>Exploratory. Enter at least one upper bound. One fully evaluated save must meet all limits and finish every nominal motion.</small>
+        <small id="qualityError" class="warn" role="alert" hidden>Check the limits. Failures must be whole numbers.</small>
       </div>
       <svg id="plot" role="group" aria-label="Metric chart. Select a point for details."></svg>
       <output id="readout" aria-live="polite"></output>
@@ -994,6 +1006,7 @@ const metrics = {
   delay20_mpjpe_mm:["20 ms MPJPE","mm",2],dr_mpjpe_mm:["DR MPJPE","mm",2],
   rate:["Target rate","rad/s",2],saturation:["Saturation","%",3],p99_ms:["P99 control","ms",3],
   certified:["Certified","s",2],observed:["Observed","s",2],resolution:["Save interval","s",2],
+  next_save_s:["First pending","s",2],
   screenFailures:["Screen failures","",0],screenError:["Screen MPJPE","mm",2],
   logged_steps:["Training steps","",0],median_iters_s:["Median throughput","it/s",2],
 };
@@ -1047,6 +1060,39 @@ const runSpeed = row => current().speed.find(s=>s.run===row.run);
 const visible = r => !state.hidden.has(r.method) && (get("seed").value==="all" || +get("seed").value===r.seed);
 const level = () => get("level").value;
 const caps=Array.from(document.querySelectorAll("[data-limit]"));
+const targets=Array.from(document.querySelectorAll("[data-target]"));
+const qualityView=()=>state.view==="speed"&&["custom","quality"].includes(level());
+function qualityBounds(){
+  if(level()==="quality")return current().gates;
+  return Object.fromEntries(targets.filter(c=>c.value!=="").map(c=>[c.dataset.target,Number(c.value)]));
+}
+function needsTarget(){
+  return state.view==="speed"&&level()==="custom"&&
+    (!Object.keys(qualityBounds()).length||targets.some(c=>!c.validity.valid));
+}
+function historyFor(row){
+  const proof=runSpeed(row)?.quality;
+  if(proof)return proof.checks;
+  const group=dev.find(g=>g.scope===current().scope);
+  return group?.runs.find(r=>r.matched_full&&r.recipe===row.recipe&&r.method===row.method&&r.seed===row.seed)?.nominal_trace;
+}
+function exploreQuality(row,gates){
+  const known=new Map(current().pareto.filter(p=>p.run===row.run).map(p=>[p.seconds,p]));
+  known.set(row.seconds,row);
+  let next=null,seen=null;
+  for(const save of historyFor(row)){
+    if(save.failure_floor>0)continue;
+    const values=known.get(save.seconds)??save.metrics;
+    if(values&&Object.entries(gates).some(([k,cap])=>Number.isFinite(values[k])&&values[k]>cap))continue;
+    if(!save.full_nominal||!values||Object.keys(gates).some(k=>!Number.isFinite(values[k]))){
+      next??=save.seconds;
+    }else{
+      seen=save.seconds;break;
+    }
+  }
+  return {seconds:next?null:seen,observed_s:seen,next_save_s:next,
+    status:next?"unresolved":seen?"certified":"not_reached"};
+}
 function bounds(){
   const invalid=caps.some(c=>!c.validity.valid);
   // Parse the original decimal. A browser may round valueAsNumber even with step="any".
@@ -1102,11 +1148,13 @@ function source(limits=bounds()){
     })));
   }
   if(state.view==="speed"){
+    const gates=qualityBounds();
+    if(needsTarget())return [];
     return points.map(r=>{
       const speed=runSpeed(r);
-      const obs=speed.milestones[level()];
+      const obs=level()==="custom"?exploreQuality(r,gates):level()==="quality"?speed.quality:speed.milestones[level()];
       return {...r,certified:obs?.seconds,observed:obs?.observed_s,certificate:obs?.status,
-        resolution:level()==="100"?speed.resolution_s:null};
+        next_save_s:obs?.next_save_s,resolution:level()==="100"?speed.resolution_s:null};
     });
   }
   if(limits.invalid)return [];
@@ -1134,9 +1182,13 @@ function reset(){
   state.hidden.clear();get("covered").checked=false;get("allSeeds").checked=false;
   get("limits").open=false;
   for(const c of caps)c.value="";
+  for(const c of targets)c.value="";
   options("seed",[["all","All"],...Array.from(new Set(g.fixed.map(r=>r.seed))).sort((a,b)=>a-b).map(v=>[v,"s"+v])],"all");
   const levels=["100","99.99","99.9","99"].filter(k=>g.speed.some(r=>r.milestones[k]));
-  options("level",levels.map(k=>[k,k+"%"]),"100");
+  const choices=levels.map(k=>[k,k+"%"]);
+  if(g.speed.every(r=>r.quality))choices.push(["quality","100% + report limits"]);
+  if(g.fixed.every(r=>historyFor(r)?.length))choices.push(["custom","100% + my limits"]);
+  options("level",choices,"100");
   const methods=get("methods");methods.replaceChildren();
   for(const id of Array.from(new Set(g.fixed.map(r=>r.method))).sort()){
     const b=node("button",methods);dot(b,id);b.append(document.createTextNode(display(id)));
@@ -1385,20 +1437,37 @@ function frontierEvidence(r){
 function inspect(r){
   frontierEvidence(r);
   const box=get("inspect");box.replaceChildren();
+  if(!r&&needsTarget()){
+    node("h3",box,"Set a quality target");
+    node("p",box,"Enter valid limits to check the published saves. This comparison leaves the leaderboard unchanged.");
+    return;
+  }
   if(!r){node("h3",box,"No matching rows");node("p",box,"Adjust the filters or choose a different experiment.");return}
   const speed=state.view==="speed",curve=state.view==="curve";
-  node("small",box,curve?"Screen checkpoint":speed?"Coverage evidence":isFront(r)?"Pareto frontier":"Fixed budget");
+  node("small",box,curve?"Screen checkpoint":qualityView()?(level()==="quality"?"Report limits":"Exploratory limits"):
+    speed?"Coverage evidence":isFront(r)?"Pareto frontier":"Fixed budget");
   const name=node("h2",box);dot(name,r.method);name.append(document.createTextNode(title(r)));
   const tag=curve?fmt(r.screenFailures)+" / 4,096 failed":speed?(statusText[r.certificate]||"Unavailable"):
     !r.failed?"Full nominal coverage":fmt(r.failed)+" nominal failures";
   node("span",box,tag,"pill"+((curve?r.screenFailures:speed?!r.certified:r.failed)?" warn":""));
   const dl=node("dl",box);
-  const fields=curve?["seconds","screenError"]:speed?["certified","observed","resolution"]:
+  const fields=curve?["seconds","screenError"]:speed?["certified","observed",qualityView()?"next_save_s":"resolution"]:
     (state.view==="robust"?["failed","delay20_failed","dr_failed","mpjpe_mm","delay20_mpjpe_mm","dr_mpjpe_mm","p99_ms"]:
     ["seconds","mpjpe_mm","root_xy_cm","joint_deg","rate","p99_ms"]);
   for(const k of fields){if(val(r,k)!==null){node("dt",dl,metrics[k][0]);node("dd",dl,value(r,k))}}
   if(curve){node("p",box,"Screening helps locate promising checkpoints. A perfect screen still needs a full replay.");return}
   if(speed){
+    if(qualityView()){
+      node("p",box,"One save must complete every nominal motion and meet each limit.");
+      for(const [k,v] of Object.entries(qualityBounds())){
+        node("div",box,(k==="saturation"?"Saturation (fraction)":label(k))+" ≤ "+v);
+      }
+      node("p",box,r.certified?"The first passing save is established. Earlier saves failed coverage or exceeded a limit.":
+        r.certificate==="not_reached"?"Every save failed coverage or missed a limit.":
+        r.observed?"A save meets every limit. Missing evidence could move the first pass earlier.":
+        "No observed pass. At least one save still needs evidence.");
+      return;
+    }
     node("p",box,r.certified?"All earlier checkpoints were ruled out by enough witnessed failures.":
       r.observed?"A full replay passed. At least one earlier save remains unresolved.":
       r.certificate==="not_reached"?"Every eligible save has enough observed failures to rule out this threshold.":
@@ -1476,7 +1545,7 @@ function plot(rows){
   text("pointCount",fmt(points.length)+" plotted"+(rows.length>points.length?" · "+fmt(rows.length-points.length)+" without a measurement":""));
   text("readout",points.length?"Select a point or a row for details.":"");
   if(!points.length){
-    const msg=rows.length?"No measured pass for this threshold":curve?"No screen results available":"No points match the filters";
+    const msg=needsTarget()?"Set a quality target":rows.length?"No measured pass for this threshold":curve?"No screen results available":"No points match the filters";
     svg("text",{x:W/2,y:H/2,"text-anchor":"middle"},msg);
     return;
   }
@@ -1552,7 +1621,7 @@ const keyLabels={
   method:"Tracker",seconds:"Last s",failed:"Failed",mpjpe_mm:"MPJPE mm",joint_deg:"Joint °",
   root_xy_cm:"Drift cm",delay20_failed:"20 ms fails",dr_failed:"DR fails",p99_ms:"P99 ms",
   dr_mpjpe_mm:"DR mm",delay20_mpjpe_mm:"20 ms error mm",saturation:"Sat. %",rate:"Rate rad/s",
-  certificate:"Evidence",observed:"Observed s",certified:"Certified s",resolution:"Interval s",
+  certificate:"Evidence",observed:"Observed s",certified:"Certified s",resolution:"Interval s",next_save_s:"First pending s",
   screenFailures:"Failed / 4,096",screenError:"Screen MPJPE mm"
 };
 function downloadRows(rows){
@@ -1560,8 +1629,15 @@ function downloadRows(rows){
   function record(r){
     const base={scope:g.scope,protocol:g.protocol,cohort:g.cohort,recipe:g.recipe,view,
       run:r.run,method:r.method,seed:r.seed};
-    if(view==="speed")return {...base,library_clips:g.clips,target_pct:level(),status:r.certificate,
-      certified_s:r.certified,observed_s:r.observed,resolution_s:r.resolution};
+    if(view==="speed"){
+      const item={...base,library_clips:g.clips,target_pct:qualityView()?"100":level(),status:r.certificate,
+        certified_s:r.certified,observed_s:r.observed,resolution_s:r.resolution};
+      if(qualityView()){
+        item.limits=level();item.next_save_s=r.next_save_s;
+        for(const [k,v] of Object.entries(qualityBounds()))item["max_"+k]=v;
+      }
+      return item;
+    }
     if(view==="curve")return {...base,screen_clips:4096,seconds:r.seconds,screen_failed:r.screenFailures,
       screen_mpjpe_mm:r.screenError};
     const item={...base,clips:g.clips,on_frontier:isFront(r)};
@@ -1596,7 +1672,9 @@ function table(rows){
       ["seconds","mpjpe_mm","joint_deg","dr_failed","dr_mpjpe_mm","saturation","rate","p99_ms"]],
     robust:["Robustness","Failure counts cover the entire library per profile. Errors include prefixes of unsuccessful motions.",
       ["failed","delay20_failed","dr_failed","mpjpe_mm","delay20_mpjpe_mm","dr_mpjpe_mm","p99_ms"]],
-    speed:["Time to "+level()+"% success","A dash means no qualifying time has been established. The save interval is shown for certified 100% runs.",
+    speed:qualityView()?["Time to quality","Zero nominal failures and every upper bound must hold together. First pending identifies the earliest save that needs more evidence.",
+      ["certified","observed","certificate","next_save_s"]]:
+      ["Time to "+level()+"% success","A dash means no qualifying time has been established. The save interval is shown for certified 100% runs.",
       ["certified","observed","certificate","resolution"]],
     curve:["Screening checkpoints","Each row covers the same 4,096 motions. A screening pass cannot certify a full result.",
       ["seconds","screenFailures","screenError"]]
@@ -1632,7 +1710,7 @@ function table(rows){
   download.onclick=list.length?()=>downloadRows(list):null;
   conditionTable(list);
   if(!rows.length){
-    const td=node("td",node("tr",body),"No matching evidence.","quiet");
+    const td=node("td",node("tr",body),needsTarget()?"Enter valid quality limits.":"No matching evidence.","quiet");
     td.colSpan=fields.length;
   }
   for(const r of list){
@@ -1721,6 +1799,8 @@ function summary(){
 }
 function draw(){
   const v=state.view,limits=bounds(),rows=source(limits);
+  get("qualityLimits").hidden=!(v==="speed"&&level()==="custom");
+  get("qualityError").hidden=targets.every(c=>c.validity.valid);
   showLimits(limits);
   if(!rows.some(r=>keyOf(r)===state.main))state.main=rows.length?keyOf(rows[0]):null;
   text("note",{
@@ -1737,6 +1817,7 @@ options("group",groups.map((g,i)=>[String(i),g.title+" · "+recipeName(g.recipe)
 for(const btn of document.querySelectorAll("[data-view]"))btn.onclick=()=>setView(btn.dataset.view);
 for(const id of ["seed","covered","allSeeds","x","y","level"])get(id).onchange=draw;
 for(const c of caps)c.oninput=draw;
+for(const c of targets)c.oninput=draw;
 get("group").onchange=reset;get("reset").onclick=reset;
 reset();
 new ResizeObserver(()=>plot(source())).observe(get("plot"));

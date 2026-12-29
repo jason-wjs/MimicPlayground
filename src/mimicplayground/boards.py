@@ -2,6 +2,7 @@
 
 import math
 
+from . import quality
 from .adapter import identify
 from .catalog import BONES, FULL, for_evidence, for_scope
 from .compare import IDENTITY, RULES, read, replay
@@ -380,6 +381,8 @@ def dominates(a, b):
 
 
 def boards(runs, gates=None):
+    if gates is not None and not quality.valid(gates):
+        raise ValueError("Invalid quality gates")
     speed, fixed, passed = [], [], []
     for rows in runs:
         rows = [row.copy() for row in rows]
@@ -391,6 +394,7 @@ def boards(runs, gates=None):
         levels = {"100": 0} if scope == "smoke" else for_scope(scope).milestones
         times = {k: milestone(rows, v) for k, v in levels.items()}
         t = times["100"]["seconds"]
+        proof = quality.evidence(rows, gates) if gates else None
         speed.append(
             {
                 "run": last["run"],
@@ -400,7 +404,8 @@ def boards(runs, gates=None):
                 "resolution_s": t - max((r["seconds"] for r in rows if r["seconds"] < t), default=0)
                 if t
                 else None,
-                "time_to_quality_s": milestone(rows, 0, gates)["seconds"] if gates else None,
+                "time_to_quality_s": proof["seconds"] if proof else None,
+                **({"quality": proof} if proof else {}),
                 "milestones": times,
                 "screen": curve,
             }

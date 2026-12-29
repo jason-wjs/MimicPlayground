@@ -58,6 +58,17 @@ def check(page, source, width):
                 seen = next(r for r in speed["screen"] if r["seconds"] == float(seconds))
                 assert float(entry["screen_mpjpe_mm"]) == seen["mpjpe_mm"]
                 assert int(entry["screen_failed"]) == seen["failed"]
+            elif view_name == "speed" and page.locator("#level").input_value() in ("custom", "quality"):
+                target = page.locator("#level").input_value()
+                assert entry["target_pct"] == "100" and entry["limits"] == target
+                if target == "quality":
+                    assert entry["status"] == speed["quality"]["status"]
+                    for k, value in group["gates"].items():
+                        assert float(entry["max_" + k]) == value
+                else:
+                    assert float(entry["max_mpjpe_mm"]) == 16
+                    assert float(entry["max_dr_failed"]) == 40
+                    assert "max_saturation" not in entry
             elif view_name == "speed":
                 level = page.locator("#level").input_value()
                 target = speed["milestones"].get(level, {})
@@ -126,6 +137,69 @@ def check(page, source, width):
                         assert sign == expected, (sign, expected, k)
             layout()
             panel.locator("summary").click()
+
+    def inspect_quality(group):
+        level = page.locator("#level")
+        dataset = next((d for d in payload.get("dev", []) if d["scope"] == group["scope"]), {})
+        histories = {
+            (r["method"], r["recipe"], r["seed"]): r["nominal_trace"]
+            for r in dataset.get("runs", [])
+            if r.get("matched_full") and r.get("nominal_trace")
+        }
+        declared = all("quality" in r for r in group["speed"])
+        assert bool(page.locator('#level option[value="quality"]').count()) == declared
+        if declared:
+            level.select_option("quality")
+            download(group, "speed")
+            assert "Report limits" in page.locator("#inspect").inner_text()
+            assert page.locator("#inspectAudit").count() == 0
+            layout()
+        if not all((r["method"], r["recipe"], r["seed"]) in histories for r in group["fixed"]):
+            return
+        level.select_option("custom")
+        assert page.locator("#qualityLimits").is_visible()
+        assert rows.count() == 0 and page.locator("#exportRows").is_disabled()
+        page.locator('[data-target="mpjpe_mm"]').fill("16")
+        failures = page.locator('[data-target="dr_failed"]')
+        failures.fill("0.5")
+        assert rows.count() == 0 and page.locator("#qualityError").is_visible()
+        failures.fill("40")
+        assert not page.locator("#qualityError").is_visible()
+        assert rows.count() == len(group["fixed"])
+        download(group, "speed")
+        for i, r in enumerate(group["fixed"]):
+            key = r["method"], r["recipe"], r["seed"]
+            checks = histories[key]
+            known = {p["seconds"]: p for p in group["fixed"] + group["pareto"] if p["run"] == r["run"]}
+            passed = next(
+                (
+                    p["seconds"]
+                    for p in sorted(known.values(), key=lambda r: r["seconds"])
+                    if not p["failed"] and p["mpjpe_mm"] <= 16 and p["dr_failed"] <= 40
+                ),
+                None,
+            )
+            pending = next(
+                (
+                    c["seconds"]
+                    for c in checks
+                    if not c["failure_floor"]
+                    and c["seconds"] not in known
+                    and (passed is None or c["seconds"] < passed)
+                ),
+                None,
+            )
+            expected = "Unresolved" if pending else "Certified" if passed else "Not reached"
+            fields = rows.nth(i).locator("td").all_inner_texts()
+            assert fields[2] == expected, (r["run"], fields, pending, passed)
+            assert fields[0] == (f"{passed:,.2f}" if passed and not pending else "—")
+            assert fields[1] == (f"{passed:,.2f}" if passed else "—")
+            assert fields[3] == (f"{pending:,.2f}" if pending else "—")
+        assert "Exploratory" in page.locator("#inspect").inner_text()
+        assert page.locator("#inspectAudit").count() == 0
+        layout()
+        level.select_option("100")
+        assert not page.locator("#qualityLimits").is_visible()
 
     def inspect_coverage(group):
         """The speedrun must open its own threshold, policy and earliest undecided save."""
@@ -423,6 +497,7 @@ def check(page, source, width):
         assert page.locator("#limits").is_hidden() and rows.count() == len(policies)
         inspect_coverage(group)
         download(group, "speed")
+        inspect_quality(group)
         view("curve")
         assert page.locator("#limits").is_hidden()
         download(group, "curve")
