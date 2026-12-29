@@ -422,9 +422,37 @@ def check(page, source, width):
                         assert (cells[4] == "—") == (not bins[0])
                     layout()
             methods = {r["method"] for r in keep}
+            access = group.get("nabla_access")
+            order = page.locator("#nablaOrder")
+            assert order.is_visible() == bool(access and "nablamimic" in methods)
             pairs = [q for q in detail.get("method_pairs", []) if set(q["methods"]) <= methods]
             assert page.locator("#methodPairBlock").is_visible() == bool(pairs)
             budget.fill("")
+            assert order.is_visible() == bool(access)
+            if access:
+                for condition in ("dr", "delay20", "nominal"):
+                    page.locator("#repeatProfile").select_option(condition)
+                    summary = order.locator("#orderRows tr")
+                    assert summary.count() == 3
+                    for i, entry in enumerate(access["profiles"][condition]):
+                        order.locator("#orderPair").select_option(str(i))
+                        cells = summary.nth(i).locator("td").all_text_contents()
+                        assert cells[0] == f"{entry['directions'][0]['count']:,}"
+                        for cell, key in zip(
+                            cells[1:], ("failure_pp", "mpjpe_mm", "root_xy_cm"), strict=True
+                        ):
+                            value = entry["balanced"][key]
+                            if value is None:
+                                assert cell == "—"
+                            else:
+                                assert abs(float(cell.replace(",", "")) - value) < 0.000501
+                        cards = order.locator("#orderDetail article")
+                        assert cards.count() == 2
+                        for j, d in enumerate(entry["directions"]):
+                            body = cards.nth(j).inner_text()
+                            assert f"{d['failed'][0]:,} vs {d['failed'][1]:,} failures" in body
+                            assert f"{d['common']:,} shared" in body
+                    layout()
             pairs = detail.get("method_pairs", [])
             assert page.locator("#methodPairBlock").is_visible() == bool(pairs)
             if pairs:

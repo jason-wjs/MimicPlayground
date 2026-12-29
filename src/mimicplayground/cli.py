@@ -179,6 +179,10 @@ def main():
     c.add_argument("--method", required=True)
     c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
     c.add_argument("--out", type=Path, required=True)
+    c = sub.add_parser("nabla-access", help="Compare identical BONES motions by NablaMimic shard order")
+    c.add_argument("runs", type=Path, nargs=3, help="Training roots in formal seed order, 1 then 2 then 3")
+    c.add_argument("--report", type=Path, required=True, help="BONES report with paired conditions")
+    c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("failure-timing", help="Count failures at fixed horizons on Full-323K")
     c.add_argument("replay", type=Path, help="Complete nominal or final replay directory")
     c.add_argument("--store", type=Path, required=True)
@@ -190,6 +194,7 @@ def main():
     c.add_argument("--scaling-sources", type=Path, help="Source-weighted effects for --scaling")
     c.add_argument("--scaling-recipes", type=Path, help="Full-323K recipe comparisons for --scaling")
     c.add_argument("--nabla-recipes", type=Path, help="NablaMimic schedules for both four-method --cohorts")
+    c.add_argument("--nabla-access", type=Path, nargs="+", help="BONES results by NablaMimic shard order")
     c.add_argument("--fast-study", type=Path, help="Paired fast-rotation NablaMimic diagnostic")
     c.add_argument("--long-study", type=Path, help="Paired one-hour BONES and Full training study")
     c.add_argument("--long-curve", type=Path, help="Held-out checkpoint histories for --long-study")
@@ -316,6 +321,10 @@ def main():
         from .failure_timing import publish
 
         result = publish(a)
+    elif a.cmd == "nabla-access":
+        from .nabla_access import publish
+
+        result = publish(a)
     elif a.cmd == "dashboard":
         from .dashboard import build, release_inputs
 
@@ -324,6 +333,7 @@ def main():
             "scaling_sources",
             "scaling_recipes",
             "nabla_recipes",
+            "nabla_access",
             "fast_study",
             "long_study",
             "long_curve",

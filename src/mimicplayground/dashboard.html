@@ -267,6 +267,15 @@ tbody tr[data-selected=true]{background:var(--wash)}
 :is(#startBars,#conditionBars) .timingTrack::after{display:none}
 #conditionBars .timingTrack i:first-child{background:var(--c3)}
 #conditionBars .timingTrack i+i{background:var(--c1)}
+#orderSummary table{table-layout:fixed;width:100%}
+#orderSummary :is(th,td){white-space:normal;overflow-wrap:anywhere}
+#orderSummary th:first-child{position:static;box-shadow:none}
+#orderDetail{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+#orderDetail article{border:1px solid var(--rule);border-radius:8px;padding:14px;font-size:14px}
+#orderDetail p{margin:6px 0 0;font-size:inherit}
+@media(max-width:620px){
+  #orderSummary :is(th,td){padding:8px 3px;font-size:clamp(10px,3.3vw,13px)}
+}
 #methodPairBlock{border-top:1px solid var(--rule);margin-top:24px;padding-top:6px}
 #methodPairBlock .grid{margin:12px 0}
 #pairDirections small{display:block;font-size:12px;color:var(--muted)}
@@ -518,6 +527,27 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </table>
       </div>
       <p>For each motion completed by all three seeds, subtract the smallest local MPJPE from the largest. The last two columns summarize these ranges. Each method has its own set of shared successes.</p>
+    </div>
+    <div id="nablaOrder" hidden>
+      <h3>Does shard order predict NablaMimic performance?</h3>
+      <p id="orderIntro"></p>
+      <p>Compare two seeds on motions in just one seed’s first 16 shards. The table shows the difference between early and later positions in the shard order, with equal weight for each direction. Negative values favor an early position.</p>
+      <div class="grid" id="orderSummary" role="region" tabindex="0" aria-label="Differences by shard order">
+        <table>
+          <thead><tr><th>Seeds</th><th>Motions per side</th><th>Failure Δ, pp</th><th>MPJPE Δ, mm</th><th>Drift Δ, cm</th></tr></thead>
+          <tbody id="orderRows"></tbody>
+        </table>
+      </div>
+      <div class="axis">
+        <label class="stacked">Inspect both directions<select id="orderPair">
+          <option value="0">Seeds 1 and 2</option>
+          <option value="1">Seeds 1 and 3</option>
+          <option value="2">Seeds 2 and 3</option>
+        </select></label>
+        <strong id="orderCondition"></strong>
+      </div>
+      <div id="orderDetail" aria-live="polite"></div>
+      <p>Failure differences use percentage points (pp). Error means use motions completed by all three seeds in this condition. A motion can contribute to several pairs. The logs record when sampling was possible. They cannot establish which motions were sampled or why the scores changed.</p>
     </div>
     <div id="methodPairBlock" hidden>
       <h3>Does the same method track both pose and root more closely?</h3>
@@ -1825,6 +1855,34 @@ function seedRepeats(list,studies={}){
   }
   get("seedRepeat").hidden=!body.rows.length;
 }
+function orderTable(list,g){
+  const data=g.nabla_access,box=get("nablaOrder");
+  box.hidden=!data||!list.some(r=>r.method==="nablamimic");
+  if(box.hidden)return;
+  const profile=get("repeatProfile"),rows=data.profiles[profile.value],body=get("orderRows");
+  text("orderCondition",profile.selectedOptions[0].textContent+" · first 16 vs later");
+  text("orderIntro","NablaMimic saved the three actors at updates "+data.updates.map(x=>fmt(x)).join(" / ")+". "+
+    (g.recipe==="official"?"Each could train only on its first 16 shards.":"Each could train on all 65 shards. Early shards may have been used more than once.")+
+    " Choose the replay condition in the seed comparison above.");
+  body.replaceChildren();
+  const signed=v=>(v>0?"+":"")+fmt(v,3);
+  for(const {seeds,balanced,directions} of rows){
+    const tr=node("tr",body);
+    node("th",tr,seeds.join(" / ")).scope="row";
+    node("td",tr,fmt(directions[0].count));
+    for(const key of ["failure_pp","mpjpe_mm","root_xy_cm"])node("td",tr,signed(balanced[key]));
+  }
+  const {seeds,directions}=rows[Number(get("orderPair").value)],detail=get("orderDetail");
+  detail.replaceChildren();
+  directions.forEach((d,i)=>{
+    const card=node("article",detail),pair=(v,n)=>v?v.map(x=>fmt(x,n)).join(" vs "):"—";
+    node("strong",card,"Early in seed "+seeds[i]+" · later in seed "+seeds[1-i]);
+    node("p",card,pair(d.failed,0)+" failures on "+fmt(d.count)+" motions.");
+    node("p",card,fmt(d.common)+" shared completions");
+    node("p",card,"MPJPE "+pair(d.mpjpe_mm,3)+" mm");
+    node("p",card,"Root drift "+pair(d.root_xy_cm,3)+" cm");
+  });
+}
 function pairChecks(pair,index){
   const g=current(),tests=g.pair_checks?.[index];
   get("pairChecks").hidden=!tests;
@@ -1910,6 +1968,7 @@ function conditionTable(list){
   bars.replaceChildren();body.replaceChildren();
   if(section.hidden)return;
   seedRepeats(list,d.repeatability);
+  orderTable(list,g);
   methodPairTable(list,d.method_pairs);
   const profile=get("condition").value;
   const max=Math.max(1,...g.fixed.flatMap(r=>{
@@ -1936,7 +1995,7 @@ function conditionTable(list){
     "No motion was completed by every policy in all three conditions."));
 }
 get("condition").onchange=()=>table(source());
-get("repeatProfile").onchange=()=>table(source());
+get("repeatProfile").onchange=get("orderPair").onchange=()=>table(source());
 get("methodPair").onchange=get("pairProfile").onchange=()=>table(source());
 function summary(){
   const box=get("summary");box.replaceChildren();

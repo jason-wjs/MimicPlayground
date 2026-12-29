@@ -330,6 +330,11 @@ both histories match the two final checkpoints and policies.
 
 ## Compare working-set coverage with control quality
 
+For tracking on the training library, [compare NablaMimic by shard
+order](nabla-access.md). The analysis uses the final BONES score of
+every formal seed. It appears under **Robustness** when the release
+includes verified shard counts.
+
 **NablaMimic working sets** plots the time of the last saved actor.
 The tick on each bar marks the first save after the trainer could
 use every shard. The actor saved during an exchange still reflects

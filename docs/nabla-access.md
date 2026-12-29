@@ -58,3 +58,38 @@ per-motion sampling is unknown. Compare policies within a recipe only.
 The [two training revisions](../benchmarks/g1_recipe_pairs_v1/) and
 their exchange schedules differ. This design cannot isolate the causal
 effect of showing the trainer a particular motion.
+
+## Reproduce and verify
+
+Use a BONES [comparison report](results.md#release-a-cohort) built with
+`--paired-conditions`. Supply the three private training roots for the
+same recipe in seed order. Each root must include the matching training
+log, working sets, final weights, ONNX export and complete CPU replay.
+
+```bash
+.venv/bin/mplay nabla-access "$S1" "$S2" "$S3" \
+  --report "$COMPARISON" --out runs/shard-order.json
+.venv/bin/mplay dashboard "$COMPARISON" --nabla-access runs/shard-order.json \
+  --out runs/shard-order.html
+```
+
+Open **Robustness** with NablaMimic visible. The replay condition in the
+seed comparison applies to both tables. Use **Inspect both directions**
+to see raw counts and means for the selected seed pair. The first value
+on a card always comes from the policy with that motion in its first
+16 shards. All three seeds participate even when the main table is
+filtered to a single seed.
+
+The [reader](../src/mimicplayground/nabla_access.py) verifies the
+observed exchanges and reconstructs the same cache permutation used
+in training. It reads each replay once. The public JSON includes an
+8 × 8 count table for each condition. The row indicates membership in
+the first 16 shards and the column indicates failure. In both indices
+bits 0, 1 and 2 correspond to seeds 1, 2 and 3. Each row gives the mean
+error per seed on the motions in column zero, or null for an empty cell.
+
+For a combined release, include one JSON per recipe in
+`benchmarks/g1_nabla_access_v1/`. The explorer checks the actor
+identities, schedule and row totals and verifies column totals against
+the [three-seed counts](results.md#check-whether-failures-repeat-across-seeds).
+Only the private evidence can reproduce each individual cell.

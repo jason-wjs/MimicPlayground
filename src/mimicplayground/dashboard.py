@@ -759,6 +759,7 @@ def release_inputs(root):
         "library_pairs": sorted((root / "g1_library_pairs_v1").glob("*.json")),
         "start_studies": sorted((root / "g1_starts_v1").glob("*.json")),
         "failure_timing": sorted((root / "g1_failure_timing_v1").glob("*.json")),
+        "nabla_access": sorted((root / "g1_nabla_access_v1").glob("*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
         "curves": sorted((root / "g1_curves_v1").glob("*.json")),
         "nabla_traces": sorted((root / "g1_curves_v1/traces").glob("*.json")),
@@ -776,6 +777,7 @@ def build(
     scaling_sources=None,
     scaling_recipes=None,
     nabla_recipes=None,
+    nabla_access=None,
     diagnostics=None,
     cpu_profiles=None,
     reservation=None,
@@ -810,6 +812,7 @@ def build(
         study_view,
     )
     from . import library_pairs as library_view
+    from . import nabla_access as shard_view
     from . import recipe_consistency as consistent
     from . import recipe_pairs as pair_view
 
@@ -826,6 +829,7 @@ def build(
     consistent.attach(recipe_consistency or [], ranked, groups)
     recipe_draw_view.attach(recipe_draws or [], ranked)
     library_view.attach(library_pairs or [], ranked)
+    shard_view.attach(nabla_access or [], ranked, groups)
     doc = render(
         groups,
         scaling=scaling_series(scaling, sources=scaling_sources, recipes=scaling_recipes)
