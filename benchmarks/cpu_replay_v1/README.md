@@ -3,7 +3,8 @@
 These measurements use an Intel Xeon Platinum 8468 on a shared host
 running training and other CPU jobs. All use corrected initial states.
 The timing, batch and physics probes below use one pinned thread per
-trial and match the [BONES development replays](../g1_dev_v1/bones129k.json).
+trial. The timing audits cover both libraries. The batch and physics
+probes match the [BONES development replays](../g1_dev_v1/bones129k.json).
 
 The [checkpoint explorer](../index.html#dev) reports the work consumed
 by each subset on both libraries. Pick a run and a coverage target under
@@ -218,6 +219,33 @@ The largest measured share of other activity was 5.42%. The largest
 fraction of time off CPU was 6.61%. An earlier measurement attempt shared
 a core with another task and was excluded before this paired experiment.
 Keep both guarded trials separate from the original official-recipe rankings.
+
+### Full-323K official policies
+
+The [Full-323K audit](latency-full-official.json) matches the nine final
+policies in the [development report](../g1_dev_v1/full323k.json). Its 32
+nominal motions include 13 BONES-SEED and 19 Motion Decode clips. No
+100STYLE clip appears in this timing sample. Both trials used the same
+inputs and produced the same per-motion outcomes for each policy.
+
+| Method | Seed | Calls per trial | A P99 ms | B P99 ms | Largest call across trials ms |
+|---|---:|---:|---:|---:|---:|
+| MimicNow | 1 | 21,310 | 2.756 | 3.238 | 10.458 |
+| MimicNow | 2 | 21,310 | 2.839 | 3.642 | 11.392 |
+| MimicNow | 3 | 21,310 | 3.852 | 3.477 | 19.057 |
+| PartyMimic | 1 | 21,310 | 2.508 | 2.587 | 9.375 |
+| PartyMimic | 2 | 21,310 | 2.748 | 2.863 | 18.854 |
+| PartyMimic | 3 | 21,310 | 3.095 | 3.285 | 14.404 |
+| XMimic | 1 | 21,310 | 6.037 | 5.399 | 14.634 |
+| XMimic | 2 | 21,310 | 6.000 | 4.819 | 13.051 |
+| XMimic | 3 | 21,310 | 5.660 | 4.948 | 15.779 |
+
+All 383,580 calls finished below 20 ms. The largest observed call took
+19.057 ms, leaving less than 1 ms for any additional work at 50 Hz.
+Other work occupied at most 3.90% of the reserved core. The largest share
+of replay time off CPU was 6.62%. We discarded interrupted attempts and
+reran the entire timing trial on the same assigned core. These host
+measurements exclude the robot's sensors, communication and actuators.
 
 ## Batch size
 

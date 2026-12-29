@@ -79,7 +79,8 @@ between saves.
 - A failure rules out a perfect score on that save. A 512-motion pass
   cannot certify coverage. Use [the coverage audit](../../docs/queue.md)
   to check which earlier saves still need evidence.
-- For BONES Budget30 seeds 1–3, open **Controller latency on two CPU cores**
+- For BONES Budget30 and Full-323K official seeds 1–3, open
+  **Controller latency on two CPU cores**
   to compare [independent timing measurements](../cpu_replay_v1/) of the
   same policies on 32 nominal motions.
 - When `nominal_trace` is available, select **Nominal coverage by checkpoint**
