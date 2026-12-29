@@ -228,76 +228,55 @@ At 99.99% coverage all 568 remained unresolved, since none of the checks
 found more than 32 failures on one save. Each method had its own choice
 of witnesses. These counts cannot rank policy quality.
 
-We then aligned all 39 unresolved saves on the same 27 witness motions.
-The two original selections shared 22 of 23 motions after the XMimic
-second round. A later search nominated four new motions for all 39
-saves. One earlier motion was missing for the 20 MimicNow candidates.
-Those two checks took 335.24 and 63.59 seconds on one worker, respectively.
-All 176 additional rollouts finished, covering 182,590 control steps.
-The checks ruled out no additional saves. Passing the shared subset
-still leaves all 39 unverified on the complete library.
+We aligned all 39 remaining saves on 27 motions. The original two
+selections shared 22 motions. All 39 saves needed four new motions
+and the 20 MimicNow candidates needed one more to match XMimic.
+We then tested each new set on every save with no known failure.
+A single nominal failure rules a save out of the 100% speedrun.
 
-After the three nominal journals reached 2,005 sealed batches, the same
-19 sources supplied five new motions. Each of the 39 remaining policies
-passed all five. The additional 195 rollouts used 195,312 control steps
-and 338.34 seconds on one worker. They bring the common screen to
-32 motions.
+| Common motions | Saves tested | Newly excluded | Still open | Additional rollouts | Control steps | Replay seconds |
+|---:|---:|---:|---:|---:|---:|---:|
+| 27 | 39 | 0 | 39 | 176 | 182,590 | 398.83 |
+| 32 | 39 | 0 | 39 | 195 | 195,312 | 338.34 |
+| 38 | 39 | 8 | 31 | 234 | 206,299 | 356.45 |
+| 40 | 31 | 2 | 29 | 62 | 54,503 | 153.03 |
+| 45 | 29 | 1 | 28 | 145 | 120,920 | 401.18 |
+| 54 | 28 | 12 | 16 | 252 | 202,480 | 760.69 |
+| 69 | 16 | 3 | 13 | 240 | 109,989 | 246.28 |
+| 76 | 13 | 0 | 13 | 91 | 26,039 | 92.32 |
+| 81 | 13 | 0 | 13 | 65 | 41,444 | 178.59 |
+| 88 | 13 | 5 | 8 | 91 | 66,963 | 233.47 |
+| 108 | 8 | 0 | 8 | 160 | 83,832 | 180.36 |
+| 364 | 8 | 0 | 8 | 2,048 | 763,736 | 876.31 |
+| 384 | 8 | 0 | 8 | 160 | 87,552 | 98.79 |
 
-At 2,372 sealed batches, six new motions brought the common screen to 38.
-Replaying all six on each of the 39 candidates ruled out eight more saves.
-Four were from MimicNow seed 2, two from MimicNow seed 3 and two from
-XMimic seed 3. These 234 rollouts used 206,299 control steps and 356.45
-seconds on one worker.
+Each row gives incremental cost and the resulting common set. Through
+384 motions, each replay used one worker. The initial alignment took
+two passes. Across all nine runs, the initial selections and these
+rounds together used 15,282 rollouts, 9,630,945 steps and 13,071.77
+recorded replay seconds.
 
-At 2,556 sealed batches, two further motions brought the common screen
-to 40. Each of the 31 remaining policies attempted both. Two more
-MimicNow seed 2 saves failed. The 62 rollouts used 54,503 control steps
-and 153.03 seconds on one worker.
-
-At 3,144 sealed batches, five new motions brought the common screen to
-45. The final MimicNow seed 1 policy failed one of them. Testing all
-29 candidates took 145 rollouts, 120,920 control steps and 401.18 seconds
-on one worker. At this point 28 saves were still in contention.
-
-At 3,969 sealed batches we added nine motions, taking the common screen
-to 54. All three remaining MimicNow seed 1 saves and nine XMimic seed 3
-saves failed. The 252 fresh rollouts used 202,480 control steps and
-760.69 recorded seconds on one worker.
-
-At 4,594 sealed batches the common screen grew to 69 motions. One
-save failed in each remaining run. The 16 candidates each replayed all
-15 new motions, using 109,989 control steps and 246.28 seconds on one
-worker across 240 rollouts.
-
-At 5,455 sealed batches, all 13 remaining saves passed seven more
-motions. These 91 rollouts added 26,039 control steps and 92.32
-seconds on one worker. The common screen reached 76 motions.
-
-After the first XMimic official nominal replay completed, we used it
-alongside 2,649 sealed batches from the other two seeds and the same
-16 development policies. All 13 remaining saves passed the five new
-motions. The 65 rollouts used 41,444 control steps and 178.59 seconds
-on one worker. This brought the common screen to 81 motions.
-
-At 3,207 sealed batches across the two remaining nominal replays,
-seven new motions brought the screen to 88. Each of the five
-remaining MimicNow seed 3 saves failed at least one. The 13 candidates
-made 91 attempts, taking 66,963 control steps and 233.47 seconds on
-one worker.
-
-Expanding nominations to failures under any development condition
-across 38 final policies added 20 new motions. The eight remaining
-saves passed all 20 in nominal replay. The common screen reached 108
-motions at an additional cost of 160 rollouts, 83,832 control steps
-and 180.36 seconds on one worker.
+- From 32 to 76 motions, nominations used 16 development policies and
+  three XMimic Official nominal replays. The three journals had 2,005,
+  2,372, 2,556, 3,144, 3,969, 4,594 and 5,455 sealed batches at these
+  rounds. At 54 motions the last three MimicNow seed 1 candidates
+  failed, along with nine XMimic seed 3 saves.
+- With XMimic seed 1 complete, seeds 2 and 3 contributed 2,649 then
+  3,207 sealed batches to the next two rounds. The seven additions
+  at 88 motions eliminated all five remaining MimicNow seed 3 saves.
+- At 108 motions we included failures under any development condition
+  across 38 final policies. The next 256 were the shortest
+  [slow, low starts](../../docs/start-height.md#use-low-starts-to-check-a-saved-policy)
+  still eligible. At 384, the three XMimic Official nominal replays
+  supplied another 20 motions, using 4,682 sealed batches from seeds
+  2 and 3 alongside the complete first seed.
 
 The [development audit](../g1_dev_v1/full323k.json) records the
 accumulated costs. Of 568 Budget30 saves across seeds 1–3, 560 have
-at least one nominal failure. Eight saves remain unresolved.
-Seven are from XMimic seed 3 and one from MimicNow seed 2.
-No subset success
-enters the full-library leaderboard. The largest observed failure
-count among these 568 saves was 22, below the 32 allowed at 99.99%.
+at least one nominal failure. Seven XMimic seed 3 saves and the last
+MimicNow seed 2 save remain unresolved. Only a complete replay can
+certify perfect coverage. The largest observed failure count among
+these 568 saves was 22, below the 32 allowed at 99.99%.
 
 ## Repeat a 50 Hz controller on two physical cores
 

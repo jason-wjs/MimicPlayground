@@ -1,4 +1,5 @@
 import json
+from itertools import pairwise
 from pathlib import Path
 from statistics import median
 
@@ -379,7 +380,34 @@ def test_bones_cross_condition_witnesses_account_for_unsuccessful_screening():
         assert not any(witness["unique_exclusions"].values())
 
 
-def test_full_candidates_share_at_least_108_motion_checks_without_certifying_them():
+def test_full_witness_table_accounts_for_every_round_after_alignment():
+    root = COHORTS.parents[1]
+    table = (root / "cpu_replay_v1/README.md").read_text().split("| Common motions |", 1)[1]
+    lines = table.split("\n\n", 1)[0].splitlines()[2:]
+    counts = [tuple(float(v.replace(",", "")) for v in line.strip("|").split("|")) for line in lines]
+    assert counts[0][:5] == (27, 39, 0, 39, 176)
+    for previous, current in pairwise(counts):
+        size, tested, excluded, unresolved, rollouts, steps, seconds = current
+        assert size > previous[0] and previous[3] == tested == excluded + unresolved
+        assert rollouts == tested * (size - previous[0]) and steps > 0 and seconds > 0
+    current = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
+    runs = [r for r in current if r["recipe"] == "budget30" and r["seed"]]
+    first = []
+    for row in runs:
+        label = {"xmimic": "xm", "mimicnow": "mn", "partymimic": "party"}[row["method"]]
+        suffix = "-round2" if (label, row["seed"]) == ("xm", 3) else ""
+        path = root / "cpu_replay_v1/screening" / f"full-{label}-budget30-s{row['seed']}{suffix}.json"
+        first.append(json.loads(path.read_bytes()))
+    assert len(first) == 9 and sum(t["milestones"]["100"]["unresolved"] for t in first) == 39
+    for k, column in (("clip_replays", 4), ("steps", 5), ("replay_s", 6)):
+        before = sum(r["subset_costs"]["witness"][k] for r in first)
+        after = sum(r["subset_costs"]["witness"][k] for r in runs)
+        expected = sum(t[column] for t in counts)
+        assert abs((after - before) - expected) <= (0.005 * len(counts) if column == 6 else 0)
+    assert counts[-1][3] == sum(not p["failure_floor"] for r in runs for p in r["nominal_trace"])
+
+
+def test_full_candidates_share_at_least_384_motion_checks_without_certifying_them():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
     formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
@@ -388,9 +416,9 @@ def test_full_candidates_share_at_least_108_motion_checks_without_certifying_the
     assert sum(p["failure_floor"] > 0 for p in points) >= 560
     for method, label, seed, added, remaining in (
         ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5 + 3 * 9, 0),
-        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + 19 + 20, 1),
+        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + (384 - 69), 1),
         ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 19, 0),
-        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (19 + 20), 7),
+        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (384 - 69), 7),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"
