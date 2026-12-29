@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from mimicplayground import cli, dashboard, release_check
+from mimicplayground import boards, cli, dashboard, full, release_check, report
+from mimicplayground.catalog import BONES, FULL
 from mimicplayground.compare import read
 from mimicplayground.evaluate import save
 
@@ -58,6 +59,102 @@ def test_verification_checks_the_explorer_without_overwriting_it(release):
     with pytest.raises(ValueError, match="index.html"):
         release_check.verify(root)
     assert path.read_text() == "old preview"
+
+
+def _refresh(root):
+    view = root / "rebuilt.html"
+    dashboard.build(out=view, **dashboard.release_inputs(root))
+    view.replace(root / "index.html")
+
+
+@pytest.fixture
+def one_full_policy(release):
+    """Exercise a second scope with one failed policy and no reference or frontier."""
+    root = release.parents[1]
+    path = root / "full_official_g1_v1/comparison"
+    path.mkdir(parents=True)
+    label = "example-official-s1"
+    original = read(release / "dataset_manifest.json")
+    manifest = original | {
+        "protocol": FULL.protocol,
+        "revision": FULL.revision,
+        "scope": FULL.scope,
+        "clips": FULL.clips,
+        "frames": FULL.frames,
+        "milestones": FULL.milestones,
+        "states": full.STATES_SHA,
+        "fixture_sha256": full.FIXTURE_SHA,
+        "index_sha256": full.INDEX_SHA,
+        "ordered_names_sha256": full.NAMES_SHA,
+        "baseline": None,
+        "runs": {label: original["runs"]["partymimic-official-s1"]},
+    }
+    manifest.pop("frontier_schema", None)
+    row = next(
+        r for r in read(release.with_suffix(".json"))["fixed_budget"] if r["run"] == "partymimic-official-s1"
+    )
+    row.update(method="example", run=label, count=FULL.clips, scope=FULL.scope)
+    for prefix in ("", "delay20_", "dr_"):
+        row[prefix + "steps"] = FULL.frames - FULL.clips - 100
+    row["dr_drop_pp"] = (row["dr_failed"] - row["failed"]) * 100 / FULL.clips
+    table = boards.boards([[row]]) | {"scope": FULL.scope}
+    assert table["pareto"] == []
+    save(path.with_suffix(".json"), table)
+    save(path / "dataset_manifest.json", manifest)
+    save(path / "pareto.json", [])
+    save(path / "paired.json", {})
+    report.write_csv(path / "fixed_budget.csv", [row])
+    report.write_csv(path / "speedrun.csv", [report.speed_row(r) for r in table["speedrun"]])
+    _refresh(root)
+    return path
+
+
+def test_two_library_release_accepts_a_single_incomplete_coverage_policy(one_full_policy):
+    count = release_check.verify(one_full_policy.parents[1])
+    assert count["groups"] == 2 and count["runs"] > 1
+
+
+@pytest.mark.parametrize(
+    "key", ["index_sha256", "ordered_names_sha256", "states", "fixture_sha256", "revision", "init"]
+)
+def test_rejects_a_full_result_with_a_bones_motion_binding_even_after_rebuild(one_full_policy, key):
+    path = one_full_policy / "dataset_manifest.json"
+    root = one_full_policy.parents[1]
+    bones = read(root / "official_g1_v1/comparison/dataset_manifest.json")
+    manifest = read(path)
+    manifest[key] = "raw" if key == "init" else bones[key]
+    save(path, manifest)
+    _refresh(root)
+    with pytest.raises(ValueError, match="dataset_manifest"):
+        release_check.verify(root)
+
+
+@pytest.mark.parametrize("key", ["fixture_sha256", "states", "revision", "init", "xml_sha256"])
+def test_release_checks_bones_identity_without_a_secondary_digest(release, key):
+    path = release / "dataset_manifest.json"
+    manifest = read(path)
+    assert manifest["protocol"] == BONES.protocol
+    manifest[key] = "short" if key == "xml_sha256" else "e" * 64
+    save(path, manifest)
+    (release / "conditions.json").unlink()
+    root = release.parents[1]
+    _refresh(root)
+    with pytest.raises(ValueError, match="dataset_manifest"):
+        release_check.verify(root)
+
+
+def test_public_bones_revision_keeps_its_own_state_and_fixture_digests(release):
+    path = release / "dataset_manifest.json"
+    manifest = read(path)
+    manifest.update(revision=BONES.revision, states="d" * 64, fixture_sha256="e" * 64)
+    save(path, manifest)
+    (release / "conditions.json").unlink()
+    root = release.parents[1]
+    _refresh(root)
+    assert release_check.verify(root)["groups"] == 1
+    save(path, manifest | {"states": "bad"})
+    with pytest.raises(ValueError, match="dataset_manifest"):
+        release_check.verify(root)
 
 
 @pytest.mark.parametrize("change", ["failure", "regression", "transition", "eligibility", "improvement"])

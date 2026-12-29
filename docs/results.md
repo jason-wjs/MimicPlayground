@@ -15,7 +15,12 @@ After `uv sync --locked --python 3.12`, run the check from the repository root.
 The command regenerates the CSV downloads and explorer in a temporary
 directory and compares their bytes with the published files. It also
 checks the manifest and protocol, paired motion totals, recommendation
-thresholds, and Pareto dominance among the visible policies. For runs
+thresholds, and Pareto dominance among the visible policies. For
+Full-323K and its local v003 BONES block, it checks the pinned state,
+fixture, selection and ordered-name digests. The public BONES archive
+uses a separate revision with the same selection and ordered names.
+Its state and fixture digests must be well formed and require the private
+store for independent verification. For runs
 with a matching nominal history, it recomputes all four coverage
 milestones and the time between the first certified pass and the prior
 save. A missing or inconsistent download or a stale page fails the check.

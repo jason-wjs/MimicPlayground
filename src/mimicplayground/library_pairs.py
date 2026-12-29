@@ -3,7 +3,7 @@
 import json
 import math
 
-from . import data, final_pairs, full
+from . import final_pairs, full
 from .catalog import BONES, FULL
 from .compare import read
 from .sim import PROFILES
@@ -18,19 +18,7 @@ def _resolve(ranked, method, recipe, seed):
     # These two pinned fixtures have the same 29 corrected joint positions for
     # every BONES clip. The DR seed depends only on the unchanged global clip ID.
     for spec, config in zip(datasets, setups, strict=True):
-        larger = spec is FULL
-        expected = {
-            "protocol": spec.protocol,
-            "revision": spec.revision if larger else "local-v003",
-            "clips": spec.clips,
-            "frames": spec.frames,
-            "init": "p_init",
-            "index_sha256": full.INDEX_SHA if larger else data.INDEX_SHA,
-            "ordered_names_sha256": full.NAMES_SHA if larger else data.NAMES_SHA,
-            "states": full.STATES_SHA if larger else full.PREFIX_STATES_SHA,
-            "fixture_sha256": full.FIXTURE_SHA if larger else full.PREFIX_FIXTURE_SHA,
-        }
-        if any(config[k] != v for k, v in expected.items()):
+        if any(config[k] != v for k, v in full.manifest_fields(spec).items()):
             raise ValueError("Expected the pinned evaluation library and initial state")
     a, b = setups
     shared = (

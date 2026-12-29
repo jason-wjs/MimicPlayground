@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from . import data
-from .catalog import FULL
+from .catalog import BONES, FULL
 from .g1 import JOINTS
 
 SCOPE, PROTOCOL = FULL.scope, FULL.protocol
@@ -37,6 +37,25 @@ SUBSETS = {
     "motion_decode": (190172, 165640458, "3a5165a174b3ea962823a2169a2aaa1f5151838acf4d57f9a867b897c8080132"),
     "100style": (3753, 3532894, "6fccb1ec96432edc276d1af3c4d76e31238d17d007d7ad916a66c16bcac3517b"),
 }
+
+
+def manifest_fields(spec):
+    """The Full-323K release and the exact local-v003 build embedded in it."""
+    if spec.scope not in (BONES.scope, FULL.scope):
+        raise ValueError("Unknown G1 library")
+    larger = spec.scope == FULL.scope
+    return {
+        "protocol": spec.protocol,
+        "scope": spec.scope,
+        "revision": spec.revision if larger else "local-v003",
+        "clips": spec.clips,
+        "frames": spec.frames,
+        "init": "p_init",
+        "index_sha256": INDEX_SHA if larger else data.INDEX_SHA,
+        "ordered_names_sha256": NAMES_SHA if larger else data.NAMES_SHA,
+        "states": STATES_SHA if larger else PREFIX_STATES_SHA,
+        "fixture_sha256": FIXTURE_SHA if larger else PREFIX_FIXTURE_SHA,
+    }
 
 
 def digest(text):

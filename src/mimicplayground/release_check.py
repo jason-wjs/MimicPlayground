@@ -4,10 +4,10 @@ import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import boards, dashboard, report
+from . import boards, dashboard, full, report
 from .catalog import BONES, for_scope
 from .compare import CONFIG, RULES, improvements, read, regression
-from .data import INDEX_SHA, NAMES_SHA, sha
+from .data import sha
 from .nominations import valid_digest
 from .sim import PROFILES
 
@@ -188,17 +188,20 @@ def _tables(path, tmp, dev):
         raise ValueError("Mismatch in pareto.json")
     spec = for_scope(data["scope"])
     manifest = read(directory / "dataset_manifest.json")
-    fields = {
-        "scope": spec.scope,
-        "frames": spec.frames,
+    fields = full.manifest_fields(spec) | {
         "milestones": spec.milestones,
         "quality_gates": data["gates"],
         "rules_sha256": sha(CONFIG),
         "budget_s": RULES["budget_s"],
     }
-    if spec is BONES:
-        fields.update(index_sha256=INDEX_SHA, ordered_names_sha256=NAMES_SHA)
-    if any(manifest.get(k) != v for k, v in fields.items()):
+    if spec is BONES and manifest.get("revision") == BONES.revision:
+        # The public archive has the same ordered motion names as v003, but
+        # it is a separate build and cannot inherit the local array hashes.
+        fields["revision"] = BONES.revision
+        del fields["states"], fields["fixture_sha256"]
+    if any(manifest.get(k) != v for k, v in fields.items()) or not all(
+        valid_digest(manifest.get(k)) for k in ("xml_sha256", "states", "fixture_sha256")
+    ):
         raise ValueError("Protocol mismatch in dataset_manifest.json")
     for record in manifest["runs"].values():
         if (
