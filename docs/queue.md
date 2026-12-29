@@ -45,6 +45,10 @@ budget across distinct runs. For example, with four CPU workers and
 two ready runs, each receives at most two workers when they start
 together. The default concurrency is one job. A single long replay
 can already distribute its batches over the full worker budget.
+In a [two-worker experiment](../benchmarks/cpu_replay_v1/#should-two-workers-split-two-policies),
+the two settings produced identical per-motion results. The faster
+setting by total queue time changed when we reversed their order.
+Measure total time on the intended workload before increasing concurrency.
 
 ```bash
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \

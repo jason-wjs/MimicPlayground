@@ -5,6 +5,49 @@ running training and other CPU jobs. All use corrected initial states.
 The timing, batch and physics probes below use one pinned thread per
 trial and match the [BONES development replays](../g1_dev_v1/bones129k.json).
 
+## Should two workers split two policies?
+
+The [queue experiment](queue-pair.json) used the final NablaMimic
+Budget30 policies for seeds 1 and 2. Every pass covered 512 development
+motions per seed, all three conditions and 1,109,687 control steps. With
+batch size fixed at 96, every per-motion value matched the two archived
+replays in all four trials.
+
+| Order | Jobs at once | Workers per job | Queue wall s | Scoring s | Outside scoring s |
+|---|---:|---:|---:|---:|---:|
+| First pair, first trial | 2 | 1 | 456.91 | 445.80 | 11.11 |
+| First pair, second trial | 1 | 2 | 504.19 | 453.46 | 50.73 |
+| Second pair, first trial | 1 | 2 | 449.89 | 449.36 | 0.53 |
+| Second pair, second trial | 2 | 1 | 451.21 | 436.64 | 14.57 |
+
+Running both jobs at once saved 47.29 seconds in the first pair, then
+took 1.32 seconds longer when we reversed the order. The largest part of
+the first difference came from outside the scoring intervals. Scoring
+itself took 1.7% and 2.8% less time with split workers. These measurements
+on a busy training host give no stable end-to-end advantage for this
+two-worker workload. We retain one job at a time as the default.
+
+Queue wall time spans a single dispatcher invocation with two ready
+jobs. Scoring time covers the union of both jobs' start-to-finish
+intervals, including input checks. The remainder includes process
+startup, admission and shutdown. These records cannot attribute it to a
+specific cause. We excluded an earlier attempt interrupted by the memory
+guard. The four measurements used the same 12 GiB reserve and completed
+without retries or reused batches.
+
+To repeat this comparison, pin two CPUs and use the verified private
+development runs, including the original exports at update 2,880.
+Choose a new working directory. The [runner](queue_pair.sh) stages
+fresh copies and the [audit](queue_pair.py) checks the order, worker
+allocation, replay evidence and per-motion equality before writing the
+aggregate. When repeating the timings, keep the queue trees together
+with their original absolute paths.
+
+```bash
+taskset -c "$CPU_PAIR" nice -n 10 bash benchmarks/cpu_replay_v1/queue_pair.sh \
+  "$WORK" "$BONES_STORE" "$XML" "$NABLA_BUDGET30_S1" "$NABLA_BUDGET30_S2"
+```
+
 ## Finding counterexamples on Full-323K
 
 Did any official XMimic save track every motion? We checked 23 saves per

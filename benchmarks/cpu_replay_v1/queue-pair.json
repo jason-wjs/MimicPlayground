@@ -1,0 +1,94 @@
+{
+  "schema": "queue-pair-v1",
+  "diagnostic_only": true,
+  "protocol": "boneseed-g1-h100-v1",
+  "split": "dev",
+  "ids_sha256": "e34d06db336c5153513ed111a97338698888e53d98659b70f03f4786e04bba84",
+  "fixture_sha256": "1499ee5644dd5ef9854a6175ed4df85b56b3389f27df34b14a38d910814230b2",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "count": 512,
+  "batch": 96,
+  "workers": 2,
+  "method": "nablamimic",
+  "recipe": "budget30",
+  "policies": [
+    {
+      "seed": 1,
+      "checkpoint_sha256": "2e095bdf9269242f5c516cd7fa19f4850142bbc4d80d554847e2f6781c392c76",
+      "policy_sha256": "e49c6230e742c409fd1c73b8535d61e37845c9a776ee1da763e77b7627cd0a50",
+      "steps": {
+        "nominal": 185637,
+        "delay20": 185140,
+        "dr": 185423
+      },
+      "changed_clips": 0
+    },
+    {
+      "seed": 2,
+      "checkpoint_sha256": "564daabb9b99ba045b7c79d32c51bac836800319f66620e9d551923c8acdb3c4",
+      "policy_sha256": "bd6786eec2f5795be4722cdba7d6bfb8c16286c30bec598553f250ed06a9ce35",
+      "steps": {
+        "nominal": 184965,
+        "delay20": 183905,
+        "dr": 184617
+      },
+      "changed_clips": 0
+    }
+  ],
+  "trials": [
+    {
+      "parallel_jobs": 2,
+      "workers_per_job": 1,
+      "queue_s": 456.90523886680603,
+      "scoring_s": 445.79692006111145,
+      "outside_scoring_s": 11.10831880569458,
+      "scoring_overlap_s": 438.69670152664185,
+      "replay_s_by_seed": [
+        423.257101777941,
+        430.35214653238654
+      ],
+      "worker_seconds": 853.6092483103275
+    },
+    {
+      "parallel_jobs": 1,
+      "workers_per_job": 2,
+      "queue_s": 504.19225549697876,
+      "scoring_s": 453.4642789363861,
+      "outside_scoring_s": 50.72797656059265,
+      "scoring_overlap_s": 0,
+      "replay_s_by_seed": [
+        214.73837810009718,
+        224.59969037026167
+      ],
+      "worker_seconds": 878.6761369407177
+    },
+    {
+      "parallel_jobs": 1,
+      "workers_per_job": 2,
+      "queue_s": 449.8880088329315,
+      "scoring_s": 449.3571844100952,
+      "outside_scoring_s": 0.5308244228363037,
+      "scoring_overlap_s": 0,
+      "replay_s_by_seed": [
+        213.19336343184114,
+        221.69161240756512
+      ],
+      "worker_seconds": 869.7699516788125
+    },
+    {
+      "parallel_jobs": 2,
+      "workers_per_job": 1,
+      "queue_s": 451.2090513706207,
+      "scoring_s": 436.6417932510376,
+      "outside_scoring_s": 14.56725811958313,
+      "scoring_overlap_s": 428.67137002944946,
+      "replay_s_by_seed": [
+        414.0896368250251,
+        422.04635083302855
+      ],
+      "worker_seconds": 836.1359876580536
+    }
+  ]
+}
