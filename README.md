@@ -45,10 +45,12 @@ bash tools/upstreams.sh
 .venv/bin/pytest -q
 ```
 
-To [rebuild the offline leaderboard](docs/results.md) directly from the
-published aggregates, only the first command above is needed.
+After `uv sync`, [check the published results](docs/results.md#verify-a-release-offline)
+and rebuild the offline leaderboard directly from the aggregates.
+Both commands work without the upstream repositories or motion data.
 
 ```bash
+.venv/bin/mplay verify-results benchmarks
 .venv/bin/mplay dashboard --benchmarks benchmarks --out runs/results.html
 ```
 

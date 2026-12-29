@@ -4,6 +4,33 @@ Keep the run tree on authorized storage. Only aggregate reporting artifacts
 belong under `benchmarks/`. The [offline explorer](../benchmarks/index.html)
 requires no server, external assets or credentials.
 
+## Verify a release offline
+
+After `uv sync --locked --python 3.12`, run the check from the repository root.
+
+```bash
+.venv/bin/mplay verify-results benchmarks
+```
+
+The command regenerates the CSV downloads and explorer in a temporary
+directory and compares their bytes with the published files. It also
+checks the manifest and protocol, paired motion totals, recommendation
+thresholds, and Pareto dominance among the visible policies. For runs
+with a matching nominal history, it recomputes all four coverage
+milestones and the time between the first certified pass and the prior
+save. A missing or inconsistent download or a stale page fails the check.
+The command leaves the release untouched.
+
+The JSON output counts groups, final policies (`runs`), frontier points,
+matched histories (`verified_traces`) and baseline comparisons
+(`seed_pairs`). It includes the SHA-256 of the rebuilt explorer.
+Compare `verified_traces` with `runs` to see how many histories were
+available. A release may omit the optional development reports.
+
+This checks consistency across the published files. Verifying the actual
+trajectories, looking for omitted checkpoints and reproducing per-motion
+statistics still require the private evidence.
+
 ## Rebuild the published explorer
 
 Run the following command in a checkout with the CPU environment

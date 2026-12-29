@@ -43,6 +43,8 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     xml = MN / "data/g1_description/g1_29dof.xml"
     replay_queue.configure(sub, xml)
+    c = sub.add_parser("verify-results", help="Check a public benchmarks directory without private replays")
+    c.add_argument("directory", type=Path)
     c = sub.add_parser(
         "nominate-failures", help="Freeze private witness IDs from replays or sealed full batches"
     )
@@ -229,6 +231,10 @@ def main():
     a = p.parse_args()
     if a.cmd == "queue":
         result = replay_queue.queue(a)
+    elif a.cmd == "verify-results":
+        from .release_check import verify
+
+        result = verify(a.directory)
     elif a.cmd == "nominate-failures":
         from .nominations import freeze
 

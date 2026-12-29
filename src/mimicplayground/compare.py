@@ -103,6 +103,11 @@ def paired(a, b, profile):
     }
 
 
+def _count(outcome):
+    """Private comparisons hold ID lists. Public comparisons retain only counts."""
+    return outcome if type(outcome) is int else len(outcome)
+
+
 def regression(profiles, count):
     issues = []
     nominal = profiles["nominal"]
@@ -119,7 +124,7 @@ def regression(profiles, count):
             delta = after[key] - before[key]
         else:
             p = profiles[key.removesuffix("_failure_rate")]
-            delta = (len(p["lost"]) - len(p["recovered"])) / count
+            delta = (_count(p["lost"]) - _count(p["recovered"])) / count
         if delta > margin:
             issues.append(key)
     return issues
@@ -130,8 +135,8 @@ def improvements(profiles, count, before_time=None, after_time=None):
     rules = RULES["min_improvement"]
     wins = []
     for key, diff in profiles.items():
-        common = len(diff["common_failed"])
-        before, after = common + len(diff["recovered"]), common + len(diff["lost"])
+        common = _count(diff["common_failed"])
+        before, after = common + _count(diff["recovered"]), common + _count(diff["lost"])
         delta = before - after
         if key == "nominal":
             if before and not after:
