@@ -22,6 +22,10 @@ summary and cohorts, G1 development results, training studies, research
 comparisons and paired robot results when present. Keep drafts outside
 the public directories. Files under `cpu_replay_v1/latency-*.json` add
 cross-core timing checks for the same policies in the development panel.
+The [NablaMimic working-set study](nabla-full.md) has a separate input.
+Place its verified report at `scaling_g1_v1/nabla_fast.json` under the
+benchmark directory, or pass `--fast-study` with individual inputs. The
+panel only appears when complete BONES and Full pairs are available.
 To select specific inputs, use the individual options below in place
 of `--benchmarks`.
 
@@ -50,6 +54,21 @@ different set of shared successes than on another.
 The panel matches time cuts for duration experiments and update counts
 for fixed-update experiments. Final saves in a time-limited precision
 study can have different update counts. Seed 0 stays separate.
+
+## Compare working-set coverage with control quality
+
+**NablaMimic working sets** plots the time of the last saved actor.
+The tick on each bar marks the first save after the trainer could
+use every shard. The actor saved during an exchange still reflects
+the preceding working set. A missing tick means the last actor lacked
+access to part of the library. The counts track availability. They give
+no guarantee that the sampler visited a particular motion.
+
+Select a condition and a seed. Each row uses all 296 reserved motions
+to count failures, losses and recoveries. Its errors use only the
+motions both controllers completed. When all three pairs are available,
+the summary below the table uses one intersection across all six
+controllers. The study stays outside the official and Budget30 rankings.
 
 ## Compare saved policies along a training run
 

@@ -615,7 +615,16 @@ def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=()):
 
 
 def render(
-    groups, *, release=False, scaling=None, dev=None, cohorts=None, studies=None, paired=None, curves=None
+    groups,
+    *,
+    release=False,
+    scaling=None,
+    dev=None,
+    cohorts=None,
+    studies=None,
+    paired=None,
+    curves=None,
+    fast_study=None,
 ):
     """The only dynamic HTML is safe JSON plus a fixed set of relative download links."""
     if not groups:
@@ -631,6 +640,8 @@ def render(
         payload["curves"] = curves
     if paired:
         payload["paired"] = paired
+    if fast_study:
+        payload["fast_study"] = fast_study
     data = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     for s in ("<", ">", "&"):
         data = data.replace(s, f"\\u{ord(s):04x}")
@@ -651,11 +662,13 @@ def release_inputs(root):
     if not reports:
         raise ValueError("Expected a released G1 report in the benchmarks tree")
     scaling = root / "scaling_g1_v1/summary.json"
+    fast_study = scaling.parent / "nabla_fast.json"
     paired = root / "paired304k_v1"
     audit = paired / "data.json"
     return {
         "paths": reports,
         "scaling": scaling if scaling.is_file() else None,
+        "fast_study": fast_study if fast_study.is_file() else None,
         "cohorts": sorted((scaling.parent / "cohorts").glob("*.json")),
         "diagnostics": sorted((root / "g1_dev_v1").glob("*.json")),
         "latency_studies": sorted((root / "cpu_replay_v1").glob("latency-*.json")),
@@ -680,8 +693,9 @@ def build(
     latency_studies=None,
     start_studies=None,
     curves=None,
+    fast_study=None,
 ):
-    from . import curve_view, paired_view, research_view, study_view
+    from . import curve_view, fast_view, paired_view, research_view, study_view
 
     ranked = {}
     groups = [load_group(path, ranked=ranked) for path in paths]
@@ -698,6 +712,7 @@ def build(
         studies=study_view.series(studies or []) + research_view.series(research or []),
         curves=curve_view.series(curves or [], diagnostics or []),
         paired=paired_view.series(paired or []),
+        fast_study=fast_view.checked(read(fast_study)) if fast_study else None,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x") as f:

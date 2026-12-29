@@ -94,6 +94,29 @@ def check(page, source, width):
         assert not page.locator("#limits").evaluate("el => el.open")
         layout()
 
+    rotation = payload.get("fast_study")
+    assert page.locator("#rotation").is_visible() == bool(rotation)
+    if rotation:
+        seeds = rotation["seeds"]
+        for profile, result in rotation["profiles"].items():
+            page.locator("#rotationProfile").select_option(profile)
+            assert page.locator("#rotationRows tr").count() == len(seeds)
+            for pair in result["pairs"]:
+                seed = str(pair["seed"])
+                page.locator("#rotationSeed").select_option(seed)
+                summary = page.locator("#rotationSummary").inner_text()
+                assert f"Seed {seed}" in summary and f"{pair['common']} shared" in summary
+                active = page.locator('#rotationRows [aria-current="true"] th')
+                assert active.inner_text() == "Seed " + seed
+                assert page.locator("#rotationBars i").count() == sum(
+                    pair[k]["all_s"] is not None for k in ("bones129k", "full323k")
+                )
+                assert not any(
+                    s in page.locator("#rotation").inner_text() for s in ("NaN", "undefined", "Infinity")
+                )
+                layout()
+            assert ("of 3 seeds" in page.locator("#rotationNote").inner_text()) == (len(seeds) < 3)
+
     for pick, area in (
         ("scaleGroup", "scaling"),
         ("heldGroup", "held"),

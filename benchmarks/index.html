@@ -111,10 +111,17 @@ tbody tr[data-selected=true]{background:var(--wash)}
 .bar:last-child .measure div{background:var(--c1)}
 .bar strong{font-size:15px}
 #scalingNote{max-width:90ch}
-:is(#dev,#held,#studies,#morph,#history){padding-top:25px;border-top:1px solid var(--rule)}
-:is(#dev,#held,#studies,#morph,#history) h2{margin:5px 0}
-:is(#dev,#held,#studies,#morph,#history) .axis{margin:17px 0}
-:is(#dev,#held,#studies,#morph,#history) .axis label{min-width:138px}
+:is(#dev,#held,#studies,#morph,#history,#rotation){padding-top:25px;border-top:1px solid var(--rule)}
+:is(#dev,#held,#studies,#morph,#history,#rotation) h2{margin:5px 0}
+:is(#dev,#held,#studies,#morph,#history,#rotation) .axis{margin:17px 0}
+:is(#dev,#held,#studies,#morph,#history,#rotation) .axis label{min-width:138px}
+#rotationBars{display:grid;gap:14px}
+#rotation .bar .measure{position:relative}
+#rotation .measure i{position:absolute;top:0;bottom:0;border-left:2px solid var(--ink)}
+#rotation small{display:block;margin:5px 0}
+#rotation tr[aria-current=true]{background:var(--wash)}
+#rotation tr[aria-current=true] th{box-shadow:inset 3px 0 var(--accent)}
+#rotationSummary{font-size:16px;color:var(--ink)}
 #history .axis label:first-child{flex:1 1 min(100%,310px);min-width:0}
 #historyGraph{display:block;width:100%;height:250px}
 #historyGraph text{fill:var(--muted);font:12px system-ui,sans-serif}
@@ -254,6 +261,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <button data-view="speed">Speedrun</button>
     <button data-view="curve">Learning curves</button>
     <a href="#scaling" class="jump" hidden id="jump">Motion scaling ↓</a>
+    <a href="#rotation" hidden id="rotationJump">NablaMimic study ↓</a>
     <a href="#held" hidden id="heldJump">Unseen motions ↓</a>
     <a href="#dev" hidden id="devJump">Dev results ↓</a>
     <a href="#history" hidden id="historyJump">Checkpoint history ↓</a>
@@ -342,6 +350,27 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </table>
     </div>
     <p id="scalingNote"></p>
+  </section>
+  <section id="rotation" hidden>
+    <span class="pill warn">Unranked · 296 reserved motions</span>
+    <h2>NablaMimic working sets</h2>
+    <p>Each trainer has 30 minutes. It loads four shards at a time and replaces them every 64 updates.
+       The bars end at the last save. A tick marks the first saved controller after all shards became available.
+       Loading an entire library does not mean the controller practiced every motion.</p>
+    <div class="axis">
+      <label class="stacked">Condition<select id="rotationProfile"></select></label>
+      <label class="stacked">Inspect seed<select id="rotationSeed"></select></label>
+    </div>
+    <div id="rotationBars" aria-live="polite"></div>
+    <p id="rotationSummary" aria-live="polite"></p>
+    <div class="grid" role="region" aria-label="Paired NablaMimic held-out results" tabindex="0">
+      <table>
+        <thead><tr><th>Seed</th><th>BONES fails</th><th>Full fails</th><th>Lost</th><th>Recovered</th><th>Shared</th><th>BONES mm</th><th>Full mm</th><th>Change mm</th></tr></thead>
+        <tbody id="rotationRows"></tbody>
+      </table>
+    </div>
+    <p id="rotationNote"></p>
+    <small>For each seed the table measures local MPJPE on successes shared by both controllers. Changes subtract BONES from Full. A lost motion passes only on BONES. A recovered motion passes only on Full.</small>
   </section>
   <section id="held" hidden>
     <span class="pill warn">Unranked · 296 reserved motions</span>
@@ -559,7 +588,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
 <script>
 "use strict";
 const get = id => document.getElementById(id);
-const {groups,scaling,dev=[],cohorts=[],studies=[],curves=[],paired} = JSON.parse(get("mplay-data").textContent);
+const {groups,scaling,dev=[],cohorts=[],studies=[],curves=[],paired,fast_study:rotation} = JSON.parse(get("mplay-data").textContent);
 const names = {xmimic:"XMimic",mimicnow:"MimicNow",partymimic:"PartyMimic",nablamimic:"NablaMimic"};
 const display = id => Object.hasOwn(names,id) ? names[id] : id;
 const colors = Array.from(new Set([...groups.flatMap(g=>g.fixed.map(r=>r.method)),...dev.flatMap(g=>g.runs.map(r=>r.method)),
@@ -1025,6 +1054,43 @@ if(scaling.length){
     text("scalingNote","Error metrics use the "+fmt(p.clips)+" motions all six policies completed. Values show the mean and sample standard deviation across seeds. The full set contains 149 source paths and 290 distinct trajectories. Both data sources and duration changed. Results do not establish an effect of data volume alone.");
   }
   get("scaleGroup").onchange=get("measure").onchange=transfer;transfer();
+}
+if(rotation){
+  get("rotation").hidden=get("rotationJump").hidden=false;
+  options("rotationProfile",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized"]]);
+  options("rotationSeed",rotation.seeds.map(s=>[s,"Seed "+s]));
+  const signed=v=>(v>0?"+":"")+fmt(v,2);
+  function rotationView(){
+    const {pairs,matched}=rotation.profiles[get("rotationProfile").value];
+    const seed=Number(get("rotationSeed").value),r=pairs.find(p=>p.seed===seed);
+    const bars=get("rotationBars"),body=get("rotationRows");
+    bars.replaceChildren();body.replaceChildren();
+    for(const [name,p,n] of [["BONES-SEED",r.bones129k,129514],["Full-323K",r.full323k,323439]]){
+      const bar=node("div",bars,undefined,"bar"),line=node("div",bar,undefined,"row");
+      node("strong",line,name);
+      node("strong",line,fmt(p.seconds,1)+" / 1,800 s");
+      const track=node("div",bar,undefined,"measure");
+      node("div",track).style.width=p.seconds/18+"%";
+      if(p.all_s!==null)node("i",track).style.left="min(calc(100% - 2px), "+p.all_s/18+"%)";
+      const status=p.all_s===null?"Partial library":"All shards by "+fmt(p.all_s,1)+" s";
+      node("small",bar,status+" · "+fmt(p.updates)+" updates · "+fmt(p.shards)+" shards · "+
+        fmt(p.clips)+" / "+fmt(n)+" motions available · "+fmt(p.peak_rows)+" peak logged replay rows");
+    }
+    text("rotationSummary","Seed "+seed+" · "+fmt(r.common)+" shared successes · "+fmt(r.both_failed)+
+      " failures on both. "+(r.delta===null?"No shared error estimate.":"MPJPE change "+signed(r.delta)+" mm."));
+    for(const item of pairs){
+      const a=item.bones129k,b=item.full323k,tr=node("tr",body);
+      node("th",tr,"Seed "+item.seed);
+      for(const s of [fmt(a.failed),fmt(b.failed),fmt(item.lost),fmt(item.recovered),fmt(item.common),
+          fmt(a.mpjpe,2),fmt(b.mpjpe,2),signed(item.delta)])node("td",tr,s);
+      if(item===r)tr.setAttribute("aria-current","true");
+    }
+    const desc=p=>fmt(p.mpjpe,2)+" ± "+fmt(p.sd,2)+" mm";
+    text("rotationNote",!matched?"Paired results for "+pairs.length+" of 3 seeds. A mean requires all six controllers.":
+      matched.clips?"Across all six controllers, "+fmt(matched.clips)+" motions passed. Mean MPJPE and sample SD were "+
+        desc(matched.bones129k)+" on BONES and "+desc(matched.full323k)+" on Full.":"No motion passed on all six controllers.");
+  }
+  get("rotationProfile").onchange=get("rotationSeed").onchange=rotationView;rotationView();
 }
 if(cohorts.length){
   get("held").hidden=get("heldJump").hidden=false;
