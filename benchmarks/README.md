@@ -29,7 +29,7 @@ recommendation.
 
 | Question | Start here |
 | --- | --- |
-| Where are failures already known? | [Development replays](g1_dev_v1/) · [Coverage by checkpoint](index.html#dev) |
+| Where are failures already known? | [Development replays](g1_dev_v1/) · [BONES Budget30 coverage](index.html#dev/bones129k/budget30/comparison/nominal/failed/audit) · [Full-323K Budget30 coverage](index.html#dev/full323k/budget30/comparison/nominal/failed/audit) |
 | Which Full-323K Budget30 saves could still pass every motion? | [Screening costs and unresolved saves](cpu_replay_v1/#what-remains-after-screening-all-nine-full-budget30-runs) · [How to nominate motions](../docs/queue.md#test-slow-low-starts-from-motion-decode) |
 | Does NablaMimic track motions from earlier shards more reliably? | [Working sets and paired outcomes](../docs/nabla-access.md) · [Aggregates](g1_nabla_access_v1/) |
 | When did tracking change during training? | [Checkpoint history](g1_curves_v1/) · [Explorer](index.html#history) |

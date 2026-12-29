@@ -30,9 +30,9 @@ describe the observed policies and the fixed 512-clip selection. They
 do not estimate a failure rate for unseen policies.
 
 The [Full-323K timing analysis](../g1_failure_timing_v1/) uses the same
-policy identities but includes every training motion. In the explorer,
-select Full-323K, Official and nominal control to inspect its failure
-counts and exposure by source.
+policy identities but includes every training motion. Inspect
+[failure counts and exposure by source](../index.html#dev/full323k/official/comparison/nominal/failed/exposure)
+under nominal control.
 
 ## How much of the library was available during training?
 

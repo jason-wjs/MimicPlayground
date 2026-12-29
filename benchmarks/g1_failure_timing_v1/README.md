@@ -1,7 +1,7 @@
 # Failure timing on Full-323K
 
-[Open the explorer](../index.html#dev) and choose Full-323K, Official,
-nominal control. The timing panel uses all 323,439 training motions and
+[Open the timing panel](../index.html#dev/full323k/official/comparison/nominal/failed/exposure)
+for Full-323K Official under nominal control. It uses all 323,439 training motions and
 lets you vary the observation window. It is independent of the 512-clip
 development measures above it.
 

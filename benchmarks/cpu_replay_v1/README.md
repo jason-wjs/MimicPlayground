@@ -242,8 +242,8 @@ The single worker executed 3,200 motion replays in 3,395.44 seconds,
 excluding export and input checks. Totals use the original measurements
 before rounding. A policy that passed these 16 motions could still fail
 elsewhere. This snapshot cannot resolve 99.99% coverage for any of the
-200 saves. The [development panel](../index.html#dev) incorporates
-later evidence when the explorer is rebuilt.
+200 saves. The [last seed 3 save](../index.html#coverage/full323k/budget30/xmimic/3/100/66)
+shows the latest evidence in the explorer.
 
 A [second round for seed 3](screening/full-xm-budget30-s3-round2.json)
 combined the updated full replay batches with eight complete development

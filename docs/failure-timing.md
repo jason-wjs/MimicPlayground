@@ -104,8 +104,8 @@ The command reads one replay at a time and aligns motions by global ID.
 ```
 
 Publish the aggregate beside its three single-seed files in
-`benchmarks/g1_failure_timing_v1/`. Under **Dev results**, choose
-Full-323K, the recipe and the formal seed group. Change **Count
+`benchmarks/g1_failure_timing_v1/`. Open [the Official seed group](../benchmarks/index.html#dev/full323k/official/comparison/nominal/failed/exposure)
+under Full-323K in the explorer. Change **Count
 failures through** to move between the whole motion and a fixed
 horizon. Choosing one seed hides the joint table. Replace a nominal
 aggregate with the three-condition version once all three are complete.

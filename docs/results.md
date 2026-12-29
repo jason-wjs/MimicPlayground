@@ -16,6 +16,21 @@ names, so adding new experiments does not change its meaning. If a view
 is missing in a release, the page displays a warning. Use **Download CSV**
 to preserve a particular selection of policies and filters.
 
+Under **Development results**, use **Bookmark selection** to preserve
+the library, recipe, seed selection, condition and measure. The links
+beside it open individual panels with the same five filters. For example,
+[failure timing on Full-323K](../benchmarks/index.html#dev/full323k/official/comparison/nominal/failed/exposure)
+opens all three formal seeds under nominal control. Filters inside a
+panel, such as the time window, start at their defaults on a fresh page.
+
+Under **Nominal coverage by checkpoint**, move the slider and use
+**Bookmark save**. This link records the library, recipe, method, seed,
+coverage target and one-based position in the run's checkpoint ledger.
+The [fourth XMimic save](../benchmarks/index.html#coverage/bones129k/budget30/xmimic/2/100/4)
+in Budget30 seed 2 took 112.98 s. Coverage evidence can change as new
+replays arrive. To share either kind of link, copy its `#dev/` or
+`#coverage/` fragment onto another copy of the same release.
+
 ## Verify a release offline
 
 After `uv sync --locked --python 3.12`, run the check from the repository root.

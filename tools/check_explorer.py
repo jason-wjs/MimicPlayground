@@ -76,6 +76,63 @@ def check_view_links(page, source, groups):
     page.locator("#group").select_option(index=0)
 
 
+def check_development_links(page, source, datasets):
+    if not datasets:
+        return
+    root = source.as_uri()
+    index = len(datasets) - 1
+    dataset = datasets[index]
+    run = dataset["runs"][-1]
+    scope, recipe, seed = dataset["scope"], run["recipe"], str(run["seed"])
+    selected = f"#dev/{scope}/{recipe}/{seed}/delay20/mpjpe_mm"
+    page.goto("about:blank")
+    page.goto(root + selected)
+    link = page.locator("#devLink")
+    link.wait_for()
+    assert link.get_attribute("href") == selected
+    assert page.locator("#devDataset").input_value() == str(index)
+    assert page.locator("#devRecipe").input_value() == recipe
+    assert page.locator("#devSeed").input_value() == seed
+    assert page.locator("#devProfile").input_value() == "delay20"
+    assert page.locator("#devMetric").input_value() == "mpjpe_mm"
+    page.locator("#devProfile").select_option("dr")
+    assert link.get_attribute("href") == selected.replace("/delay20/", "/dr/")
+    page.goto(root + selected + "/%ZZ")
+    page.locator("#viewError").wait_for()
+    assert page.locator("#devProfile").input_value() == "dr"
+    page.goto(root + selected)
+    page.locator("#viewError").wait_for(state="hidden")
+    assert page.locator("#devProfile").input_value() == "delay20"
+    if run.get("coverage"):
+        label = page.evaluate("row => title(row)", {"method": run["method"], "seed": run["seed"]})
+        page.locator("#auditRun").select_option(label=label)
+        page.locator("#auditLevel").select_option("99.99")
+        step = page.locator("#auditStep")
+        step.evaluate("e=>{e.value=e.max;e.oninput()}")
+        audit = page.locator("#auditLink").get_attribute("href")
+        assert audit == f"#coverage/{scope}/{recipe}/{run['method']}/{seed}/99.99/{run['saved']}"
+        page.goto("about:blank")
+        page.goto(root + audit)
+        assert step.input_value() == str(run["saved"])
+        assert page.locator("#auditRun").input_value() == label
+        assert page.locator("#auditLevel").input_value() == "99.99"
+        assert page.locator("#auditLink").get_attribute("href") == audit
+        for suffix in ("0", str(run["saved"] + 1), "NaN", "1/2"):
+            page.goto(root + audit.rsplit("/", 1)[0] + "/" + suffix)
+            page.locator("#viewError").wait_for()
+            assert step.input_value() == str(run["saved"])
+    if any(g["scope"] == "full323k" and g.get("starts", {}).get("official") for g in datasets):
+        url = "#dev/full323k/official/comparison/nominal/failed/starts"
+        page.goto(root + url)
+        page.locator("#starts[open]").wait_for()
+        assert page.locator("#devLinks a[href='" + url + "']").is_visible()
+        page.locator("#starts summary").click()
+        page.locator("#devLinks a[href='" + url + "']").click()
+        page.locator("#starts[open]").wait_for()
+    page.goto("about:blank")
+    page.goto(root)
+
+
 def check(page, source, width):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
@@ -88,6 +145,7 @@ def check(page, source, width):
     assert not repeated_ids, repeated_ids
     payload = json.loads(page.locator("#mplay-data").text_content())
     check_view_links(page, source, payload["groups"])
+    check_development_links(page, source, payload.get("dev"))
     rows = page.locator("#body tr[data-key]")
 
     def layout():

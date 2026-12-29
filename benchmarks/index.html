@@ -783,6 +783,16 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       <label class="stacked">Conditions<select id="devProfile"></select></label>
       <label class="stacked">Measure<select id="devMetric"></select></label>
     </div>
+    <div id="devLinks" class="legend" role="navigation" aria-label="Development results">
+      <a id="devLink" title="Keep the five filters above">Bookmark selection</a>
+      <a data-section="devPairs">Changes from nominal</a>
+      <a data-section="sharedErrors">Shared accuracy</a>
+      <a data-section="sharedFailures">Shared failures</a>
+      <a data-section="exposure">Failure timing</a>
+      <a data-section="starts">Starting height</a>
+      <a data-section="timings">Controller latency</a>
+      <a data-section="audit">Coverage</a>
+    </div>
     <div id="devBars" aria-live="polite"></div>
     <p id="devCrossCheck" hidden aria-live="polite"></p>
     <div class="grid" role="region" aria-label="Development diagnostics" tabindex="0">
@@ -944,7 +954,10 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       <p id="timingNote"></p>
     </details>
     <div id="audit" hidden>
-      <h3>Nominal coverage by checkpoint</h3>
+      <div class="section-title">
+        <h3>Nominal coverage by checkpoint</h3>
+        <a id="auditLink" class="jump" title="Keep the run, coverage threshold and selected save">Bookmark save</a>
+      </div>
       <p>These checks use the entire training library as the target, regardless of the condition selected above. A subset can rule out a save. Only a full replay can establish a pass.</p>
       <div class="axis">
         <label class="stacked">Target coverage (%)<select id="auditLevel">
@@ -1265,7 +1278,7 @@ function sampler(r){
   return title(r)+" loaded "+fmt(r.shards_loaded)+" shards with "+fmt(r.clips_loaded)+" motions."+first;
 }
 const state = {view:"trade",hidden:new Set(),main:null,sort:null,asc:true};
-let openHistory,openAudit;
+let openHistory,openAudit,followDevelopment;
 const keyOf = r => r.run+"@"+r.seconds;
 const current = () => groups[Number(get("group").value)];
 const isFront = row => current().pareto.some(p=>keyOf(p)===keyOf(row));
@@ -2198,6 +2211,13 @@ function viewHash(group,view){
 function followLink(){
   const hash=window.location.hash;
   get("viewError").hidden=true;
+  if(hash.startsWith("#dev/")||hash.startsWith("#coverage/")){
+    if(!followDevelopment?.(hash)){
+      get("viewError").hidden=false;
+      get("viewError").scrollIntoView({block:"center"});
+    }
+    return;
+  }
   if(!hash.startsWith("#board/"))return;
   for(const btn of document.querySelectorAll("[data-view]")){
     const view=btn.dataset.view, index=groups.findIndex(g=>viewHash(g,view)===hash);
@@ -2211,7 +2231,7 @@ function followLink(){
 }
 get("viewLink").onclick=()=>{if(window.location.hash===get("viewLink").hash)followLink()};
 window.addEventListener("hashchange",followLink);
-reset();followLink();
+reset();
 new ResizeObserver(()=>plot(source())).observe(get("plot"));
 function directions(stripe,legend,change,total){
   stripe.replaceChildren();legend.replaceChildren();
@@ -2561,6 +2581,10 @@ if(dev.length){
   if(dev.some(g=>g.runs.some(r=>r.gpu_samples)))Object.assign(measures,gpuKeys);
   const dataset=()=>dev[Number(get("devDataset").value)];
   const recipe=()=>dataset().runs.filter(r=>r.recipe===get("devRecipe").value);
+  const sections=Array.from(get("devLinks").querySelectorAll("[data-section]"));
+  for(const link of [get("devLink"),get("auditLink"),...sections]){
+    link.onclick=()=>{if(window.location.hash===link.hash)followLink()};
+  }
   options("devDataset",dev.map((g,i)=>[i,g.title]));
   options("devProfile",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized"]]);
   options("devMetric",Object.entries(measures).map(([k,v])=>[k,v[0]]));
@@ -2701,6 +2725,8 @@ if(dev.length){
         const detail=s.full_nominal?fmt(s.failure_floor)+" failures in the full replay":s.failure_floor?"At least "+fmt(s.failure_floor)+" failures":"No verified failures on file";
         const label="Save "+(i+1)+" of "+history.length+" · "+fmt(s.seconds,2)+" s · "+outcome+" · "+detail;
         step.setAttribute("aria-valuetext",label);text("auditCaption",label);
+        get("auditLink").href="#coverage/"+[dataset().scope,run.recipe,run.method,run.seed,target,i+1]
+          .map(encodeURIComponent).join("/");
       };
       step.oninput();
       text("auditNote","Audited "+audited.length+" of "+rows.length+" selected runs. Earlier counts stop before the first observed pass, or include all saves if none passed. Any pending earlier save keeps the time unresolved. These diagnostics do not enter the rankings.");
@@ -2891,6 +2917,12 @@ if(dev.length){
     startView(seed,profile);
     timingView(rows);
     auditView(rows);
+    const path="#dev/"+[dataset().scope,get("devRecipe").value,seed,profile,metric].map(encodeURIComponent).join("/");
+    get("devLink").href=path;
+    for(const link of sections){
+      link.hidden=get(link.dataset.section).hidden;
+      link.href=path+"/"+link.dataset.section;
+    }
   }
   function devSeeds(selected){
     const seeds=change(recipe().map(r=>r.seed)).sort((a,b)=>a-b);
@@ -2903,7 +2935,7 @@ if(dev.length){
     const choices=change(dataset().runs.map(r=>r.recipe)).sort().reverse();
     options("devRecipe",choices.map(k=>[k,recipeName(k)]),run?.recipe);devSeeds(run?.seed);
   }
-  openAudit=(index,run,target)=>{
+  openAudit=(index,run,target,save)=>{
     get("devDataset").value=index;
     get("devProfile").value="nominal";
     get("devMetric").value="failed";
@@ -2911,8 +2943,41 @@ if(dev.length){
     devRecipes(run);
     get("auditRun").value=title(run);
     get("auditRun").onchange();
+    if(save!==undefined){
+      get("auditStep").value=save;
+      get("auditStep").oninput();
+    }
     get("auditRun").focus({preventScroll:true});
     get("audit").scrollIntoView({block:"start"});
+  };
+  followDevelopment=hash=>{
+    const [route,scope,recipeId,...args]=hash.split("/");
+    const index=dev.findIndex(g=>g.scope===scope);
+    if(index<0)return false;
+    const rows=dev[index].runs.filter(r=>r.recipe===recipeId);
+    const offered=(id,value)=>Array.from(get(id).options).some(o=>o.value===value);
+    if(route==="#coverage"){
+      const [method,seed,target,save]=args;
+      const run=rows.find(r=>r.method===method&&String(r.seed)===seed);
+      if(args.length!==4||!run?.coverage||!offered("auditLevel",target)||
+         !/^[1-9]\d*$/.test(save)||Number(save)>run.nominal_trace.length)return false;
+      openAudit(index,run,target,save);
+      return true;
+    }
+    const [seed,profile,metric,section]=args;
+    if(args.length!==3&&args.length!==4)return false;
+    if(!rows.some(r=>seed==="comparison"?r.seed>=1&&r.seed<=3:String(r.seed)===seed)||
+       !offered("devProfile",profile)||!offered("devMetric",metric))return false;
+    if(section!==undefined&&!sections.some(a=>a.dataset.section===section))return false;
+    get("devDataset").value=String(index);
+    get("devProfile").value=profile;
+    get("devMetric").value=metric;
+    devRecipes({recipe:recipeId,seed});
+    const panel=get(section??"dev");
+    if(panel.hidden)return false;
+    if(panel.tagName==="DETAILS")panel.open=true;
+    panel.scrollIntoView({block:"start"});
+    return true;
   };
   get("devDataset").onchange=()=>devRecipes();get("devRecipe").onchange=()=>devSeeds();
   get("devSeed").onchange=get("devProfile").onchange=get("devMetric").onchange=devView;
@@ -3556,6 +3621,7 @@ if(cpuProfiles.length){
   get("cpuComponent").onchange=get("cpuFactor").onchange=cpuView;
   cpuView();
 }
+followLink();
 </script>
 </body>
 </html>
