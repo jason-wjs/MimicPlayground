@@ -162,7 +162,7 @@ Save times come from `checkpoints.json`. Startup estimates subtract the last log
 
 ### Upstream schedule under the same time limit
 
-Each `official` seed completed one exchange at update 2,000. Its last durable actor had access to 16 of 65 shards, containing 32,000 of the 129,514 motions. The first possible save after all shards is update 16,250. With `budget30`, all three formal seeds reached the corresponding update 2,624. These counts describe the training inputs available before a save. Use CPU MuJoCo replays to measure tracking quality.
+Each `official` seed completed one exchange at update 2,000. Its last durable actor had access to 16 of 65 shards, containing 32,000 of the 129,514 motions. The first possible save after all shards is update 16,250. With `budget30`, all three formal seeds reached the corresponding update 2,624. These counts describe the training inputs available before a save. The [CPU MuJoCo comparison on 296 held-out clips](../benchmarks/scaling_g1_v1/README.md#nablamimic-on-the-same-unseen-motions) reports failures over every attempt and tracking errors on common successes across the six policies.
 
 | Seed | Approx. startup (s) | Saved actors | Last saved update | Last save (s) | Exchange time (s) | Sampled device peak (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

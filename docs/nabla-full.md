@@ -72,7 +72,7 @@ use_nabla_study_cache "$RUN-compiler" &&
 .venv/bin/python "$STUDY" train "${CONTROL[@]}" --seed 1 --out "$RUN"
 ```
 
-Repeat the export and parity steps above with the control run and `BONES_STORE`. For multiple seeds, start each from a separate copy of its dataset's probe cache. Record the physical GPU and any remaining compilation. Compare the same seeds on the [common held-out G1 motions](full323k.md) using `tools/full_heldout.py`. In-library splits differ across stores.
+Repeat the export and parity steps above with the control run and `BONES_STORE`. For multiple seeds, start each from a separate copy of its dataset's probe cache. Record the physical GPU and any remaining compilation. Compare the same seeds on the [common held-out G1 motions](full323k.md#separate-held-out-check) using `tools/full_heldout.py`. In-library splits differ across stores. The [held-out results](../benchmarks/scaling_g1_v1/README.md#independent-nablamimic-working-set-study) report both tracking failures and errors on common successes.
 
 The control uses 65 shards with a padded capacity of 3,044,211 frames per working set. All shards become available at update 1,024, and the first subsequent scheduled save is 1,088. The larger store changes the working-set frame count, motion mix and number of visits to each shard. Matching the schedule leaves these differences in place.
 
@@ -95,16 +95,30 @@ The observer starts at process launch. The trainer clock starts after initializa
 
 ## Paired 1,800-second runs
 
-Each pair ran sequentially on one H100 80 GB with two CPU cores. Both members started from fresh weights and separate copies of their own library's warmed cache. File digests, sizes and modification times matched the probe cache before each launch. The copies had independent inodes. The first-save gap is observer time minus trainer time at the first durable save. Loop rates use logged updates through the last training log entry and include working-set exchanges.
+Within each seed, Full-323K ran first and BONES followed on the same H100 80 GB and two CPU cores. Different seeds used different cards. Both members started from fresh weights and separate copies of their own library's warmed cache. File digests, sizes and modification times matched the probe cache before each launch. The copies had independent inodes. The first-save gap is observer time minus trainer time at the first durable save. Loop rates use logged updates through the last training log entry and include working-set exchanges. Observer time includes imports and compilation. Device utilization averages include those startup samples.
 
-| Seed | Library | First-save gap (s) | Loop updates/s | Last save | First save after all shards (s) | Exchanges | Exchange time (s) | Prefetch wait (s) |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | Full-323K | 296.0 | 2.371 | 3,520 | 1,397.517 | 55 | 99.9 | 8.828 |
-| 1 | BONES | 164.2 | 2.375 | 3,840 | 626.138 | 60 | 67.4 | 0.333 |
+| Seed | Library | First-save gap (s) | Loop updates/s | Last saved update | Last save (s) | First save after all shards (s) | Exchanges | Exchange time (s) | Prefetch wait (s) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | Full-323K | 296.0 | 2.371 | 3,520 | 1,781.882 | 1,397.517 | 55 | 99.9 | 8.828 |
+| 1 | BONES | 164.2 | 2.375 | 3,840 | 1,781.799 | 626.138 | 60 | 67.4 | 0.333 |
+| 2 | Full-323K | 243.7 | 2.394 | 3,712 | 1,794.448 | 1,343.363 | 58 | 98.3 | 1.525 |
+| 2 | BONES | 165.7 | 2.376 | 3,840 | 1,782.377 | 628.692 | 60 | 68.7 | 0.336 |
+| 3 | Full-323K | 322.9 | 2.392 | 3,520 | 1,794.661 | 1,422.652 | 55 | 93.5 | 2.619 |
+| 3 | BONES | 162.9 | 2.379 | 3,840 | 1,778.213 | 622.863 | 60 | 70.5 | 0.342 |
 
 | Seed | Library | Peak process RSS (GiB) | Peak JAX live (GiB) | Sampled device peak (MiB) | Mean device utilization (%) |
 | ---: | --- | ---: | ---: | ---: | ---: |
 | 1 | Full-323K | 32.11 | 56.97 | 75,481 | 74.6 |
 | 1 | BONES | 20.03 | 51.13 | 74,777 | 84.1 |
+| 2 | Full-323K | 31.98 | 56.86 | 75,481 | 78.2 |
+| 2 | BONES | 20.06 | 51.07 | 74,773 | 84.5 |
+| 3 | Full-323K | 32.05 | 57.30 | 75,469 | 74.2 |
+| 3 | BONES | 20.13 | 51.05 | 74,795 | 83.5 |
 
-For seed 1, the loop rates were close but the first-save gap differed by 132 seconds. The Full launch added one 1.43 GB initialization probe to its JAX cache and the control added one 0.78 GB probe. The measured gaps include all startup and save costs. The Full run also spent 8.41 seconds waiting for a single handoff at update 2,816 while CPU validation of the next job and archival I/O overlapped. This comparison leaves dataset size, trajectory mix, startup costs and host contention coupled.
+All three Full-323K seeds received all 162 shards by update 2,560 and reached the first subsequent save at 2,624. That left 377–457 seconds of the original budget. Each run added one 1.41–1.43 GB JAX initialization probe to its private compiler cache. The loop rates differed by under 1% across the three Full runs. The 79-second spread in first-save gaps includes startup, compilation and save overhead.
+
+Each BONES control added one 0.78–0.79 GB JAX initialization probe. Its first-save gap was 78–160 seconds shorter than the corresponding Full-323K run. The last BONES actors had 128–320 more updates than their Full-323K counterparts. Each pair compares complete 1,800-second runs. Startup time, active frame counts, motion mix and the number of times training revisited each shard all varied across libraries.
+
+All six runs recorded a maximum replay depth of 158 rows, with no logged nonfinite rows, nonfinite cotangents or replay mismatches. On eight CPU MuJoCo histories per final actor, the maximum absolute difference across all six ONNX and JAX action and residual checks was 4.06e-6 or less.
+
+Each Full-323K run had one prefetch wait above half a second. In seed order the longest waits were 8.41 seconds at update 2,816, 1.08 seconds at 1,600 and 2.22 seconds at 1,664. All three ended within three seconds of the following BONES job finishing its CPU preflight on the same cores. The preflight ends are estimates from the recorded launch and lock-wait times. Archival I/O also overlapped the first run. These observations leave the contribution of CPU contention uncertain.
