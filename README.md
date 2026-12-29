@@ -69,8 +69,8 @@ The [adapter tutorial](docs/adapters.md) exercises training, export, replay and 
 ## Reading the results
 
 - **Speedrun** reports the earliest saved policy with zero nominal failures. A subset can rule out an earlier checkpoint. A full run is required to certify a pass. Unresolved times stay blank.
-- **Fixed budget** uses the last durable save within 1,800 s, including initialization and any runtime compilation. The official recipes can finish early. Compare the separate `budget30` runs to study extended training.
-- **Pareto frontier** retains non-dominated, fully covered checkpoints with complete three-profile evidence. Evaluate accuracy, drift, contact, delay and control smoothness together before recommending a controller.
+- **Fixed budget** uses the last durable save within 1,800 s, including initialization and any runtime compilation. The official recipes can finish early. The [Budget30 track](benchmarks/budget30_g1_v1/) studies extended training.
+- **Pareto frontier** retains non-dominated, fully covered checkpoints with complete three-profile evidence. See the [early passes](benchmarks/official_g1_v1/#earlier-passes-on-the-frontier) to compare earlier and later policies from the same training run.
 - **Robustness** measures changes under 20 ms command delay and randomized gains, ground friction and command delay.
 - **Scaling** compares matched training seeds on the same held-out motions. Both data composition and total duration change when moving to Full-323K.
 

@@ -85,7 +85,15 @@
       "party_loader_sha256": null,
       "checkpoint_sha256": "c0f5ec0a911f30fb9bf3c7702c83293dcde1cd04a0268ac89f42c423024ff7f7",
       "policy_sha256": "401a5b4ec7fb5a51bed7eb47c513e78e3312c87407d4054f9da3590042fa7d56",
-      "replay_s": 2760.174091473222
+      "replay_s": 2760.174091473222,
+      "earlier_frontier": [
+        {
+          "seconds": 52.1104547418654,
+          "checkpoint_sha256": "0fcbd287c1917adf1cdb4482df8c16d9cd67fed4242b290182b6c3342e4bd31d",
+          "policy_sha256": "d51c04f846dfd107706573ac7f0cead90e8e99a10c5ae4b6d0da7d7eb31a1cda",
+          "replay_s": 4121.973238263279
+        }
+      ]
     },
     "xmimic-official-s2": {
       "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
@@ -101,7 +109,16 @@
       "party_loader_sha256": null,
       "checkpoint_sha256": "9b6c74a73c360464874494246d87e029b48bf5ea4ff0cf128719a8cf227ccc37",
       "policy_sha256": "141c081392e76c44e50224eaf93190780d8013470f4bdd0ee38f60e5f2f26ba6",
-      "replay_s": 4198.273815508932
+      "replay_s": 4198.273815508932,
+      "earlier_frontier": [
+        {
+          "seconds": 51.23292180150747,
+          "checkpoint_sha256": "1fb12fa67731d429c4f39ddb636e68fb65ed763ce017f5d59e5bea5816335fe1",
+          "policy_sha256": "7b38ace54cab6512d2930d0d5b3af3bc29aff072fc963c6d4ccbb1bcefeb9882",
+          "replay_s": 4205.971901163459
+        }
+      ]
     }
-  }
+  },
+  "frontier_schema": "earlier-saves-v1"
 }

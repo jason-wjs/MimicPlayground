@@ -61,8 +61,28 @@ In seed 3, XMimic completed every motion at 51.23 s. Its final save at
 63.16 s failed one motion. A speedrun record belongs to a particular
 checkpoint. A later save can lose that coverage. XMimic seed 1 and
 MimicNow seed 2 are the two final saves with full nominal coverage.
-Earlier saves enter the frontier once their own full three-condition
-replays and latency evidence are available.
+
+## Earlier passes on the frontier
+
+The [frontier](comparison/pareto.json) contains four non-dominated
+policies from 11 complete three-condition replays across nine trainings.
+Each of the following policies finished all 129,514 nominal motions.
+The latency column is blank for earlier passes without their own timing
+trace. Filtering by latency excludes those points. The fixed-budget
+table and paired recommendations still use only the final eligible save.
+
+| Method | Seed | Save, s | MPJPE, mm | Root drift, cm | Delay failures | Randomization failures | P99, ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| XMimic | 3 | 51.23 | 16.38 | 6.00 | 85 | 21 | |
+| XMimic | 1 | 52.11 | 16.02 | 5.46 | 28 | 23 | |
+| XMimic | 1 | 61.64 | 15.49 | 5.19 | 56 | 23 | 2.726 |
+| MimicNow | 2 | 893.25 | 20.80 | 6.79 | 26 | 9 | 1.482 |
+
+In seed 1, another 9.53 seconds of XMimic training reduced position error
+and doubled failures with delay. In seed 3, the final save cut delay
+failures to 66 but failed one nominal motion and left the frontier.
+The [manifest](comparison/dataset_manifest.json) links each early
+pass to its own weight and policy hashes.
 
 ## What changed under delay?
 
