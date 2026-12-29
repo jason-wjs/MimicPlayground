@@ -1,0 +1,118 @@
+{
+  "schema": "paired-difficulty-v1",
+  "diagnostic_only": true,
+  "source_sha256": "0de70974864b7e896b9e0c1c2e0ec6ab065446a5c98392c2cf814d61bb2e54b7",
+  "cohort_sha256": "650aeba13a60ea3aee899ee56e107d764cec05917501f7995957fcdf6ec14d90",
+  "seeds": [
+    1,
+    2
+  ],
+  "replays_per_clip": 10,
+  "groups": {
+    "all": {
+      "clips": 284,
+      "incomplete": {
+        "count": 0,
+        "numerical_stops": 0,
+        "within_first_second": 0,
+        "median_fraction": null
+      },
+      "native_medians": {
+        "g1": {
+          "duration_s": 19.96,
+          "initial_height_m": 0.7483468111604452,
+          "min_height_m": 0.7208235301077366,
+          "drop_m": 0.023883750662207603,
+          "initial_peak_speed_mps": 0.303264015790243,
+          "speed_p99_mps": 1.4213867753802552
+        },
+        "h2": {
+          "duration_s": 23.5,
+          "initial_height_m": 0.9697786699980497,
+          "min_height_m": 0.9327258300036192,
+          "drop_m": 0.03176276944577694,
+          "initial_peak_speed_mps": 0.31927800936272144,
+          "speed_p99_mps": 1.6583224918719113
+        },
+        "a3": {
+          "duration_s": 22.86,
+          "initial_height_m": 0.9888801723718643,
+          "min_height_m": 0.9536070674657822,
+          "drop_m": 0.030015740543603897,
+          "initial_peak_speed_mps": 0.35527153448329774,
+          "speed_p99_mps": 1.683046735827165
+        }
+      }
+    },
+    "none": {
+      "clips": 7,
+      "incomplete": {
+        "count": 70,
+        "numerical_stops": 1,
+        "within_first_second": 0,
+        "median_fraction": 0.43675417661097854
+      },
+      "native_medians": {
+        "g1": {
+          "duration_s": 15.92,
+          "initial_height_m": 0.7543033100664616,
+          "min_height_m": 0.5050353482365608,
+          "drop_m": 0.250270988792181,
+          "initial_peak_speed_mps": 0.08396832199312763,
+          "speed_p99_mps": 2.655843467496348
+        },
+        "h2": {
+          "duration_s": 18.76,
+          "initial_height_m": 0.9758383110165596,
+          "min_height_m": 0.6926173344254494,
+          "drop_m": 0.2787458896636963,
+          "initial_peak_speed_mps": 0.0933647127408523,
+          "speed_p99_mps": 2.951811112422746
+        },
+        "a3": {
+          "duration_s": 18.22,
+          "initial_height_m": 0.9967778772115707,
+          "min_height_m": 0.6636587977409363,
+          "drop_m": 0.33311907947063446,
+          "initial_peak_speed_mps": 0.09726774013307408,
+          "speed_p99_mps": 3.1043051964101336
+        }
+      }
+    },
+    "mixed": {
+      "clips": 5,
+      "incomplete": {
+        "count": 13,
+        "numerical_stops": 0,
+        "within_first_second": 4,
+        "median_fraction": 0.47347347347347346
+      },
+      "native_medians": {
+        "g1": {
+          "duration_s": 19.96,
+          "initial_height_m": 0.7495854198932648,
+          "min_height_m": 0.6334658898413181,
+          "drop_m": 0.09614060819149017,
+          "initial_peak_speed_mps": 0.04338443998252904,
+          "speed_p99_mps": 2.7442650377061333
+        },
+        "h2": {
+          "duration_s": 23.5,
+          "initial_height_m": 0.976003609597683,
+          "min_height_m": 0.8438909277319908,
+          "drop_m": 0.1317681521177292,
+          "initial_peak_speed_mps": 0.053565169887672445,
+          "speed_p99_mps": 3.107255605712158
+        },
+        "a3": {
+          "duration_s": 22.86,
+          "initial_height_m": 0.9923020601272583,
+          "min_height_m": 0.8190130367875099,
+          "drop_m": 0.1186385527253151,
+          "initial_peak_speed_mps": 0.058174810307104384,
+          "speed_p99_mps": 3.182472383695433
+        }
+      }
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import json
+from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -10,6 +11,94 @@ from mimicplayground.evaluate import save
 from mimicplayground.paired import HELDOUT_SHA, TRAIN_SHA
 from mimicplayground.paired_train import simulation_capacity
 from mimicplayground.robots import ROBOTS
+
+
+def test_difficulty_uses_native_reference_and_all_seed_duration_results(tmp_path, monkeypatch):
+    from mimicplayground import paired_difficulty as difficulty
+
+    paths = inputs(tmp_path, monkeypatch)
+    monkeypatch.setattr(results, "validate", lambda *a: {"last_logged_iteration": 12000})
+    runs = trained(tmp_path, paths) + trained(tmp_path, paths, seed=2)
+    old = results.load
+
+    def goals(path, r):
+        stamp, init, offsets, _ = old(path, r)
+        kp = np.zeros((offsets[-1], 6, 7))
+        kp[:, 0, 2] = 1.0
+        for i, (a, b) in enumerate(pairwise(offsets)):
+            kp[a:b, :, 0] = np.arange(b - a)[:, None] * (i + 1) / 50
+        return stamp, init, offsets, kp
+
+    monkeypatch.setattr(results, "load", goals)
+    for _, folder in runs:
+        rows = results.read(folder / "clips.json")
+        for key in rows[0].keys() - {"id"}:
+            n = rows[0][key]["total_steps"]
+            rows[0][key] = step(n, True, 0.1)
+        write(folder, rows, results.read(folder / "inputs.json"))
+    file = tmp_path / "cohort.json"
+    save(file, results.summarize(tmp_path, None, runs))
+    data = difficulty.report(tmp_path, list(reversed(runs)), file)
+    assert "secret" not in json.dumps(data)
+    assert data["cohort_sha256"] == sha(file) and data["seeds"] == [1, 2]
+    assert data["diagnostic_only"] is True
+    groups = data["groups"]
+    assert [groups[k]["clips"] for k in ("all", "none", "mixed")] == [1, 1, 2]
+    assert groups["all"]["incomplete"]["count"] == 0
+    assert groups["all"]["incomplete"]["median_fraction"] is None
+    assert groups["none"]["incomplete"]["count"] == 10
+    assert groups["none"]["incomplete"]["median_fraction"] == 0.5
+    assert groups["mixed"]["incomplete"]["count"] == 10
+    assert groups["none"]["native_medians"]["a3"]["duration_s"] == 7 / 50
+    assert groups["none"]["native_medians"]["g1"]["duration_s"] == 3 / 50
+    assert groups["mixed"]["native_medians"]["h2"]["speed_p99_mps"] == pytest.approx(3.5)
+    with pytest.raises(ValueError, match="cohort"):
+        difficulty.report(tmp_path, runs[:3], file)
+    single = tmp_path / "single.json"
+    save(single, results.summarize(tmp_path, None, runs[:3]))
+    with pytest.raises(ValueError, match="at least two"):
+        difficulty.report(tmp_path, runs[:3], single)
+    meta = results.read(runs[0][1] / "summary.json")
+    meta["profiles"]["native"]["fell"] += 1
+    save(runs[0][1] / "summary.json", meta)
+    with pytest.raises(ValueError, match="summary"):
+        difficulty.report(tmp_path, runs, file)
+
+
+def test_difficulty_counts_numerical_stops_and_does_not_impute_empty_groups():
+    from mimicplayground.paired_difficulty import _group
+
+    refs = {"g1": [{"speed_p99_mps": 0.9}]}
+    assert _group([], refs)["native_medians"]["g1"] is None
+    outcomes = [
+        {"total_steps": 100, "completed_steps": 49, "numerical_stop": "BADQACC", "fell": False},
+        step(100, True, 0.9),
+        step(100, False, 0.5),
+    ]
+    assert _group([(0, outcomes)], refs)["incomplete"] == {
+        "count": 2,
+        "numerical_stops": 1,
+        "within_first_second": 1,
+        "median_fraction": 0.495,
+    }
+
+
+def test_reference_motion_is_independent_of_translation_and_uses_lower_ankle():
+    from mimicplayground.paired_difficulty import features
+
+    kp = np.zeros((3, 6, 7))
+    kp[:, 0, 2] = [1.2, 0.7, 1.1]
+    kp[:, -2, 2] = [0.2, 0.2, 0.15]
+    kp[:, -1, 2] = [0.3, 0.1, 0.2]
+    kp[2, 1, 0] = 2
+    x = features(kp)
+    assert x["initial_height_m"] == pytest.approx(1.0)
+    assert x["min_height_m"] == pytest.approx(0.6)
+    assert x["drop_m"] == pytest.approx(0.4)
+    assert x["initial_peak_speed_mps"] == pytest.approx(25.0)
+    assert x["speed_p99_mps"] == pytest.approx(91.75)
+    kp[:, :, :3] += [100.4, -23, 3]
+    assert features(kp) == pytest.approx(x)
 
 
 def step(n, fell, error):

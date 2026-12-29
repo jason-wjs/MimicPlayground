@@ -181,6 +181,11 @@ def evidence(folder, run, goals, work):
 
 
 def summarize(work, controls, runs):
+    return verified_cohort(work, controls, runs)[0]
+
+
+def verified_cohort(work, controls, runs):
+    """Return the public summary and private aligned evidence for follow-up diagnostics."""
     if bool(controls) == bool(runs):
         raise ValueError("Select either a standing control cohort or Stage 1 controllers")
     goals = {}
@@ -211,7 +216,7 @@ def summarize(work, controls, runs):
         records[key]["profiles"][profile]["common_mean"] = (
             aggregate([rows[i] for i in sorted(common)])["complete_mean"] if common else None
         )
-    return {
+    summary = {
         "schema": "paired-results-v1",
         "diagnostic_only": True,
         "recipe": "standing-pd" if controls else "stage1",
@@ -224,6 +229,7 @@ def summarize(work, controls, runs):
         **repeat,
         "runs": [records[seed, r.alias] for seed in seeds for r in ROBOTS],
     }
+    return summary, traces, goals
 
 
 def main():

@@ -286,6 +286,35 @@ completion count stays constant. Only aggregate counts are published.
 The policies were trained separately. Differences include robot dynamics,
 retargeting, control settings and optimization.
 
+### Which reference motions remain hard across robots?
+
+The [reference audit](../benchmarks/paired304k_v1/difficulty.json)
+groups each held-out source interval by its ten outcomes across two
+seeds, three robots and two durations. G1 has one replay per seed.
+Seven intervals never completed. Their 70 attempts ended with 69 falls
+and one numerical stop. None stopped during the first second. Median
+progress before the stop was 43.7% of control targets.
+
+| Completed replays per interval | Intervals | G1 / H2 / A3 drop, cm | G1 / H2 / A3 speed P99, m/s |
+|---|---:|---:|---:|
+| All | 284 | 2.4 / 3.2 / 3.0 | 1.42 / 1.66 / 1.68 |
+| Some | 5 | 9.6 / 13.2 / 11.9 | 2.74 / 3.11 / 3.18 |
+| None | 7 | 25.0 / 27.9 / 33.3 | 2.66 / 2.95 / 3.10 |
+
+Each value is the median of one measurement per native reference clip.
+At each frame, subtract the lower ankle body's height from pelvis height.
+Drop is the initial separation minus its minimum over the entire clip.
+For speed, divide the distance each of six reference points travels
+between adjacent frames by 20 ms. Pool the six tracks within each clip
+before taking the 99th percentile. Reference measurements include motion
+after any stop. We use no simulated positions to define these features.
+
+The mixed group has the highest median speed P99 on all three robots.
+The largest typical drop occurs in the group that never finished.
+We selected these features after observing the outcomes. This small
+sample suggests a follow-up on vertical motion and changes in support.
+It does not isolate the role of speed, retargeting or control settings.
+
 ### Rebuild the controller cohort
 
 The release tool verifies the goal arrays, clip order, fall steps, input
@@ -307,7 +336,15 @@ for robot in g1 h2 a3; do
 done
 "$PY" -m mimicplayground.paired_results --work "$WORK" \
   "${args[@]}" --out "$WORK/stage1.json"
+
+"$PY" -m mimicplayground.paired_difficulty --work "$WORK" \
+  "${args[@]}" --cohort "$WORK/stage1.json" --out "$WORK/difficulty.json"
 ```
+
+The optional reference audit requires at least two seeds. It verifies
+the replay evidence again, rebuilds the cohort and checks it against the
+provided file before recording its SHA-256 digest. Publish both files
+together when adding another seed.
 
 Use Bash for the array example. In each profile, `common_mean` covers the
 intersection of completed IDs across every robot, seed and duration in the
