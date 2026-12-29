@@ -54,6 +54,12 @@ def main():
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--limit", type=int, default=32)
     c.add_argument(
+        "--from-profile",
+        choices=(*PROFILES, "any"),
+        default="nominal",
+        help="Select candidates from these failures. Stress conditions require completed replays.",
+    )
+    c.add_argument(
         "--exclude", type=Path, action="append", default=[], help="Omit motions from a prior private list"
     )
     c = sub.add_parser("coverage", help="Audit nominal speedrun evidence without starting a replay")
@@ -238,7 +244,9 @@ def main():
     elif a.cmd == "nominate-failures":
         from .nominations import freeze
 
-        result = freeze(a.store, a.xml, a.sources, a.out, a.limit, exclude=a.exclude)
+        result = freeze(
+            a.store, a.xml, a.sources, a.out, a.limit, exclude=a.exclude, from_profile=a.from_profile
+        )
     elif a.cmd == "replay-bench":
         result = replay_benchmark.run(a)
     elif a.cmd == "check-controller":

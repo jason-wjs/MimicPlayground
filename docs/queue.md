@@ -319,10 +319,26 @@ sealed batches from live journals. When a journal finishes, use the
 published directory for future lists. A single full baseline is also
 available directly through the `tail` stage.
 
+By default the command uses only nominal failures. On completed
+three-condition replays, `--from-profile delay20` or `--from-profile dr`
+can instead nominate motions that failed under a perturbation. Use
+`--from-profile any` to consider all three conditions. A policy casts at
+most one vote per motion, even when several conditions failed. These
+options require finished `dev` or `final` directories and record the
+selection rule in the private file. For example, to look for difficult
+motions even when a final policy has no nominal failures, run
+
+```bash
+.venv/bin/mplay nominate-failures --store "$STORE" --from-profile any \
+  --limit 24 --out "$PRIVATE/three-conditions.json" \
+  "$FIRST/eval/$CK1/final" "$SECOND/eval/$CK2/final"
+```
+
 The command never publishes a score or updates a source. It fails if
-no nominal failures are available, if a completed source changes or if
-publication removes a batch during the scan. Only fresh replays of the
-selected checkpoints supply evidence.
+the requested conditions supply no failures, if a completed source
+changes, or if publication removes a batch during the scan. A witness job
+always tests the selected motions afresh under nominal control. A failure
+under delay or randomization alone cannot rule out nominal coverage.
 
 To avoid repeating motions from the first round, add `--exclude` once
 for each prior frozen list. The reader checks the store, fixture,

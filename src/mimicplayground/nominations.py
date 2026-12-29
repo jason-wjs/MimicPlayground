@@ -43,11 +43,11 @@ def _failure(sample, length):
         or not sample["failed"]
         and steps != length
     ):
-        raise ValueError("Invalid nominal outcome")
+        raise ValueError("Invalid replay outcome")
     return sample["failed"]
 
 
-def _completed(folder, view, xml_digest):
+def _completed(folder, view, xml_digest, from_profile):
     """Accept only published, re-aggregated observations on an exact standard selection."""
     manifest, clips = folder / "summary.json", folder / "clips.jsonl"
     hashes = sha(manifest), sha(clips)
@@ -63,7 +63,15 @@ def _completed(folder, view, xml_digest):
     identity, bounds = view(split)
     if any(data.get(k) != v for k, v in identity.items()) or rows.keys() != {i for i, *_ in bounds}:
         raise ValueError("Different store, fixture or clip IDs in completed replay")
-    failed = {i for i, start, end, _ in bounds if _failure(rows[i]["nominal"], end - start - 1)}
+    if from_profile != "nominal" and set(data["profiles"]) != set(PROFILES):
+        raise ValueError("Perturbation nominations require completed three-profile replays")
+    # Validate every selected duration, even after another condition supplies a vote.
+    profiles = PROFILES if from_profile != "nominal" else ("nominal",)
+    failed = set()
+    for i, start, end, _ in bounds:
+        for profile in profiles:
+            if _failure(rows[i][profile], end - start - 1) and from_profile in ("any", profile):
+                failed.add(i)
     return {
         "policy_sha256": policy,
         "summary_sha256": hashes[0],
@@ -115,10 +123,13 @@ def _source(folder, identity, ordered, xml_digest):
     }, failed
 
 
-def freeze(store, xml, sources, out, limit, *, exclude=()):
+def freeze(store, xml, sources, out, limit, *, exclude=(), from_profile="nominal"):
     """One vote per policy. Prefer shorter clips at equal votes to bound CPU cost."""
     if not 1 <= limit <= SIZES["screen"]:
         raise ValueError("Limit must be between 1 and 4096")
+    if from_profile not in (*PROFILES, "any"):
+        raise ValueError("Unknown failure nomination profile")
+    provenance = {} if from_profile == "nominal" else {"from_profile": from_profile}
     identity, bounds = selection(store, "full", False)
 
     @cache
@@ -137,8 +148,10 @@ def freeze(store, xml, sources, out, limit, *, exclude=()):
     votes, policies = Counter(), {}
     for source in sources:
         if (source / "summary.json").is_file():
-            audit, failed = _completed(source, view, xml_digest)
+            audit, failed = _completed(source, view, xml_digest, from_profile)
         else:
+            if from_profile != "nominal":
+                raise ValueError("Perturbation nominations require completed replays")
             audit, failed = _source(source, identity, ordered, xml_digest)
         key = audit["policy_sha256"]
         if key in policies:
@@ -146,7 +159,8 @@ def freeze(store, xml, sources, out, limit, *, exclude=()):
         policies[key] = audit
         votes.update(failed)
     if not votes:
-        raise ValueError("No nominal failures in verified sources")
+        condition = "" if from_profile == "any" else f" {from_profile}"
+        raise ValueError(f"No{condition} failures in verified sources")
     prior, dropped = set(), 0
     for path in exclude:
         digest, data = _read_list(path)
@@ -164,6 +178,7 @@ def freeze(store, xml, sources, out, limit, *, exclude=()):
         "identity": identity,
         "xml_sha256": xml_digest,
         "sources": [policies[k] for k in sorted(policies)],
+        **provenance,
         **({"excluded_sha256": sorted(prior)} if prior else {}),
         "ids": ids,
         "ids_sha256": selection_digest(ids),
@@ -177,6 +192,7 @@ def freeze(store, xml, sources, out, limit, *, exclude=()):
         os.link(temp.name, out)
     return {
         "candidates": len(ids),
+        **provenance,
         **({"excluded": dropped} if prior else {}),
         "policies": len(policies),
         "parts": sum(p["parts"] for p in policies.values()),

@@ -127,13 +127,80 @@ def test_mix_verified_completed_and_partial_sources_without_double_voting(fixtur
 
 
 @pytest.mark.parametrize("split", ["dev", "quick", "screen"])
-def test_only_nominal_failures_from_finished_replays_can_be_nominated(fixture, tmp_path, split):
+def test_only_nominal_failures_are_nominated_by_default(fixture, tmp_path, split):
     xml, _, _, out = fixture
     source = completed(fixture, tmp_path, split=split)
     assert nominations.freeze(tmp_path, xml, [source], out, 32)["parts"] == 0
     assert json.loads(out.read_bytes())["ids"] == [1, 2]
     with pytest.raises(ValueError, match="No nominal"):
         nominations.freeze(tmp_path, xml, [completed(fixture, tmp_path, "c", ())], out, 32)
+
+
+def test_a_perturbation_can_select_clips_but_only_the_fresh_nominal_test_counts(
+    fixture, tmp_path, monkeypatch, capsys
+):
+    xml, select, _, out = fixture
+    source = completed(fixture, tmp_path, failures=())
+    args = [
+        "mplay",
+        "nominate-failures",
+        source,
+        "--store",
+        tmp_path,
+        "--xml",
+        xml,
+        "--out",
+        out,
+        "--from-profile",
+        "delay20",
+    ]
+    monkeypatch.setattr(sys, "argv", list(map(str, args)))
+    cli.main()
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["from_profile"] == "delay20"
+    assert summary["candidates"] == 3
+    assert json.loads(out.read_bytes())["from_profile"] == "delay20"
+    info, chosen = score.witness_selection(tmp_path, out, xml, select, expected=sha(out))
+    assert [p[0] for p in chosen] == [1, 2, 4]
+    assert info["witness_split"] == "candidates" and info["scope"] == "subset"
+    assert "failed" not in info and "profiles" not in info
+    assert score.STAGES["witness"][1] == ("nominal",)
+    assert json.loads((source / "summary.json").read_bytes())["profiles"]["nominal"]["failed"] == 0
+
+
+def test_any_profile_gives_a_single_vote_per_source_and_binds_its_selection(fixture, tmp_path):
+    xml, _, _, out = fixture
+    source = completed(fixture, tmp_path, failures=(2,))
+    nominations.freeze(tmp_path, xml, [source], out, 1, from_profile="any")
+    # The longer motion 2 failed three conditions, the shorter motion 1 failed two.
+    assert json.loads(out.read_bytes())["ids"] == [1]
+    other = tmp_path / "dr.json"
+    nominations.freeze(tmp_path, xml, [source], other, 1, from_profile="dr")
+    assert json.loads(other.read_bytes())["ids"] == [1]
+    assert sha(out) != sha(other)
+    result = tmp_path / "new.json"
+    nominations.freeze(tmp_path, xml, [source], result, 3, from_profile="any", exclude=[out, other])
+    assert json.loads(result.read_bytes())["ids"] == [2, 4]
+
+
+@pytest.mark.parametrize("fault", ["missing", "live", "invalid", "duration"])
+def test_perturbation_nominations_require_verified_completed_sources(fixture, tmp_path, fault):
+    xml, _, journal, out = fixture
+    path = completed(fixture, tmp_path, split="quick" if fault == "missing" else "dev")
+    if fault == "live":
+        path = journal("a", [2], profiles=PROFILES).path
+    if fault == "duration":
+        rows = [json.loads(line) for line in (path / "clips.jsonl").read_text().splitlines()]
+        rows[0]["dr"]["progress"] = 0.5
+        (path / "clips.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+        meta = json.loads((path / "summary.json").read_bytes())
+        meta["profiles"]["dr"] = aggregate([r["dr"] for r in rows])
+        save(path / "summary.json", meta)
+    with pytest.raises(ValueError):
+        nominations.freeze(
+            tmp_path, xml, [path], out, 2, from_profile="alien" if fault == "invalid" else "any"
+        )
+    assert not out.exists()
 
 
 def test_finished_full_and_live_sources_are_interchangeable(fixture, tmp_path, monkeypatch):
