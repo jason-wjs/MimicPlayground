@@ -133,6 +133,19 @@ All nine policies in the [Full-323K 30-minute cohort](cohorts/full323k-budget30.
 
 XMimic had the lowest nominal MPJPE in each seed. PartyMimic had the lowest MPJPE with delay and randomized dynamics in each seed. XMimic retained the lowest mean root XY error across all profiles, including 10.74 cm with delay and 9.76 cm under randomization.
 
+### Four trackers with official recipes on BONES-SEED
+
+The [four-tracker official comparison](cohorts/bones129k-official-four.json) uses a separate success intersection for each profile across all twelve policies. Each of the last three columns gives mean MPJPE in millimetres on that intersection and failures out of all 888 attempts per tracker. The official stopping rules differ, so the checkpoint times span about one minute to half an hour.
+
+| Tracker | Median checkpoint, s | Nominal root XY, cm | Nominal (271) | 20 ms delay (258) | DR (258) |
+|---|---:|---:|---:|---:|---:|
+| XMimic | 62.50 | 13.35 | 14.184 / 2 | 15.205 / 2 | 15.061 / 0 |
+| MimicNow | 893.19 | 15.21 | 19.915 / 2 | 20.319 / 3 | 20.316 / 3 |
+| PartyMimic | 1,506.93 | 28.90 | 10.816 / 8 | 10.376 / 4 | 10.436 / 4 |
+| NablaMimic | 1,764.72 | 38.86 | 26.802 / 37 | 27.966 / 53 | 27.103 / 52 |
+
+PartyMimic had the lowest local pose error in all three conditions. XMimic had the lowest mean root XY error in each. The official NablaMimic schedule loaded 16 of 65 shards, or 32,000 available motions, in each run. Its measured checkpoints captured 3,000, 2,750 and 2,750 updates. The other two schedules for NablaMimic use different rotation and checkpoint intervals.
+
 ### Four trackers at 30 minutes on BONES-SEED
 
 The [four-tracker comparison](cohorts/bones129k-budget30-four.json) uses all twelve policies from seeds 1–3. The [three-tracker comparison](cohorts/bones129k-budget30.json) retains XMimic, MimicNow and PartyMimic on 291, 293 and 295 shared successes. Adding NablaMimic changes the set averaged for every method. Compare errors within a single cohort and profile.
