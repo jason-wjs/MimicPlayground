@@ -23,14 +23,16 @@ SCHEDULE = {
     "ckpt_every": nabla_full.PERIOD,
     "max_replay_rows_per_set": 1 + nabla_full.PERIOD * 5 // 2,
 }
-IMPLEMENTATION = (
-    "adapter_sha256",
-    "observer_sha256",
-    "execution_sha256",
-    "nabla_full_sha256",
-    "nabla_adapter_sha256",
-    "nabla_train_sha256",
-)
+# Bind the observer and training adapter to the study revision even if the current tree changes.
+STUDY_REVISION = "c8b7f89b7184812272759df36f3c9e6f3e40bdaf"
+IMPLEMENTATION = {
+    "adapter_sha256": "cbfeb540ce85c21a3fc97161759446f6317f63c916a7ee649965d10c28bc181b",
+    "observer_sha256": "6cd6f03b5a753b2917af7b216f14dbca87fd1a1c207c76da108c280d01212daf",
+    "execution_sha256": "b6bef0ca6cd9ca33f7f6e2ef01394cb8e54eb384dcb40331f0d124ae902d90cd",
+    "nabla_full_sha256": "5561f4fa8feef90509ccb1c632cc72554e76b3aa9fd616edb51f500c43751b40",
+    "nabla_adapter_sha256": "8ca5c7044565b8d032cb333be8205d0d18f998e625161e6e47658fb61ac68e32",
+    "nabla_train_sha256": "5901a5c63646d41cd499ad8821e5171b56a68ade30e523d2d673fcd3fc3ebf6e",
+}
 COVERAGE = (
     "last_actor_clips_available",
     "last_actor_shards_available",
@@ -56,7 +58,8 @@ def validate_identity(info, variables):
         or "H100" not in info["gpu"]
         or not 78000 <= int(info["gpu"].split(",")[1]) <= 84000
         or any(info[k] != v for k, v in build.TRAINING[scope].items())
-        or any(not re.fullmatch("[0-9a-f]{64}", info[k]) for k in (*IMPLEMENTATION, "nabla_cache_sha256"))
+        or any(info.get(k) != v for k, v in IMPLEMENTATION.items())
+        or not re.fullmatch("[0-9a-f]{64}", info["nabla_cache_sha256"])
     ):
         raise ValueError("Expected a completed 1800-second fast-rotation study on the pinned training set")
     if (
@@ -80,16 +83,15 @@ def validate_identity(info, variables):
         raise ValueError("Mismatched working-set plan")
 
 
-def checkpoint(run, probe, versions, datasets):
+def checkpoint(run, probe, datasets):
     info = compare.read(run / "run.json")
     validate_identity(info, compare.read(run / "environment.json")["variables"])
     scope, seed = info["scope"], info["seed"]
     if (run / "pilot.txt").exists() or probe.resolve().is_relative_to(run.resolve()):
         raise ValueError("Supply a fresh study and a separate held-out probe directory")
-    versions.add(tuple(info[k] for k in IMPLEMENTATION))
     bindings = build.TRAINING[scope] | {"nabla_cache_sha256": info["nabla_cache_sha256"]}
-    if len(versions) != 1 or datasets.setdefault(scope, bindings) != bindings:
-        raise ValueError("The implementation or motion cache changed between study runs")
+    if datasets.setdefault(scope, bindings) != bindings:
+        raise ValueError("The motion cache changed between study runs")
 
     # Recalculate exact handoffs, replay fill and every timed weight digest from the private run.
     stats = nabla_full.audit(run, seed, False, bones_control=scope == BONES.scope)
@@ -127,6 +129,7 @@ def report(motions, trials, identity, datasets):
         **identity,
         "schema": SCHEMA,
         "study": STUDY,
+        "study_revision": STUDY_REVISION,
         "timing_eligible": False,
         "training_sets": datasets,
         "budget_s": nabla_full.BUDGET,
@@ -138,10 +141,10 @@ def report(motions, trials, identity, datasets):
 
 
 def generate(manifest, store):
-    versions, datasets = set(), {}
+    datasets = {}
 
     def read_run(run, item):
-        return checkpoint(run, manifest.parent / item["probe"], versions, datasets)
+        return checkpoint(run, manifest.parent / item["probe"], datasets)
 
     motions, trials, identity = build.load_evidence(manifest, store, read_run)
     return report(motions, trials, identity, datasets)

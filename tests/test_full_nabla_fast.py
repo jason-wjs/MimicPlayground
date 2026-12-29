@@ -45,7 +45,7 @@ def training(dataset):
             "first_all_shards_update": 1024 if bones else 2560,
             "first_save_after_all_shards_update": 1088 if bones else 2624,
         },
-        **dict.fromkeys(fast.IMPLEMENTATION, "d" * 64),
+        **fast.IMPLEMENTATION,
         "nabla_cache_sha256": ("b" if bones else "f") * 64,
     }
 
@@ -105,18 +105,18 @@ def test_fast_checkpoint_revalidates_logs_and_preserves_incomplete_coverage(tmp_
 
     monkeypatch.setattr(fast.nabla_full, "audit", audit)
     monkeypatch.setattr(fast.full_nabla, "verify_probe", lambda *args: calls.append(args))
-    implementations, datasets = set(), {}
-    key, _, _, row = fast.checkpoint(run, probe, implementations, datasets)
+    datasets = {}
+    key, _, _, row = fast.checkpoint(run, probe, datasets)
     assert key == ("nablamimic", "fast-rotation", 1, FULL.scope)
     assert row["updates"] == 1920 and row["first_all_shards_save_s"] is None
     assert row["last_actor_clips_available"] == 240000
     assert calls == [1, (record, policy, probe)]
     with pytest.raises(ValueError, match="separate"):
-        fast.checkpoint(run, run / "probe", implementations, datasets)
+        fast.checkpoint(run, run / "probe", datasets)
     for change in ({"nabla_cache_sha256": "e" * 64}, {"observer_sha256": "2" * 64}, {"training_metrics": {}}):
         (run / "run.json").write_text(json.dumps(info | change))
         with pytest.raises(ValueError):
-            fast.checkpoint(run, probe, implementations.copy(), datasets.copy())
+            fast.checkpoint(run, probe, datasets.copy())
 
 
 def example(seeds):
@@ -180,6 +180,7 @@ def test_study_keeps_complete_pairs_and_only_aggregates_three_seeds(seeds):
     motions, trials, identity, datasets = example(seeds)
     report = fast.report(motions, trials, identity, datasets)
     assert report["schema"] == fast.SCHEMA and report["study"] == fast.STUDY
+    assert report["study_revision"] == fast.STUDY_REVISION
     assert not report["timing_eligible"] and report["diagnostic_only"]
     assert report["seeds"] == list(seeds) and report["complete"] is (len(seeds) == 3)
     assert all(report[k] == v for k, v in identity.items()) and report["training_sets"] == datasets
@@ -222,7 +223,7 @@ def test_generate_preserves_simulator_identity_and_rejects_mixed_versions(tmp_pa
         (replay / "summary.json").write_text(json.dumps(header))
     manifest.write_text(json.dumps(entries))
 
-    def checkpoint(run, probe, versions, datasets):
+    def checkpoint(run, probe, datasets):
         key = ("nablamimic", fast.STUDY, 1, run.name)
         datasets[run.name] = bindings[run.name]
         assert probe == tmp_path / (run.name + "-probe")

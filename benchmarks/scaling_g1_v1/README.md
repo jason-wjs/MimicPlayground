@@ -164,6 +164,8 @@ The probe selects four independent sources from each subset and rotates through 
 
 The [fast-rotation study](../../docs/nabla-full.md) uses a matched 1,800-second clock, four active shards and a new working set every 64 updates on both training sets. The recipes are `bones-fast-rotation` and `full-fast-rotation`. Both set `timing_eligible=false`. The [study builder](nabla_fast.py) excludes probes, standard leaderboard recipes, native six-hour runs and their intermediate snapshots.
 
+The study pins the training adapter, observer and execution code to MimicPlayground revision `c8b7f89b7184812272759df36f3c9e6f3e40bdaf`. Use that revision for training. Use the current study builder to verify the archived hashes.
+
 Prepare the complete private training archives, including all numbered weights, training logs, environment records and terminal ONNX exports. For each run, produce independent held-out parity evidence outside its training archive and replay the same 296 clips with all three profiles.
 
 ```bash
