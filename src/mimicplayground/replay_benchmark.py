@@ -132,9 +132,20 @@ def benchmark(a):
                 binding_sha256=sha(step_probe.__file__),
                 reference_sha256=sha(Path(__file__).with_name("sim.py")),
             )
-        rows = sweep(model, policy, clips, a.profile, batches, a.repeats, kernel=kernel)
+        if getattr(a, "breakdown", None) is not None:
+            from . import replay_profile
+
+            result = replay_profile.measure(model, policy, clips, a.profile, a.breakdown, a.repeats)
+            schema = "g1-cpu-breakdown-v1"
+            key.update(
+                timing_sha256=sha(Path(replay_profile.__file__)),
+                reference_sha256=sha(Path(__file__).with_name("sim.py")),
+            )
+        else:
+            schema = "g1-cpu-step-v1" if kernel else "g1-cpu-batch-v1"
+            result = {"trials": sweep(model, policy, clips, a.profile, batches, a.repeats, kernel=kernel)}
         return {
-            "schema": "g1-cpu-step-v1" if kernel else "g1-cpu-batch-v1",
+            "schema": schema,
             "diagnostic_only": True,
             **key,
             "profile": a.profile,
@@ -145,7 +156,7 @@ def benchmark(a):
             "policy_sha256": sha(a.policy),
             "xml_sha256": sha(a.xml),
             "peak_process_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-            "trials": rows,
+            **result,
         }
     finally:
         os.sched_setaffinity(0, allowed)
@@ -161,6 +172,12 @@ def configure(sub, default_xml):
     source.add_argument("--synthetic", type=int, metavar="N")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--batches", type=int, nargs="+", default=[96, 32, 192])
+    mode.add_argument(
+        "--breakdown",
+        type=int,
+        metavar="BATCH",
+        help="Measure rollout components on one CPU thread and verify against uninstrumented passes",
+    )
     mode.add_argument(
         "--step-probe",
         type=int,

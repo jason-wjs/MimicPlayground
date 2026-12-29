@@ -459,6 +459,35 @@ unchanged. Different arithmetic order in ONNX can change contact timing.
 Use the actual policy and motion distribution before changing a future
 protocol. A synthetic match cannot establish equivalence on the full library.
 
+## Measure time spent inside a rollout
+
+To decide which part to optimize, run the reference rollout in an
+isolated Python process with one pinned CPU and the same thread limits
+as above.
+
+```bash
+.venv/bin/mplay replay-bench "$POLICY" --cpu "$CPU" --store "$STORE" \
+  --profile nominal --breakdown 96 --repeats 2 --out runs/components.json
+```
+
+An untimed warm-up establishes the expected result for each motion.
+Every repeat runs once with timers and once without, reversing order
+on the next repeat. All results must match the warm-up exactly.
+Use the plain passes for throughput. Compare thread CPU time between
+plain and timed passes to estimate instrumentation overhead. Wall time
+also counts stalls and contention for the CPU.
+
+For timed passes, divide each entry of `components_s` by `cpu_s` to
+obtain its measured share. The `integrate` entry times four calls to
+`mj_step` per control interval. The `control` entry excludes that time
+and includes setting gains, sampling body poses, forward kinematics
+and termination checks. The `predict` entry includes ONNX inference and
+output validation. The `reference` entry times conversion of the goal
+or residual reference. Array stacking and dispatch contribute to `other`.
+Timers add a small amount of work inside their enclosing functions.
+The probe checks call counts and leaves the scoring implementation
+unchanged.
+
 ## Measure a compiled control interval
 
 The optional step probe requires a Linux installation of the pinned
