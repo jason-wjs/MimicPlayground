@@ -5,6 +5,19 @@ running training and other CPU jobs. All use corrected initial states.
 The timing, batch and physics probes below use one pinned thread per
 trial and match the [BONES development replays](../g1_dev_v1/bones129k.json).
 
+The [checkpoint explorer](../index.html#dev) reports the work consumed
+by each subset on both libraries. Pick a run and a coverage target under
+**Nominal coverage by checkpoint**. A batch of 512 development motions
+under three conditions counts as 1,536 clip replays. An independent repeat
+on a second copy of a run does not contribute to the original run's cost.
+The eleven repeated BONES Budget30 development checks across MimicNow,
+PartyMimic and XMimic matched the original per-motion records after sorting
+by motion ID. The cost table uses the original replays.
+
+Durations use the recorded elapsed seconds for each replay. They exclude
+training and policy export. Parallel replays can overlap, so adding the
+numbers across policies gives neither reservation wall time nor CPU hours.
+
 ## Should two workers split two policies?
 
 The [queue experiment](queue-pair.json) used the final NablaMimic

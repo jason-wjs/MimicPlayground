@@ -165,6 +165,9 @@ def test_dev_and_full_rows_link_only_with_identical_policies_and_runtime(tmp_pat
             assert link(k) is None
             source[k] = saved
     row.pop("nominal_trace", None)
+    with pytest.raises(ValueError, match="Subset costs require checkpoint evidence"):
+        link("costs-without-trace")
+    row.pop("subset_costs")
     row["checkpoint_s"] -= 0.01
     assert link("different-time") is None
     row["checkpoint_s"] = report["seconds"]
