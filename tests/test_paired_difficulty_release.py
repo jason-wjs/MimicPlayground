@@ -14,7 +14,7 @@ FOLDER = Path(__file__).resolve().parents[1] / "benchmarks/paired304k_v1"
 def test_reference_groups_match_verified_cross_seed_counts():
     file = FOLDER / "stage1.json"
     trial = json.loads(file.read_bytes())
-    data = json.loads((FOLDER / "difficulty.json").read_bytes())
+    data = json.loads((FOLDER / "diagnostics/difficulty.json").read_bytes())
     counts = trial["across_seeds"]["counts"]
     n = len(OUTCOMES) * len(data["seeds"])
     assert data["diagnostic_only"] is True and data["schema"] == "paired-difficulty-v1"

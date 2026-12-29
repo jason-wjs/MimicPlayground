@@ -288,7 +288,7 @@ retargeting, control settings and optimization.
 
 ### Which reference motions remain hard across robots?
 
-The [reference audit](../benchmarks/paired304k_v1/difficulty.json)
+The [reference audit](../benchmarks/paired304k_v1/diagnostics/difficulty.json)
 groups each held-out source interval by its ten outcomes across two
 seeds, three robots and two durations. G1 has one replay per seed.
 Seven intervals never completed. Their 70 attempts ended with 69 falls
@@ -338,7 +338,7 @@ done
   "${args[@]}" --out "$WORK/stage1.json"
 
 "$PY" -m mimicplayground.paired_difficulty --work "$WORK" \
-  "${args[@]}" --cohort "$WORK/stage1.json" --out "$WORK/difficulty.json"
+  "${args[@]}" --cohort "$WORK/stage1.json" --out "$WORK/diagnostics/difficulty.json"
 ```
 
 The optional reference audit requires at least two seeds. It verifies
