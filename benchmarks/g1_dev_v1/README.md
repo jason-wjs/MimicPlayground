@@ -21,9 +21,9 @@ written within budget.
 
 ## What a clean subset can miss
 
-Of the six BONES official policies from seeds 1 and 2, five completed
-every nominal development motion. Three of those five later failed on
-the full library. Under 20 ms delay, all five policies that passed the
+Of the nine BONES official final policies from seeds 1–3, eight completed
+every nominal development motion. Six of those eight later failed on
+the full library. Under 20 ms delay, all eight policies that passed the
 development check failed at least one full-library motion. These counts
 describe the observed policies and the fixed 512-clip selection. They
 do not estimate a failure rate for unseen policies.

@@ -2,6 +2,83 @@
   "gates": null,
   "speedrun": [
     {
+      "run": "xmimic-official-s3",
+      "method": "xmimic",
+      "seed": 3,
+      "time_to_coverage_s": 51.23292180150747,
+      "resolution_s": 7.333190876990557,
+      "time_to_quality_s": null,
+      "milestones": {
+        "99": {
+          "seconds": null,
+          "observed_s": 51.23292180150747,
+          "status": "unresolved"
+        },
+        "99.9": {
+          "seconds": null,
+          "observed_s": 51.23292180150747,
+          "status": "unresolved"
+        },
+        "99.99": {
+          "seconds": null,
+          "observed_s": 51.23292180150747,
+          "status": "unresolved"
+        },
+        "100": {
+          "seconds": 51.23292180150747,
+          "observed_s": 51.23292180150747,
+          "status": "certified"
+        }
+      },
+      "screen": [
+        {
+          "seconds": 19.799790874123573,
+          "failed": 3,
+          "mpjpe_mm": 21.764499635803684
+        },
+        {
+          "seconds": 32.39420861750841,
+          "failed": 0,
+          "mpjpe_mm": 18.52573189730889
+        },
+        {
+          "seconds": 43.899730924516916,
+          "failed": 0,
+          "mpjpe_mm": 16.593892717315704
+        },
+        {
+          "seconds": 51.23292180150747,
+          "failed": 0,
+          "mpjpe_mm": 16.312189445094408
+        },
+        {
+          "seconds": 53.591594122350216,
+          "failed": 0,
+          "mpjpe_mm": 16.109733305215073
+        },
+        {
+          "seconds": 56.0438189022243,
+          "failed": 0,
+          "mpjpe_mm": 16.06309577938955
+        },
+        {
+          "seconds": 58.39165283367038,
+          "failed": 0,
+          "mpjpe_mm": 15.85253508347289
+        },
+        {
+          "seconds": 60.74573392048478,
+          "failed": 0,
+          "mpjpe_mm": 15.756476699098917
+        },
+        {
+          "seconds": 63.162635408341885,
+          "failed": 0,
+          "mpjpe_mm": 15.724026348282859
+        }
+      ]
+    },
+    {
       "run": "xmimic-official-s1",
       "method": "xmimic",
       "seed": 1,
@@ -220,6 +297,53 @@
       ]
     },
     {
+      "run": "mimicnow-official-s3",
+      "method": "mimicnow",
+      "seed": 3,
+      "time_to_coverage_s": null,
+      "resolution_s": null,
+      "time_to_quality_s": null,
+      "milestones": {
+        "99": {
+          "seconds": null,
+          "observed_s": 893.1918367706239,
+          "status": "unresolved"
+        },
+        "99.9": {
+          "seconds": null,
+          "observed_s": 893.1918367706239,
+          "status": "unresolved"
+        },
+        "99.99": {
+          "seconds": null,
+          "observed_s": 893.1918367706239,
+          "status": "unresolved"
+        },
+        "100": {
+          "seconds": null,
+          "observed_s": null,
+          "status": "not_reached"
+        }
+      },
+      "screen": [
+        {
+          "seconds": 301.2234262637794,
+          "failed": 10,
+          "mpjpe_mm": 25.587276399106138
+        },
+        {
+          "seconds": 601.0893522240222,
+          "failed": 0,
+          "mpjpe_mm": 22.614468250072346
+        },
+        {
+          "seconds": 893.1918367706239,
+          "failed": 1,
+          "mpjpe_mm": 21.50006622445096
+        }
+      ]
+    },
+    {
       "run": "partymimic-official-s1",
       "method": "partymimic",
       "seed": 1,
@@ -312,6 +436,53 @@
           "mpjpe_mm": 13.163447855565144
         }
       ]
+    },
+    {
+      "run": "partymimic-official-s3",
+      "method": "partymimic",
+      "seed": 3,
+      "time_to_coverage_s": null,
+      "resolution_s": null,
+      "time_to_quality_s": null,
+      "milestones": {
+        "99": {
+          "seconds": null,
+          "observed_s": 1506.932679016143,
+          "status": "unresolved"
+        },
+        "99.9": {
+          "seconds": null,
+          "observed_s": null,
+          "status": "unresolved"
+        },
+        "99.99": {
+          "seconds": null,
+          "observed_s": null,
+          "status": "not_reached"
+        },
+        "100": {
+          "seconds": null,
+          "observed_s": null,
+          "status": "not_reached"
+        }
+      },
+      "screen": [
+        {
+          "seconds": 588.7154256775975,
+          "failed": 6,
+          "mpjpe_mm": 14.319659491896328
+        },
+        {
+          "seconds": 1047.1385073624551,
+          "failed": 8,
+          "mpjpe_mm": 13.371682263209411
+        },
+        {
+          "seconds": 1506.932679016143,
+          "failed": 3,
+          "mpjpe_mm": 13.118072686773326
+        }
+      ]
     }
   ],
   "fixed_budget": [
@@ -351,11 +522,11 @@
       "rate": 1.831842074203805,
       "foot_slide_cm_s": 1.5896957261489613,
       "contact_clips": 128933,
+      "p99_ms": 2.7257994,
+      "latency_samples": 9413,
       "last_logged_iteration": 1150,
       "logged_steps": 15675400,
-      "median_iters_s": 22.61,
-      "p99_ms": 2.7257994,
-      "latency_samples": 9413
+      "median_iters_s": 22.61
     },
     {
       "run": "mimicnow-official-s2",
@@ -393,11 +564,53 @@
       "rate": 1.910149713899653,
       "foot_slide_cm_s": 1.8234099964332942,
       "contact_clips": 129136,
+      "p99_ms": 1.48221944,
+      "latency_samples": 9413,
       "last_logged_iteration": 4450,
       "logged_steps": 48336480,
-      "median_iters_s": 6.56896,
-      "p99_ms": 1.48221944,
-      "latency_samples": 9413
+      "median_iters_s": 6.56896
+    },
+    {
+      "run": "xmimic-official-s3",
+      "scope": "bones129k",
+      "method": "xmimic",
+      "seed": 3,
+      "recipe": "official",
+      "file": "ckpt_001150.npz",
+      "seconds": 63.162635408341885,
+      "failed": 1,
+      "complete": true,
+      "full": true,
+      "count": 129514,
+      "steps": 47203883,
+      "onnx_max_abs_error": 1.9073486328125e-06,
+      "mpjpe_mm": 15.810033816397395,
+      "p95_mpjpe_mm": 31.09401972211101,
+      "joint_deg": 2.105808032340269,
+      "p95_joint_deg": 3.722693972944451,
+      "root_xy_cm": 5.425856698576608,
+      "p95_root_xy_cm": 15.591674219861329,
+      "end_effector_mm": 27.33777210467953,
+      "p95_end_effector_mm": 48.779631821611936,
+      "progress": 0.9999955736378918,
+      "delay20_failed": 66,
+      "delay20_steps": 47196750,
+      "delay20_progress": 0.9997622035325838,
+      "delay20_mpjpe_mm": 18.498465343787814,
+      "dr_failed": 25,
+      "dr_steps": 47197080,
+      "dr_progress": 0.9999133608275471,
+      "dr_drop_pp": 0.018530815201445172,
+      "dr_mpjpe_mm": 17.33890297423204,
+      "saturation": 0.00043027616808622555,
+      "rate": 1.84463634430389,
+      "foot_slide_cm_s": 1.5653029834319094,
+      "contact_clips": 128815,
+      "p99_ms": 2.68438468,
+      "latency_samples": 9413,
+      "last_logged_iteration": 1150,
+      "logged_steps": 15675400,
+      "median_iters_s": 22.9887
     },
     {
       "run": "xmimic-official-s2",
@@ -435,11 +648,53 @@
       "rate": 1.8225446034730253,
       "foot_slide_cm_s": 1.6132645596551038,
       "contact_clips": 129044,
+      "p99_ms": 2.6911881599999994,
+      "latency_samples": 9413,
       "last_logged_iteration": 1150,
       "logged_steps": 15675400,
-      "median_iters_s": 22.5009,
-      "p99_ms": 2.6911881599999994,
-      "latency_samples": 9413
+      "median_iters_s": 22.5009
+    },
+    {
+      "run": "mimicnow-official-s3",
+      "scope": "bones129k",
+      "method": "mimicnow",
+      "seed": 3,
+      "recipe": "official",
+      "file": "final.pt",
+      "seconds": 893.1918367706239,
+      "failed": 1,
+      "complete": true,
+      "full": true,
+      "count": 129514,
+      "steps": 47203063,
+      "onnx_max_abs_error": 1.5497207641601562e-06,
+      "mpjpe_mm": 21.472832349187815,
+      "p95_mpjpe_mm": 33.31589335323542,
+      "joint_deg": 3.2799259361979325,
+      "p95_joint_deg": 4.872884637093705,
+      "root_xy_cm": 6.604589614920009,
+      "p95_root_xy_cm": 19.043818725501882,
+      "end_effector_mm": 35.20229605924635,
+      "p95_end_effector_mm": 54.62244541838399,
+      "progress": 0.9999969793604805,
+      "delay20_failed": 39,
+      "delay20_steps": 47199631,
+      "delay20_progress": 0.9998709657315776,
+      "delay20_mpjpe_mm": 22.8912508358784,
+      "dr_failed": 13,
+      "dr_steps": 47202263,
+      "dr_progress": 0.9999571931426149,
+      "dr_drop_pp": 0.009265407600722586,
+      "dr_mpjpe_mm": 22.469782037173935,
+      "saturation": 0.00047370107172723145,
+      "rate": 1.9025999173948165,
+      "foot_slide_cm_s": 1.9051166859033037,
+      "contact_clips": 129061,
+      "p99_ms": 1.4106197599999972,
+      "latency_samples": 9413,
+      "last_logged_iteration": 4450,
+      "logged_steps": 48336480,
+      "median_iters_s": 6.66024
     },
     {
       "run": "mimicnow-official-s1",
@@ -477,11 +732,11 @@
       "rate": 1.9004780058417865,
       "foot_slide_cm_s": 1.8304795584000615,
       "contact_clips": 129201,
+      "p99_ms": 1.3888058399999998,
+      "latency_samples": 9413,
       "last_logged_iteration": 4350,
       "logged_steps": 47256480,
-      "median_iters_s": 6.37542,
-      "p99_ms": 1.3888058399999998,
-      "latency_samples": 9413
+      "median_iters_s": 6.37542
     },
     {
       "run": "partymimic-official-s1",
@@ -519,11 +774,53 @@
       "rate": 2.23822694441571,
       "foot_slide_cm_s": 1.8426821781416847,
       "contact_clips": 128672,
+      "p99_ms": 1.3475971999999998,
+      "latency_samples": 9413,
       "last_logged_iteration": 12000,
       "logged_steps": 123142144,
-      "median_iters_s": 8.741175,
-      "p99_ms": 1.3475971999999998,
-      "latency_samples": 9413
+      "median_iters_s": 8.741175
+    },
+    {
+      "run": "partymimic-official-s3",
+      "scope": "bones129k",
+      "method": "partymimic",
+      "seed": 3,
+      "recipe": "official",
+      "file": "ckpt_012000.pt",
+      "seconds": 1506.932679016143,
+      "failed": 171,
+      "complete": true,
+      "full": true,
+      "count": 129514,
+      "steps": 47172424,
+      "onnx_max_abs_error": 3.337860107421875e-06,
+      "mpjpe_mm": 13.030788048260794,
+      "p95_mpjpe_mm": 25.49619846611064,
+      "joint_deg": 1.7360393204182565,
+      "p95_joint_deg": 3.5775012296853212,
+      "root_xy_cm": 15.684428723482903,
+      "p95_root_xy_cm": 51.40700225278817,
+      "end_effector_mm": 23.505591245849665,
+      "p95_end_effector_mm": 45.90215637611823,
+      "progress": 0.9993736584840927,
+      "delay20_failed": 172,
+      "delay20_steps": 47172635,
+      "delay20_progress": 0.9994087379185422,
+      "delay20_mpjpe_mm": 13.20966668615506,
+      "dr_failed": 156,
+      "dr_steps": 47173534,
+      "dr_progress": 0.999421091786335,
+      "dr_drop_pp": -0.011581759500900457,
+      "dr_mpjpe_mm": 13.215036011007635,
+      "saturation": 0.0005252103459171463,
+      "rate": 2.239423309338734,
+      "foot_slide_cm_s": 1.9064400285428549,
+      "contact_clips": 128641,
+      "p99_ms": 1.384447759999999,
+      "latency_samples": 9413,
+      "last_logged_iteration": 12000,
+      "logged_steps": 123142144,
+      "median_iters_s": 8.7122
     },
     {
       "run": "partymimic-official-s2",
@@ -561,11 +858,11 @@
       "rate": 2.247326547456653,
       "foot_slide_cm_s": 1.8320302012726806,
       "contact_clips": 128583,
+      "p99_ms": 1.354204919999999,
+      "latency_samples": 9413,
       "last_logged_iteration": 12000,
       "logged_steps": 123142144,
-      "median_iters_s": 8.669830000000001,
-      "p99_ms": 1.354204919999999,
-      "latency_samples": 9413
+      "median_iters_s": 8.669830000000001
     }
   ],
   "pareto": [
@@ -605,11 +902,11 @@
       "rate": 1.831842074203805,
       "foot_slide_cm_s": 1.5896957261489613,
       "contact_clips": 128933,
+      "p99_ms": 2.7257994,
+      "latency_samples": 9413,
       "last_logged_iteration": 1150,
       "logged_steps": 15675400,
-      "median_iters_s": 22.61,
-      "p99_ms": 2.7257994,
-      "latency_samples": 9413
+      "median_iters_s": 22.61
     },
     {
       "run": "mimicnow-official-s2",
@@ -647,11 +944,11 @@
       "rate": 1.910149713899653,
       "foot_slide_cm_s": 1.8234099964332942,
       "contact_clips": 129136,
+      "p99_ms": 1.48221944,
+      "latency_samples": 9413,
       "last_logged_iteration": 4450,
       "logged_steps": 48336480,
-      "median_iters_s": 6.56896,
-      "p99_ms": 1.48221944,
-      "latency_samples": 9413
+      "median_iters_s": 6.56896
     }
   ],
   "scope": "bones129k"

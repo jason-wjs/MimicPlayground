@@ -35,11 +35,11 @@
     "rate": 1.831842074203805,
     "foot_slide_cm_s": 1.5896957261489613,
     "contact_clips": 128933,
+    "p99_ms": 2.7257994,
+    "latency_samples": 9413,
     "last_logged_iteration": 1150,
     "logged_steps": 15675400,
-    "median_iters_s": 22.61,
-    "p99_ms": 2.7257994,
-    "latency_samples": 9413
+    "median_iters_s": 22.61
   },
   {
     "run": "mimicnow-official-s2",
@@ -77,10 +77,10 @@
     "rate": 1.910149713899653,
     "foot_slide_cm_s": 1.8234099964332942,
     "contact_clips": 129136,
+    "p99_ms": 1.48221944,
+    "latency_samples": 9413,
     "last_logged_iteration": 4450,
     "logged_steps": 48336480,
-    "median_iters_s": 6.56896,
-    "p99_ms": 1.48221944,
-    "latency_samples": 9413
+    "median_iters_s": 6.56896
   }
 ]

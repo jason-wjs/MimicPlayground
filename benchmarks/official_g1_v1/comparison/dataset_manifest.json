@@ -47,6 +47,14 @@
       "policy_sha256": "6a06c3d3952a86d84f714b99db29a853db0a452e1bfd1a74af3e0e8244dc29cf",
       "replay_s": 5692.163435161114
     },
+    "mimicnow-official-s3": {
+      "upstream": "5b88138e0ceebb16f29b692da0d216090c216c86",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "59db5fefcf72e9e22bc1c1ccb56b1f0300cd86fa79013c38b4b43afa29d280a4",
+      "policy_sha256": "f47fd3252a302dcb28aa334a0b4c0327d898da518a3e2751a48c5688afce26b2",
+      "replay_s": 4440.372749499977
+    },
     "partymimic-official-s1": {
       "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
       "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
@@ -63,6 +71,14 @@
       "policy_sha256": "85f93ca07032ebc337e2056a2e9269bdd4b81a16183388e3ee61e8479557ec04",
       "replay_s": 4315.363050661981
     },
+    "partymimic-official-s3": {
+      "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": "dd2cce06d7378317e6f918b01336e5585f47b2d9e0f16152401a5c55b8e6f819",
+      "checkpoint_sha256": "2a72b214ed5b58344e8b149eea3ec9ae96a90de4648f2559d007cefeeec3274c",
+      "policy_sha256": "9ccfb195179e7c13dedf4e19e473ca336e643418a3617150c2e26e52a206f17d",
+      "replay_s": 3792.991155900061
+    },
     "xmimic-official-s1": {
       "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
       "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
@@ -78,6 +94,14 @@
       "checkpoint_sha256": "b51b0ccd2e4aa0f46a5ba2509602fb2dba26ddca3c4110c080566859164f6b64",
       "policy_sha256": "30df5e73996376ac5d37bb9ed55e83fded5e3cbaeaf3e90335f6999b4857cf04",
       "replay_s": 4349.500760175288
+    },
+    "xmimic-official-s3": {
+      "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "9b6c74a73c360464874494246d87e029b48bf5ea4ff0cf128719a8cf227ccc37",
+      "policy_sha256": "141c081392e76c44e50224eaf93190780d8013470f4bdd0ee38f60e5f2f26ba6",
+      "replay_s": 4198.273815508932
     }
   }
 }

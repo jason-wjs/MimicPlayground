@@ -18,7 +18,30 @@ certified pass from an observed pass with earlier checkpoints still unresolved.
 The [frontier](comparison/pareto.json) requires complete nominal coverage.
 PartyMimic is the reference for the paired improvement checks. Each pair
 uses the motions completed by both policies for its error comparison.
-Only matched seeds 1, 2 and 3 together can support an algorithm recommendation.
+Seeds 1, 2 and 3 have complete evidence for all nine final policies.
+
+## Three-seed results
+
+Each row summarizes the same three seed IDs. Save time, local joint
+position error and horizontal root drift are medians. The failure counts
+are shown individually. Errors use the same 128,533 motions completed
+by all nine final policies in all three conditions. Failure counts use
+all 129,514 motions.
+
+| Method | Final save, s | Nominal failures, seeds 1 / 2 / 3 | Local MPJPE, mm | Root drift, cm |
+|---|---:|---:|---:|---:|
+| XMimic | 62.50 | 0 / 1 / 1 | 15.59 | 5.27 |
+| MimicNow | 893.19 | 3 / 0 / 1 | 21.27 | 6.66 |
+| PartyMimic | 1,506.93 | 131 / 267 / 171 | 12.64 | 15.29 |
+
+XMimic reached full nominal coverage fastest. PartyMimic had the
+smallest local joint position errors on shared successes. Against
+PartyMimic, both other methods reduced failures in every paired seed
+and exceeded the regression limits for mean and P95 MPJPE in every
+paired seed. Neither qualifies as a general replacement under the
+[published decision rules](../../configs/protocols/boneseed_g1_h100_v1.yaml).
+The official stopping points differ. Use the separate Budget30 runs
+to study what happens if each trainer uses the full 1,800 s.
 
 In seed 1, XMimic first completed the entire library at 52.11 seconds.
 Its final checkpoint reached 100% nominal coverage, including 131 clips
@@ -34,10 +57,12 @@ XMimic failure was a motion that PartyMimic completed. On the 129,246
 motions they both completed, XMimic reduced mean root drift from 15.48
 to 5.33 cm while local MPJPE increased from 12.62 to 15.73 mm.
 
-The two seed results put XMimic from seed 1 and MimicNow from seed 2 on
-the current Pareto frontier. The frontier describes individual saved
-policies. A recommendation requires the complete three-seed comparison
-and the checks above.
+In seed 3, XMimic completed every motion at 51.23 s. Its final save at
+63.16 s failed one motion. A speedrun record belongs to a particular
+checkpoint. A later save can lose that coverage. XMimic seed 1 and
+MimicNow seed 2 are the two final saves with full nominal coverage.
+Earlier saves enter the frontier once their own full three-condition
+replays and latency evidence are available.
 
 ## What changed under delay?
 
@@ -49,10 +74,11 @@ and 83 failures turned into successes. In seed 2, 75 successes were lost
 and 190 failures recovered. The smaller total with delay does not imply
 that delay helps on every motion.
 
-The **Robustness** panel also compares error on the 128,763 motions
-completed by all six current comparison policies in all three conditions.
-For XMimic seed 1, mean local MPJPE on this set rose from 15.32 to
-17.65 mm under delay. The membership of this set can change when more
+For PartyMimic seed 3, delay changed the outcome on 211 motions, with
+106 losses and 105 recoveries. The net failure count rose by just one.
+The **Robustness** panel compares error on the shared set above.
+For XMimic seed 1, mean local MPJPE on this set rose from 15.27 to
+17.59 mm under delay. The membership of this set can change when more
 policies are included. The full-library table retains every motion.
 
 ## Rebuild the explorer from aggregates
