@@ -161,6 +161,15 @@ The [one-hour report](long3600.json) currently covers seed 1 for each tracker. B
 
 The paired errors above use 295 common nominal successes per tracker. The delayed comparison uses 295 for MimicNow and 296 for PartyMimic, and both randomized comparisons use 296. These are single-seed observations. The [one-hour protocol](#one-hour-training-on-matched-hardware) keeps this research run separate from the 30-minute ranking.
 
+The [four-cut curves](long_curve.json) compare the same references across time. For seed 1, 295 motions succeeded on all eight MimicNow policies and 291 on all eight PartyMimic policies under nominal dynamics. Each cell gives BONES-SEED → Full-323K MPJPE in millimetres on that fixed support. Column headers are observer limits. The file retains each actual checkpoint time.
+
+| Tracker | 900 s | 1,800 s | 2,700 s | 3,600 s |
+|---|---:|---:|---:|---:|
+| MimicNow | 18.975 → 17.669 | 19.249 → 17.706 | 18.342 → 16.707 | 18.414 → 16.334 |
+| PartyMimic | 11.907 → 11.022 | 11.036 → 9.658 | 10.865 → 9.261 | 10.489 → 9.290 |
+
+Full-323K produced lower MPJPE at each cut for both trackers in all three conditions. The direction of the change in root position depended on training time. For nominal MimicNow, Full-323K raised mean root XY error by 4.05 cm at the first cut and lowered it by 3.20 cm at the final cut.
+
 ## Independent NablaMimic working-set study
 
 The [interim report](nabla_fast.json) contains one completed pair, seed 1, on the four-shard schedule. The 1,800-second budget produced 3,840 updates on BONES-SEED and 3,520 on Full-323K. The first saves after every shard became available occurred at 626.14 and 1,397.52 seconds. Availability does not establish that the trainer sampled every motion. This research recipe has a shorter replay window than the benchmark recipes.
