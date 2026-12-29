@@ -477,6 +477,12 @@ opening policies. A full job requires a checksum scan of the saved batches.
 Use `status` for a cheaper job listing.
 
 - `clip_fraction` is the fraction of motions with a saved batch.
+- `awaiting_first_batch` means the full replay has recorded its inputs
+  but has no sealed batch or progress record yet. The longest motions
+  run first. The work estimate includes the requested conditions at
+  zero completed steps. The age is measured from the input record.
+  An elapsed time or an observed rate only becomes available after the
+  first progress record. A batch without that record stays `unavailable`.
 - `work_fraction` weights each finished motion by its original control
   length. A fall closes the whole motion. `executed_steps` counts only
   simulated steps. Reused nominal profiles are excluded from both.

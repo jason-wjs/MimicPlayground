@@ -148,9 +148,39 @@ def inspect(path, *, dispatcher=None, readers=1):
     manifest = (path / "inputs.json").read_bytes()
     inputs = json.loads(manifest)["inputs"]
     progress = path / "progress.json"
-    state = read(progress)
-    active, clips = state["active_s"], state["clips"]
     profiles = [p for p in inputs["profiles"] if p not in inputs.get("reused_profiles", {})]
+    try:
+        state = read(progress)
+    except FileNotFoundError:
+        # The writer publishes inputs before computing the longest batch.
+        # Without a first seal there is no worker clock or usable interval.
+        if (
+            inputs["split"] != "full"
+            or inputs["scope"] in ("smoke", "subset")
+            or not profiles
+            or any(path.glob("*.part"))
+            or progress.exists()
+            or (path / "inputs.json").read_bytes() != manifest
+        ):
+            raise
+        dataset = for_evidence(inputs["scope"], inputs["protocol"])
+        if inputs["clips"] != dataset.clips:
+            raise ValueError("Invalid full replay")
+        return {
+            "checkpoint": path.parent.name,
+            "status": "awaiting_first_batch",
+            "profiles": profiles,
+            "clips": dataset.clips,
+            "total_steps": (dataset.frames - dataset.clips) * len(profiles),
+            "last_write_age_s": max(0, time.time() - (path / "inputs.json").stat().st_mtime),
+            "completed_clips": 0,
+            "completed_steps": 0,
+            "executed_steps": 0,
+            "work_fraction": 0.0,
+            "clip_fraction": 0.0,
+            "projected_remaining_s": None,
+        }
+    active, clips = state["active_s"], state["clips"]
     info = {
         "checkpoint": path.parent.name,
         "status": "partial",

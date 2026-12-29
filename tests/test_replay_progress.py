@@ -39,6 +39,39 @@ def pending(tmp_path, monkeypatch, profiles=("nominal",), reuse=False):
     return sub
 
 
+@pytest.mark.parametrize("reuse", [False, True])
+def test_initial_full_batch_has_a_work_budget_but_no_observed_rate(tmp_path, monkeypatch, reuse):
+    path = pending(tmp_path, monkeypatch, ("nominal", "delay20", "dr"), reuse)
+    root = path.parents[2]
+    save(root / "run.json", {"scope": "bones129k", "protocol": "test", "status": "completed"})
+    job = tmp_path / ("a" * 64 + ".json")
+    record = json.loads(job.read_text())
+    record["job"]["reuse_nominal"] = reuse
+    save(job, record)
+    (path / "progress.json").unlink()
+    args = SimpleNamespace(directory=tmp_path, operation="progress", steps_per_core_s=10)
+    # A part without a corresponding progress file is ambiguous.
+    assert queue(args)["work"]["omitted"] == {"unavailable": 1}
+    for part in path.glob("*.part"):
+        part.unlink()
+    out = queue(args)
+    (obs,) = out["jobs"][0]["partial"]
+    assert obs["status"] == "awaiting_first_batch"
+    assert obs["work_fraction"] == 0 and obs["completed_steps"] == obs["executed_steps"] == 0
+    assert "steps_per_s" not in obs and obs["projected_remaining_s"] is None
+    assert "window_sha256" not in obs and obs["last_write_age_s"] >= 0
+    assert out["work"]["remaining_steps"] == (3 - int(reuse)) * 189
+    assert list(path.iterdir()) == [path / "inputs.json"]
+    prior = tmp_path / "before.json"
+    save(prior, out)
+    journal = Journal(path, json.loads((path / "inputs.json").read_bytes())["inputs"], 1, 1)
+    row = {key: {"steps": 1, "progress": 1.0} for key in obs["profiles"]}
+    journal.seal(0, [{"id": 0, **row}])
+    completed = queue(SimpleNamespace(**vars(args), since=prior))
+    assert completed["work"]["remaining_steps"] == (3 - int(reuse)) * 188
+    assert completed["jobs"][0]["partial"][0]["projected_remaining_s"] is None
+
+
 def test_remaining_work_uses_control_lengths_and_credits_early_termination(tmp_path, monkeypatch):
     path = pending(tmp_path, monkeypatch)
     before = {p: p.stat().st_mtime_ns for p in path.iterdir()}
