@@ -80,6 +80,38 @@ nine times in that denominator, so these trials are dependent. The
 small counts do not determine whether the longer recipe changed the
 underlying risk.
 
+## Follow the full population
+
+The paired test requires a second usable segment of the same recording.
+It can therefore miss some kinds of starts. The first full nominal
+XMimic replay found 32 Motion Decode failures by two seconds. We
+specified this follow-up after seeing that total and the paired study,
+before inspecting how the failures fall into the groups below.
+
+Use the complete Motion Decode block for the last Official XMimic
+checkpoint at each formal seed. Retain the same 110-frame minimum,
+speed and height definitions. For the primary comparison, omit every
+recording in the original discovery file and count failures through
+step 100 among slow starts. Report low and reference-height starts
+separately. Count clips and distinct recordings, including the number
+with any early failure. A source can contribute to both groups.
+
+To see what this comparison leaves out, account for every other motion.
+Separate short clips first, then the discovery recordings. For all
+remaining clips cross slow or faster starts with the low, reference
+or other height bands. Count terminations through steps 25, 50 and
+100 and through the end of the motion. Reconcile the full totals with
+the [timing study](failure-timing.md). Report how many failures by
+two seconds the slow, low-height criterion selects outside discovery,
+alongside the total number of clips it selects.
+
+Also compare the original 733 pairs with their full-length replays
+at each horizon, allowing for different batch neighbours. Any
+disagreement must be reported. The full-length results remain the
+benchmark evidence. This follow-up uses the same training library and
+policies as the first study. It measures how the selection changes
+the observed rates and provides no independent test of a cause.
+
 ## Reproduce a cohort
 
 Start with the [validated store](full323k.md), the final development
