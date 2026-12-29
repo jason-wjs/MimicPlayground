@@ -89,8 +89,9 @@ motions on which these policies differ in coverage.
 | PartyMimic | 12.06 | 14.53 |
 | NablaMimic | 24.83 | 12.97 |
 
-Including all eight policies in the current report narrows this common
-set to 125,023 motions. The table above keeps the four seed 1 policies together.
+Across the **9 final policies** in the [current report](comparison/conditions.json),
+**125,018 motions** passed every policy under all three conditions.
+The table above keeps the four seed 1 policies together.
 
 The [frontier](comparison/pareto.json) can include a verified final save
 even when its [first passing time](comparison/speedrun.csv) is unresolved.

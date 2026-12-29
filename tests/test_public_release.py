@@ -312,6 +312,23 @@ def test_full_candidates_share_at_least_69_motion_checks_without_certifying_them
         assert unresolved <= remaining
 
 
+def test_published_budget_table_and_common_population_follow_all_ranked_seeds():
+    root = COHORTS.parents[1] / "budget30_g1_v1"
+    report = dashboard.load_group(root / "comparison.json")
+    doc = (root / "README.md").read_text()
+    data = report["fixed"]
+    assert f"**{len(data)} final policies**" in doc
+    assert f"**{report['conditions']['common']:,} motions**" in doc
+    section = doc.split("Nominal MPJPE, mm |\n", 1)[1].split("\n\n", 1)[0]
+    rows = [r.lower() for r in section.splitlines()[1:]]
+    assert len(rows) == len(data)
+    for r in data:
+        assert (
+            f"| {r['method']} | {r['seed']} | {r['seconds']:,.2f} | {r['failed']:,} | "
+            f"{r['delay20_failed']:,} | {r['dr_failed']:,} | {r['mpjpe_mm']:.2f} |"
+        ) in rows
+
+
 @pytest.mark.parametrize("recipe", ["budget30", "official"])
 def test_bones_release_uses_the_first_guarded_trial_on_the_exact_policy(recipe):
     root = COHORTS.parents[1]
