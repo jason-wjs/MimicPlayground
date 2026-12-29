@@ -270,74 +270,11 @@ def load_group(path, *, ranked=None):
     return panel
 
 
-def scaling_series(path):
-    """Use the same 6-policy intersection for each comparison, excluding cold calibration."""
-    from . import full_heldout as held
-    from .catalog import BONES, FULL
-    from .sim import PROFILES
+def scaling_series(path, *, sources=None, recipes=None):
+    """Use the same six-policy intersection for each training-set comparison."""
+    from . import scaling_view
 
-    d = read(path)
-    if (
-        d["schema"] != "scaling-g1-v1"
-        or d["diagnostic_only"] is not True
-        or d["protocol"] != held.PROTOCOL
-        or d["split"] != "all296"
-        or d["selection_sha256"] != held.SELECTION_SHA
-    ):
-        raise ValueError("Expected the independent 296-clip diagnostic")
-    measurements = (
-        "mean_mpjpe_mm",
-        "sd_mpjpe_mm",
-        "mean_root_xy_cm",
-        "sd_root_xy_cm",
-        "mean_joint_mae_deg",
-        "mean_source_mpjpe_mm",
-        "source_groups",
-        "qpos_groups",
-        "mean_qpos_mpjpe_mm",
-        "mean_motion_decode_mpjpe_mm",
-        "mean_100style_mpjpe_mm",
-    )
-    result = {}
-    fields = ("method", "recipe", "profile")
-    for r in d["matched"]:
-        key = tuple(r[k] for k in fields)
-        split = r["training_set"]
-        seeds = RULES["formal_seeds"]
-        if (
-            r["seeds"] != seeds
-            or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", r["method"])
-            or r["profile"] not in PROFILES
-            or r["recipe"] not in ("official", "budget30")
-            or split not in (BONES.scope, FULL.scope)
-        ):
-            raise ValueError("Expected the three matched comparison seeds and a known recipe and profile")
-        rows = [
-            p
-            for p in d["rows"]
-            if all(p[k] == r[k] for k in (*fields, "training_set")) and p["seed"] in seeds
-        ]
-        if sorted(p["seed"] for p in rows) != seeds or any(
-            p["heldout_clips"] != held.CLIPS
-            or not 0 <= p["heldout_failed"] <= held.CLIPS
-            or not 0 < p["checkpoint_s"] <= RULES["budget_s"]
-            for p in rows
-        ):
-            raise ValueError("Missing or invalid per-seed scaling evidence")
-        point = result.setdefault(key, {k: r[k] for k in fields} | {"clips": r["clips"]})
-        if split in point or r["clips"] != point["clips"] or not 0 <= r["clips"] <= held.CLIPS:
-            raise ValueError("Inconsistent six-policy intersection")
-        point[split] = {
-            **_numbers(r, measurements),
-            "failed": sum(p["heldout_failed"] for p in rows),
-            "seconds": median(p["checkpoint_s"] for p in rows),
-            "updates": median(p["updates"] for p in rows) if all(p["updates"] for p in rows) else None,
-        }
-    if any(BONES.scope not in point or FULL.scope not in point for point in result.values()):
-        raise ValueError("Missing scaling counterpart")
-    return sorted(
-        result.values(), key=lambda p: (p["method"], p["recipe"] != "official", PROFILES.index(p["profile"]))
-    )
+    return scaling_view.series(path, sources=sources, recipes=recipes)
 
 
 def _held_row(seeds, reported, n):
@@ -665,6 +602,8 @@ def release_inputs(root):
     if not reports:
         raise ValueError("Expected a released G1 report in the benchmarks tree")
     scaling = root / "scaling_g1_v1/summary.json"
+    scaling_sources = scaling.parent / "sources.json"
+    scaling_recipes = scaling.parent / "recipes.json"
     fast_study = scaling.parent / "nabla_fast.json"
     long_study = scaling.parent / "long3600.json"
     paired = root / "paired304k_v1"
@@ -672,6 +611,8 @@ def release_inputs(root):
     return {
         "paths": reports,
         "scaling": scaling if scaling.is_file() else None,
+        "scaling_sources": scaling_sources if scaling_sources.is_file() else None,
+        "scaling_recipes": scaling_recipes if scaling_recipes.is_file() else None,
         "fast_study": fast_study if fast_study.is_file() else None,
         "long_study": long_study if long_study.is_file() else None,
         "cohorts": sorted((scaling.parent / "cohorts").glob("*.json")),
@@ -691,6 +632,8 @@ def build(
     out,
     *,
     scaling=None,
+    scaling_sources=None,
+    scaling_recipes=None,
     diagnostics=None,
     cohorts=None,
     studies=None,
@@ -705,6 +648,8 @@ def build(
 ):
     from . import curve_view, fast_view, long_view, paired_view, research_view, study_view
 
+    if (scaling_sources or scaling_recipes) and not scaling:
+        raise ValueError("Source and recipe analyses require a matching --scaling summary")
     ranked = {}
     groups = [load_group(path, ranked=ranked) for path in paths]
     labels = {(g["scope"], g["recipe"], g["cohort"]) for g in groups}
@@ -712,7 +657,9 @@ def build(
         raise ValueError("Build a single report for each dataset, recipe and cohort")
     doc = render(
         groups,
-        scaling=scaling_series(scaling) if scaling else None,
+        scaling=scaling_series(scaling, sources=scaling_sources, recipes=scaling_recipes)
+        if scaling
+        else None,
         dev=dev_groups(
             diagnostics or [], latency_studies or [], ranked=ranked, start_studies=start_studies or []
         ),

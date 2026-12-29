@@ -151,6 +151,42 @@ def check(page, source, width):
         if selector.is_visible():
             for i in range(selector.locator("option").count()):
                 selector.select_option(index=i)
+                if pick == "scaleGroup":
+                    item = payload["scaling"][i]
+                    source_panel = page.locator("#scaleSources")
+                    recipes = page.locator("#scaleRecipes")
+                    assert source_panel.is_visible() == ("sources" in item)
+                    assert recipes.is_visible() == ("recipes" in item)
+                    if "sources" in item:
+                        if not source_panel.evaluate("e => e.open"):
+                            source_panel.locator("summary").click()
+                        for metric in ("mpjpe_mm", "root_xy_cm"):
+                            page.locator("#scaleError").select_option(metric)
+                            scope = list(item["sources"])[i % 3]
+                            page.locator("#scaleSubset").select_option(scope)
+                            row = item["sources"][scope]
+                            assert (
+                                f"{row['shared_sources']} of {row['total_sources']}"
+                                in page.locator("#sourceSummary").inner_text()
+                            )
+                            if effect := row[metric]:
+                                share = page.locator("#sourceShare").inner_text()
+                                assert f"Lower {effect['improved']}" in share
+                                assert f"Higher {effect['worsened']}" in share
+                                assert (
+                                    f"{effect['mean_delta']:+.3f}"
+                                    in page.locator("#sourceEffect").inner_text()
+                                )
+                        layout()
+                    if "recipes" in item:
+                        if not recipes.evaluate("e => e.open"):
+                            recipes.locator("summary").click()
+                        comparison = item["recipes"]
+                        assert f"{comparison['shared']} common" in page.locator("#recipeNote").inner_text()
+                        assert page.locator("#recipeRows tr").count() == 3
+                        assert page.locator("#recipeRows tr").first.locator("td").first.inner_text() == (
+                            f"{comparison['rows'][0]['seconds'][0]:,.2f}"
+                        )
                 if pick == "morphGroup":
                     study = payload["paired"]["trials"][i]
                     for metric in ("fell", "numerical_stops", "step_fraction"):

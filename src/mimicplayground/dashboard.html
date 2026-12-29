@@ -173,8 +173,10 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #studyMotion p{margin:6px 0}
 .motionStripe{display:flex;overflow:hidden;gap:1px;border-radius:4px;max-width:630px;height:10px;background:var(--rule)}
 .motionStripe i{display:block}
-#studyShare{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
-#studyShare span::before{display:inline-block;content:"";background:var(--swatch);width:9px;height:9px;vertical-align:1px;margin-right:5px;border-radius:2px}
+#studyShare,#sourceShare{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
+:is(#studyShare,#sourceShare) span::before{display:inline-block;content:"";background:var(--swatch);width:9px;height:9px;vertical-align:1px;margin-right:5px;border-radius:2px}
+#scaleSources .axis{max-width:630px}
+#sourceEffect{font-weight:600;color:var(--ink)}
 #held .axis label:first-child{flex-basis:210px}
 #devBars,#heldBars{display:grid;gap:11px;padding:12px 0}
 #heldBars.combined{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
@@ -372,6 +374,37 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </table>
     </div>
     <p id="scalingNote"></p>
+    <details id="scaleSources" hidden>
+      <summary>Which source recordings benefit?</summary>
+      <p>Each recording gets one vote, even if it provided many clips. Changes show Full-323K minus BONES-SEED. Lower error is better.</p>
+      <div class="axis">
+        <label class="stacked">Motion source<select id="scaleSubset">
+          <option value="all">All sources</option><option value="motion_decode">Motion Decode</option><option value="100style">100STYLE</option>
+        </select></label>
+        <label class="stacked">Error<select id="scaleError">
+          <option value="mpjpe_mm">Local MPJPE (mm)</option><option value="root_xy_cm">Root drift (cm)</option>
+        </select></label>
+      </div>
+      <div aria-live="polite">
+        <p id="sourceSummary"></p>
+        <p id="sourceEffect"></p>
+        <div class="motionStripe" id="sourceStripe" aria-hidden="true"></div>
+        <div id="sourceShare"></div>
+        <p id="sourceAgreement"></p>
+        <p id="sourceRange"></p>
+      </div>
+    </details>
+    <details id="scaleRecipes" hidden>
+      <summary>How does the training recipe change tracking on Full-323K?</summary>
+      <p id="recipeNote" aria-live="polite"></p>
+      <div class="grid" role="region" aria-label="Full-323K recipe comparison" tabindex="0">
+        <table>
+          <thead><tr><th>Seed</th><th>Official s</th><th>Budget30 s</th><th>Official mm</th><th>Budget30 mm</th><th>Change mm</th><th>Lost</th><th>Recovered</th><th>Updates, Official → Budget30</th></tr></thead>
+          <tbody id="recipeRows"></tbody>
+        </table>
+      </div>
+      <p>Times are measured at the selected saves. Lost and recovered count all 296 motions per seed. A lost motion completes only with the official recipe. A recovered motion completes only with Budget30.</p>
+    </details>
   </section>
   <section id="longStudy" hidden>
     <span class="pill warn">Unranked · 1 hour per training run</span>
@@ -1091,6 +1124,18 @@ for(const c of caps)c.oninput=draw;
 get("group").onchange=reset;get("reset").onclick=reset;
 reset();
 new ResizeObserver(()=>plot(source())).observe(get("plot"));
+function directions(stripe,legend,change,total){
+  stripe.replaceChildren();legend.replaceChildren();
+  if(!change)return;
+  const tied=total-change.improved-change.worsened;
+  for(const [name,n,color] of [["Lower",change.improved,"--c2"],["Unchanged",tied,"--muted"],["Higher",change.worsened,"--c3"]]){
+    if(n){
+      const segment=node("i",stripe);
+      segment.style.flex=String(n);segment.style.background="var("+color+")";
+    }
+    node("span",legend,name+" "+fmt(n)).style.setProperty("--swatch","var("+color+")");
+  }
+}
 if(scaling.length){
   const measures={
     mean_mpjpe_mm:["Shared MPJPE","mm",2],
@@ -1105,6 +1150,38 @@ if(scaling.length){
   get("scaling").hidden=get("jump").hidden=false;
   options("measure",Object.entries(measures).map(([k,v])=>[k,v[0]]));
   options("scaleGroup",scaling.map((s,i)=>[i,display(s.method)+" · "+recipeName(s.recipe)+" · "+profiles[s.profile]]));
+  const signed=n=>(n>0?"+":"")+fmt(n,3);
+  function sourceEffects(p){
+    get("scaleSources").hidden=!p.sources;
+    if(!p.sources)return;
+    const group=p.sources[get("scaleSubset").value], metric=get("scaleError").value;
+    const effect=group[metric],unit=metric==="mpjpe_mm"?" mm":" cm";
+    text("sourceSummary",group.shared_sources+" of "+group.total_sources+" recordings contribute "+
+      group.shared_clips+" of "+group.total_clips+" clips. Across all three seeds, failures on BONES-SEED and Full-323K were "+
+      group.bones_failed+" and "+group.full_failed+" out of "+3*group.total_clips+".");
+    directions(get("sourceStripe"),get("sourceShare"),effect,group.shared_sources);
+    text("sourceEffect",effect?"Mean change "+signed(effect.mean_delta)+unit+" · Median change "+
+      signed(effect.median_delta)+unit:"No shared completions.");
+    text("sourceAgreement",effect?"Across all three seeds, "+effect.improved_all_seeds+
+      " recordings had lower error in every seed and "+effect.worsened_all_seeds+
+      " had higher error in every seed. The bar uses the average direction per recording.":"");
+    text("sourceRange",effect?"Mean change for seeds 1, 2 and 3 was "+effect.seed_deltas.map(signed).join(" / ")+
+      unit+"."+(effect.leave_one_out?" Dropping one recording at a time gave means from "+
+      effect.leave_one_out.map(signed).join(" to ")+unit+".":""):"");
+  }
+  function recipeEffects(p){
+    get("scaleRecipes").hidden=!p.recipes;
+    if(!p.recipes)return;
+    const r=p.recipes,body=get("recipeRows");body.replaceChildren();
+    text("recipeNote",display(p.method)+" · "+profiles[p.profile]+" · "+r.shared+
+      " common successes across both recipes and all three seeds on Full-323K. "+
+      (r.shared?"Mean local MPJPE change from Official to Budget30 was "+signed(r.delta)+" mm.":"No shared error estimate."));
+    for(const point of r.rows){
+      const tr=node("tr",body);node("th",tr,point.seed);
+      for(const value of [...point.seconds.map(n=>fmt(n,2)),...point.scores.map(n=>fmt(n,3)),
+        signed(point.delta),point.lost,point.recovered,point.updates.map(n=>fmt(n)).join(" → ")])node("td",tr,value);
+    }
+  }
   function transfer(){
     const p=scaling[Number(get("scaleGroup").value)],k=get("measure").value;
     const [name,unit,precision]=measures[k],a=p.bones129k,b=p.full323k;
@@ -1125,7 +1202,9 @@ if(scaling.length){
     text("delta",Number.isFinite(a[k])&&Number.isFinite(b[k])?name+" on Full-323K "+
       (diff?"was "+(a[k]>0?fmt(100*Math.abs(diff)/a[k],1)+"%":fmt(Math.abs(diff),precision)+" "+unit)+" "+(diff>0?"higher":"lower")+".":"was unchanged."):"No common successful trajectories.");
     text("scalingNote","Error metrics use the "+fmt(p.clips)+" motions all six policies completed. Values show the mean and sample standard deviation across seeds. The full set contains 149 source paths and 290 distinct trajectories. Both data sources and duration changed. Results do not establish an effect of data volume alone.");
+    sourceEffects(p);recipeEffects(p);
   }
+  get("scaleSubset").onchange=get("scaleError").onchange=()=>sourceEffects(scaling[Number(get("scaleGroup").value)]);
   get("scaleGroup").onchange=get("measure").onchange=transfer;transfer();
 }
 const transferConditions=[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized"]];
@@ -1717,20 +1796,12 @@ if(studies.length){
     const panel=get("studyMotion"),stripe=get("studyDistribution"),legend=get("studyShare");
     const change=p.mpjpe_change_mm, extra=p.excess_mpjpe_mm;
     const mm=n=>(n>0?"+":"")+fmt(n,3)+" mm";
-    stripe.replaceChildren();legend.replaceChildren();
+    directions(stripe,legend,change,p.common_success);
     panel.hidden=!change;
     get("studyPenalty").hidden=!extra;
     if(!change)return;
-    const tied=p.common_success-change.improved-change.worsened;
     text("studyChange",labels[1]+" minus "+labels[0]+" on "+fmt(p.common_success)+
       " shared successes. Median change per motion "+mm(change.median)+".");
-    for(const [name,n,color] of [["Lower",change.improved,"--c2"],["Unchanged",tied,"--muted"],["Higher",change.worsened,"--c3"]]){
-      if(n){
-        const segment=node("i",stripe);
-        segment.style.flex=String(n);segment.style.background="var("+color+")";
-      }
-      node("span",legend,name+" "+fmt(n)).style.setProperty("--swatch","var("+color+")");
-    }
     if(extra)text("studyPenalty","Mean change from nominal on "+fmt(extra.common_success)+
       " motions completed by both policies in both conditions. "+labels[0]+" "+mm(extra.baseline)+
       ", "+labels[1]+" "+mm(extra.candidate)+". Difference "+mm(extra.delta)+".");

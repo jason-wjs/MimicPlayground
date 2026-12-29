@@ -291,9 +291,12 @@ mkdir -p runs/reports
   --out runs/reports/official > runs/reports/official.json
 .venv/bin/mplay dashboard runs/reports/official.json \
   --scaling benchmarks/scaling_g1_v1/summary.json \
+  --scaling-sources benchmarks/scaling_g1_v1/sources.json \
+  --scaling-recipes benchmarks/scaling_g1_v1/recipes.json \
   --cohorts benchmarks/scaling_g1_v1/cohorts/*.json \
   --diagnostics benchmarks/g1_dev_v1/{bones129k,full323k}.json \
   --latency-studies benchmarks/cpu_replay_v1/latency-*.json \
+  --start-studies benchmarks/g1_starts_v1/*.json \
   --studies benchmarks/g1_studies_v1/*.json \
   --curves benchmarks/g1_curves_v1/*.json \
   --paired benchmarks/paired304k_v1/data.json benchmarks/paired304k_v1/standing_pd.json \
@@ -349,6 +352,25 @@ curves and the [seven-objective frontier](protocol.md). The speedrun panel
 distinguishes a full pass from a certified earliest pass. Unresolved earlier
 saves can still change a speed record. The scaling panel shows only the matched
 three-seed comparisons in [the 296-motion transfer study](../benchmarks/scaling_g1_v1/).
+
+In **Motion scaling**, choose a method, recipe and replay condition.
+Open **Which source recordings benefit?** to see the difference between
+Full-323K and BONES-SEED on the shared clips. Each source recording
+gets equal weight after averaging its segments. For each recording the
+bar uses the sign of the mean change across seeds. The text also counts
+recordings where all three seeds agree. The range obtained by dropping
+one recording at a time measures sensitivity to individual recordings.
+It is not a confidence interval.
+
+The second expandable table compares **Official** with **Budget30**
+on Full-323K for that tracker and condition, regardless of the recipe
+selected above. Error means use the clips completed by all six Full
+policies. The training-set comparison instead requires three BONES
+and three Full policies trained with the selected recipe. These two
+intersections can differ. For example, nominal MimicNow uses 296 clips
+for the recipe comparison and 295 for the official training-set comparison.
+The builder loads both optional reports alongside `--scaling` and checks
+that their counts, policy checkpoints and paired measurements agree.
 
 The **Tracking unseen motions** panel compares methods trained on the
 same dataset with one recipe. Choose a group and condition, then inspect

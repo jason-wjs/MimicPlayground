@@ -128,6 +128,8 @@ def main():
     c.add_argument("reports", type=Path, nargs="*", help="Release directories or aggregate report JSON files")
     c.add_argument("--benchmarks", type=Path, help="Rebuild all published panels from a benchmarks directory")
     c.add_argument("--scaling", type=Path, help="G1 matched held-out diagnostic summary")
+    c.add_argument("--scaling-sources", type=Path, help="Source-weighted effects for --scaling")
+    c.add_argument("--scaling-recipes", type=Path, help="Full-323K recipe comparisons for --scaling")
     c.add_argument("--fast-study", type=Path, help="Paired fast-rotation NablaMimic diagnostic")
     c.add_argument("--long-study", type=Path, help="Paired one-hour BONES and Full training study")
     c.add_argument(
@@ -205,6 +207,8 @@ def main():
 
         panels = (
             "scaling",
+            "scaling_sources",
+            "scaling_recipes",
             "fast_study",
             "long_study",
             "diagnostics",
