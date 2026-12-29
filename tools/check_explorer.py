@@ -78,6 +78,51 @@ def check(page, source, width):
             layout()
             panel.locator("summary").click()
 
+    def inspect_coverage(group):
+        """The speedrun must open its own threshold, policy and earliest undecided save."""
+        visits = set()
+        link = page.locator("#inspectAudit")
+        dataset = next((d for d in payload.get("dev", []) if d["scope"] == group["scope"]), None)
+        for level in ("100", "99.99"):
+            if not page.locator(f'#level option[value="{level}"]').count():
+                continue
+            page.locator("#level").select_option(level)
+            for i, row in enumerate(group["fixed"]):
+                run = next(
+                    (
+                        r
+                        for r in (dataset or {}).get("runs", [])
+                        if r.get("matched_full") and all(r[k] == row[k] for k in ("method", "recipe", "seed"))
+                    ),
+                    {},
+                )
+                mark = run.get("coverage", {}).get(level)
+                ranked = next(r for r in group["speed"] if r["run"] == row["run"])["milestones"].get(level)
+                match = (
+                    mark and ranked and all(mark[k] == ranked[k] for k in ("status", "seconds", "observed_s"))
+                )
+                state = (level, mark["status"] if match else None)
+                if state in visits:
+                    continue
+                visits.add(state)
+                rows.nth(i).locator("button").click()
+                assert link.is_visible() == bool(match), (row["run"], state)
+                if not match:
+                    continue
+                focus = mark["next_save_s"] or mark["seconds"] or row["seconds"]
+                pos = next(j for j, s in enumerate(run["nominal_trace"], 1) if s["seconds"] == focus)
+                if mark["next_save_s"]:
+                    assert f"{focus:,.2f} s" in page.locator("#inspect").inner_text()
+                link.click()
+                assert page.locator("#devRecipe").input_value() == row["recipe"]
+                assert page.locator("#devSeed").input_value() == str(row["seed"])
+                assert page.locator("#devProfile").input_value() == "nominal"
+                assert page.locator("#auditLevel").input_value() == level
+                assert page.locator("#auditRun").input_value() == rows.nth(i).locator("button").inner_text()
+                assert page.locator("#auditStep").input_value() == str(pos)
+                assert page.locator("#auditCaption").inner_text().startswith(f"Save {pos} of ")
+                layout()
+
     for index, group in enumerate(payload["groups"]):
         page.locator("#group").select_option(index=index)
         policies = group["fixed"]
@@ -268,6 +313,7 @@ def check(page, source, width):
         )
         view("speed")
         assert page.locator("#limits").is_hidden() and rows.count() == len(policies)
+        inspect_coverage(group)
         view("curve")
         assert page.locator("#limits").is_hidden()
         view("trade")
@@ -815,6 +861,18 @@ def check(page, source, width):
             assert page.locator("#auditStrip i").first.get_attribute("aria-current") == "true"
             page.locator("#auditRows button").first.click()
             assert page.locator("#auditRows tr").first.get_attribute("data-selected") == "true"
+            for key in ("99.99", "100"):
+                page.locator("#auditLevel").select_option(key)
+                future = page.locator("#auditNext")
+                mark = runs[0]["coverage"][key]
+                assert future.is_visible() == bool(mark["next_save_s"])
+                if future.is_visible():
+                    step.press("End")
+                    future.click()
+                    sec = mark["next_save_s"]
+                    pos = next(j for j, s in enumerate(runs[0]["nominal_trace"], 1) if s["seconds"] == sec)
+                    assert step.input_value() == str(pos)
+                    assert "Needs evidence" in page.locator("#auditCaption").inner_text()
             panel = page.locator("#auditCosts")
             assert panel.is_visible() == bool(runs[0].get("subset_costs"))
             if panel.is_visible():

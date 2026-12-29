@@ -355,6 +355,20 @@ All raw logs, clock origins and machine identifiers stay private.
 
 ### Inspect earlier saves
 
+In **Speedrun**, pick a coverage target and a run. Use **Inspect coverage
+by save** in the detail panel to open the matching checkpoint history.
+The link is available when the policy and replay settings match and the
+two reports agree on the selected milestone. The slider starts on the
+first save that still needs evidence, the certified pass if there is one,
+or the last save if the target was ruled out. **First pending save**
+returns to the earliest unresolved checkpoint after you move the slider.
+
+For example, the BONES Budget30 XMimic seed 1 save at 1,793.75 s
+completed all motions. A successful final replay alone cannot establish
+the first pass. If the next unresolved save passes a full nominal replay,
+its time becomes the record for that run. A single failure rules it out
+at 100%. At 99.99%, the same library allows 12 failed motions.
+
 Use `--coverage-from` to audit selected runs against their original
 checkpoints. Each source must contain the complete set of saved weights.
 For example, to audit the same run used for the development replay, run

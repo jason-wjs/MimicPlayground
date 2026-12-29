@@ -185,7 +185,7 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #historyReadout small{display:block}
 #historyFull{margin:12px 0;padding:12px 0;border-block:1px solid var(--rule)}
 #historyFull strong{display:block;font-variant-numeric:tabular-nums}
-#inspectHistory{color:var(--accent);text-align:left;font-size:13px}
+#inspectHistory,#inspectAudit,#auditNext{color:var(--accent);text-align:left;font-size:13px}
 #historyPick{max-width:min(250px,100%)}
 #history table{font-size:13px}
 #history :is(td,th){padding:12px 9px}
@@ -726,6 +726,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       <div id="auditStrip" aria-hidden="true"></div>
       <input id="auditStep" type="range" min="1" step="1" aria-label="Inspect a saved checkpoint">
       <output for="auditStep" id="auditCaption" aria-live="polite"></output>
+      <button id="auditNext" hidden></button>
       <div class="grid" role="region" aria-label="Nominal coverage evidence" tabindex="0">
         <table>
           <thead><tr><th>Run</th><th>Total saves</th><th>Earlier saves ruled out</th><th>Earlier saves pending</th><th>First observed pass</th><th>Time to target</th></tr></thead>
@@ -1028,7 +1029,7 @@ function sampler(r){
   return title(r)+" loaded "+fmt(r.shards_loaded)+" shards with "+fmt(r.clips_loaded)+" motions."+first;
 }
 const state = {view:"trade",hidden:new Set(),main:null,sort:null,asc:true};
-let openHistory;
+let openHistory,openAudit;
 const keyOf = r => r.run+"@"+r.seconds;
 const current = () => groups[Number(get("group").value)];
 const isFront = row => current().pareto.some(p=>keyOf(p)===keyOf(row));
@@ -1204,6 +1205,20 @@ function historyLink(box,row){
   link.id="inspectHistory";
   link.onclick=()=>openHistory(best,get("saveCondition")?.value||get("recipeCondition")?.value||"nominal");
 }
+function coverageLink(box,row){
+  const index=dev.findIndex(g=>g.scope===current().scope);
+  const run=dev[index]?.runs.find(r=>r.matched_full&&r.method===row.method&&r.recipe===row.recipe&&r.seed===row.seed);
+  const target=level(),mark=run?.coverage?.[target];
+  if(!mark||mark.status!==row.certificate||mark.seconds!==row.certified||mark.observed_s!==row.observed)return;
+  if(mark.next_save_s!==null){
+    const first=fmt(mark.next_save_s,2)+" s";
+    node("p",box,"The earliest save still in contention is at "+first+". "+
+      fmt(mark.unresolved)+(mark.unresolved===1?" save needs":" saves need")+" more evidence.");
+  }
+  const link=node("button",box,"Inspect "+target+"% coverage by save ↓");
+  link.id="inspectAudit";
+  link.onclick=()=>openAudit(index,run,target);
+}
 function frontierEvidence(r){
   const panel=get("frontierEvidence"),select=get("frontierOther");
   panel.hidden=!r||state.view==="speed"||state.view==="curve";
@@ -1279,6 +1294,7 @@ function inspect(r){
       r.observed?"A full replay passed. At least one earlier save remains unresolved.":
       r.certificate==="not_reached"?"Every eligible save has enough observed failures to rule out this threshold.":
       "The earliest passing checkpoint is unknown.");
+    coverageLink(box,r);
     return;
   }
   const g=current(), last=g.fixed.find(v=>v.run===r.run);
@@ -2013,12 +2029,12 @@ if(dev.length){
     const audited=rows.filter(r=>r.coverage),picker=get("auditRun"),level=get("auditLevel");
     get("audit").hidden=!audited.length;
     if(!audited.length)return;
-    const current=picker.value,step=get("auditStep"),body=get("auditRows"),strip=get("auditStrip");
+    const current=picker.value,step=get("auditStep"),body=get("auditRows"),strip=get("auditStrip"),next=get("auditNext");
     options("auditRun",audited.map(r=>[title(r),title(r)]));
     if(audited.some(r=>title(r)===current))picker.value=current;
     function checks(reset){
       const target=level.value,run=audited.find(r=>title(r)===picker.value);
-      const history=run.nominal_trace,max=run.coverage[target].allowed_failures;
+      const history=run.nominal_trace,mark=run.coverage[target],max=mark.allowed_failures;
       auditCosts(run,target);
       body.replaceChildren();strip.replaceChildren();
       for(const r of audited){
@@ -2032,7 +2048,13 @@ if(dev.length){
       }
       for(const s of history)node("i",strip).dataset.state=s.failure_floor>max?"out":s.full_nominal?"pass":"pending";
       step.max=history.length;
-      if(reset)step.value=history.length;
+      function position(seconds){return history.findIndex(s=>s.seconds===seconds)+1;}
+      if(reset)step.value=position(mark.next_save_s??mark.seconds??run.checkpoint_s);
+      next.hidden=mark.next_save_s===null;
+      if(!next.hidden){
+        next.textContent="First pending save · "+fmt(mark.next_save_s,2)+" s";
+        next.onclick=()=>{step.value=position(mark.next_save_s);step.oninput();step.focus();};
+      }
       step.disabled=history.length===1;
       text("auditTarget",target+"% coverage allows up to "+fmt(max)+" failed motions. Each mark represents one save in time order.");
       step.oninput=()=>{
@@ -2112,18 +2134,29 @@ if(dev.length){
     timingView(rows);
     auditView(rows);
   }
-  function devSeeds(){
+  function devSeeds(selected){
     const seeds=change(recipe().map(r=>r.seed)).sort((a,b)=>a-b);
     const entries=seeds.map(s=>[s,s===0?"0 · Calibration":"Seed "+s]);
     if(seeds.some(s=>s>=1&&s<=3))entries.unshift(["comparison","Available 1–3"]);
-    options("devSeed",entries);
+    options("devSeed",entries,selected);
     devView();
   }
-  function devRecipes(){
+  function devRecipes(run){
     const choices=change(dataset().runs.map(r=>r.recipe)).sort().reverse();
-    options("devRecipe",choices.map(k=>[k,recipeName(k)]));devSeeds();
+    options("devRecipe",choices.map(k=>[k,recipeName(k)]),run?.recipe);devSeeds(run?.seed);
   }
-  get("devDataset").onchange=devRecipes;get("devRecipe").onchange=devSeeds;
+  openAudit=(index,run,target)=>{
+    get("devDataset").value=index;
+    get("devProfile").value="nominal";
+    get("devMetric").value="failed";
+    get("auditLevel").value=target;
+    devRecipes(run);
+    get("auditRun").value=title(run);
+    get("auditRun").onchange();
+    get("auditRun").focus({preventScroll:true});
+    get("audit").scrollIntoView({block:"start"});
+  };
+  get("devDataset").onchange=()=>devRecipes();get("devRecipe").onchange=()=>devSeeds();
   get("devSeed").onchange=get("devProfile").onchange=get("devMetric").onchange=devView;
   devRecipes();
 }
