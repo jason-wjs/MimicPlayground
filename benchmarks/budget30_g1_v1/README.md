@@ -2,10 +2,35 @@
 
 This track uses the last durable save within 1,800 seconds on one H100.
 The [official recipes](../official_g1_v1/) have separate stopping rules.
-Choose **BONES**, **Budget30** and **Calibration** in the
-[offline explorer](../index.html) to inspect seed 0. The
-[report](calibration.json) includes NablaMimic only. It does not support
-a method recommendation. Seeds 1, 2 and 3 belong in a separate comparison.
+Choose **BONES** and **Budget30** in the [offline explorer](../index.html).
+**Comparison** contains full replays of seeds 1–3 as they finish.
+**Calibration** shows [NablaMimic seed 0](calibration.json) separately.
+Pair all three seeds before making a recommendation about a method.
+
+## Fixed-budget results
+
+Each row in the [comparison](comparison.json) covers all 129,514 motions
+in each of three CPU MuJoCo conditions. MPJPE includes the executed part
+of interrupted clips. See the [full table](comparison/fixed_budget.csv)
+and [replay manifest](comparison/dataset_manifest.json).
+
+| Method | Seed | Save, s | Nominal failures | 20 ms failures | Randomized failures | Nominal MPJPE, mm |
+|---|---:|---:|---:|---:|---:|---:|
+| XMimic | 1 | 1,793.75 | 0 | 18 | 7 | 12.81 |
+
+XMimic seed 1 completed the library at update 42,000. One motion failed
+under both perturbations, leaving 129,490 motions that passed all three
+conditions for this policy. On those motions, mean local error rose from
+12.81 mm to 15.34 mm with delay and 16.03 mm with randomized dynamics.
+The [matched table](comparison/conditions.json) uses the intersection
+across every policy in the current report, which can shrink as runs arrive.
+
+The [frontier](comparison/pareto.json) can include a verified final save
+even when its [first passing time](comparison/speedrun.csv) is unresolved.
+An earlier checkpoint may have met the target without a full replay.
+The controller P99 uses trial A of the [two-core study](../cpu_replay_v1/#repeat-a-50-hz-controller-on-two-physical-cores)
+for every policy. The manifest preserves both trials, even when the
+second one is slower.
 
 ## NablaMimic calibration
 

@@ -1,0 +1,59 @@
+{
+  "protocol": "boneseed-g1-h100-v1",
+  "revision": "local-v003",
+  "states": "088d5caaa935ca1fad9c6f09d0145fad12af1a97f2d5437b592a95cd5a5098ce",
+  "fixture_sha256": "1499ee5644dd5ef9854a6175ed4df85b56b3389f27df34b14a38d910814230b2",
+  "init": "p_init",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "scope": "bones129k",
+  "clips": 129514,
+  "frames": 47333530,
+  "milestones": {
+    "99": 1295,
+    "99.9": 129,
+    "99.99": 12,
+    "100": 0
+  },
+  "index_sha256": "afd768012cddc6dfddbe5b0128e81906b166ff0e9b097aa749d502fb851eabbb",
+  "ordered_names_sha256": "40b301ba24d1343e24b06fdf1e7ae5c8dffe5462ac29ceb837988ed2b2246ced",
+  "rules_sha256": "6150d5488841c5eb5dd09fda2e2e9ae6f4087aed549e47ed791d0fcef4269507",
+  "budget_s": 1800,
+  "recipe": "budget30",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "memory_mib": 81559,
+  "driver": "590.48.01",
+  "cpu": "Intel(R) Xeon(R) Platinum 8468",
+  "latency_affinity": [
+    91
+  ],
+  "baseline": null,
+  "quality_gates": null,
+  "runs": {
+    "xmimic-budget30-s1": {
+      "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          4.684684519999997,
+          9.368384199999976
+        ],
+        "trace_sha256": [
+          "f395f6c78d01d3efe2ecd98d8cc3eea9b16dd3957cd3ec02a69ae10e8ea5b9fb",
+          "b1247b48d778af966f84b8dc955148c9765baf12e3119d67d7dafc230037818d"
+        ],
+        "guard_sha256": [
+          "8cd99d77b268e89da02bea3f256c4d56f7fb2aa82fc8b16471d1a97e031117bd",
+          "b7956285e204890e2b20875816df265846ee86f69b24d560994a8665600461f9"
+        ]
+      },
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "4900b887e5c392294b81a2deee5e8c93c7e0e30f6f9b16a06b3a3a3495649dc4",
+      "policy_sha256": "f9d74332969f5b987bac188127a6f98be8ea09931109b4e5a18fc3324b80f0cf",
+      "replay_s": 4142.850786212832
+    }
+  }
+}

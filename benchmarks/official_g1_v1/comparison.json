@@ -901,7 +901,9 @@
       "saturation": 0.00042284572743546785,
       "rate": 1.8270534924681916,
       "foot_slide_cm_s": 1.591143814608922,
-      "contact_clips": 128918
+      "contact_clips": 128918,
+      "p99_ms": 5.130153559999999,
+      "latency_samples": 9413
     },
     {
       "run": "xmimic-official-s1",
@@ -980,7 +982,9 @@
       "saturation": 0.0003888913173726805,
       "rate": 1.8361775911842688,
       "foot_slide_cm_s": 1.558235193937304,
-      "contact_clips": 128890
+      "contact_clips": 128890,
+      "p99_ms": 5.259626599999999,
+      "latency_samples": 9413
     },
     {
       "run": "mimicnow-official-s2",

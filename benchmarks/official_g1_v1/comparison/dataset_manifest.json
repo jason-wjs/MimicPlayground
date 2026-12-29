@@ -91,7 +91,9 @@
           "seconds": 52.1104547418654,
           "checkpoint_sha256": "0fcbd287c1917adf1cdb4482df8c16d9cd67fed4242b290182b6c3342e4bd31d",
           "policy_sha256": "d51c04f846dfd107706573ac7f0cead90e8e99a10c5ae4b6d0da7d7eb31a1cda",
-          "replay_s": 4121.973238263279
+          "replay_s": 4121.973238263279,
+          "p99_ms": 5.130153559999999,
+          "latency_samples": 9413
         }
       ]
     },
@@ -115,7 +117,9 @@
           "seconds": 51.23292180150747,
           "checkpoint_sha256": "1fb12fa67731d429c4f39ddb636e68fb65ed763ce017f5d59e5bea5816335fe1",
           "policy_sha256": "7b38ace54cab6512d2930d0d5b3af3bc29aff072fc963c6d4ccbb1bcefeb9882",
-          "replay_s": 4205.971901163459
+          "replay_s": 4205.971901163459,
+          "p99_ms": 5.259626599999999,
+          "latency_samples": 9413
         }
       ]
     }

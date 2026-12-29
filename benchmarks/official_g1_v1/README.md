@@ -67,14 +67,13 @@ MimicNow seed 2 are the two final saves with full nominal coverage.
 The [frontier](comparison/pareto.json) contains four non-dominated
 policies from 11 complete three-condition replays across nine trainings.
 Each of the following policies finished all 129,514 nominal motions.
-The latency column is blank for earlier passes without their own timing
-trace. Filtering by latency excludes those points. The fixed-budget
-table and paired recommendations still use only the final eligible save.
+All four have their own single-core latency traces. The fixed-budget
+table and paired recommendations use only the final eligible save.
 
 | Method | Seed | Save, s | MPJPE, mm | Root drift, cm | Delay failures | Randomization failures | P99, ms |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| XMimic | 3 | 51.23 | 16.38 | 6.00 | 85 | 21 | |
-| XMimic | 1 | 52.11 | 16.02 | 5.46 | 28 | 23 | |
+| XMimic | 3 | 51.23 | 16.38 | 6.00 | 85 | 21 | 5.260 |
+| XMimic | 1 | 52.11 | 16.02 | 5.46 | 28 | 23 | 5.130 |
 | XMimic | 1 | 61.64 | 15.49 | 5.19 | 56 | 23 | 2.726 |
 | MimicNow | 2 | 893.25 | 20.80 | 6.79 | 26 | 9 | 1.482 |
 
@@ -83,6 +82,17 @@ and doubled failures with delay. In seed 3, the final save cut delay
 failures to 66 but failed one nominal motion and left the frontier.
 The [manifest](comparison/dataset_manifest.json) links each early
 pass to its own weight and policy hashes.
+
+The two earlier saves were timed later on the same pinned CPU as the
+final saves. The [isolation checks](../../docs/queue.md#keep-latency-measurements-isolated)
+covered both SMT siblings. Each trial used the same 32 motions and
+9,413 calls. No call reached the 20 ms control period. On seed 1 the
+longest took 11.795 ms, other CPU activity was 3.33% and the thread
+spent 3.76% of replay time off CPU. For seed 3 the corresponding
+measurements were 10.562 ms, 1.35% and 0.39%. The original final-policy
+measurements were collected under different host load. Differences
+between these trials cannot isolate a policy-speed effect or establish
+a worst-case latency bound.
 
 The [XMimic checkpoint history](../g1_curves_v1/#xmimic-official-on-bones-129k)
 includes both of these saves. Use **See this save in checkpoint history**

@@ -134,9 +134,42 @@ def test_full_budget30_replays_cover_six_runs_with_a_22_motion_screen():
     assert total == 8030
 
 
+def test_budget30_release_uses_the_first_guarded_trial_on_the_exact_policy():
+    root = COHORTS.parents[1]
+    path = root / "budget30_g1_v1/comparison.json"
+    manifest = json.loads((path.with_suffix("") / "dataset_manifest.json").read_bytes())
+    timing = json.loads((root / "cpu_replay_v1/latency-bones-budget30.json").read_bytes())
+    by_run = {(r["method"], r["seed"]): r for r in timing["runs"]}
+    ranked = {}
+    report = dashboard.load_group(path, ranked=ranked)
+    assert report["cohort"] == "comparison" and report["clips"] == 129514
+    dev = dashboard.dev_groups([root / "g1_dev_v1/bones129k.json"], ranked=ranked)
+    policies = {(r["method"], r["seed"]): r for r in dev[0]["runs"] if r["recipe"] == "budget30"}
+    assert "xmimic-budget30-s1" in manifest["runs"]
+    for row in report["fixed"]:
+        key = row["method"], row["seed"]
+        proof = manifest["runs"][row["run"]]
+        assert all(proof[k] == by_run[key][k] for k in ("checkpoint_sha256", "policy_sha256"))
+        trials = by_run[key]["trials"]
+        assert proof["latency_pair"]["p99_ms"] == [t["p99_ms"] for t in trials]
+        assert row["p99_ms"] == trials[0]["p99_ms"]
+        assert row["latency_samples"] == trials[0]["samples"]
+        policy = policies[key]
+        assert policy["nominal_trace"][-1]["full_nominal"]
+        assert policy["matched_full"]["count"] == row["count"] == 129514
+        assert policy["matched_full"]["nominal"]["failed"] == row["failed"]
+
+
 def test_history_links_verified_final_and_earlier_frontier_policies(tmp_path):
     root = COHORTS.parents[1]
     report = root / "official_g1_v1/comparison.json"
+    group = dashboard.load_group(report)
+    earlier_trials = {
+        p["seed"]: (p["latency_samples"], round(p["p99_ms"], 3))
+        for p in group["pareto"]
+        if any(r["run"] == p["run"] and r["seconds"] > p["seconds"] for r in group["fixed"])
+    }
+    assert earlier_trials == {1: (9413, 5.130), 3: (9413, 5.260)}
     history = json.loads((root / "g1_curves_v1/xm-official-s123.json").read_bytes())
     earlier = history["targets"].index(900)
     last = history["runs"][-1]["points"]
