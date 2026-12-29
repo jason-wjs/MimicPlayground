@@ -118,3 +118,7 @@ three export digests in order, requires the same method, recipe and
 evaluation environment, and projects the joint table back onto each
 single-seed table. Neither clip IDs nor source paths are needed in
 the public release.
+
+The [comparison across trackers](shared-failures.md) uses the same
+intervals and nine complete Official replays to distinguish motions
+that trouble one tracker from those that trouble several.

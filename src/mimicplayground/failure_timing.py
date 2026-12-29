@@ -25,6 +25,10 @@ def _empty():
     return [{"clips": 0, "planned": 0, "steps": 0, "falls": [0] * (i + 1)} for i in range(len(HORIZONS) + 1)]
 
 
+def duration_band(length):
+    return bisect_right(HORIZONS, length)
+
+
 def collect(store, replay, *, observations=None):
     meta, motions, rows = evidence(store, replay)
     if (
@@ -39,9 +43,10 @@ def collect(store, replay, *, observations=None):
         motion = motions[i]
         length = motion["resampled_frames"] - 1
         source = motion.get("subset", "bones_seed")
-        group = bisect_right(HORIZONS, length)
+        group = duration_band(length)
         if observations is not None:
-            observations[i] = source, group, {}
+            # Preserve the exact private schedule until the policies have been aligned.
+            observations[i] = source, length, {}
         for p, m in outcomes.items():
             b = tables[p][source][group]
             b["clips"] += 1
@@ -160,11 +165,14 @@ def publish(args):
 
 def attach(paths, datasets, sources, ranked):
     """Only the policy with a matching complete nominal trace may display these counts."""
-    from . import failure_overlap
+    from . import failure_overlap, shared_failures
 
-    policies, cohorts = {}, []
+    policies, cohorts, comparisons = {}, [], []
     for path in paths:
         data = read(path)
+        if isinstance(data, dict) and data.get("schema") == shared_failures.SCHEMA:
+            comparisons.append(data)
+            continue
         if isinstance(data, dict) and data.get("schema") == failure_overlap.SCHEMA:
             cohorts.append(data)
             continue
@@ -203,3 +211,5 @@ def attach(paths, datasets, sources, ranked):
         policies[data["policy_sha256"]] = data, row
     for cohort in cohorts:
         failure_overlap.attach(cohort, policies)
+    for comparison in comparisons:
+        shared_failures.attach(comparison, policies, cohorts)

@@ -48,3 +48,36 @@ establish that the reference is faulty, that the same mechanism caused
 each failure or that the methods would behave similarly on hardware.
 An exclusive failure at one threshold can still fail a different
 tracker at fewer seeds. No policy selection or new ranking is implied.
+
+## Reproduce the comparison
+
+Build the [individual and within-method tables](failure-timing.md#reproduce-the-overlap-table)
+first. Supply the same replay directories for each tracker in formal
+seed order. A nominal-only directory is sufficient for a nominal-only
+overlap table. If a table includes stress conditions use the matching
+final directories to check it. The comparison across trackers always
+uses nominal control.
+
+```bash
+.venv/bin/mplay shared-failures \
+  "$XM1" "$XM2" "$XM3" "$MN1" "$MN2" "$MN3" "$PARTY1" "$PARTY2" "$PARTY3" \
+  --store "$FULL_STORE" --overlaps "$XM_OVERLAP" "$MN_OVERLAP" "$PARTY_OVERLAP" \
+  --out runs/shared-official.json
+```
+
+The command reads one replay at a time. It checks the motion source
+and exact planned length for every ID before grouping durations.
+The public file stores one row for each observed combination of
+scheduled duration band, nine failure intervals and a motion count.
+An interval of −1 means success. The nine entries follow the command
+order. The file contains no motion IDs, trajectories or file paths.
+
+Place the file next to the other tables in
+`benchmarks/g1_failure_timing_v1/`. The [release check](results.md#verify-a-release-offline)
+matches the ordered export hashes against the nine Official saves,
+verifies all three within-method tables and checks the joint counts
+against each of them in every duration band. Under **Dev results**,
+choose Full-323K, Official, seeds 1–3 and nominal control. The default
+view uses the whole Motion Decode reference and at least two failing
+seeds per tracker. Change the source, minimum seeds or window to inspect
+the sensitivity checks. Selecting a single seed hides this comparison.

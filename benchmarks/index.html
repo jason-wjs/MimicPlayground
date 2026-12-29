@@ -222,6 +222,16 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #devBars,#heldBars,#exposureBars{display:grid;gap:11px;padding:12px 0}
 #exposureBars b{font-size:13px}
 #exposureBars .devBar{grid-template-columns:130px minmax(30px,1fr) 74px}
+#sharedFailures .axis label{min-width:min(180px,100%)}
+#sharedSummary{font-weight:600;color:var(--ink)}
+#sharedFailures table{white-space:normal;table-layout:fixed}
+#sharedFailures th:first-child{width:43%}
+#sharedFailures th:nth-child(2){width:26%}
+#sharedRows .measure{height:7px}
+#sharedRows th,#sharedRows td{font-size:13px;padding:9px 10px}
+@media(max-width:520px){
+  #sharedFailures :is(th,td){font-size:12px;padding:8px 5px}
+}
 @media(max-width:640px){#exposureBars .devBar{grid-template-columns:1fr 74px}}
 #cpuBars{display:grid;gap:12px;margin-top:17px}
 #cpuBars .devBar{grid-template-columns:minmax(0,1fr) 85px;gap:3px 9px}
@@ -778,6 +788,31 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </table>
       </div>
       <p>Lost motions passed under nominal control and failed in this condition. Recovered motions did the reverse. The two MPJPE columns use only motions that passed both tests for that policy. Their sample can vary by row.</p>
+    </details>
+    <details id="sharedFailures" open hidden>
+      <summary>Which trackers fail on the same motions?</summary>
+      <p>Compare nine Official policies on the same Full-323K motions under nominal control. Count a tracker when at least the selected number of its three seeds fail within the window.</p>
+      <div class="axis">
+        <label class="stacked">Source<select id="sharedSource">
+          <option value="motion_decode">Motion Decode</option>
+          <option value="bones_seed">BONES-SEED</option>
+          <option value="100style">100STYLE</option>
+        </select></label>
+        <label class="stacked">Minimum failing seeds<select id="sharedThreshold">
+          <option value="1">One seed</option>
+          <option value="2" selected>Two seeds</option>
+          <option value="3">All three seeds</option>
+        </select></label>
+        <label class="stacked">Count failures through<select id="sharedWindow"></select></label>
+      </div>
+      <p id="sharedSummary" aria-live="polite"></p>
+      <div class="grid" role="region" aria-label="Exclusive combinations of trackers reaching the threshold" tabindex="0">
+        <table>
+          <thead><tr><th>Exactly these trackers</th><th>Motions</th><th>Of affected</th></tr></thead>
+          <tbody id="sharedRows"></tbody>
+        </table>
+      </div>
+      <p>Each reference long enough for the window contributes once. Affected motions meet the threshold for at least one tracker. The bars divide these motions among the seven combinations. A dash means the share does not apply or has no denominator.</p>
     </details>
     <details id="exposure" open hidden>
       <summary>When does tracking fail on Full-323K?</summary>
@@ -2627,7 +2662,43 @@ if(dev.length){
     text("devPairedNote","Paired results for "+pairs.length+" of "+rows.length+" selected policies. "+
       (swapped?swapped+(swapped===1?" policy kept its":" policies kept their")+" failure count but failed on different motions.":""));
   }
+  function sharedFailuresView(rows,profile){
+    const methods=["xmimic","mimicnow","partymimic"];
+    const data=rows.find(r=>r.shared_failures)?.shared_failures;
+    const visible=data && profile==="nominal" &&
+      methods.every(m=>rows.filter(r=>r.method===m && r.failure_timing?.nominal).length===3);
+    get("sharedFailures").hidden=!visible;
+    if(!visible)return;
+    const source=get("sharedSource"), threshold=get("sharedThreshold"), horizon=get("sharedWindow");
+    if(!horizon.options.length){
+      options("sharedWindow",Array.from(get("exposureWindow").options,o=>[o.value,o.text]),"-1");
+    }
+    function draw(){
+      const group=data[source.value],k=Number(horizon.value);
+      const counts=(k<0?group.full:group.windows[k])[Number(threshold.value)-1];
+      const eligible=counts.reduce((a,b)=>a+b,0), affected=eligible-counts[0];
+      const share=n=>affected?fmt(100*n/affected,1)+"%":"—";
+      text("sharedSummary",fmt(affected)+" of "+fmt(eligible)+" eligible motions affected. "+
+        (affected?fmt(counts[7])+" ("+share(counts[7])+") reached the threshold for all three trackers.":
+         eligible?"No tracker reached the threshold.":"No reference reached this window."));
+      const body=get("sharedRows");body.replaceChildren();
+      for(const mask of [7,3,5,6,1,2,4,0]){
+        const chosen=methods.filter((m,i)=>mask&(1<<i));
+        const label=mask===7?"All three":chosen.map(display).join(" + ") || "None";
+        const tr=node("tr",body);tr.dataset.mask=mask;
+        node("th",tr,label);node("td",tr,fmt(counts[mask]));
+        const cell=node("td",tr,mask?share(counts[mask]):"—");
+        if(mask && affected){
+          const bar=node("div",node("div",cell,undefined,"measure"));
+          bar.style.width=100*counts[mask]/affected+"%";
+          bar.style.background=chosen.length===1?palette(chosen[0]):"var(--accent)";
+        }
+      }
+    }
+    source.onchange=threshold.onchange=horizon.onchange=draw;draw();
+  }
   function exposureView(rows,profile){
+    sharedFailuresView(rows,profile);
     const included=rows.filter(r=>r.failure_timing?.[profile]);
     const bars=get("exposureBars"),body=get("exposureRows"),picker=get("exposureWindow");
     bars.replaceChildren();body.replaceChildren();

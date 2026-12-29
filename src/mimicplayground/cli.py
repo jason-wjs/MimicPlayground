@@ -233,6 +233,15 @@ def main():
     )
     c.add_argument("--store", type=Path, required=True)
     c.add_argument("--out", type=Path, required=True)
+    c = sub.add_parser("shared-failures", help="Match Full-323K nominal failures across nine Official saves")
+    c.add_argument(
+        "replays", type=Path, nargs=9, help="XMimic, MimicNow and PartyMimic, seeds 1–3 for each tracker"
+    )
+    c.add_argument(
+        "--overlaps", type=Path, nargs=3, required=True, help="Three matching failure-overlap files"
+    )
+    c.add_argument("--store", type=Path, required=True)
+    c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")
     c.add_argument("reports", type=Path, nargs="*", help="Release directories or aggregate report JSON files")
     c.add_argument("--benchmarks", type=Path, help="Rebuild all published panels from a benchmarks directory")
@@ -389,6 +398,10 @@ def main():
         result = publish(a)
     elif a.cmd == "failure-overlap":
         from .failure_overlap import publish
+
+        result = publish(a)
+    elif a.cmd == "shared-failures":
+        from .shared_failures import publish
 
         result = publish(a)
     elif a.cmd == "library-consistency":

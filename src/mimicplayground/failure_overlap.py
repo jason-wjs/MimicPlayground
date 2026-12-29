@@ -28,9 +28,10 @@ def collect(store, paths):
         raise ValueError("Unexpected motion count")
     for i in range(count):
         triplet = [obs[i] for obs in observations]
-        source, group, _ = triplet[0]
-        if any(row[:2] != (source, group) for row in triplet):
+        source, length, _ = triplet[0]
+        if any(row[:2] != (source, length) for row in triplet):
             raise ValueError("Mismatched motion order or duration")
+        group = timing.duration_band(length)
         for p in profiles:
             bins[p][source][group, *(r[2][p] for r in triplet)] += 1
     joint = {

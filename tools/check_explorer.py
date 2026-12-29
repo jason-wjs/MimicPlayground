@@ -1115,6 +1115,43 @@ def check(page, source, width):
                     and sum(t["method"] == r["method"] for t in selected_rows) == 3
                 ]
                 assert bool(overlaps) == page.locator("#overlap").is_visible()
+                across = next((r["shared_failures"] for r in selected_rows if "shared_failures" in r), None)
+                show_shared = bool(across and condition == "nominal" and selected == "comparison")
+                assert show_shared == page.locator("#sharedFailures").is_visible()
+                if show_shared:
+                    for subset in ("bones_seed", "100style", "motion_decode"):
+                        page.locator("#sharedSource").select_option(subset)
+                        for horizon in (5, 1, -1):
+                            page.locator("#sharedWindow").select_option(str(horizon))
+                            group = across[subset]
+                            table = group["windows"][horizon] if horizon >= 0 else group["full"]
+                            for level in (1, 3, 2):
+                                page.locator("#sharedThreshold").select_option(str(level))
+                                bins = table[level - 1]
+                                displayed = page.locator("#sharedRows tr").evaluate_all(
+                                    "rows => rows.map(r => [Number(r.dataset.mask),"
+                                    "r.children[1].textContent,r.children[2].textContent])"
+                                )
+                                assert sorted(m for m, *_ in displayed) == list(range(8))
+                                total = sum(bins[1:])
+                                summary = page.locator("#sharedSummary").inner_text()
+                                assert f"{total:,} of {sum(bins):,}" in summary
+                                for mask, count, rate in displayed:
+                                    assert count == f"{bins[mask]:,}"
+                                    if mask and total:
+                                        assert (
+                                            abs(float(rate.removesuffix("%")) - 100 * bins[mask] / total)
+                                            <= 0.051
+                                        )
+                                    else:
+                                        assert rate == "—"
+                    page.locator("#devSeed").select_option("1")
+                    assert not page.locator("#sharedFailures").is_visible()
+                    page.locator("#devSeed").select_option(selected)
+                    assert page.locator("#sharedFailures .grid").evaluate(
+                        "el => el.scrollWidth <= el.clientWidth"
+                    )
+                    layout()
                 if tables:
                     horizons = page.locator("#exposureWindow")
                     for index in (*range(6), -1):
