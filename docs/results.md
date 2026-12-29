@@ -36,6 +36,22 @@ This checks consistency across the published files. Verifying the actual
 trajectories, looking for omitted checkpoints and reproducing per-motion
 statistics still require the private evidence.
 
+## Rebuild the README chart
+
+The two figures use the same BONES comparison tables as the offline
+explorer. They show nominal failures by seed and withhold the median
+training time and position error until all three formal seeds are
+available. Each bar starts at zero and both recipes use the same scales.
+The last eligible save can differ from an earlier speedrun record.
+
+After replacing either BONES comparison, regenerate both sizes and
+check every label and bar against the released CSV files.
+
+```sh
+.venv/bin/python tools/readme_chart.py benchmarks
+.venv/bin/pytest -q tests/test_readme_chart.py
+```
+
 ## Rebuild the published explorer
 
 Run the following command in a checkout with the CPU environment

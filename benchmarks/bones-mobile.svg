@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 416 799" width="416" height="799" role="img" aria-labelledby="title desc">
+  <title id="title">BONES-129K · G1 tracker results</title>
+  <desc id="desc">Median time to the final save and mean per-motion position error across three seeds. Failures are counts for seeds 1, 2 and 3 in order. Dashes indicate pending results.</desc>
+  <style>
+svg{--paper:#fff;--ink:#152834;--note:#4e6270;--track:#e5edec;--time:#0c8068;--pose:#4163c5}
+@media(prefers-color-scheme:dark){
+svg{--paper:#152229;--ink:#edf3f1;--note:#b3c3ca;--track:#31464d;--time:#4fdfb6;--pose:#94aeff}
+}
+text{font-family:system-ui,sans-serif;fill:var(--ink);font-variant-numeric:tabular-nums}
+.paper{fill:var(--paper)}.note{fill:var(--note)}.rule{fill:var(--track)}
+.seconds{fill:var(--time)}.mpjpe_mm{fill:var(--pose)}
+</style>
+  <rect x="0" y="0" width="416" height="799" class="paper" />
+  <text x="18" y="36" font-size="20" font-weight="650">BONES-129K · G1 final checkpoints</text>
+  <text x="18" y="61" font-size="15" class="note">129,514 motions  ·  One H100  ·  CPU MuJoCo</text>
+  <rect x="18" y="80" width="11" height="11" class="seconds" />
+  <text x="36" y="91" font-size="15" font-weight="650">Training time, s</text>
+  <rect x="222" y="80" width="11" height="11" class="mpjpe_mm" />
+  <text x="240" y="91" font-size="15" font-weight="650">MPJPE, mm</text>
+  <g id="official">
+    <rect x="18" y="111" width="380" height="1" class="rule" />
+    <text x="18" y="137" font-size="19" font-weight="650">Official</text>
+    <text x="390" y="137" font-size="14" text-anchor="end" class="note">Failures  ·  seeds 1 / 2 / 3</text>
+    <g data-method="xmimic">
+      <title>XMimic</title>
+      <text x="18" y="166" font-size="16" font-weight="650">XMimic</text>
+      <text x="262" y="166" font-size="16" text-anchor="end" data-value="failed">0</text>
+      <text x="326" y="166" font-size="16" text-anchor="end" data-value="failed">1</text>
+      <text x="390" y="166" font-size="16" text-anchor="end" data-value="failed">1</text>
+      <rect x="18" y="183" width="104" height="9" class="rule" />
+      <rect x="18" y="183" width="3.6112" height="9" class="seconds" data-value="seconds" data-max="1800" data-span="104" />
+      <text x="193" y="194" font-size="14" text-anchor="end" data-value="seconds">62.50</text>
+      <rect x="222" y="183" width="104" height="9" class="rule" />
+      <rect x="222" y="183" width="54.8081" height="9" class="mpjpe_mm" data-value="mpjpe_mm" data-max="30" data-span="104" />
+      <text x="397" y="194" font-size="14" text-anchor="end" data-value="mpjpe_mm">15.81</text>
+    </g>
+    <g data-method="mimicnow">
+      <title>MimicNow</title>
+      <text x="18" y="235" font-size="16" font-weight="650">MimicNow</text>
+      <text x="262" y="235" font-size="16" text-anchor="end" data-value="failed">3</text>
+      <text x="326" y="235" font-size="16" text-anchor="end" data-value="failed">0</text>
+      <text x="390" y="235" font-size="16" text-anchor="end" data-value="failed">1</text>
+      <rect x="18" y="252" width="104" height="9" class="rule" />
+      <rect x="18" y="252" width="51.6066" height="9" class="seconds" data-value="seconds" data-max="1800" data-span="104" />
+      <text x="193" y="263" font-size="14" text-anchor="end" data-value="seconds">893.19</text>
+      <rect x="222" y="252" width="104" height="9" class="rule" />
+      <rect x="222" y="252" width="74.4392" height="9" class="mpjpe_mm" data-value="mpjpe_mm" data-max="30" data-span="104" />
+      <text x="397" y="263" font-size="14" text-anchor="end" data-value="mpjpe_mm">21.47</text>
+    </g>
+    <g data-method="partymimic">
+      <title>PartyMimic</title>
+      <text x="18" y="304" font-size="16" font-weight="650">PartyMimic</text>
+      <text x="262" y="304" font-size="16" text-anchor="end" data-value="failed">131</text>
+      <text x="326" y="304" font-size="16" text-anchor="end" data-value="failed">267</text>
+      <text x="390" y="304" font-size="16" text-anchor="end" data-value="failed">171</text>
+      <rect x="18" y="321" width="104" height="9" class="rule" />
+      <rect x="18" y="321" width="87.0672" height="9" class="seconds" data-value="seconds" data-max="1800" data-span="104" />
+      <text x="193" y="332" font-size="14" text-anchor="end" data-value="seconds">1506.93</text>
+      <rect x="222" y="321" width="104" height="9" class="rule" />
+      <rect x="222" y="321" width="45.1734" height="9" class="mpjpe_mm" data-value="mpjpe_mm" data-max="30" data-span="104" />
+      <text x="397" y="332" font-size="14" text-anchor="end" data-value="mpjpe_mm">13.03</text>
+    </g>
+    <g data-method="nablamimic">
+      <title>NablaMimic</title>
+      <text x="18" y="373" font-size="16" font-weight="650">NablaMimic</text>
+      <text x="262" y="373" font-size="16" text-anchor="end" data-value="failed">—</text>
+      <text x="326" y="373" font-size="16" text-anchor="end" data-value="failed">—</text>
+      <text x="390" y="373" font-size="16" text-anchor="end" data-value="failed">—</text>
+      <text x="18" y="401" font-size="15" class="note">0 of 3 seeds complete</text>
+    </g>
+  </g>
+  <g id="budget30">
+    <rect x="18" y="432" width="380" height="1" class="rule" />
+    <text x="18" y="458" font-size="19" font-weight="650">Budget30</text>
+    <text x="390" y="458" font-size="14" text-anchor="end" class="note">Failures  ·  seeds 1 / 2 / 3</text>
+    <g data-method="xmimic">
+      <title>XMimic</title>
+      <text x="18" y="487" font-size="16" font-weight="650">XMimic</text>
+      <text x="262" y="487" font-size="16" text-anchor="end" data-value="failed">0</text>
+      <text x="326" y="487" font-size="16" text-anchor="end" data-value="failed">0</text>
+      <text x="390" y="487" font-size="16" text-anchor="end" data-value="failed">0</text>
+      <rect x="18" y="504" width="104" height="9" class="rule" />
+      <rect x="18" y="504" width="103.639" height="9" class="seconds" data-value="seconds" data-max="1800" data-span="104" />
+      <text x="193" y="515" font-size="14" text-anchor="end" data-value="seconds">1793.75</text>
+      <rect x="222" y="504" width="104" height="9" class="rule" />
+      <rect x="222" y="504" width="44.4025" height="9" class="mpjpe_mm" data-value="mpjpe_mm" data-max="30" data-span="104" />
+      <text x="397" y="515" font-size="14" text-anchor="end" data-value="mpjpe_mm">12.81</text>
+    </g>
+    <g data-method="mimicnow">
+      <title>MimicNow</title>
+      <text x="18" y="556" font-size="16" font-weight="650">MimicNow</text>
+      <text x="262" y="556" font-size="16" text-anchor="end" data-value="failed">0</text>
+      <text x="326" y="556" font-size="16" text-anchor="end" data-value="failed">0</text>
+      <text x="390" y="556" font-size="16" text-anchor="end" data-value="failed">3</text>
+      <rect x="18" y="573" width="104" height="9" class="rule" />
+      <rect x="18" y="573" width="103.5895" height="9" class="seconds" data-value="seconds" data-max="1800" data-span="104" />
+      <text x="193" y="584" font-size="14" text-anchor="end" data-value="seconds">1792.89</text>
+      <rect x="222" y="573" width="104" height="9" class="rule" />
+      <rect x="222" y="573" width="68.529" height="9" class="mpjpe_mm" data-value="mpjpe_mm" data-max="30" data-span="104" />
+      <text x="397" y="584" font-size="14" text-anchor="end" data-value="mpjpe_mm">19.77</text>
+    </g>
+    <g data-method="partymimic">
+      <title>PartyMimic</title>
+      <text x="18" y="625" font-size="16" font-weight="650">PartyMimic</text>
+      <text x="262" y="625" font-size="16" text-anchor="end" data-value="failed">217</text>
+      <text x="326" y="625" font-size="16" text-anchor="end" data-value="failed">108</text>
+      <text x="390" y="625" font-size="16" text-anchor="end" data-value="failed">—</text>
+      <text x="18" y="653" font-size="15" class="note">2 of 3 seeds complete</text>
+    </g>
+    <g data-method="nablamimic">
+      <title>NablaMimic</title>
+      <text x="18" y="694" font-size="16" font-weight="650">NablaMimic</text>
+      <text x="262" y="694" font-size="16" text-anchor="end" data-value="failed">1,292</text>
+      <text x="326" y="694" font-size="16" text-anchor="end" data-value="failed">—</text>
+      <text x="390" y="694" font-size="16" text-anchor="end" data-value="failed">—</text>
+      <text x="18" y="722" font-size="15" class="note">1 of 3 seeds complete</text>
+    </g>
+  </g>
+  <rect x="18" y="751" width="380" height="1" class="rule" />
+  <text x="18" y="778" font-size="14" class="note">Median of 3 seeds   ·   0–1,800 s   /   0–30 mm</text>
+</svg>

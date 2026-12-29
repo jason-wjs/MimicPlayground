@@ -6,7 +6,17 @@ MimicPlayground is an open benchmark and research platform for large-scale human
 
 [Interactive leaderboard](benchmarks/index.html) · [Results by question](benchmarks/README.md) · [Full-library results](benchmarks/official_g1_v1/) · [Motion scaling](benchmarks/scaling_g1_v1/) · [Add a tracker](docs/adapters.md) · [Run experiments](docs/running.md)
 
-Open the leaderboard locally in a browser. It includes the aggregate results and works offline. Select a training protocol and seed cohort, compare checkpoints and inspect the Pareto frontier. The held-out panels compare trackers on motions all selected policies completed. The [development results](docs/results.md) show how new checkpoints perform on fixed 512-clip samples while full replays run. Use [training studies](benchmarks/g1_studies_v1/) to see how many motions a longer run recovers or loses and how errors change on shared successes.
+<picture>
+  <source media="(max-width: 600px)" srcset="benchmarks/bones-mobile.svg">
+  <img src="benchmarks/bones.svg" alt="BONES-129K final checkpoints by tracker. Bars compare median save time and nominal position error. The last three columns count failures by seed.">
+</picture>
+
+Each bar shows the median of three formal seeds. Local MPJPE averages
+all nominal motions, including the executed portion of a failed motion.
+A dash marks a missing result. See the underlying [Official](benchmarks/official_g1_v1/comparison/fixed_budget.csv)
+and [Budget30](benchmarks/budget30_g1_v1/comparison/fixed_budget.csv) tables.
+
+Open the [leaderboard](benchmarks/index.html) locally in a browser. It works offline. Select a protocol and seed cohort, compare checkpoints and inspect the Pareto frontier. The [development results](docs/results.md) show how new checkpoints perform on fixed 512-clip samples while full replays run. The [training studies](benchmarks/g1_studies_v1/) track motions recovered or lost with more training.
 
 ## One H100 · 30 minutes · 129,514 motions
 
