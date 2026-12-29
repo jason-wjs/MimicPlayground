@@ -501,6 +501,15 @@ def check(page, source, width):
         start, stop = series["targets"][0], series["targets"][-1]
         span = f"{start:,}–{stop:,}" + ("" if series["axis"] == "updates" else " s")
         assert span in page.locator("#historyCase option:checked").inner_text()
+        if any(r["seed"] == 0 for r in series["runs"]):
+            assert "Seed 0 calibration" in page.locator("#historySummary").inner_text()
+        if len(series["runs"]) > 1 and all("training" in r for r in series["runs"]):
+            for j, trial in enumerate(series["runs"]):
+                page.locator("#historyKeys button").nth(j).click()
+                page.locator("#traceMetric").select_option("1")
+                page.locator("#traceExtreme").click()
+                step = min(trial["training"]["samples"], key=lambda a: a[1])[0]
+                assert f"{step:,}" in page.locator("#traceValue").inner_text()
         page.locator("#historyKeys button").last.click()
         points = series["runs"][-1]["points"]
         training = series["runs"][-1].get("training")

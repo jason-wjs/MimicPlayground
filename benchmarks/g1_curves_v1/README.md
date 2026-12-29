@@ -85,7 +85,16 @@ seeds. Full nominal replays nevertheless found three failures in
 seed 1, zero in seed 2 and one in seed 3. The [official comparison](../official_g1_v1/)
 uses the full replays.
 
-## NablaMimic native six-hour calibration on BONES-129K
+## NablaMimic native six-hour runs on BONES-129K
+
+The [two-seed observer history](nabla-native6h-s01-time.json) holds
+466 successful motions fixed across all eight saved policies and three
+replay conditions. The [trainer clock](nabla-native6h-s01-trainer.json)
+and [fixed updates](nabla-native6h-s01-updates.json) have their own
+intersections. The explorer uses these two-seed histories. Individual
+histories below preserve the initial calibration measurements.
+
+### Seed 0 calibration
 
 The observer starts before the trainer. A fixed budget uses the last
 complete save that the observer saw by the cutoff. The trainer's own
@@ -102,16 +111,16 @@ same policy at 30 minutes on both clocks.
 | Trainer at 6 h | 54,000 | 21,629.32 | 21,551.01 | 3 / 2 / 4 |
 | Final save | 54,125 | 21,678.52 | 21,600.24 | 5 / 7 / 4 |
 
-The [observer history](nabla-native6h-s0-time.json) includes a 22,800 s
+The [observer history](individual/nabla-native6h-s0-time.json) includes a 22,800 s
 inspection limit to capture the last save. It arrived 78.52 s beyond
-the six-hour cutoff. The [trainer history](nabla-native6h-s0-trainer.json)
+the six-hour cutoff. The [trainer history](individual/nabla-native6h-s0-trainer.json)
 ends at 21,600 s on the internal clock. Even though the 3 h selections
 differ by just 250 updates, their delayed failure counts differ by eight.
 Compare errors within one file because the two intersections differ.
 
 ### What happened around update 43,750
 
-All 15 error measurements in the [update history](nabla-native6h-s0-updates.json)
+All 15 error measurements in the [update history](individual/nabla-native6h-s0-updates.json)
 use the same 479 successful motions and 173,801 control steps. Counts
 include all 512 motions. Lost and recovered refer to the preceding row
 under nominal conditions.
@@ -128,9 +137,50 @@ In the [aligned trainer log](traces/nabla-native6h-s0.json), the lowest sampled
 reward and action-rate term occurred at iteration 43,650. Critic loss
 peaked at 43,670 and termination rate at 43,680. The measured degradation
 was already present before the working set changed at 44,000. The
-timing alone cannot identify its cause. This interval was selected
-after observing seed 0, so replication requires the same updates in a
-second run.
+timing alone cannot identify its cause. We selected the interval after
+observing seed 0 and fixed the same five updates for the second run.
+
+### Did the spike repeat in seed 1?
+
+Between updates 43,500 and 43,750, nominal error increased by 7.80 mm
+in seed 0 and decreased by 0.44 mm in seed 1. The table uses **one
+common set of 467 motions** completed at all ten saves in all three
+conditions, or 170,405 control steps per measurement. This explains why
+the seed 0 means differ from the calibration table. Counts still cover
+all 512 motions per condition.
+
+| Update | Nominal failures, s0 / s1 | Nominal MPJPE, mm | Delayed MPJPE, mm | Randomized MPJPE, mm |
+|---|---:|---:|---:|---:|
+| 43,000 | 5 / 4 | 18.98 / 19.48 | 20.62 / 21.32 | 20.49 / 21.57 |
+| 43,500 | 6 / 7 | 18.79 / 18.26 | 20.89 / 20.07 | 21.00 / 20.23 |
+| 43,750 | 11 / 5 | 26.59 / 17.82 | 29.00 / 20.07 | 28.55 / 20.12 |
+| 44,000 | 5 / 2 | 20.94 / 18.36 | 22.74 / 20.32 | 22.21 / 20.31 |
+| 44,500 | 7 / 8 | 22.50 / 17.80 | 23.99 / 19.85 | 23.83 / 19.83 |
+
+The [seed 1 log](traces/nabla-native6h-s1.json) has a maximum sampled
+critic loss of 0.191 at iteration 44,010, compared with 171.343 at
+43,670 for seed 0. Both exchanged motion shards at update 44,000.
+The spike did not recur at these checkpoints in seed 1. Two runs
+cannot determine its frequency or establish a cause.
+
+### Seed 1 clock selections
+
+The [observer](individual/nabla-native6h-s1-time.json) and
+[trainer](individual/nabla-native6h-s1-trainer.json) selected the same
+policy at 30 minutes and six hours. The twelve selections, including
+the [five fixed updates](individual/nabla-native6h-s1-updates.json),
+required ten distinct policy replays. The final save arrived 81.69 s
+after the observer cutoff.
+
+| Selection | Update | Observer, s | Trainer, s | Failures out of 512, nominal / delay / randomized |
+|---|---:|---:|---:|---:|
+| Both at 30 min | 4,250 | 1,793.74 | 1,712.31 | 10 / 14 / 10 |
+| Observer at 3 h | 26,500 | 10,717.54 | 10,636.14 | 8 / 10 / 10 |
+| Trainer at 3 h | 26,750 | 10,817.69 | 10,736.27 | 7 / 9 / 5 |
+| Both at 6 h | 53,750 | 21,585.54 | 21,504.04 | 1 / 6 / 7 |
+| Final save | 53,991 | 21,681.69 | 21,600.21 | 3 / 3 / 6 |
+
+### Inspect or reproduce the comparison
 
 In **Checkpoint history**, select the 43,000–44,500 update experiment
 and keep **Training update** as the horizontal axis. Select a point in
@@ -141,14 +191,16 @@ to the first sampled maximum or minimum. The log records a training
 signal every ten updates. Only the five policy saves have CPU results.
 
 ```bash
-.venv/bin/mplay learning-curve "$NATIVE" --store "$STORE" \
+.venv/bin/mplay learning-curve "$NATIVE0" "$NATIVE1" --store "$STORE" \
   --before 1800 10800 21600 22800 --out runs/by-observer.json
-.venv/bin/mplay learning-curve "$NATIVE" --store "$STORE" \
+.venv/bin/mplay learning-curve "$NATIVE0" "$NATIVE1" --store "$STORE" \
   --trainer-before 1800 10800 21600 --out runs/by-trainer.json
-.venv/bin/mplay learning-curve "$NATIVE" --store "$STORE" \
+.venv/bin/mplay learning-curve "$NATIVE0" "$NATIVE1" --store "$STORE" \
   --updates 43000 43500 43750 44000 44500 --out runs/by-update.json
-.venv/bin/python tools/nabla_transition.py --run "$NATIVE" \
-  --windows "$WINDOWS" > runs/transition.json
+.venv/bin/python tools/nabla_transition.py --run "$NATIVE0" \
+  --windows "$WINDOWS0" > runs/transition-s0.json
+.venv/bin/python tools/nabla_transition.py --run "$NATIVE1" \
+  --windows "$WINDOWS1" > runs/transition-s1.json
 ```
 
 See [native window preparation](../../docs/nabla.md) for the required

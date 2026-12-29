@@ -2172,7 +2172,7 @@ if(curves.length){
         };
       }
     }
-    text("historySummary",groupTitle(group)+" · "+(runs.length===1&&run.seed===0?"Seed 0 calibration · ":"")+
+    text("historySummary",groupTitle(group)+" · "+(runs.some(r=>r.seed===0)?"Seed 0 calibration · ":"")+
       fmt(points.length)+" checkpoints per seed · "+fmt(group.clips)+" dev motions · "+
       fmt(shared)+" shared successes across all seeds, selected checkpoints and conditions.");
     text("historyNote",m==="failed"?(byTrainer?"Cutoffs use the trainer clock. The save can become available later.":

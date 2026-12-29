@@ -22,7 +22,24 @@ Equal counts at 6 h and the final save hide four motions that changed
 outcome. Each row uses its own intersection. For positions measured on
 one fixed set across all saves, use the [checkpoint histories](../g1_curves_v1/).
 The last save arrived at 21,678.52 s and falls outside the observer's
-six-hour budget. These results describe one exploratory training run.
+six-hour budget.
+
+The [second run](nabla-native6h-s1-study.json) saved 216 checkpoints.
+Seed 1 first loaded all 65 shards by update 16,000 and saved that policy
+at 6,612.05 s. The median logged rate was 2.53 updates per second. The
+two-second sampler recorded 96.54% mean utilization and a 75,635 MiB
+device peak.
+
+| Observer cutoff | Nominal failures, cutoff → final | Lost / recovered | Common successes | Paired MPJPE in mm, cutoff → final |
+|---|---:|---:|---:|---:|
+| 30 min | 10 → 3 | 1 / 8 | 501 | 23.86 → 20.02 |
+| 3 h | 8 → 3 | 0 / 5 | 504 | 19.96 → 19.79 |
+| 6 h | 1 → 3 | 2 / 0 | 509 | 19.36 → 20.40 |
+
+The final seed 1 save at 21,681.69 s lost two nominal motions relative
+to the last in-budget policy. With 20 ms delay it lost one motion and
+recovered four. These exploratory runs use the native training schedule.
+They remain separate from the official and Budget30 leaderboards.
 
 ```bash
 .venv/bin/mplay study "$NATIVE" --store "$STORE" \
