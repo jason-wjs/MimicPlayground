@@ -183,6 +183,37 @@ The two series also used different observer revisions. The later adapter writes 
 
 Calibration seed 0 ran on a different H100 with three CPU cores and a private copy of a warm cache. The JAX, CUDA and engine file inventories stayed unchanged. Both seed 0 measurements are separate from the three formal seeds.
 
+### Can any earlier policy reach 99.9% on BONES?
+
+The [initial checks](../benchmarks/cpu_replay_v1/#finding-counterexamples-on-bones-129k)
+found at least one nominal failure at every save. That settles the
+100% target. The thresholds of 99.99% and 99.9% allow 12 and 129
+failures respectively. We specified the following follow-up after the
+three Budget30 final replays and the first Official final replay.
+
+Use the six complete final policies from both recipes and formal seeds
+1–3. Count one vote for each policy that failed a given motion under
+nominal control. Choose the 576 motions with the most votes, breaking
+ties by shorter duration and then motion ID. This fits six batches of 96
+per policy. Use the same list for all 162 earlier saves, with the same
+initial states and full references. The final policies already have
+complete results.
+
+```bash
+.venv/bin/mplay nominate-failures --store "$STORE" --xml "$XML" \
+  --out "$PRIVATE/nabla-576.json" --limit 576 \
+  "$OFFICIAL_1" "$OFFICIAL_2" "$OFFICIAL_3" "$BUDGET_1" "$BUDGET_2" "$BUDGET_3"
+```
+
+Each input points to the corresponding `final` replay directory. For
+each training run, submit a [witness replay](queue.md#use-failures-found-during-an-ongoing-full-replay)
+with `--unresolved 99.9`, `--select all` and `--batch 96`. Report how
+many saves are excluded at each threshold and the range of failures in
+this one list. Never sum counts across overlapping lists. The subset
+cannot rule out 99%, which allows 1,295 failures, or certify a pass.
+Training revisions differ across recipes. Use these results to test
+coverage claims only.
+
 ### Allocator and memory experiments
 
 On a dedicated H100, preallocating a single BFC pool at fraction 0.90 passed two separate seed 0 stress tests. Both used the full eight-shard working set and the same 1,000-row replay. The short run completed 352 updates with five exchanges every 64 updates. The longer run completed 2,592 updates with eight exchanges every 320 updates and reached all 65 shards. For the latter, sampled device memory reached 75,635 MiB, JAX peak live memory reached 62.52 GB and peak host RSS reached 33.53 GiB. Check available memory before choosing this option.
