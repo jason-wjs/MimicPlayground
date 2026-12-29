@@ -194,16 +194,20 @@ On the nominal clips completed by all six policies for each tracker, mean MPJPE 
 
 Across both trackers and all conditions, the BONES-SEED policies failed on 15 of 5,328 attempts. The Full-323K policies failed once, on a nominal PartyMimic rollout in seed 2. The [one-hour protocol](#one-hour-training-on-matched-hardware) keeps this research run separate from the 30-minute ranking.
 
-The [four-cut curves](long_curve.json) compare the same references across time. Each row uses the nominal successes shared by all eight policies of that tracker and seed. Each cell gives BONES-SEED → Full-323K MPJPE in millimetres. The columns indicate observer limits. Actual checkpoint times can be earlier, particularly for [MimicNow](#how-does-transfer-change-during-the-hour).
+The [four-cut curves](long_curve.json) hold the references fixed across time and seeds. Each row uses the motions completed by all 24 policies for one tracker and condition. Each cell gives three-seed mean MPJPE in millimetres, BONES-SEED → Full-323K. The columns indicate observer limits. At 900 seconds the median [MimicNow](#how-does-transfer-change-during-the-hour) checkpoint times were 871.94 and 812.08 seconds.
 
-| Tracker and seed | Shared clips | 900 s | 1,800 s | 2,700 s | 3,600 s |
+| Tracker and profile | Shared clips | 900 s | 1,800 s | 2,700 s | 3,600 s |
 |---|---:|---:|---:|---:|---:|
-| MimicNow 1 | 295 | 18.975 → 17.669 | 19.249 → 17.706 | 18.342 → 16.707 | 18.414 → 16.334 |
-| MimicNow 2 | 295 | 19.363 → 17.593 | 19.109 → 16.986 | 19.053 → 16.141 | 18.733 → 15.759 |
-| PartyMimic 1 | 291 | 11.907 → 11.022 | 11.036 → 9.658 | 10.865 → 9.261 | 10.489 → 9.290 |
-| PartyMimic 2 | 292 | 12.024 → 10.899 | 10.906 → 10.194 | 10.505 → 9.949 | 10.181 → 9.478 |
+| MimicNow nominal | 295 | 19.210 → 18.203 | 19.382 → 17.130 | 18.954 → 16.529 | 18.753 → 16.202 |
+| MimicNow 20 ms delay | 292 | 20.050 → 18.778 | 20.281 → 18.050 | 19.828 → 17.442 | 19.597 → 17.242 |
+| MimicNow DR | 294 | 20.021 → 18.886 | 20.280 → 18.193 | 19.978 → 17.634 | 19.660 → 17.341 |
+| PartyMimic nominal | 290 | 11.918 → 10.861 | 10.838 → 9.895 | 10.425 → 9.518 | 10.235 → 9.347 |
+| PartyMimic 20 ms delay | 291 | 11.746 → 10.426 | 10.797 → 9.353 | 10.239 → 8.980 | 10.135 → 8.788 |
+| PartyMimic DR | 290 | 11.771 → 10.597 | 10.887 → 9.674 | 10.485 → 9.377 | 10.363 → 9.229 |
 
-Full-323K produced lower MPJPE at every cut for both trackers and seeds in all three conditions. MimicNow's nominal root XY error rose with Full-323K at the first cut by 4.05 and 2.34 cm in seeds 1 and 2. At all three subsequent cuts it fell, with reductions of 3.20 and 5.00 cm by the final cut.
+Full-323K produced lower mean MPJPE at all four cuts. Individual seeds differed at the first cut. On MimicNow seed 3's eight-policy intersection, Full-323K increased pose error by 0.055, 0.120 and 0.082 mm across the three profiles. At the next three cuts both trackers had lower error on Full-323K in every seed and profile.
+
+MimicNow's nominal mean root XY error rose from 15.44 to 17.80 cm with Full-323K at the first cut. By the final cut, the comparison favored Full-323K, 13.15 to 8.79 cm. Under the 20 ms delay, the mean root error remained higher on Full-323K at every cut.
 
 ## Independent NablaMimic working-set study
 

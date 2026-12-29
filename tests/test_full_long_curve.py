@@ -158,6 +158,10 @@ def test_released_curves_end_at_the_same_linked_policies_as_the_one_hour_report(
     last, curve = [build.compare.read(root / name) for name in ("long3600.json", "long_curve.json")]
     assert long_view.checked(last, curve)
     for report in (last, curve):
+        assert report["complete"] and report["seeds_by_method"] == {
+            "mimicnow": [1, 2, 3],
+            "partymimic": [1, 2, 3],
+        }
         text = json.dumps(report)
         assert not any(key in text for key in ("/", "\\", "@", "GPU-", "cache_sha256", "source_sha256"))
         actors = {}
@@ -166,6 +170,7 @@ def test_released_curves_end_at_the_same_linked_policies_as_the_one_hour_report(
             identity = row["policy_sha256"], row["checkpoint_sha256"], row["updates"], row["checkpoint_s"]
             assert actors.setdefault(key, identity) == identity
         assert len(actors) * len(build.PROFILES) == len(report["rows"])
+        assert len({identity[0] for identity in actors.values()}) == len(actors)
     for section in ("rows", "pairs"):
         for row in curve[section]:
             if row["cut_s"] != 3600:

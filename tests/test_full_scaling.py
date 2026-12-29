@@ -4,6 +4,7 @@ import json
 import math
 import statistics
 import sys
+from itertools import product
 from pathlib import Path
 
 import pytest
@@ -291,6 +292,9 @@ def test_public_artifact_is_anonymous_and_pair_counts_reconcile():
             for k, v in row.items()
             if k not in (*keys, "training_set") and v is not None
         )
+    assert rows.keys() == set(
+        product(build.METHODS, ("official", "budget30"), (0, *build.SEEDS), build.PROFILES, build.SCOPES)
+    )
     assert len(rows) == 2 * len(result["pairs"])
     for pair in result["pairs"]:
         key = tuple(pair[k] for k in keys)
@@ -350,8 +354,17 @@ def test_nabla_schedule_diagnostic_matches_the_measured_policies_in_both_cohorts
 
 
 def test_published_cohorts_cover_the_same_policies_per_profile():
-    paths = list(Path(build.__file__).with_name("cohorts").glob("*.json"))
-    assert paths
+    root = Path(build.__file__).parent
+    paths = list((root / "cohorts").glob("*.json"))
+    assert {path.stem for path in paths} == {
+        f"{scope}-{recipe}{suffix}"
+        for scope in build.SCOPES
+        for recipe in ("official", "budget30")
+        for suffix in (("", "-four") if scope == "bones129k" else ("",))
+    }
+    summary = json.loads((root / "summary.json").read_bytes())
+    keys = ("training_set", "recipe", "method", "seed", "profile")
+    lookup = {tuple(row[k] for k in keys): row for row in summary["rows"]}
     for path in paths:
         text = path.read_text()
         assert not any(token in text for token in ("/", "\\", "@", "GPU-", "ckpt_", "policy_sha256"))
@@ -363,6 +376,11 @@ def test_published_cohorts_cover_the_same_policies_per_profile():
         assert not four or result["training_set"] == "bones129k"
         assert path.stem == f"{result['training_set']}-{result['recipe']}" + ("-four" if four else "")
         assert len(result["rows"]) == 9 * len(methods) and len(result["matched"]) == 3 * len(methods)
+        for row in result["rows"]:
+            if row["method"] in build.METHODS:
+                reference = lookup[tuple(row[k] for k in keys)]
+                for key in ("heldout_clips", "heldout_failed", "heldout_success", "checkpoint_s", "updates"):
+                    assert row[key] == reference[key]
         if four:
             original = json.loads(path.with_name(path.name.replace("-four", "")).read_text())
             rows = {(r["profile"], r["method"], r["seed"]): r for r in result["rows"]}

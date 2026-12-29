@@ -254,8 +254,6 @@ def test_released_working_set_snapshot_is_verifiable_without_private_paths():
     assert not any(k in text for k in ("/", "\\", "@", "GPU-", "source_sha256", "policy_sha256"))
     raw = json.loads(text)
     summary = fast_view.checked(raw)
+    assert raw["complete"] and raw["seeds"] == [1, 2, 3]
     assert len(summary["profiles"]) == 3
-    assert all(len(profile["pairs"]) == len(raw["seeds"]) for profile in summary["profiles"].values())
-    assert all(
-        (profile["matched"] is not None) == raw["complete"] for profile in summary["profiles"].values()
-    )
+    assert all(len(profile["pairs"]) == 3 and profile["matched"] for profile in summary["profiles"].values())
