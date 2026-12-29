@@ -468,6 +468,40 @@ saves count. `ruled_out` gives the number of saves already excluded,
 the earliest one. A certified time appears in `seconds`. This diagnostic
 provides no fixed-budget rank or quality recommendation.
 
+### Budget one stage toward a quality target
+
+Use the [same limits](running.md#quality-limits) for the coverage audit,
+the next queue submission and the report. The first qualifying save
+must finish every nominal motion and meet every limit at once.
+
+```bash
+.venv/bin/mplay coverage "$RUN" --gates "$LIMITS" --trace
+.venv/bin/mplay queue add "$Q" "$RUN" --stage quality --gates "$LIMITS" \
+  --python "$EXPORT_PY" --store "$STORE"
+.venv/bin/mplay queue run "$Q" --workers 8
+```
+
+The audit gives `quality.next_save_s` and `quality.next_stage`.
+The queue pins that one save and stage. Read the audit again after
+the job finishes, then submit another stage if the target is unresolved.
+The following rules apply in training-time order.
+
+| Current evidence | Next action |
+|---|---|
+| Any verified nominal failure | Exclude this save. |
+| No failure and incomplete nominal coverage | Run all nominal motions. |
+| Full nominal coverage but a nominal limit is exceeded | Exclude the save and skip the two stress replays. |
+| Full nominal coverage within the available limits | Verify and reuse the nominal result, then complete the two stress conditions. |
+| Three complete conditions | Accept if every limit is met. Otherwise continue to the next candidate. |
+
+A subset mean can never exclude a policy on error. Even with only a
+nominal error limit, all three profiles are required for a pass. When
+no candidate remains, submission returns `skipped`. The audit distinguishes
+a certified pass from a target never reached. The job stores the numeric
+bounds. Changing the limits file after submission cannot alter a retry.
+Before starting a queued replay, the dispatcher checks the evidence again.
+A superseded job scores zero saves and cannot move to a new one.
+
 ## Estimate remaining work
 
 The evaluator groups longer clips first. Early clip counts can therefore
@@ -558,7 +592,7 @@ targeting the same stage and save are rejected, even if one uses
 
 Check `omitted` before using the total. Subsets, multi-save selections
 and jobs with unavailable evidence have no projection. A job with
-`--unresolved` can still be skipped at dispatch. The estimate includes
+`--unresolved` or `--stage quality` can still be skipped at dispatch. The estimate includes
 it only once a single selected save is running with a verifiable
 journal. If no jobs qualify the estimate is null. The calculation
 assumes that remaining motions run to completion at the chosen rate.

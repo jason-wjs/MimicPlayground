@@ -33,11 +33,12 @@ class WorkEstimate:
         # A dynamic filter can skip the save until the dispatcher actually
         # starts its journal. Earlier named saves otherwise cost the same as last.
         selection = job.get("select")
+        conditional = job.get("unresolved") is not None or job.get("quality_gates") is not None
         if (
             not isinstance(selection, list)
             or len(selection) != 1
             or selection == ["all"]
-            or (job.get("unresolved") is not None and (row["state"] != "running" or not row["partial"]))
+            or (conditional and (row["state"] != "running" or not row["partial"]))
         ):
             self.omitted["selection"] += 1
             return

@@ -141,6 +141,106 @@ def test_release_binds_primary_latency_and_preserves_the_original(completed, tmp
         path.write_bytes(previous)
 
 
+def test_verified_nominal_bound_saves_two_stress_replays_without_establishing_a_pass(completed):
+    from mimicplayground import quality
+
+    root, early, _ = completed
+    (early / "final").rename(early / "nominal")
+    path = early / "nominal/summary.json"
+    measured = read(path)
+    nominal = measured["profiles"]["nominal"]
+    save(path, measured | {"profiles": {"nominal": nominal}})
+    for key, actual in {"mpjpe_mm": 19, "joint_deg": 4, "saturation": 0.05, "rate": 0.4}.items():
+        # Only the first error differs across saves in this small fixture.
+        gates = {key: actual - 0.001, "dr_failed": 0}
+        data = boards.boards(boards.load_runs([root], False), gates) | {"scope": BONES.scope}
+        (speed,) = dashboard.group(data)["speed"]
+        proof = speed["quality"]
+        assert proof["checks"][0]["nominal_metrics"] == {key: actual}
+        assert proof["checks"][0]["metrics"] is None
+        assert proof["next_save_s"] is None
+        assert proof["status"] == ("certified" if key == "mpjpe_mm" else "not_reached")
+        quality.match_trace(proof, boards.nominal_trace(root))
+        assert boards.quality_target(root, gates) is None
+        # Meeting every available bound, even with no DR gate, requires both remaining profiles.
+        for loose in ({key: actual}, {key: actual, "dr_failed": 0}, {"dr_failed": 0}):
+            answer = boards.coverage(root, gates=loose)["quality"]
+            assert answer["status"] == "unresolved" and answer["seconds"] is None
+            assert answer["observed_s"] == 20 and answer["next_save_s"] == 10
+            assert answer["next_stage"] == "final"
+            assert "checks" not in answer
+            assert boards.quality_target(root, loose) == (early.name, "final")
+    # The same number on a subset gives no lower bound on full-library mean error.
+    (early / "nominal").rename(early / "dev")
+    audit = boards.coverage(root, gates={"mpjpe_mm": 18.5}, trace=True)
+    assert audit["quality"]["next_stage"] == "nominal"
+    assert "nominal_metrics" not in audit["quality"]["checks"][0]
+    assert boards.quality_target(root, {"mpjpe_mm": 18.5}) == (early.name, "nominal")
+
+
+def test_queue_pins_one_quality_stage_reuses_nominal_and_retires_stale_jobs(
+    completed, tmp_path, monkeypatch, capsys
+):
+    import json
+    import sys
+
+    from mimicplayground import cli, replay_queue
+
+    root, early, _ = completed
+    gates, queue = tmp_path / "limits.json", tmp_path / "queue"
+    limits = {"mpjpe_mm": 19, "dr_failed": 0}
+    save(gates, limits)
+    (early / "final").rename(early / "held")
+
+    def invoke(*args):
+        monkeypatch.setattr(sys, "argv", ["mplay", *map(str, args), "--gates", str(gates)])
+        cli.main()
+        return json.loads(capsys.readouterr().out)
+
+    def submit(*extra):
+        return invoke(
+            "queue",
+            "add",
+            queue,
+            root,
+            "--stage",
+            "quality",
+            "--store",
+            tmp_path,
+            "--python",
+            sys.executable,
+            *extra,
+        )
+
+    before = invoke("coverage", root, "--trace")["quality"]
+    assert before["next_save_s"] == 10 and before["next_stage"] == "nominal"
+    first = submit()
+    assert first == submit("--select", "next")
+    assert first["job"]["stage"] == "nominal" and first["job"]["select"] == [early.name]
+    assert first["job"]["quality_gates"] == limits and "reuse_nominal" not in first["job"]
+    # Keep the frozen gate values in the job. A change to the file cannot alter a retry.
+    save(gates, {"mpjpe_mm": 18})
+    assert submit()["id"] != first["id"]
+    (early / "nominal").mkdir()
+    evidence = read(early / "held/summary.json")
+    save(
+        early / "nominal/summary.json", evidence | {"profiles": {"nominal": evidence["profiles"]["nominal"]}}
+    )
+    assert replay_queue.score_run(replay_queue._args(first))["scored"] == 0
+    assert submit()["state"] == "skipped"
+    assert invoke("coverage", root)["quality"]["seconds"] == 20
+    save(gates, limits)
+    second = submit()
+    assert second["job"]["stage"] == "final" and second["job"]["select"] == [early.name]
+    assert second["job"]["reuse_nominal"] is True
+    assert second["id"] != first["id"]
+    (early / "held").rename(early / "final")
+    assert replay_queue.score_run(replay_queue._args(second))["scored"] == 0
+    assert invoke("coverage", root)["quality"]["seconds"] == 10
+    assert submit()["state"] == "skipped"
+    assert len(replay_queue.status(queue)["jobs"]) == 3
+
+
 def test_gated_report_round_trips_the_distinct_first_pass_and_first_accurate_save(completed, tmp_path):
     import csv
 

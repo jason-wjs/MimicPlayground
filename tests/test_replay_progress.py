@@ -179,7 +179,8 @@ def test_capacity_treats_waiting_training_and_pending_publication_as_unknown(tmp
     assert queue(args)["work"]["remaining_steps"] is None
 
 
-def test_budget_a_named_early_save_without_charging_the_last_save_twice(tmp_path, monkeypatch):
+@pytest.mark.parametrize("gate", [{"unresolved": "100"}, {"quality_gates": {"mpjpe_mm": 16}}])
+def test_budget_a_named_early_save_without_charging_the_last_save_twice(tmp_path, monkeypatch, gate):
     path = pending(tmp_path, monkeypatch)
     run = path.parents[2]
     save(run / "run.json", {"scope": "bones129k", "protocol": "test", "status": "completed"})
@@ -187,7 +188,7 @@ def test_budget_a_named_early_save_without_charging_the_last_save_twice(tmp_path
     save(run / "checkpoints.json", [{"file": early}, {"file": last}])
     active = tmp_path / ("a" * 64 + ".json")
     item = json.loads(active.read_bytes())
-    item["job"].update(select=[early], unresolved="100")
+    item["job"].update(select=[early], **gate)
     save(active, item)
     waiting = tmp_path / ("b" * 64 + ".json")
     second = item | {
@@ -227,6 +228,8 @@ def test_count_only_a_single_unambiguous_ledger_entry_for_waiting_jobs(tmp_path)
     for selection in ([first, last], ["all"], [], None, ["unknown"], ["../outside"]):
         assert work(selection)["remaining_steps"] is None
     assert work([first], unresolved="100")["omitted"] == {"selection": 1}
+    for opts in ({}, {"stage": "final", "reuse_nominal": True}):
+        assert work([first], quality_gates={"dr_failed": 40}, **opts)["omitted"] == {"selection": 1}
     save(run / "checkpoints.json", [{"file": first}, {"file": first}])
     assert work([first])["remaining_steps"] is None
 

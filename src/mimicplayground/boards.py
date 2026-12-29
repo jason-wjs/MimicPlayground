@@ -204,6 +204,8 @@ def _load(roots, smoke, *, require_final, reference=None, costs=False, timing_so
                     row["failed"] = max(row["failed"], n["failed"])
                     continue
                 row.update(failed=n["failed"], full=True, count=d["count"])
+                if stage == "nominal" and not row["failed"] and all(k in n for k in quality.NOMINAL.values()):
+                    row["nominal_metrics"] = {k: n[v] for k, v in quality.NOMINAL.items()}
                 if stage == "final":
                     delay, dr = (d["profiles"][k] for k in ("delay20", "dr"))
                     row.update(
@@ -255,10 +257,11 @@ def milestone(rows, allowed, gates=None):
     for row in rows:
         if row["failed"] > allowed:
             continue
-        if not row.get("full", True) or gates and not row.get("complete", True):
+        meets = quality.verdict(row, gates)
+        if meets is None:
             unresolved = True
             continue
-        if not gates or all(row[k] <= v for k, v in gates.items()):
+        if meets:
             return {
                 "seconds": None if unresolved else row["seconds"],
                 "observed_s": row["seconds"],
@@ -357,12 +360,29 @@ def _subset_costs(rows, levels):
     return result
 
 
-def coverage(root, *, costs=False, trace=False, reference=None):
+def quality_target(root, gates):
+    """Pin the earliest open checkpoint and the least expensive useful stage."""
+    (rows,) = _load([root], False, require_final=False)
+    row = quality.target(rows, gates)
+    if row is not None:
+        return row["file"], "final" if row["full"] else "nominal"
+    return None
+
+
+def coverage(root, *, costs=False, trace=False, reference=None, gates=None):
     """Count only earlier saves that can still change the first observed nominal pass."""
     (rows,) = _load([root], False, require_final=False, costs=costs, reference=reference)
     first = rows[0]
     spec = for_scope(first["scope"])
     levels = _levels(rows, spec)
+    details = {}
+    if gates is not None:
+        pending = quality.target(rows, gates)
+        proof = quality.evidence(rows, gates)
+        if not trace:
+            del proof["checks"]
+        stage = None if not pending else "final" if pending["full"] else "nominal"
+        details["quality"] = proof | {"gates": gates, "next_stage": stage}
     return {
         "schema": "g1-coverage-audit-v1",
         "diagnostic_only": True,
@@ -371,6 +391,7 @@ def coverage(root, *, costs=False, trace=False, reference=None):
         "saves": len(rows),
         "full_nominal": sum(row["full"] for row in rows),
         "milestones": levels,
+        **details,
         **({"nominal_trace": _trace(rows)} if trace else {}),
         **({"subset_costs": _subset_costs(rows, levels)} if costs else {}),
     }

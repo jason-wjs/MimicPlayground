@@ -65,6 +65,7 @@ def main():
     c.add_argument("run", type=Path)
     c.add_argument("--costs", action="store_true", help="Include measured subset work and unique exclusions")
     c.add_argument("--trace", action="store_true", help="Include nominal failure bounds for every save")
+    c.add_argument("--gates", type=Path, help="Also audit the next save needed for the quality limits")
     replay_benchmark.configure(sub, xml)
     c = sub.add_parser("check-controller", help="Check sensor inputs and targets against scalar MuJoCo")
     c.add_argument("policy", type=Path)
@@ -368,7 +369,10 @@ def main():
         count = len(a.pair) if a.cmd == "latency-study" else len(a.runs)
         result = {"runs": count, "clips": summary["clips"], "out": str(a.out)}
     elif a.cmd == "coverage":
-        result = coverage(a.run, costs=a.costs, trace=a.trace)
+        gates = read(a.gates) if a.gates else None
+        if a.gates and not quality.valid(gates):
+            p.error("Invalid quality gates")
+        result = coverage(a.run, costs=a.costs, trace=a.trace, gates=gates)
     elif a.cmd == "robots":
         result = [r.describe(a.assets) for r in ROBOTS]
     elif a.cmd == "verify":

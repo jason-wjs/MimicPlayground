@@ -125,6 +125,39 @@ def test_reader_cross_checks_complete_quality_checks_against_frontier_and_final(
         dashboard.group(data)
 
 
+def test_nominal_limits_disqualify_only_the_affected_save_and_are_checked_offline():
+    before = save(3, full=False, complete=False)
+    later = save(10, complete=False, nominal_metrics={"mpjpe_mm": 20.5})
+    data = table(before, later, save(20))
+    proof = data["speedrun"][0]["quality"]
+    assert proof["next_save_s"] == 3 and proof["observed_s"] == 20
+    assert dashboard.group(data)["speed"][0]["quality"] == proof
+    assert "nominal_metrics" not in proof["checks"][0]
+    assert proof["checks"][1]["nominal_metrics"] == {"mpjpe_mm": 20.5}
+    for i, metrics in [
+        (0, {"mpjpe_mm": 20.5}),
+        (1, {}),
+        (1, {"mpjpe_mm": True}),
+        (1, {"dr_failed": 1}),
+        (1, {"mpjpe_mm": -1}),
+        (1, {"mpjpe_mm": 15.0, "rate": 1}),
+        (2, {"mpjpe_mm": 15.0}),
+    ]:
+        trial = deepcopy(data)
+        trial["speedrun"][0]["quality"]["checks"][i]["nominal_metrics"] = metrics
+        with pytest.raises(ValueError, match="quality"):
+            dashboard.group(trial)
+
+
+def test_changed_nominal_bound_cannot_silently_leave_a_certified_time():
+    data = table(save(2, complete=False, nominal_metrics={"mpjpe_mm": 21}), save(5))
+    proof = data["speedrun"][0]["quality"]
+    assert proof["seconds"] == 5
+    proof["checks"][0]["nominal_metrics"]["mpjpe_mm"] = 15.2
+    with pytest.raises(ValueError, match="quality"):
+        dashboard.group(data)
+
+
 def test_ungated_publications_keep_their_shape_and_cannot_claim_quality():
     data = boards.boards([[save(10)]]) | {"scope": BONES.scope}
     s = data["speedrun"][0]

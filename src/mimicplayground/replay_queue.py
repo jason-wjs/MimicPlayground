@@ -12,7 +12,7 @@ from contextlib import contextmanager, nullcontext
 from functools import lru_cache
 from pathlib import Path
 
-from . import latency_guard, replay_pool
+from . import latency_guard, quality, replay_pool
 from .catalog import BONES
 from .compare import read
 from .data import sha
@@ -193,7 +193,22 @@ def _lock(directory):
 
 
 def add(args):
-    if args.reuse_nominal and args.stage != "final":
+    stage, reuse = args.stage, args.reuse_nominal
+    gates = getattr(args, "gates", None)
+    level = getattr(args, "unresolved", None)
+    if stage == "quality":
+        if (
+            gates is None
+            or args.smoke
+            or args.select not in (None, ["next"])
+            or level is not None
+            or reuse
+            or args.failures_from
+        ):
+            raise ValueError("Use --stage quality with --gates, --store and no other replay selectors")
+    elif gates is not None:
+        raise ValueError("--gates requires --stage quality")
+    if reuse and stage != "final":
         raise ValueError("--reuse-nominal is only available for the final stage")
     if args.batch < 1 or args.stage in ("tail", "witness") and not args.failures_from:
         raise ValueError("Provide a positive batch and a baseline for the tail or witness stage")
@@ -205,13 +220,26 @@ def add(args):
     job = {k: str(v.absolute()) for k in PATHS if (v := getattr(args, k, None)) is not None}
     if args.stage == "witness" and args.failures_from.is_file():
         job["nomination_sha256"] = sha(args.failures_from)
-    level = getattr(args, "unresolved", None)
     if level is not None:
         if args.stage in ("final", "latency") or args.smoke or level not in BONES.milestones:
             raise ValueError("Use --unresolved only for nominal coverage or subset stages")
         job["unresolved"] = level
     default = ["all"] if args.smoke or level is not None else ["last"]
     selection = args.select or default
+    if stage == "quality":
+        from .boards import quality_target
+
+        bounds = read(gates)
+        if not quality.valid(bounds):
+            raise ValueError("Invalid quality gates")
+        pending = quality_target(args.run, bounds)
+        if not pending:
+            args.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+            return {"state": "skipped", "reason": "no_unresolved_quality_checkpoint", "quality_gates": bounds}
+        filename, stage = pending
+        selection = [filename]
+        reuse = stage == "final"
+        job["quality_gates"] = bounds
     if "next" in selection:
         from .boards import unresolved
 
@@ -223,8 +251,8 @@ def add(args):
             args.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
             return {"state": "skipped", "reason": "no_unresolved_checkpoint", "unresolved": level}
         selection = [pending[0]]
-    job.update(stage=args.stage, select=selection, batch=args.batch)
-    if args.reuse_nominal:
+    job.update(stage=stage, select=selection, batch=args.batch)
+    if reuse:
         job["reuse_nominal"] = True
     ident = hashlib.sha256(json.dumps(job, sort_keys=True).encode()).hexdigest()
     args.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -430,12 +458,13 @@ def configure(sub, default_xml):
     c.add_argument("--xml", type=Path, default=default_xml)
     c.add_argument("--party", type=Path)
     c.add_argument("--adapter", type=Path, help="Trusted external training adapter for export")
-    c.add_argument("--stage", choices=STAGES, default="final")
+    c.add_argument("--stage", choices=(*STAGES, "quality"), default="final")
+    c.add_argument("--gates", type=Path, help="With --stage quality, pin the next nominal or stress replay")
     c.add_argument("--failures-from", type=Path)
     c.add_argument(
         "--select",
         nargs="+",
-        help="last, all, checkpoint files, or next to pin one pending save for --stage nominal --unresolved",
+        help="last, all, checkpoint files, or next for --stage nominal --unresolved or --stage quality",
     )
     c.add_argument(
         "--unresolved",

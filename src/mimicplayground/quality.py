@@ -3,6 +3,12 @@
 import sys
 
 METRICS = {"mpjpe_mm", "joint_deg", "dr_failed", "dr_mpjpe_mm", "saturation", "rate"}
+NOMINAL = {
+    "mpjpe_mm": "mpjpe_mm",
+    "joint_deg": "joint_mae_deg",
+    "saturation": "saturation",
+    "rate": "target_rate_rad_s",
+}
 
 
 def _number(v):
@@ -20,40 +26,79 @@ def valid(gates):
     )
 
 
+def verdict(row, gates):
+    """After the coverage check, can we accept, reject or still need evidence?"""
+    if not row.get("full", True):
+        return None
+    if not gates:
+        return True
+    if row.get("complete", True):
+        return all(row[k] <= v for k, v in gates.items())
+    known = row.get("nominal_metrics") or {}
+    if any(k in NOMINAL and k in known and known[k] > cap for k, cap in gates.items()):
+        return False
+    return None
+
+
+def target(rows, gates):
+    """Identify one private replay that can still change the earliest passing time."""
+    if not valid(gates):
+        raise ValueError("Invalid quality gates")
+    for row in rows:
+        if row["failed"]:
+            continue
+        result = verdict(row, gates)
+        if result is True:
+            break
+        if result is None:
+            return row
+    return None
+
+
 def evidence(rows, gates):
-    """Keep the nominal lower bound and only the requested metrics for complete passes."""
+    """Keep the nominal lower bound and the requested, measured full-library metrics."""
     from .boards import milestone
 
     mark = milestone(rows, 0, gates)
-    checks, pending = [], None
+    pending = target(rows, gates)
+    checks = []
     for r in rows:
         full = r.get("full", True)
         failed = r["failed"]
-        values = None
+        check = {"seconds": r["seconds"], "failure_floor": failed, "full_nominal": full, "metrics": None}
         if not failed:
             if full and r.get("complete", True):
-                values = {k: r[k] for k in gates}
-            elif pending is None and (mark["observed_s"] is None or r["seconds"] < mark["observed_s"]):
-                pending = r["seconds"]
-        checks.append(
-            {"seconds": r["seconds"], "failure_floor": failed, "full_nominal": full, "metrics": values}
-        )
-    return mark | {"checks": checks, "next_save_s": pending}
+                check["metrics"] = {k: r[k] for k in gates}
+            elif full and r.get("nominal_metrics") and NOMINAL.keys() & gates.keys():
+                check["nominal_metrics"] = {k: r["nominal_metrics"][k] for k in gates if k in NOMINAL}
+        checks.append(check)
+    return mark | {"checks": checks, "next_save_s": pending["seconds"] if pending else None}
 
 
 def match_trace(proof, trace):
-    nominal = [{k: v for k, v in r.items() if k != "metrics"} for r in proof["checks"]]
+    fields = ("seconds", "failure_floor", "full_nominal")
+    nominal = [{k: r[k] for k in fields} for r in proof["checks"]]
     if nominal != trace:
         raise ValueError("Inconsistent nominal and quality histories")
 
 
 def _row(check, gates, n):
     fields = {"seconds", "failure_floor", "full_nominal", "metrics"}
-    if not isinstance(check, dict) or set(check) != fields:
+    if not isinstance(check, dict) or set(check) not in (fields, fields | {"nominal_metrics"}):
         raise ValueError("Unexpected quality checkpoint fields")
     full, failed, values = check["full_nominal"], check["failure_floor"], check["metrics"]
     if type(full) is not bool or type(failed) is not int or not 0 <= failed <= n:
         raise ValueError("Invalid quality checkpoint coverage")
+    if "nominal_metrics" in check:
+        partial = check["nominal_metrics"]
+        if (
+            not full
+            or failed
+            or values is not None
+            or not valid(partial)
+            or partial.keys() != (NOMINAL.keys() & gates.keys())
+        ):
+            raise ValueError("Invalid nominal quality measurements")
     if values is not None and (
         not full
         or failed
@@ -70,6 +115,7 @@ def _row(check, gates, n):
         "full": full,
         "failed": failed,
         "complete": values is not None,
+        "nominal_metrics": check.get("nominal_metrics"),
         **(values or {}),
     }
 

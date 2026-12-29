@@ -191,6 +191,15 @@ def score_run(args):
         if len(records) != len(subset):
             raise ValueError("Unknown or duplicate checkpoint")
     stop_at = None
+    bounds = getattr(args, "quality_gates", None)
+    if bounds is not None:
+        from .boards import quality_target
+
+        # Recheck the pinned stage. A retry cannot follow a moving target to another save.
+        if smoke or level is not None or len(records) != 1 or args.stage not in ("nominal", "final"):
+            raise ValueError("Expected a single quality replay")
+        if quality_target(args.run, bounds) != (records[0]["file"], args.stage):
+            return {"run": str(args.run), "stage": args.stage, "scored": 0}
     if level is not None:
         from .boards import unresolved
 

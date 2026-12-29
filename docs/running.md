@@ -146,7 +146,9 @@ For example, these limits require the same policy to meet both criteria.
 ```
 
 The report records the bounds and a checkpoint history under
-`speedrun[].quality`. The CSV distinguishes the first certified time
+`speedrun[].quality`. For an unresolved time,
+[queue one stage](queue.md#budget-one-stage-toward-a-quality-target)
+to check the earliest remaining save. The CSV distinguishes the first certified time
 (`time_to_quality_s`) from an observed pass (`quality_observed_s`) and
 the earliest unresolved save (`quality_next_save_s`). The
 [explorer](results.md#how-soon-did-one-checkpoint-meet-my-quality-limits)

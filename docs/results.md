@@ -101,8 +101,11 @@ limit must hold at the same save, alongside zero nominal failures and
 three complete replays. A single witnessed nominal failure disqualifies
 a save. Published measurements that already exceed a limit can also
 rule it out. Missing measurements cannot establish a pass.
+For example, if a complete nominal replay already exceeds the MPJPE
+limit, a [quality replay job](queue.md#budget-one-stage-toward-a-quality-target)
+can skip the two stress tests. A subset mean cannot justify that exclusion.
 
-For example, [XMimic official seed 1](../benchmarks/official_g1_v1/comparison.json)
+[XMimic official seed 1](../benchmarks/official_g1_v1/comparison.json)
 first finished the library at 52.11 s with a local MPJPE of 16.015 mm.
 At 61.64 s it achieved 15.492 mm. Both saves had 23 DR failures. With
 the 16 mm limit, 61.64 s is the observed upper bound. The first save

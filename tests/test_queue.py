@@ -159,6 +159,30 @@ def test_next_requires_a_single_nominal_target(tmp_path, monkeypatch, capsys, ex
     assert not (tmp_path / "q").exists()
 
 
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--stage", "nominal", "--gates", "FILE"],
+        ["--stage", "quality"],
+        ["--stage", "quality", "--gates", "FILE", "--select", "last"],
+        ["--stage", "quality", "--gates", "FILE", "--unresolved", "100"],
+        ["--stage", "quality", "--gates", "FILE", "--reuse-nominal"],
+        ["--stage", "quality", "--gates", "FILE", "--failures-from", "FILE"],
+        ["--stage", "quality", "--gates", "FILE", "--smoke"],
+    ],
+)
+def test_quality_plans_are_specific_to_one_non_synthetic_checkpoint(tmp_path, monkeypatch, capsys, extra):
+    limits = tmp_path / "gate.json"
+    save(limits, {"mpjpe_mm": 20})
+    save(tmp_path / "run.json", {"status": "completed"})
+    args = ["add", tmp_path / "q", tmp_path, "--python", sys.executable]
+    if "--smoke" not in extra:
+        args.extend(("--store", tmp_path))
+    with pytest.raises(ValueError, match="quality"):
+        mplay(monkeypatch, capsys, *args, *(limits if s == "FILE" else s for s in extra))
+    assert not (tmp_path / "q").exists()
+
+
 def test_limits_account_for_quota_affinity_and_reclaimable_pages(tmp_path):
     from mimicplayground.replay_queue import MemoryPressure, capacity, limits
 

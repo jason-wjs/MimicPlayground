@@ -1083,7 +1083,8 @@ function exploreQuality(row,gates){
   for(const save of historyFor(row)){
     if(save.failure_floor>0)continue;
     const values=known.get(save.seconds)??save.metrics;
-    if(values&&Object.entries(gates).some(([k,cap])=>Number.isFinite(values[k])&&values[k]>cap))continue;
+    const measured=values??save.nominal_metrics;
+    if(measured&&Object.entries(gates).some(([k,cap])=>Number.isFinite(measured[k])&&measured[k]>cap))continue;
     if(!save.full_nominal||!values||Object.keys(gates).some(k=>!Number.isFinite(values[k]))){
       next??=save.seconds;
     }else{

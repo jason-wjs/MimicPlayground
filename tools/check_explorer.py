@@ -154,6 +154,9 @@ def check(page, source, width):
             assert "Report limits" in page.locator("#inspect").inner_text()
             assert page.locator("#inspectAudit").count() == 0
             layout()
+            by_name = {s["run"]: s["quality"]["checks"] for s in group["speed"]}
+            for r in group["fixed"]:
+                histories[r["method"], r["recipe"], r["seed"]] = by_name[r["run"]]
         if not all((r["method"], r["recipe"], r["seed"]) in histories for r in group["fixed"]):
             return
         level.select_option("custom")
@@ -171,24 +174,19 @@ def check(page, source, width):
             key = r["method"], r["recipe"], r["seed"]
             checks = histories[key]
             known = {p["seconds"]: p for p in group["fixed"] + group["pareto"] if p["run"] == r["run"]}
-            passed = next(
-                (
-                    p["seconds"]
-                    for p in sorted(known.values(), key=lambda r: r["seconds"])
-                    if not p["failed"] and p["mpjpe_mm"] <= 16 and p["dr_failed"] <= 40
-                ),
-                None,
-            )
-            pending = next(
-                (
-                    c["seconds"]
-                    for c in checks
-                    if not c["failure_floor"]
-                    and c["seconds"] not in known
-                    and (passed is None or c["seconds"] < passed)
-                ),
-                None,
-            )
+            passed = pending = None
+            for c in checks:
+                if c["failure_floor"]:
+                    continue
+                when = c["seconds"]
+                available = known.get(when) or c.get("metrics")
+                measured = available or c.get("nominal_metrics", {})
+                if measured.get("mpjpe_mm", 0) > 16 or measured.get("dr_failed", 0) > 40:
+                    continue
+                if available and {"mpjpe_mm", "dr_failed"}.issubset(available):
+                    passed = when
+                    break
+                pending = pending or when
             expected = "Unresolved" if pending else "Certified" if passed else "Not reached"
             fields = rows.nth(i).locator("td").all_inner_texts()
             assert fields[2] == expected, (r["run"], fields, pending, passed)
