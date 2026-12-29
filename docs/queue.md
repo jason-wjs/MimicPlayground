@@ -507,8 +507,23 @@ A superseded job scores zero saves and cannot move to a new one.
 The evaluator groups longer clips first. Early clip counts can therefore
 understate how much work has finished. `queue progress` reads the partial
 journals of running or interrupted jobs without locking the queue or
-opening policies. A full job requires a checksum scan of the saved batches.
-Use `status` for a cheaper job listing.
+opening policies. By default a full job requires a checksum scan of the
+saved batches. Use `status` for a cheaper job listing.
+
+For a quick check between scans on a shared filesystem, run
+
+```sh
+.venv/bin/mplay queue progress "$BONES" "$FULL" --counters-only
+```
+
+This reads the journal inputs and the latest counter record. It skips
+listing and opening batch files. Each available record has status
+`counters_only`, a batch count, clip counts and the age of the last
+update. A missing counter record, including during the first batch, gives
+`unavailable`. Clip counts can lag a new batch or a recovery. This mode
+cannot verify saved work, measure a rate or estimate a finish time.
+Omit `--since`, `--steps-per-core-s` and extra readers. Use the default
+scan for the work and time estimates below.
 
 - `clip_fraction` is the fraction of motions with a saved batch.
 - `awaiting_first_batch` means the full replay has recorded its inputs

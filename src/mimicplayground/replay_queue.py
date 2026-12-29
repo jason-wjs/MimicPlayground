@@ -522,6 +522,9 @@ def configure(sub, default_xml):
     c.add_argument("--since", type=Path, help="Measure only work completed since a previous progress JSON")
     c.add_argument("--readers", type=int, default=1, help="Concurrent readers for sealed replay batches")
     c.add_argument(
+        "--counters-only", action="store_true", help="Read clip counters without batch checks or projections"
+    )
+    c.add_argument(
         "--steps-per-core-s", type=float, help="Estimate core hours for single-checkpoint full replays"
     )
 
@@ -529,12 +532,16 @@ def configure(sub, default_xml):
 def _progress(args, estimate=None):
     from .replay_progress import brief
 
-    previous = read(args.since) if getattr(args, "since", None) else None
     readers = getattr(args, "readers", 1)
+    counters = getattr(args, "counters_only", False)
+    if counters and (getattr(args, "since", None) or readers != 1 or estimate is not None):
+        raise ValueError("Omit --since, --steps-per-core-s and extra --readers with --counters-only")
+    previous = read(args.since) if getattr(args, "since", None) else None
+    options = {"readers": readers, "estimate": estimate, "counters_only": counters}
     if not getattr(args, "additional", None):
         if previous is not None and "jobs" not in previous:
             raise ValueError("Expected a single-queue progress snapshot")
-        return brief(status(args.directory), previous, readers=readers, estimate=estimate)
+        return brief(status(args.directory), previous, **options)
 
     paths = [p.resolve() for p in (args.directory, *args.additional)]
     if not all(p.is_dir() for p in paths):
@@ -546,7 +553,7 @@ def _progress(args, estimate=None):
     totals, queues = Counter(), {}
     for path in paths:
         prior = previous["queues"].get(path.name, {"jobs": []}) if previous is not None else None
-        snapshot = brief(status(path), prior, readers=readers, estimate=estimate)
+        snapshot = brief(status(path), prior, **options)
         totals.update(snapshot["counts"])
         queues[path.name] = snapshot
     return {"counts": dict(totals), "queues": queues}

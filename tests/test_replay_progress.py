@@ -89,6 +89,61 @@ def test_remaining_work_uses_control_lengths_and_credits_early_termination(tmp_p
     assert {p: p.stat().st_mtime_ns for p in path.iterdir()} == before
 
 
+def test_fast_counters_read_no_parts_and_never_project(tmp_path, monkeypatch):
+    import sys
+
+    from mimicplayground import cli
+
+    first, second = tmp_path / "initial", tmp_path / "stress"
+    first_path = pending(first, monkeypatch)
+    pending(second, monkeypatch, ("nominal", "delay20", "dr"), reuse=True)
+    before = {p: p.stat().st_mtime_ns for p in first_path.iterdir()}
+    monkeypatch.setattr(progress, "_batches", lambda *args: pytest.fail("read a batch"))
+    original = type(first_path).glob
+
+    def no_list(path, *args, **kwargs):
+        assert not path.name.endswith(".partial"), "listed journal"
+        assert path.name != "eval", "visited unrelated checkpoints"
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(type(first_path), "glob", no_list)
+    args = SimpleNamespace(directory=first, operation="progress", counters_only=True, additional=[second])
+    out = queue(args)
+    assert out["counts"] == {"running": 2}
+    assert str(tmp_path) not in json.dumps(out)
+    for q, profiles in (("initial", ["nominal"]), ("stress", ["delay20", "dr"])):
+        (obs,) = out["queues"][q]["jobs"][0]["partial"]
+        assert obs["status"] == "counters_only" and obs["profiles"] == profiles
+        assert obs["completed_clips"] == 2 and obs["clip_fraction"] == 0.4
+        assert obs["workers"] == obs["attempt"] == 1 and obs["active_s"] == 70
+        assert obs["last_write_age_s"] >= 0 and obs["parts"] == 2
+        assert obs["work_fraction"] is obs["projected_remaining_s"] is None
+        assert not {"completed_steps", "executed_steps", "window_sha256", "steps_per_s"} & obs.keys()
+    monkeypatch.setattr(sys, "argv", ["mplay", "queue", "progress", str(first), "--counters-only"])
+    cli.main()
+    assert {p: p.stat().st_mtime_ns for p in first_path.iterdir()} == before
+
+
+def test_counters_never_treat_a_missing_or_impossible_record_as_zero_work(tmp_path, monkeypatch):
+    path = pending(tmp_path, monkeypatch)
+    args = SimpleNamespace(directory=tmp_path, operation="progress", counters_only=True)
+    record = path / "progress.json"
+    original = json.loads(record.read_text())
+    for bad in ({"clips": 6}, {"clips": -1}, {"parts": True}, {"parts": 4}, {"active_s": -1}):
+        save(record, original | bad)
+        assert queue(args)["jobs"][0]["partial"] == [{"status": "unavailable"}]
+    record.unlink()
+    assert queue(args)["jobs"][0]["partial"] == [{"status": "unavailable"}]
+
+
+@pytest.mark.parametrize("options", [{"since": "missing.json"}, {"steps_per_core_s": 2}, {"readers": 2}])
+def test_no_work_options_with_counters_only(tmp_path, monkeypatch, options):
+    pending(tmp_path, monkeypatch)
+    args = SimpleNamespace(directory=tmp_path, operation="progress", counters_only=True, **options)
+    with pytest.raises(ValueError, match="--counters-only"):
+        queue(args)
+
+
 def test_capacity_covers_open_and_waiting_full_jobs_without_double_charging_nominal(tmp_path, monkeypatch):
     import sys
 

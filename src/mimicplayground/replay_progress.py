@@ -144,7 +144,22 @@ def _completed(files, token, profiles, count, readers=1):
     return len(seen), scheduled, executed
 
 
-def inspect(path, *, dispatcher=None, readers=1):
+def _check_counters(state, total):
+    active = state["active_s"]
+    if (
+        type(total) is not int
+        or any(type(state[k]) is not int for k in ("clips", "parts", "workers", "attempt", "resumed_clips"))
+        or not 0 <= state["parts"] <= state["clips"] <= total
+        or not 0 <= state["resumed_clips"] <= state["clips"]
+        or min(state["workers"], state["attempt"], total) < 1
+        or type(active) not in (int, float)
+        or not math.isfinite(active)
+        or active < 0
+    ):
+        raise ValueError("Invalid progress counters")
+
+
+def inspect(path, *, dispatcher=None, readers=1, counters_only=False):
     """Use committed parts only. A single reading can project only a coherent first attempt."""
     manifest = (path / "inputs.json").read_bytes()
     inputs = json.loads(manifest)["inputs"]
@@ -153,6 +168,9 @@ def inspect(path, *, dispatcher=None, readers=1):
     try:
         state = read(progress)
     except FileNotFoundError:
+        if counters_only:
+            # No directory scan to distinguish a new journal from a publication race.
+            raise
         # The writer publishes inputs before computing the longest batch.
         # Without a first seal there is no worker clock or usable interval.
         if (
@@ -181,6 +199,8 @@ def inspect(path, *, dispatcher=None, readers=1):
             "clip_fraction": 0.0,
             "projected_remaining_s": None,
         }
+    if counters_only:
+        _check_counters(state, inputs["clips"])
     active, clips = state["active_s"], state["clips"]
     info = {
         "checkpoint": path.parent.name,
@@ -196,6 +216,8 @@ def inspect(path, *, dispatcher=None, readers=1):
         "work_fraction": None,
         "projected_remaining_s": None,
     }
+    if counters_only:
+        return info | {"status": "counters_only", "parts": state["parts"]}
     if inputs["split"] != "full" or inputs["scope"] in ("smoke", "subset"):
         return info
     dataset = for_evidence(inputs["scope"], inputs["protocol"])
@@ -246,7 +268,17 @@ def _interval(obs, previous):
     )
 
 
-def brief(data, previous=None, *, readers=1, estimate=None):
+def _journals(root, stage, selected):
+    pattern = ".witness*.partial" if stage == "witness" else f".{stage}.partial"
+    if selected == ["all"]:
+        return sorted(root.glob(f"*/{pattern}"))
+    # Most live queries target one save. Avoid a metadata lookup for every
+    # unrelated checkpoint on a network mount.
+    folders = {root / s for s in selected if s not in ("", ".", "..") and Path(s).name == s}
+    return sorted(path for folder in folders for path in folder.glob(pattern))
+
+
+def brief(data, previous=None, *, readers=1, estimate=None, counters_only=False):
     """Expose short local names, leaving motion IDs, directories and commands private."""
     if type(readers) is not int or readers < 1:
         raise ValueError("Expected a positive number of readers")
@@ -271,26 +303,27 @@ def brief(data, previous=None, *, readers=1, estimate=None):
             selected = job["select"]
             if selected == ["last"]:
                 selected = [read(run / "checkpoints.json")[-1]["file"]]
-            pattern = "*/.witness*.partial" if stage == "witness" else f"*/.{stage}.partial"
-            for path in sorted((run / "eval").glob(pattern)):
+            for path in _journals(run / "eval", stage, selected):
                 if stage == "witness":
                     token = job.get("nomination_sha256")
                     if path.name not in (".witness.partial", f".witness-{token}.partial"):
                         continue
                     if read(path / "inputs.json")["inputs"].get("nomination_sha256") != token:
                         continue
-                if selected == ["all"] or path.parent.name in selected:
-                    attempt = item.get("attempts", 1)
-                    obs = inspect(
-                        path, dispatcher=(item["id"], attempt, item.get("started")), readers=readers
-                    )
-                    if previous is not None or item["state"] != "running" or attempt != 1:
-                        obs.pop("steps_per_s", None)
-                        obs.pop("rate_basis", None)
-                        obs["projected_remaining_s"] = None
-                    if previous is not None and item["state"] == "running":
-                        _interval(obs, snapshots.get(obs.get("window_sha256")))
-                    partial.append(obs)
+                attempt = item.get("attempts", 1)
+                obs = inspect(
+                    path,
+                    dispatcher=(item["id"], attempt, item.get("started")),
+                    readers=readers,
+                    counters_only=counters_only,
+                )
+                if previous is not None or item["state"] != "running" or attempt != 1:
+                    obs.pop("steps_per_s", None)
+                    obs.pop("rate_basis", None)
+                    obs["projected_remaining_s"] = None
+                if previous is not None and item["state"] == "running":
+                    _interval(obs, snapshots.get(obs.get("window_sha256")))
+                partial.append(obs)
         except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError):
             # Publication removes the journal immediately. Do not interfere with the writer.
             partial.append({"status": "unavailable"})
