@@ -12,20 +12,7 @@ from nabla_window import verify
 
 from mimicplayground.catalog import BONES
 from mimicplayground.compare import read
-
-UPDATES = (43000, 43500, 43750, 44000, 44500)
-TERMS = (
-    "rew/body_pos",
-    "rew/body_ori",
-    "rew/body_lin_vel",
-    "rew/body_ang_vel",
-    "rew/root_pos",
-    "rew/root_ori",
-    "rew/action_rate",
-    "rew/joint_limit",
-    "rew/term_pen",
-)
-METRICS = ("wall_s", "actor_loss", "critic_loss", "grad_norm", "term_rate", "rew_mean", *TERMS)
+from mimicplayground.nabla_trace import METRICS, TERMS, UPDATES, extrema
 
 
 def samples(path):
@@ -101,16 +88,12 @@ def report(run, windows):
     if not snapshots[2]["observer_s"] < loaded < snapshots[3]["observer_s"] + 1:
         raise ValueError("Exchange time outside the matched save interval")
     trace = [rows[i] for i in range(UPDATES[0], UPDATES[-1] + 1, 10)]
-    extrema = {
-        key: fn(trace, key=lambda r: r[key])["iter"]
-        for key, fn in (("critic_loss", max), ("rew_mean", min), ("rew/action_rate", min), ("term_rate", max))
-    }
     return {
         "seed": info["seed"],
         "timing_eligible": False,
         "action_rate_space": cfg["action_rate_space"],
         "exchange": {"updates": 44000, "elapsed_s_approx": loaded, "prefetch_wait_s": swap["wait_s"]},
-        "extrema_iterations": extrema,
+        "extrema_iterations": extrema(trace),
         "snapshots": snapshots,
         "trace": trace,
     }

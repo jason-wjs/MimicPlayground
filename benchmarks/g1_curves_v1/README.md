@@ -54,13 +54,21 @@ under nominal conditions.
 | 44,000 | 5 / 5 / 4 | 1 / 7 | 21.27 / 23.10 / 22.52 |
 | 44,500 | 7 / 4 / 6 | 5 / 3 | 23.01 / 24.55 / 24.34 |
 
-In the [aligned trainer log](../../docs/nabla.md), the lowest sampled
+In the [aligned trainer log](traces/nabla-native6h-s0.json), the lowest sampled
 reward and action-rate term occurred at iteration 43,650. Critic loss
 peaked at 43,670 and termination rate at 43,680. The measured degradation
 was already present before the working set changed at 44,000. The
 timing alone cannot identify its cause. This interval was selected
 after observing seed 0, so replication requires the same updates in a
 second run.
+
+In **Checkpoint history**, select the 43,000–44,500 update experiment
+and keep **Training update** as the horizontal axis. Select a point in
+the replay plot and inspect the aligned training log. Switch between
+mean reward, critic loss, termination rate and the action-rate reward.
+The slider moves by ten log iterations. The extreme-value button jumps
+to the first sampled maximum or minimum. The log records a training
+signal every ten updates. Only the five policy saves have CPU results.
 
 ```bash
 .venv/bin/mplay learning-curve "$NATIVE" --store "$STORE" \
@@ -69,7 +77,14 @@ second run.
   --trainer-before 1800 10800 21600 --out runs/by-trainer.json
 .venv/bin/mplay learning-curve "$NATIVE" --store "$STORE" \
   --updates 43000 43500 43750 44000 44500 --out runs/by-update.json
+.venv/bin/python tools/nabla_transition.py --run "$NATIVE" \
+  --windows "$WINDOWS" > runs/transition.json
 ```
+
+See [native window preparation](../../docs/nabla.md) for the required
+private inputs. The dashboard checks the five actor digests, both
+clocks, the reward decomposition and the exchange interval before
+linking the two plots.
 
 ## PartyMimic calibration on Full-323K
 

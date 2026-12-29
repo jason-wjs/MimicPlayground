@@ -220,6 +220,21 @@ def check(page, source, width):
         assert f"{series['common_success']:,} shared" in page.locator("#historySummary").inner_text()
         page.locator("#historyKeys button").last.click()
         points = series["runs"][-1]["points"]
+        training = series["runs"][-1].get("training")
+        assert page.locator("#trainingTrace").is_visible() == bool(training)
+        if training:
+            samples = training["samples"]
+            assert page.locator("#traceGraph").is_visible()
+            for k, extreme in [(1, min), (2, max), (3, max), (4, min)]:
+                page.locator("#traceMetric").select_option(str(k))
+                target = extreme(samples, key=lambda t: t[k])[0]
+                probe = page.locator("#traceProbe")
+                probe.press("Home")
+                assert f"{samples[0][0]:,}" in page.locator("#traceValue").inner_text()
+                page.locator("#traceExtreme").click()
+                assert f"{target:,}" in page.locator("#traceValue").inner_text()
+                assert int(probe.input_value()) == (target - samples[0][0]) // 10
+            assert len(page.locator("#traceGraph polyline").get_attribute("points").split()) == len(samples)
         assert page.locator("#historyRows tr").count() == len(points)
         page.locator("#historyProfile").select_option("dr")
         page.locator("#historyMetric").select_option("lost")
@@ -243,6 +258,9 @@ def check(page, source, width):
         if series["recipe"] == "native6h":
             page.locator("#historyAxis").select_option("trainer_s")
             assert "Trainer time" in graph.text_content()
+            if training:
+                assert page.locator("#traceHint").is_visible()
+                assert page.locator("#traceGraph").is_hidden()
         page.locator("#historyAxis").select_option("checkpoint_s")
         page.locator("#historyMetric").select_option("failed")
         assert not any(s in page.locator("#history").inner_text() for s in ("NaN", "undefined", "Infinity"))

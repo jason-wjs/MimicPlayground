@@ -71,6 +71,14 @@ means the candidate added less error under the perturbation. Check
 the two absolute errors as well, since a less accurate nominal
 policy can still have a smaller increase.
 
+To align a native training trace with policy replays, pass the output of
+`tools/nabla_transition.py` to `dashboard --nabla-traces` alongside
+`--curves` with its matching [update history](../benchmarks/g1_curves_v1/).
+The `--benchmarks` mode finds these traces in `g1_curves_v1/traces/`.
+The trace panel follows the selected seed. It aligns the plots when
+the horizontal axis shows training updates. No CPU score is inferred
+between saved policies.
+
 ## Compare working-set coverage with control quality
 
 **NablaMimic working sets** plots the time of the last saved actor.

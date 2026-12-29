@@ -139,6 +139,9 @@ def main():
     c.add_argument(
         "--curves", type=Path, nargs="+", help="Verified G1 checkpoint histories on fixed dev sets"
     )
+    c.add_argument(
+        "--nabla-traces", type=Path, nargs="+", help="Native trainer samples for matching update histories"
+    )
     c.add_argument("--research", type=Path, nargs="+", help="Repeated, matched XMimic research comparisons")
     c.add_argument(
         "--paired", type=Path, nargs="+", help="Paired-304K data audit followed by Sparse5 results"
@@ -206,6 +209,7 @@ def main():
             "cohorts",
             "studies",
             "curves",
+            "nabla_traces",
             "research",
             "paired",
             "latency_studies",

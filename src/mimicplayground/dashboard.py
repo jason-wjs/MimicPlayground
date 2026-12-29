@@ -675,6 +675,7 @@ def release_inputs(root):
         "start_studies": sorted((root / "g1_starts_v1").glob("*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
         "curves": sorted((root / "g1_curves_v1").glob("*.json")),
+        "nabla_traces": sorted((root / "g1_curves_v1/traces").glob("*.json")),
         "research": sorted((root / "g1_research_v1").glob("*.json")),
         "paired": sorted(paired.glob("*.json"), key=lambda p: (p != audit, p.name)),
     }
@@ -693,6 +694,7 @@ def build(
     latency_studies=None,
     start_studies=None,
     curves=None,
+    nabla_traces=None,
     fast_study=None,
 ):
     from . import curve_view, fast_view, paired_view, research_view, study_view
@@ -710,7 +712,7 @@ def build(
         ),
         cohorts=cohort_series(cohorts or []),
         studies=study_view.series(studies or []) + research_view.series(research or []),
-        curves=curve_view.series(curves or [], diagnostics or []),
+        curves=curve_view.series(curves or [], diagnostics or [], traces=nabla_traces or []),
         paired=paired_view.series(paired or []),
         fast_study=fast_view.checked(read(fast_study)) if fast_study else None,
     )

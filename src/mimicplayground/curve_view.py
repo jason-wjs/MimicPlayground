@@ -3,6 +3,7 @@
 import math
 import re
 
+from . import nabla_trace
 from .catalog import for_scope
 from .compare import RULES, read
 from .evaluate import SIZES
@@ -155,9 +156,10 @@ def _match_dev(raw, run, ref):
         raise ValueError("Last curve point differs from verified dev results")
 
 
-def series(paths, diagnostics=()):
+def series(paths, diagnostics=(), *, traces=()):
     """Require feasible outcome transitions and exclude user-supplied labels, paths and digests."""
-    if not paths:
+    pending = nabla_trace.index(traces)
+    if not paths and not pending:
         return []
     refs = {}
     for path in diagnostics:
@@ -186,8 +188,18 @@ def series(paths, diagnostics=()):
                 prior_cut = cut
                 possible_failures += added
             _match_dev(raw, record, refs.get(key))
-            runs.append({"seed": seed, "points": points})
+            run = {"seed": seed, "points": points}
+            if (
+                header["recipe"] == "native6h"
+                and header["axis"] == "updates"
+                and tuple(header["targets"]) == nabla_trace.UPDATES
+                and seed in pending
+            ):
+                run["training"] = nabla_trace.checked(pending.pop(seed), raw, record)
+            runs.append(run)
         if header["clips"] - header["common_success"] > possible_failures:
             raise ValueError("Shared set excludes more motions than could have failed")
         groups.append(header | {"runs": sorted(runs, key=lambda r: r["seed"])})
+    if pending:
+        raise ValueError("Each native training trace needs the corresponding fixed-update learning curve")
     return groups
