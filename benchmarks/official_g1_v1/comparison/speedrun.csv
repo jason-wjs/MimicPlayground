@@ -1,0 +1,10 @@
+run,method,seed,time_to_coverage_s,resolution_s,time_to_quality_s,t99_seconds,t99_observed_s,t99_status,t99.9_seconds,t99.9_observed_s,t99.9_status,t99.99_seconds,t99.99_observed_s,t99.99_status,t100_seconds,t100_observed_s,t100_status
+xmimic-official-s3,xmimic,3,51.23292180150747,7.333190876990557,,,51.23292180150747,unresolved,,51.23292180150747,unresolved,,51.23292180150747,unresolved,51.23292180150747,51.23292180150747,certified
+xmimic-official-s1,xmimic,1,52.1104547418654,2.2567746452987194,,,52.1104547418654,unresolved,,52.1104547418654,unresolved,,52.1104547418654,unresolved,52.1104547418654,52.1104547418654,certified
+mimicnow-official-s2,mimicnow,2,893.2456520944834,291.93876922503114,,,893.2456520944834,unresolved,,893.2456520944834,unresolved,,893.2456520944834,unresolved,893.2456520944834,893.2456520944834,certified
+partymimic-official-s1,partymimic,1,,,,,1500.0367549583316,unresolved,,,unresolved,,,not_reached,,,not_reached
+partymimic-official-s2,partymimic,2,,,,,1514.0549542345107,unresolved,,,unresolved,,,not_reached,,,not_reached
+partymimic-official-s3,partymimic,3,,,,,1506.932679016143,unresolved,,,unresolved,,,not_reached,,,not_reached
+mimicnow-official-s1,mimicnow,1,,,,,892.70415546,unresolved,,892.70415546,unresolved,,892.70415546,unresolved,,,not_reached
+mimicnow-official-s3,mimicnow,3,,,,,893.1918367706239,unresolved,,893.1918367706239,unresolved,,893.1918367706239,unresolved,,,not_reached
+xmimic-official-s2,xmimic,2,,,,,62.50072195380926,unresolved,,62.50072195380926,unresolved,,62.50072195380926,unresolved,,,not_reached

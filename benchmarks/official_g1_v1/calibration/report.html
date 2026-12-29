@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MimicPlayground · BONES-SEED</title>
+<style>
+body{margin:5vw auto;padding:0 4vw;max-width:1100px;font:16px/1.5 system-ui;color:#17283e}
+a{color:#006656}h1{font-size:2rem;letter-spacing:-.04em}div{overflow:auto}
+table{border-collapse:collapse;width:100%;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:12px;border-bottom:1px solid #c9d8da}th:first-child{text-align:left}
+thead{background:#e2f2ef}small{color:#4d6070}
+</style>
+<small>MIMICPLAYGROUND &nbsp; / &nbsp; official &nbsp; / &nbsp; seeds [0]</small>
+<h1>How fast can a G1 master 129,514 motions?</h1>
+<p>One H100 · 1,800 s cap · CPU MuJoCo · same library for training and evaluation</p>
+<div><table><thead><tr><th>Method</th><th>Certified runs</th><th>T@100%</th><th>Last s</th>
+<th>Failed</th><th>MPJPE mm</th><th>Drift cm</th><th>Delay fails</th><th>DR fails</th>
+<th>P99 ms</th><th>Eligible</th></tr></thead><tbody><tr><th>mimicnow</th><td>0/1</td><td>—</td><td>892.94</td><td>2</td><td>21.49</td><td>6.62</td><td>19</td><td>13</td><td>1.39</td><td>—</td></tr><tr><th>partymimic</th><td>0/1</td><td>—</td><td>1418.83</td><td>147</td><td>12.75</td><td>15.85</td><td>122</td><td>97</td><td>1.33</td><td>—</td></tr><tr><th>xmimic</th><td>1/1</td><td>60.76 s</td><td>60.76</td><td>0</td><td>15.42</td><td>5.25</td><td>34</td><td>16</td><td>3.40</td><td>—</td></tr></tbody></table></div>
+<p>Medians across seeds. T@100% requires proof of the earliest zero-failure save for every seed.
+Last s is the time of the last eligible save. Errors include executed prefixes on failed motions.
+Check common successes in the paired results before comparing errors.</p>
+<p>Eligibility requires full coverage, every regression check and a material improvement on a majority
+of matched seeds. A dash indicates a baseline, an incomplete comparison or an uncertified time.</p>
+<details><summary>Screen · 4,096 motions · time / failed / local MPJPE</summary>
+<ul><li><strong>mimicnow-official-s0</strong> &nbsp; 300.9s / 7 / 26.1mm → 600.9s / 0 / 22.5mm → 892.9s / 0 / 21.6mm</li><li><strong>partymimic-official-s0</strong> &nbsp; 568.0s / 7 / 14.4mm → 994.8s / 3 / 13.7mm → 1418.8s / 3 / 12.9mm</li><li><strong>xmimic-official-s0</strong> &nbsp; 18.8s / 8 / 22.3mm → 31.3s / 2 / 18.5mm → 42.6s / 1 / 15.9mm → 56.3s / 0 / 15.6mm → 58.5s / 0 / 15.5mm → 60.8s / 0 / 15.4mm</li></ul></details>
+<p><a href="speedrun.csv">Speedrun</a> · <a href="fixed_budget.csv">Fixed budget</a> ·
+<a href="pareto.json">Pareto frontier</a> · <a href="paired.json">Paired results</a> ·
+<a href="dataset_manifest.json">Manifest</a></p></html>

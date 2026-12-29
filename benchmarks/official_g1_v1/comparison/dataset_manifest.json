@@ -1,0 +1,100 @@
+{
+  "protocol": "boneseed-g1-h100-v1",
+  "revision": "local-v003",
+  "states": "088d5caaa935ca1fad9c6f09d0145fad12af1a97f2d5437b592a95cd5a5098ce",
+  "fixture_sha256": "1499ee5644dd5ef9854a6175ed4df85b56b3389f27df34b14a38d910814230b2",
+  "init": "p_init",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "clips": 129514,
+  "frames": 47333530,
+  "index_sha256": "afd768012cddc6dfddbe5b0128e81906b166ff0e9b097aa749d502fb851eabbb",
+  "ordered_names_sha256": "40b301ba24d1343e24b06fdf1e7ae5c8dffe5462ac29ceb837988ed2b2246ced",
+  "rules_sha256": "6150d5488841c5eb5dd09fda2e2e9ae6f4087aed549e47ed791d0fcef4269507",
+  "budget_s": 1800,
+  "recipe": "official",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "memory_mib": 81559,
+  "driver": "590.48.01",
+  "cpu": "Intel(R) Xeon(R) Platinum 8468",
+  "latency_affinity": [
+    88
+  ],
+  "baseline": "partymimic",
+  "quality_gates": null,
+  "runs": {
+    "mimicnow-official-s1": {
+      "upstream": "5b88138e0ceebb16f29b692da0d216090c216c86",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "85bbca51bed231632ccac8562baba32ce92d9653a987a2efec445fc07943573c",
+      "policy_sha256": "ef0e7edc96c13c963dd1e613bf11615715138ba66e523f5dcc97a3f8c2e0f067",
+      "replay_s": 2954.031217355281
+    },
+    "mimicnow-official-s2": {
+      "upstream": "5b88138e0ceebb16f29b692da0d216090c216c86",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "214441c1d95b66dced23877af74bf6acb6a00b1e984280a2d4997dbb8f218d2f",
+      "policy_sha256": "6a06c3d3952a86d84f714b99db29a853db0a452e1bfd1a74af3e0e8244dc29cf",
+      "replay_s": 5692.163435161114
+    },
+    "mimicnow-official-s3": {
+      "upstream": "5b88138e0ceebb16f29b692da0d216090c216c86",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "59db5fefcf72e9e22bc1c1ccb56b1f0300cd86fa79013c38b4b43afa29d280a4",
+      "policy_sha256": "f47fd3252a302dcb28aa334a0b4c0327d898da518a3e2751a48c5688afce26b2",
+      "replay_s": 4440.372749499977
+    },
+    "partymimic-official-s1": {
+      "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": "dd2cce06d7378317e6f918b01336e5585f47b2d9e0f16152401a5c55b8e6f819",
+      "checkpoint_sha256": "987ac76cbb456635f8ad10de04fcbba1c92004b1dd5d4c98c9589857cdd6ae33",
+      "policy_sha256": "bba5cf93f0d4fabd41fe302be179133a63c1c6240abdeecb6894c7240d14aed6",
+      "replay_s": 3738.1534431166947
+    },
+    "partymimic-official-s2": {
+      "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": "dd2cce06d7378317e6f918b01336e5585f47b2d9e0f16152401a5c55b8e6f819",
+      "checkpoint_sha256": "88f086709282e0c3842d465559ad7f22981b1755daba6455b5a14e4ba9ef485f",
+      "policy_sha256": "85f93ca07032ebc337e2056a2e9269bdd4b81a16183388e3ee61e8479557ec04",
+      "replay_s": 4315.363050661981
+    },
+    "partymimic-official-s3": {
+      "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": "dd2cce06d7378317e6f918b01336e5585f47b2d9e0f16152401a5c55b8e6f819",
+      "checkpoint_sha256": "2a72b214ed5b58344e8b149eea3ec9ae96a90de4648f2559d007cefeeec3274c",
+      "policy_sha256": "9ccfb195179e7c13dedf4e19e473ca336e643418a3617150c2e26e52a206f17d",
+      "replay_s": 3792.991155900061
+    },
+    "xmimic-official-s1": {
+      "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "c0f5ec0a911f30fb9bf3c7702c83293dcde1cd04a0268ac89f42c423024ff7f7",
+      "policy_sha256": "401a5b4ec7fb5a51bed7eb47c513e78e3312c87407d4054f9da3590042fa7d56",
+      "replay_s": 2760.174091473222
+    },
+    "xmimic-official-s2": {
+      "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "b51b0ccd2e4aa0f46a5ba2509602fb2dba26ddca3c4110c080566859164f6b64",
+      "policy_sha256": "30df5e73996376ac5d37bb9ed55e83fded5e3cbaeaf3e90335f6999b4857cf04",
+      "replay_s": 4349.500760175288
+    },
+    "xmimic-official-s3": {
+      "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "9b6c74a73c360464874494246d87e029b48bf5ea4ff0cf128719a8cf227ccc37",
+      "policy_sha256": "141c081392e76c44e50224eaf93190780d8013470f4bdd0ee38f60e5f2f26ba6",
+      "replay_s": 4198.273815508932
+    }
+  }
+}
