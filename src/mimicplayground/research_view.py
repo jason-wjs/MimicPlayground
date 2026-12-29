@@ -184,10 +184,12 @@ def rows(data):
     return result
 
 
-def series(paths):
-    result, seen = [], set()
+def series(paths, repeats=()):
+    result, seen, sources = [], set(), []
     for i, path in enumerate(paths):
-        report = rows(read(path))
+        data = read(path)
+        report = rows(data)
+        sources.append((data, report))
         mark_repeats(report, f"research-{i}")
         for row in report:
             key = (row["seed"], tuple((p["variant"], p["update"]) for p in row["points"]))
@@ -195,4 +197,8 @@ def series(paths):
                 raise ValueError("Duplicate published research pair")
             result.append(row)
             seen.add(key)
+    if repeats:
+        from .research_repeat_view import attach
+
+        attach(repeats, sources)
     return result

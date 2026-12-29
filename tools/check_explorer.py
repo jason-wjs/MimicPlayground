@@ -470,6 +470,28 @@ def check(page, source, width):
                             f"Initial compiler caches {word}" in page.locator("#studyQuestion").inner_text()
                         )
                     profile = page.locator("#studyProfile").input_value()
+                    repeats = [
+                        point["reproduction"]
+                        for point in payload["studies"][index]["points"]
+                        if "reproduction" in point
+                    ]
+                    second = page.locator("#secondDevice")
+                    assert second.is_visible() == bool(repeats)
+                    if repeats:
+                        second.locator("summary").click()
+                        shown = second.locator("tbody tr")
+                        assert shown.count() == len(repeats)
+                        for condition in ("nominal", "delay20", "dr"):
+                            page.locator("#studyProfile").select_option(condition)
+                            for j, repeat in enumerate(repeats):
+                                cells = shown.nth(j).locator("td").all_text_contents()
+                                p = repeat["profiles"][condition]
+                                assert cells[0] == f"{p['changed_rows']} / 512"
+                                assert cells[1] == f"{repeat['changed_tensors']} / {repeat['tensor_count']}"
+                                assert cells[2] == ("Identical" if repeat["same_policy"] else "Different")
+                                assert cells[3] == ("Identical" if repeat["same_archive"] else "Different")
+                        page.locator("#studyProfile").select_option(profile)
+                        second.locator("summary").click()
                     expected = payload["studies"][index]["profiles"][profile]["rows"]
                     changes = payload["studies"][index]["profiles"][profile].get("mpjpe_change_mm")
                     assert page.locator("#studyMotion").is_visible() == bool(changes)

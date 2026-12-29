@@ -14,15 +14,18 @@ def test_research_comparisons_go_through_the_validator_and_cannot_change_ranking
     save(report, sample())
     study = tmp_path / "intervention.json"
     save(study, {"internal_only": "NEVER_INCLUDE"})
+    replica = tmp_path / "repeat.json"
+    save(replica, {"private": "NEVER_INCLUDE"})
     checked = [{"kind": "fixed_updates", "seed": 2, "contrast": "joint_reward"}]
 
-    def verify(paths):
+    def verify(paths, repeats):
         assert paths == [study]
+        assert repeats == [replica]
         return checked
 
     monkeypatch.setattr(research_view, "series", verify)
     out = tmp_path / "studies.html"
-    dashboard.build([report], out, research=[study])
+    dashboard.build([report], out, research=[study], research_repeats=[replica])
     html = out.read_text()
     data = json.loads(html.split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
     assert data["groups"] == [dashboard.load_group(report)]

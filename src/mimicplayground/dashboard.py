@@ -742,6 +742,7 @@ def release_inputs(root):
         "curves": sorted((root / "g1_curves_v1").glob("*.json")),
         "nabla_traces": sorted((root / "g1_curves_v1/traces").glob("*.json")),
         "research": sorted((root / "g1_research_v1").glob("*.json")),
+        "research_repeats": sorted((root / "g1_research_v1/repeats").glob("*.json")),
         "paired": sorted(paired.glob("*.json"), key=lambda p: (p != audit, p.name)),
     }
 
@@ -760,6 +761,7 @@ def build(
     cohorts=None,
     studies=None,
     research=None,
+    research_repeats=None,
     paired=None,
     latency_studies=None,
     recipe_pairs=None,
@@ -804,7 +806,8 @@ def build(
         cpu_profiles=cpu_view.series(cpu_profiles or [], diagnostics or []),
         reservation=reservation_view.checked(read(reservation)) if reservation else None,
         cohorts=cohort_series(cohorts or [], nabla_recipes=nabla_recipes),
-        studies=study_view.series(studies or []) + research_view.series(research or []),
+        studies=study_view.series(studies or [])
+        + research_view.series(research or [], research_repeats or []),
         curves=curve_view.series(
             curves or [], diagnostics or [], traces=nabla_traces or [], match=_history_matcher(ranked, groups)
         ),

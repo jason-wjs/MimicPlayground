@@ -132,6 +132,16 @@ the larger of one and the maximum absolute action in that fixture.
 This check uses the saved training inputs. The ordinary export parity
 test still compares FP32 predictions on a separate synthetic batch.
 
+To inspect a repeat in the [explorer](../benchmarks/index.html#studies),
+give `mplay dashboard` the original comparison under `--research` and
+the second-card audit under `--research-repeats`. For an offline release,
+place only the aggregate repeat JSON under `g1_research_v1/repeats/`.
+Each audited checkpoint must match the original comparison, including
+its initial compiler cache, policy hashes and replay settings. Open
+**Second H100** under **Training studies**. Switch conditions to see
+which motion counts changed. File and action checks stay fixed when
+the replay condition changes.
+
 ## Train
 
 Follow [the setup guide](running.md) to prepare the pinned XMimic checkout,

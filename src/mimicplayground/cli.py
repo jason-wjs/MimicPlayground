@@ -169,6 +169,7 @@ def main():
         "--nabla-traces", type=Path, nargs="+", help="Native trainer samples for matching update histories"
     )
     c.add_argument("--research", type=Path, nargs="+", help="Repeated, matched XMimic research comparisons")
+    c.add_argument("--research-repeats", type=Path, nargs="+", help="Second-device evidence for --research")
     c.add_argument(
         "--paired", type=Path, nargs="+", help="Paired-304K data audit followed by Sparse5 results"
     )
@@ -275,6 +276,7 @@ def main():
             "curves",
             "nabla_traces",
             "research",
+            "research_repeats",
             "paired",
             "latency_studies",
             "recipe_pairs",

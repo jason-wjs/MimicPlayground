@@ -779,6 +779,17 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </table>
     </div>
     <p id="studyNote"></p>
+    <details id="secondDevice" hidden>
+      <summary id="secondTitle"></summary>
+      <p id="secondContext"></p>
+      <div class="grid" role="region" aria-label="Reproduction on another H100" tabindex="0">
+        <table>
+          <thead><tr><th>Policy</th><th>Changed motions</th><th>Changed tensors</th><th>ONNX file</th><th>Checkpoint file</th><th>Native Δ</th><th>ONNX Δ</th><th>Lost</th><th>Recovered</th><th>Shared successes</th><th>Max ΔMPJPE mm</th></tr></thead>
+          <tbody id="secondRows"></tbody>
+        </table>
+      </div>
+      <p>Each repeat used another H100 with the same seed, settings, software and initial compiler cache. A repeat adds no new seed. File comparisons include metadata. Native and ONNX Δ are the largest absolute action differences on four identical inputs. The motion count includes any changed score, even on an interrupted clip. MPJPE differences use shared successes.</p>
+    </details>
     <div id="repeats" hidden>
       <h3>Does the change repeat?</h3>
       <p id="repeatSummary" aria-live="polite"></p>
@@ -2318,12 +2329,37 @@ if(studies.length){
       " motions completed by both policies in both conditions. "+labels[0]+" "+mm(extra.baseline)+
       ", "+labels[1]+" "+mm(extra.candidate)+". Difference "+mm(extra.delta)+".");
   }
+  function secondDevice(s,labels){
+    const body=get("secondRows"), selector=get("studyProfile");
+    body.replaceChildren();
+    let changed=0, count=0;
+    const match=equal=>equal?"Identical":"Different";
+    const delta=n=>n===null?"—":n===0?"0":n.toPrecision(4);
+    for(const [i,point] of s.points.entries()){
+      const check=point.reproduction;
+      if(!check)continue;
+      const p=check.profiles[selector.value];
+      count++;changed+=p.changed_rows;
+      const row=node("tr",body);
+      node("th",row,labels[i]);
+      for(const value of [fmt(p.changed_rows)+" / 512",fmt(check.changed_tensors)+" / "+fmt(check.tensor_count),
+        match(check.same_policy),match(check.same_archive),delta(check.native_max_abs_delta),delta(check.export_max_abs_delta),
+        fmt(p.lost),fmt(p.recovered),fmt(p.shared),delta(p.max_abs_delta_mm)])node("td",row,value);
+    }
+    get("secondDevice").hidden=!count;
+    if(!count)return;
+    text("secondTitle","Second H100 · "+fmt(changed)+" of "+fmt(count*512)+" replay rows changed");
+    text("secondContext",selector.selectedOptions[0].textContent+" · Seed "+s.seed+" · "+
+      (count===1?"One policy repeated":"Both policies repeated")+" · "+fmt(s.points[0].update)+" updates"+
+      (s.points[0].update===s.points[1].update?"":" to "+fmt(s.points[1].update)+" updates"));
+  }
   function studyView(){
     const s=studies[Number(get("studyCase").value)], p=s.profiles[get("studyProfile").value], k=get("studyMetric").value;
     const duration=s.kind==="duration"||s.contrast==="training_duration";
     const labels=s.contrast?s.points.map(r=>duration?fmt(r.update)+" updates":variants[r.variant]):
       duration?["Earlier","Last save"]:["FP32 velocity","FP16 velocity"];
     showRepeats(s,labels,k);
+    secondDevice(s,labels);
     motionView(p,labels);
     const question=s.contrast?(duration?"Compare two saves from the same "+variants[s.points[0].variant]+" run.":
       "Both policies trained for "+fmt(s.points[0].update)+" updates. The measured times can differ."):
