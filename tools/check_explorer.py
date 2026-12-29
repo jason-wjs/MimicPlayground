@@ -239,6 +239,31 @@ def check(page, source, width):
                     bar = page.locator("#longBars .bar").nth(i).inner_text()
                     assert f"{pair[dataset]['updates']:,} updates" in bar
                     assert f"{pair[dataset]['failed']} of 296 failed" in bar
+                history = pair.get("history")
+                assert page.locator("#longHistory").is_visible() == bool(history)
+                if history:
+                    page.locator("#longPopulation").select_option("seed")
+                    plot = page.locator("#longPlot")
+                    cells = page.locator("#longValues tr")
+                    assert cells.count() == 4
+                    for metric in ("mpjpe", "drift", "failed"):
+                        page.locator("#longMetric").select_option(metric)
+                        show = metric == "failed" or history["clips"] > 0
+                        assert plot.is_visible() == show
+                        if show:
+                            assert plot.locator("polyline").count() == 2
+                            assert "NaN" not in plot.inner_html()
+                        row = cells.first.locator("td").all_text_contents()
+                        p = history["points"][0]["bones129k"]
+                        assert row[2] == f"{p['seconds']:,.2f} s"
+                        assert row[4] == ("—" if p["updates"] is None else f"{p['updates']:,}")
+                        if metric == "failed":
+                            assert row[0] == str(p["failed"])
+                    if "history" in result:
+                        page.locator("#longPopulation").select_option("all")
+                        assert page.locator('#longMetric option[value="failed"]').count() == 0
+                        page.locator("#longMetric").select_option("drift")
+                        assert ("±" in cells.first.inner_text()) == bool(result["history"]["clips"])
                 layout()
             assert ("of 3 seeds" in page.locator("#longNote").inner_text()) == (len(data["seeds"]) < 3)
 

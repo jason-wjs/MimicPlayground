@@ -20,7 +20,7 @@ def _actor(row, dataset, seed):
     return {"updates": updates, "seconds": seconds}
 
 
-def checked(raw):
+def checked(raw, history=None):
     transfer_view.identity(
         raw,
         {"schema": "scaling-g1-long3600-v1", "study": "long3600", "budget_s": BUDGET},
@@ -43,4 +43,8 @@ def checked(raw):
         if seeds[method]:
             trials = {name: [row for row in raw[name] if row["method"] == method] for name in groups}
             result[method] = transfer_view.series(trials, method, "study", seeds[method], _actor)
+    if history is not None:
+        from .long_history_view import attach
+
+        attach(history, raw, result, LAYOUT)
     return result

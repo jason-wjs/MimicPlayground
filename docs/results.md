@@ -28,8 +28,10 @@ benchmark directory, or pass `--fast-study` with individual inputs. The
 panel only appears when complete BONES and Full pairs are available.
 Use `scaling_g1_v1/long3600.json` for [one-hour library
 pairs](../benchmarks/scaling_g1_v1/long3600.py), or pass `--long-study`
-with individual reports. This study has its own panel and stays outside
-all leaderboard calculations.
+with individual reports. Add the corresponding
+[`long_curve.json`](../benchmarks/scaling_g1_v1/long_curve.py) in the same
+directory or pass `--long-curve` to include earlier checkpoints. This
+study has its own panel and stays outside all leaderboard calculations.
 To select specific inputs, use the individual options below in place
 of `--benchmarks`.
 
@@ -143,6 +145,17 @@ of six controllers for that method and condition. Changing methods can
 change the intersection. Moving from BONES to Full changes both training
 duration in motion hours and the distribution of motions. A single
 pair cannot separate the effects of those changes.
+
+**How the gap changes during training** uses the last checkpoint observed
+by 15, 30, 45 and 60 minutes. The table gives the actual times and the
+update counts available from the logs. Failures always count all 296
+motions. To compare local MPJPE and horizontal root drift over time, the
+plot holds the motions fixed across all eight controllers for a seed or
+all 24 for the three-seed mean. The table includes the sample standard
+deviation for that mean. A motion that fails early can still enter the
+final pair above the plot, so the two 60-minute values may differ.
+Earlier replays can arrive later. The plot appears for a seed only after
+both histories match the two final checkpoints and policies.
 
 ## Compare working-set coverage with control quality
 

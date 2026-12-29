@@ -130,6 +130,12 @@ tbody tr[data-selected=true]{background:var(--wash)}
 :is(#rotation,#longStudy) tr[aria-current=true]{background:var(--wash)}
 :is(#rotation,#longStudy) tr[aria-current=true] th{box-shadow:inset 3px 0 var(--accent)}
 #rotationSummary,#longSummary{font-size:16px;color:var(--ink)}
+#longHistory{margin-top:24px}
+#longPlot{display:block;width:100%;height:200px}
+#longPlot text{fill:var(--muted);font:12px system-ui,sans-serif}
+#longHistory .legend b{font-size:16px}
+#longHistory .legend span:first-child b{color:var(--c1)}
+#longHistory .legend span:last-child b{color:var(--c2)}
 #morphOverlap{margin-top:22px}
 #morphOverlap h3{margin:0}
 #morphOverlap .axis{margin:10px 0}
@@ -479,6 +485,23 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     </div>
     <p id="longNote"></p>
     <small>Local MPJPE uses only motions completed by both controllers in each pair. A negative change favors Full. A lost motion passes only on BONES. A recovered motion passes only on Full.</small>
+    <div id="longHistory" hidden>
+      <h3>How the gap changes during training</h3>
+      <div class="axis">
+        <label class="stacked">Compare<select id="longPopulation"></select></label>
+        <label class="stacked">Metric<select id="longMetric"></select></label>
+      </div>
+      <p id="longSupport" aria-live="polite"></p>
+      <div id="longKey" class="legend">
+        <span><b aria-hidden="true">●</b> BONES-SEED</span>
+        <span><b aria-hidden="true">◆</b> Full-323K</span>
+      </div>
+      <svg id="longPlot" role="img" aria-label="Quality by training budget"></svg>
+      <div class="grid" role="region" aria-label="Values at the four training cutoffs" tabindex="0">
+        <table><thead><tr id="longHead"></tr></thead><tbody id="longValues"></tbody></table>
+      </div>
+      <small id="longHint"></small>
+    </div>
   </section>
   <section id="rotation" hidden>
     <span class="pill warn">Unranked · 296 reserved motions</span>
@@ -1473,9 +1496,81 @@ if(longStudy){
   get("longStudy").hidden=get("longJump").hidden=false;
   options("longMethod",Object.keys(longStudy).map(m=>[m,display(m)]));
   options("longProfile",transferConditions);
+  const datasets=["bones129k","full323k"],chart=get("longPlot");
+  const units={mpjpe:"Local MPJPE (mm)",drift:"Root XY drift (cm)",failed:"Failures (of 296)"};
+  let active,pooled;
+  function drawHistory(){
+    const all=get("longPopulation").value==="all",metric=get("longMetric").value;
+    const series=all?pooled:active;
+    chart.replaceChildren();
+    if(!series)return;
+    const {clips,points}=series,fail=metric==="failed",dp=fail?0:2,missing=!fail&&!clips;
+    const unit=metric==="mpjpe"?"mm":fail?"fails":"cm";
+    text("longSupport",fail?"All 296 motions count at every cutoff, including early falls.":
+      fmt(clips)+" of 296 motions passed on "+(all?"all 24 controllers across three seeds":"all eight controllers for this seed")+
+      ". "+(missing?"No shared error estimate.":units[metric]+" uses these same motions at every cutoff."));
+    const labels=["Cutoff","BONES "+unit,"Full "+unit];
+    if(!all)labels.push("BONES save","Full save","BONES updates","Full updates","Lost","Recovered");
+    const head=get("longHead"),body=get("longValues");
+    head.replaceChildren();body.replaceChildren();
+    for(const label of labels)node("th",head,label);
+    for(const p of points){
+      const tr=node("tr",body);
+      node("th",tr,p.cut/60+" min");
+      const arms=datasets.map(key=>p[key]);
+      for(const arm of arms)node("td",tr,fmt(arm[metric],dp)+(all&&!missing?" ± "+fmt(arm[metric+"_sd"],2):""));
+      if(!all){
+        for(const arm of arms)node("td",tr,fmt(arm.seconds,2)+" s");
+        for(const n of [...arms.map(a=>a.updates),p.lost,p.recovered])node("td",tr,fmt(n));
+      }
+    }
+    text("longHint",all?"Lines show means. The table gives the sample SD across three seeds. Select a seed to inspect save times.":
+      "Each point uses the last checkpoint observed by the cutoff. A dash in the updates column means the training log did not record that count.");
+    get("longKey").hidden=missing;
+    chart.toggleAttribute("hidden",missing);
+    const w=chart.clientWidth,h=chart.clientHeight;
+    if(missing||!w||!h)return;
+    chart.setAttribute("viewBox","0 0 "+w+" "+h);
+    chart.setAttribute("aria-label",units[metric]+" at four training cutoffs for BONES and Full");
+    const axis=scale(points.flatMap(p=>datasets.map(k=>p[k][metric])),4,fail);
+    const left=56,right=w-26,bottom=h-32;
+    const x=p=>left+(p.cut-900)/2700*(right-left),y=v=>bottom-axis.at(v)*(bottom-16);
+    const draw=(tag,attrs,s)=>svg(tag,attrs,s,chart);
+    for(const t of axis.ticks){
+      draw("line",{x1:left,x2:right,y1:y(t),y2:y(t),stroke:"var(--rule)"});
+      draw("text",{x:left-8,y:y(t)+4,"text-anchor":"end"},fmt(t,axis.places));
+    }
+    for(const p of points)draw("text",{x:x(p),y:h-10,"text-anchor":"middle"},p.cut/60+" min");
+    datasets.forEach((key,i)=>{
+      const stroke=i?"var(--c2)":"var(--c1)",pos=p=>x(p)+","+y(p[key][metric]);
+      draw("polyline",{points:points.map(pos).join(" "),fill:"none",stroke,"stroke-width":2.3,
+        "stroke-dasharray":i?"6 4":"none"});
+      for(const p of points){
+        const g=draw("g",{transform:"translate("+pos(p)+")",fill:stroke});
+        svg("title",{},(i?"Full":"BONES")+" · "+p.cut/60+" min · "+fmt(p[key][metric],dp)+" "+unit,g);
+        if(i)svg("rect",{x:-3,y:-3,width:6,height:6,transform:"rotate(45)"},undefined,g);
+        else svg("circle",{r:5.5},undefined,g);
+      }
+    });
+  }
+  function selectHistory(){
+    const metric=get("longMetric").value;
+    const measures=Object.entries(units).filter(([k])=>k!=="failed"||get("longPopulation").value!=="all");
+    options("longMetric",measures,measures.some(([k])=>k===metric)?metric:"mpjpe");
+    drawHistory();
+  }
   function longView(){
     const data=longStudy[get("longMethod").value];
-    const r=pairTable("long",data.profiles[get("longProfile").value],Number(get("longSeed").value));
+    const profile=data.profiles[get("longProfile").value];
+    const r=pairTable("long",profile,Number(get("longSeed").value));
+    active=r.history;pooled=profile.history;
+    get("longHistory").hidden=!active;
+    if(active){
+      const choices=[["seed","Seed "+r.seed]];
+      if(pooled)choices.push(["all","Three-seed mean"]);
+      options("longPopulation",choices,pooled&&get("longPopulation").value==="all"?"all":"seed");
+      selectHistory();
+    }
     const bars=get("longBars"),max=Math.max(0.01,r.bones129k.mpjpe,r.full323k.mpjpe);
     bars.replaceChildren();
     for(const [name,p] of [["BONES-SEED",r.bones129k],["Full-323K",r.full323k]]){
@@ -1495,7 +1590,10 @@ if(longStudy){
     longView();
   }
   get("longProfile").onchange=get("longSeed").onchange=longView;
+  get("longMetric").onchange=drawHistory;
+  get("longPopulation").onchange=selectHistory;
   get("longMethod").onchange=longSelection;longSelection();
+  new ResizeObserver(drawHistory).observe(chart);
 }
 if(rotation){
   get("rotation").hidden=get("rotationJump").hidden=false;

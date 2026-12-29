@@ -140,6 +140,7 @@ def main():
     c.add_argument("--scaling-recipes", type=Path, help="Full-323K recipe comparisons for --scaling")
     c.add_argument("--fast-study", type=Path, help="Paired fast-rotation NablaMimic diagnostic")
     c.add_argument("--long-study", type=Path, help="Paired one-hour BONES and Full training study")
+    c.add_argument("--long-curve", type=Path, help="Held-out checkpoint histories for --long-study")
     c.add_argument(
         "--cohorts", type=Path, nargs="+", help="Matched transfer results across G1 methods and seeds"
     )
@@ -239,6 +240,7 @@ def main():
             "scaling_recipes",
             "fast_study",
             "long_study",
+            "long_curve",
             "diagnostics",
             "cpu_profiles",
             "reservation",

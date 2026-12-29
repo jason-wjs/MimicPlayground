@@ -701,6 +701,7 @@ def release_inputs(root):
     scaling_recipes = scaling.parent / "recipes.json"
     fast_study = scaling.parent / "nabla_fast.json"
     long_study = scaling.parent / "long3600.json"
+    long_curve = scaling.parent / "long_curve.json"
     paired = root / "paired304k_v1"
     audit = paired / "data.json"
     reservation = root / "compute_v1/reservation.json"
@@ -711,6 +712,7 @@ def release_inputs(root):
         "scaling_recipes": scaling_recipes if scaling_recipes.is_file() else None,
         "fast_study": fast_study if fast_study.is_file() else None,
         "long_study": long_study if long_study.is_file() else None,
+        "long_curve": long_curve if long_curve.is_file() else None,
         "cohorts": sorted((scaling.parent / "cohorts").glob("*.json")),
         "diagnostics": sorted((root / "g1_dev_v1").glob("*.json")),
         "cpu_profiles": sorted((root / "cpu_replay_v1/components").glob("*.json")),
@@ -747,6 +749,7 @@ def build(
     nabla_traces=None,
     fast_study=None,
     long_study=None,
+    long_curve=None,
 ):
     from . import (
         cpu_view,
@@ -761,6 +764,8 @@ def build(
 
     if (scaling_sources or scaling_recipes) and not scaling:
         raise ValueError("Source and recipe analyses require a matching --scaling summary")
+    if long_curve and not long_study:
+        raise ValueError("Pass --long-study with the history of one-hour policy pairs")
     ranked = {}
     groups = [load_group(path, ranked=ranked) for path in paths]
     labels = {(g["scope"], g["recipe"], g["cohort"]) for g in groups}
@@ -787,7 +792,9 @@ def build(
         ),
         paired=paired_view.series(paired or []),
         fast_study=fast_view.checked(read(fast_study)) if fast_study else None,
-        long_study=long_view.checked(read(long_study)) if long_study else None,
+        long_study=long_view.checked(read(long_study), read(long_curve) if long_curve else None)
+        if long_study
+        else None,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x") as f:
