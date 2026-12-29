@@ -275,18 +275,30 @@ def test_official_nabla_candidates_have_replayed_counterexamples_on_bones():
         assert witness["min_workers"] == witness["max_workers"] == 1
 
 
-def test_full_candidates_share_at_least_45_motion_checks_without_certifying_them():
+def test_bones_cross_condition_witnesses_account_for_unsuccessful_screening():
+    root = COHORTS.parents[1]
+    rows = json.loads((root / "g1_dev_v1/bones129k.json").read_bytes())["runs"]
+    for seed, saves in enumerate((67, 66, 66), 1):
+        row = next(r for r in rows if (r["method"], r["seed"], r["recipe"]) == ("xmimic", seed, "budget30"))
+        witness = row["subset_costs"]["witness"]
+        assert witness["saves"] == saves
+        assert witness["clip_replays"] == 24 * saves
+        assert witness["steps"] == 4929 * saves
+        assert not any(witness["unique_exclusions"].values())
+
+
+def test_full_candidates_share_at_least_54_motion_checks_without_certifying_them():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
     formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
     points = [p for r in formal for p in r["nominal_trace"]]
     assert len(points) == 568
-    assert sum(p["failure_floor"] > 0 for p in points) >= 540
+    assert sum(p["failure_floor"] > 0 for p in points) >= 552
     for method, label, seed, added, remaining in (
-        ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5, 3),
-        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5, 2),
-        ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5, 6),
-        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5, 17),
+        ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5 + 3 * 9, 0),
+        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9, 2),
+        ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9, 6),
+        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9, 8),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"

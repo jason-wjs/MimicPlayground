@@ -94,6 +94,16 @@ records 320 single-worker rollouts, 83,189 control steps and 146.79
 seconds of replay. These checks alone cannot settle the 99.99% target,
 which allows 12 failures on BONES.
 
+For XMimic the same idea had a different outcome. We took 24 distinct
+motions that failed under at least one condition across the six final
+official and Budget30 policies. We reran them under **nominal** control
+on all 199 earlier Budget30 saves still eligible for perfect coverage
+(67, 66 and 66 by seed). All 4,776 replays finished, so the screen
+eliminated **zero** saves. It cost 980,871 control steps and 1,813.61
+recorded seconds on one worker. A failure under perturbation alone
+cannot rule out a nominal pass. Only full nominal replays can close
+the gap between a possible pass and a certified speed record.
+
 ## Finding counterexamples on Full-323K
 
 Did any official XMimic save track every motion? We checked 23 saves per
@@ -225,11 +235,19 @@ and 153.03 seconds on one worker.
 At 3,144 sealed batches, five new motions brought the common screen to
 45. The final MimicNow seed 1 policy failed one of them. Testing all
 29 candidates took 145 rollouts, 120,920 control steps and 401.18 seconds
-on one worker. The [development audit](../g1_dev_v1/full323k.json)
-records the accumulated costs. Of 568 Budget30 saves across seeds 1–3,
-540 have at least one nominal failure. The remaining 28 include 17
-XMimic seed 3 saves and 3, 2 and 6 MimicNow saves from seeds 1, 2 and 3.
-No subset success enters the full-library leaderboard.
+on one worker. At this point 28 saves were still in contention.
+
+At 3,969 sealed batches we added nine motions, taking the common screen
+to 54. All three remaining MimicNow seed 1 saves and nine XMimic seed 3
+saves failed. The 252 fresh rollouts used 202,480 control steps and
+760.69 recorded seconds on one worker.
+
+The [development audit](../g1_dev_v1/full323k.json) records the
+accumulated costs. Of 568 Budget30 saves across seeds 1–3, 552 have
+at least one nominal failure. Eight XMimic seed 3 saves and two and six
+MimicNow saves from seeds 2 and 3 remain unresolved. No subset success
+enters the full-library leaderboard. The largest observed failure
+count among these 568 saves was 22, below the 32 allowed at 99.99%.
 
 ## Repeat a 50 Hz controller on two physical cores
 
