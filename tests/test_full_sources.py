@@ -83,3 +83,48 @@ def test_effects_agree_with_source_weighted_errors_on_the_same_six_policy_suppor
         pose = row["mpjpe_mm"]
         assert pose["improved"] == pose["improved_all_seeds"] == row["shared_sources"]
         assert pose["mean_delta"] == pytest.approx(b["mean_source_mpjpe_mm"] - a["mean_source_mpjpe_mm"])
+
+
+def test_published_source_counts_and_means_match_the_six_policy_intersection():
+    root = Path(build.__file__).parent
+    text = (root / "sources.json").read_text()
+    assert not any(k in text for k in ("/", "\\", "@", "GPU-", "source_sha256", "policy_sha256"))
+    doc = json.loads(text)
+    summary = json.loads((root / "summary.json").read_bytes())
+    assert doc["selection_sha256"] == summary["selection_sha256"]
+    assert doc["diagnostic_only"] and doc["seeds"] == list(build.SEEDS)
+    groups = {}
+    for row in doc["rows"]:
+        key = row["method"], row["recipe"], row["profile"]
+        subsets = groups.setdefault(key, {})
+        assert row["subset"] not in subsets
+        subsets[row["subset"]] = row
+        for metric in ("mpjpe_mm", "root_xy_cm"):
+            score = row[metric]
+            if not row["shared_sources"]:
+                assert score is None
+                continue
+            assert score["improved"] + score["unchanged"] + score["worsened"] == row["shared_sources"]
+            assert score["improved_all_seeds"] <= score["improved"]
+            assert score["worsened_all_seeds"] <= score["worsened"]
+            assert sum(score["seed_deltas"]) / 3 == pytest.approx(score["mean_delta"])
+            lo, hi = score["leave_one_out"]
+            assert lo - 1e-9 <= score["mean_delta"] <= hi + 1e-9
+    assert len(groups) == len(build.METHODS) * 2 * len(build.PROFILES)
+    for key, subsets in groups.items():
+        a, b = [r for r in summary["matched"] if (r["method"], r["recipe"], r["profile"]) == key]
+        row = subsets["all"]
+        assert row["total_clips"] == 296 and row["total_sources"] == 149
+        assert row["shared_clips"] == a["clips"] == b["clips"]
+        assert row["shared_sources"] == a["source_groups"] == b["source_groups"]
+        for count in (
+            "shared_clips",
+            "total_clips",
+            "shared_sources",
+            "total_sources",
+            "bones_failed",
+            "full_failed",
+        ):
+            assert row[count] == sum(subsets[name][count] for name in build.full.SUBSETS)
+        source_delta = b["mean_source_mpjpe_mm"] - a["mean_source_mpjpe_mm"]
+        assert row["mpjpe_mm"]["mean_delta"] == pytest.approx(source_delta)

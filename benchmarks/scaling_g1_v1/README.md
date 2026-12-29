@@ -60,6 +60,23 @@ PartyMimic completed 12,000 updates on both sets with its official recipe. Media
 
 With 30 minutes of training, PartyMimic reached a median of 15,367 updates on BONES-SEED and 13,727 on Full-323K. Full-323K training reduced nominal MPJPE by 12.24% on the 291 shared clips. Nominal failures fell from nine to zero. The one Full-323K failure across all three profiles occurred under randomized dynamics in seed 3.
 
+## Did the gains extend across source paths?
+
+The [source analysis](sources.json) gives every represented source equal weight. It uses only clips that all six policies completed. Of the original 149 sources, 144–149 remained comparable across the 18 combinations of tracker, recipe and profile. In each combination the source-weighted MPJPE fell with Full-323K in each of the three seeds. Omitting any one source preserved the direction of the three-seed mean.
+
+For the nominal profile, “Lower” counts sources where the three-seed mean fell. “All seeds” counts the subset where every seed improved. Deltas are Full-323K minus BONES-SEED in millimetres. The final column gives the range of means after omitting one source at a time.
+
+| Tracker and recipe | Shared clips | Comparable sources | Lower | All seeds | Mean Δ | Median Δ | Omit one source |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| XMimic official | 295 | 148 | 142 | 127 | −4.109 | −3.742 | −4.156 to −3.969 |
+| XMimic 30 min | 296 | 149 | 137 | 109 | −2.994 | −2.549 | −3.028 to −2.830 |
+| MimicNow official | 295 | 148 | 114 | 72 | −2.246 | −2.200 | −2.298 to −2.174 |
+| MimicNow 30 min | 295 | 148 | 120 | 74 | −2.605 | −2.497 | −2.668 to −2.525 |
+| PartyMimic official | 291 | 144 | 121 | 73 | −1.427 | −0.976 | −1.452 to −1.367 |
+| PartyMimic 30 min | 291 | 144 | 126 | 83 | −1.501 | −1.146 | −1.529 to −1.442 |
+
+Global position errors sometimes moved in the opposite direction. For nominal MimicNow with its official recipe, source-weighted root XY error fell by 2.47 cm on Motion Decode and rose by 5.84 cm on 100STYLE. Across those sources the mean rose by 0.28 cm, even though the clip-weighted mean fell by 1.79 cm. A source can contribute multiple clips, so the two averages answer different questions.
+
 ## Does more training time help on Full-323K?
 
 The [recipe comparison](recipes.json) keeps the training set fixed. Each row uses the same successful clips across both recipes and seeds 1–3 for that tracker and profile. The means and deltas report MPJPE in millimetres. Each delta subtracts the official checkpoint's error from the 30-minute checkpoint's error. Negative values favor the 30-minute recipe.
