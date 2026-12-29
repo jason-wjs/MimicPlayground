@@ -239,14 +239,23 @@ def test_cache_copy_matching_must_preserve_runtime_choices(tmp_path, dev, change
         paired_trial(old / "eval/ckpt_006000.npz/dev", new / "eval/ckpt_006000.npz/dev")
 
 
-def test_repeated_seed_across_devices_checks_motion_rows_and_preserves_privacy(tmp_path, dev):
-    from mimicplayground import research_repeat
+def test_repeated_seed_across_devices_checks_motion_rows_and_preserves_privacy(tmp_path, dev, monkeypatch):
+    from mimicplayground import research_repeat, xmimic_arrays
 
     runs = _replicas(tmp_path, dev)
+
+    def fake_comparison(first, second, file, update, states):
+        assert [first, second] == runs and file == "ckpt_006000.npz"
+        assert update == 6000 and states == dev["states"]
+        return {"changed_tensors": 0}
+
+    monkeypatch.setattr(xmimic_arrays, "compare", fake_comparison)
     report = research_repeat.audit(tmp_path, *runs)
     assert "GPU-" not in json.dumps(report) and "private" not in json.dumps(report)
     assert report["diagnostic_only"] and report["seed"] == 1 and report["variant"] == "delay"
     (row,) = report["checkpoints"]
+    assert row["actor"]["changed_tensors"] == 0
+    assert report["ort"] == "1.32.0" and report["mujoco"] == "3.7.0"
     assert row["same_policy"] and row["same_weights"]
     assert all(r["changed_rows"] == 0 and r["shared"] == 512 for r in row["profiles"].values())
     path = runs[1] / "eval/ckpt_006000.npz/dev"

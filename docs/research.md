@@ -117,6 +117,21 @@ successes. File equality, agreement of motion scores and equality of every
 simulation state are different claims. This audit checks the first two.
 A repeated seed adds no independent seed to the method comparison.
 
+`same_weights` compares entire NPZ files. Their metadata includes paths
+and elapsed time. The [array check](../src/mimicplayground/xmimic_arrays.py)
+compares each deployed parameter and normalization array byte for byte
+in C order. It also checks that the four saved input histories and goals
+match, then runs both ONNX policies on these inputs. The two action
+differences report the largest absolute change between the original
+and repeated runs, first for the training fixtures (`native_max_abs_delta`)
+and then for the FP32 exports (`onnx_max_abs_delta`).
+
+`native_onnx_relative_peak` compares each FP32 export to its own
+training fixture. It divides the maximum absolute action difference by
+the larger of one and the maximum absolute action in that fixture.
+This check uses the saved training inputs. The ordinary export parity
+test still compares FP32 predictions on a separate synthetic batch.
+
 ## Train
 
 Follow [the setup guide](running.md) to prepare the pinned XMimic checkout,

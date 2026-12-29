@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 
-from . import research_publish, research_view, study_cache
+from . import research_publish, research_view, study_cache, xmimic_arrays
 from .compare import read, replay
 from .evaluate import SIZES, save
 from .research_cohort import _device
@@ -93,6 +93,7 @@ def audit(store, original, repeat):
                 "points": points,
                 "same_weights": x["checkpoint_sha256"] == y["checkpoint_sha256"],
                 "same_policy": x["policy_sha256"] == y["policy_sha256"],
+                "actor": xmimic_arrays.compare(original, repeat, file, x["update"], identity["states"]),
                 "profiles": {p: _profile(*motions, p) for p in PROFILES},
             }
         )
@@ -112,6 +113,9 @@ def audit(store, original, repeat):
         "commit": common["commit"],
         "monitor_sha256": common["monitor_sha256"],
         "xml_sha256": common["xml_sha256"],
+        "revision": identity["revision"],
+        "ort": common["ort"],
+        "mujoco": common["mujoco"],
         "runtime_sha256": hashlib.sha256(json.dumps(runtime, sort_keys=True).encode()).hexdigest(),
         "checkpoints": rows,
     }
