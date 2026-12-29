@@ -257,9 +257,16 @@ def add(args):
     ident = hashlib.sha256(json.dumps(job, sort_keys=True).encode()).hexdigest()
     args.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = args.directory / f"{ident}.json"
+
+    def existing():
+        item = read(path)
+        if item.get("id") != ident or item.get("job") != job:
+            raise ValueError("Queued job differs from the submitted identity")
+        return item
+
     # Publish the immutable job atomically. Adding a duplicate leaves its state untouched.
     if path.exists():
-        return read(path)
+        return existing()
     temp = path.with_suffix(f".{os.getpid()}.new")
     item = {
         "id": ident,
@@ -273,7 +280,7 @@ def add(args):
     try:
         os.link(temp, path)
     except FileExistsError:
-        return read(path)
+        return existing()
     finally:
         temp.unlink(missing_ok=True)
     return item
@@ -398,6 +405,8 @@ def _eligible(options, attempted):
 
 def _attempt(item, options, select):
     path = options.directory / f"{item['id']}.json"
+    for old in ("finished", "error", "result"):
+        item.pop(old, None)
     try:
         _execute(item, options, path, select)
     except (MemoryPressure, latency_guard.Contended, replay_pool.Busy) as e:
@@ -418,7 +427,7 @@ def _serial(options):
         attempted.add(item["id"])
 
 
-def drain(options):
+def validate_resources(options):
     if options.worker_mib < 1:
         raise ValueError("Use a positive --worker-mib estimate")
     cap = getattr(options, "max_anon_shmem_slab_mib", None)
@@ -438,8 +447,33 @@ def drain(options):
         raise ValueError("Use a positive --min-workers no larger than the worker cap")
     if pool is not None and minimum > min(cpus, mib // options.worker_mib):
         raise ValueError("The shared pool cannot accommodate --min-workers")
+
+
+def run_stages(options, stages):
+    """Run only these submissions in order, rechecking cached evidence on every retry."""
+    validate_resources(options)
+    options = argparse.Namespace(**vars(options), directory=options.run / "benchmark-queue")
+    options.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with _lock(options.directory):
+        items = []
+        for priority, stage in enumerate(stages):
+            request = argparse.Namespace(**vars(options), priority=priority, stage=stage, select=None)
+            request.gates = None  # Report limits never narrow the final replay.
+            request.reuse_nominal = stage == "final" and options.reuse_nominal
+            items.append(add(request))
+        for item in items:
+            _attempt(item, options, selection)
+            if item["state"] != "done":
+                stage = item["job"]["stage"]
+                raise RuntimeError(
+                    f"{stage} replay {item['state']}: {item.get('error', 'training incomplete')}"
+                )
+
+
+def drain(options):
+    validate_resources(options)
     with _lock(options.directory) as lock:
-        if parallel == 1:
+        if getattr(options, "parallel_jobs", 1) == 1:
             _serial(options)
         else:
             from .replay_parallel import drain_independent
@@ -448,16 +482,25 @@ def drain(options):
     return status(options.directory)
 
 
-def configure(sub, default_xml):
-    q = sub.add_parser("queue", help="Queue, prioritize and resume CPU replays of timed checkpoints")
-    commands = q.add_subparsers(dest="operation", required=True)
-    c = commands.add_parser("add", help="Submit a training job after its manifest is ready")
-    c.add_argument("directory", type=Path)
+def configure_inputs(c, default_xml):
     c.add_argument("run", type=Path)
     c.add_argument("--python", type=Path, required=True)
     c.add_argument("--xml", type=Path, default=default_xml)
     c.add_argument("--party", type=Path)
     c.add_argument("--adapter", type=Path, help="Trusted external training adapter for export")
+    c.add_argument("--batch", type=int, default=96)
+    c.add_argument("--reuse-nominal", action="store_true", help="Verify and reuse a completed nominal stage")
+    mode = c.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--smoke", action="store_true")
+    mode.add_argument("--store", type=Path)
+
+
+def configure(sub, default_xml):
+    q = sub.add_parser("queue", help="Queue, prioritize and resume CPU replays of timed checkpoints")
+    commands = q.add_subparsers(dest="operation", required=True)
+    c = commands.add_parser("add", help="Submit a training job after its manifest is ready")
+    c.add_argument("directory", type=Path)
+    configure_inputs(c, default_xml)
     c.add_argument("--stage", choices=(*STAGES, "quality"), default="final")
     c.add_argument("--gates", type=Path, help="With --stage quality, pin the next nominal or stress replay")
     c.add_argument("--failures-from", type=Path)
@@ -471,20 +514,35 @@ def configure(sub, default_xml):
         choices=tuple(BONES.milestones),
         help="At dispatch, keep only saves still relevant to the first nominal pass (default selection: all)",
     )
-    c.add_argument("--batch", type=int, default=96)
-    c.add_argument("--reuse-nominal", action="store_true", help="Verify and reuse a completed nominal stage")
     c.add_argument("--priority", type=int, default=50, help="Smaller numbers run first")
-    mode = c.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--smoke", action="store_true")
-    mode.add_argument("--store", type=Path)
     c = commands.add_parser("run", help="Drain ready jobs once, with a single CPU pool")
     c.add_argument("directory", type=Path)
+    configure_resources(c)
+    c.add_argument(
+        "--parallel-jobs", type=int, default=1, help="Share the worker cap across independent runs"
+    )
+    c.add_argument("--retry", action="store_true")
+    c.add_argument("--cache-selections", action="store_true", help="Reuse verified immutable local stores")
+    c.add_argument("--limit", type=int, default=0, help="Maximum jobs to inspect, 0 drains all ready jobs")
+    c = commands.add_parser("status")
+    c.add_argument("directory", type=Path)
+    c = commands.add_parser("progress", help="Estimate remaining full-library work from private batches")
+    c.add_argument("directory", type=Path)
+    c.add_argument("additional", metavar="QUEUE", type=Path, nargs="*", help="Other queues on this host")
+    c.add_argument("--since", type=Path, help="Measure only work completed since a previous progress JSON")
+    c.add_argument("--readers", type=int, default=1, help="Concurrent readers for sealed replay batches")
+    c.add_argument(
+        "--counters-only", action="store_true", help="Read clip counters without batch checks or projections"
+    )
+    c.add_argument(
+        "--steps-per-core-s", type=float, help="Estimate core hours for single-checkpoint full replays"
+    )
+
+
+def configure_resources(c):
     c.add_argument("--workers", type=int, default=0, help="Worker cap, 0 uses available cores")
     c.add_argument(
         "--min-workers", type=int, default=1, help="Minimum workers per replay at admission, except latency"
-    )
-    c.add_argument(
-        "--parallel-jobs", type=int, default=1, help="Share the worker cap across independent runs"
     )
     c.add_argument("--reserve-cpus", type=int, default=2)
     c.add_argument("--reserve-mib", type=int, default=4096)
@@ -510,22 +568,6 @@ def configure(sub, default_xml):
     )
     c.add_argument(
         "--max-other-cpu-pct", type=float, help="Limit other work per core (default 10%% with a lock)"
-    )
-    c.add_argument("--retry", action="store_true")
-    c.add_argument("--cache-selections", action="store_true", help="Reuse verified immutable local stores")
-    c.add_argument("--limit", type=int, default=0, help="Maximum jobs to inspect, 0 drains all ready jobs")
-    c = commands.add_parser("status")
-    c.add_argument("directory", type=Path)
-    c = commands.add_parser("progress", help="Estimate remaining full-library work from private batches")
-    c.add_argument("directory", type=Path)
-    c.add_argument("additional", metavar="QUEUE", type=Path, nargs="*", help="Other queues on this host")
-    c.add_argument("--since", type=Path, help="Measure only work completed since a previous progress JSON")
-    c.add_argument("--readers", type=int, default=1, help="Concurrent readers for sealed replay batches")
-    c.add_argument(
-        "--counters-only", action="store_true", help="Read clip counters without batch checks or projections"
-    )
-    c.add_argument(
-        "--steps-per-core-s", type=float, help="Estimate core hours for single-checkpoint full replays"
     )
 
 

@@ -74,7 +74,7 @@ Use the [offline controller](docs/adapters.md#run-a-saved-policy-in-another-simu
 .venv/bin/mplay check-controller runs/v2/mimicnow.onnx --smoke
 ```
 
-The [adapter tutorial](docs/adapters.md) exercises training, export, replay and reporting on synthetic data with NumPy and ONNX. Use it to test a new integration before reserving a GPU.
+The [adapter tutorial](docs/adapters.md) exercises training, export, replay and reporting on synthetic data with NumPy and ONNX. Use it to test a new integration before reserving a GPU. After training on a complete library, [`mplay benchmark`](docs/running.md#benchmark-one-completed-run) exports the final policy, measures single-core latency, replays all three conditions and builds an offline leaderboard in one command.
 
 ## Reading the results
 

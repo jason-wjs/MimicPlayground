@@ -2,6 +2,10 @@
 
 Use the same checkout, XML, store, ONNX export and simulator versions for all attempts. Both the replay command and the queue keep the original 50 Hz controller and four 5 ms MuJoCo steps. Subsets only diagnose behavior or disprove a threshold. A full three-profile replay and separate pinned latency trace are required for a leaderboard entry.
 
+For one completed run, [`mplay benchmark`](running.md#benchmark-one-completed-run)
+combines guarded latency, full replay and publication. The commands
+below let you schedule those stages separately.
+
 ## Run directly
 
 ```bash

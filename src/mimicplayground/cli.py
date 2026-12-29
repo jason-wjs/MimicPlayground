@@ -2,7 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
-from . import execution, quality, replay_benchmark, replay_queue
+from . import benchmark, execution, quality, replay_benchmark, replay_queue
 from .boards import boards, coverage, load_runs, milestone
 from .catalog import BONES, FULL, for_scope, for_store
 from .compare import RULES, compare, read
@@ -42,6 +42,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     xml = MN / "data/g1_description/g1_29dof.xml"
     replay_queue.configure(sub, xml)
+    benchmark.configure(sub, xml)
     c = sub.add_parser("verify-results", help="Check a public benchmarks directory without private replays")
     c.add_argument("directory", type=Path)
     c = sub.add_parser(
@@ -423,7 +424,10 @@ def main():
         if a.gates and not quality.valid(gates):
             p.error("Invalid quality gates")
         sources = None
-        if a.latency_pair or a.latency_store:
+        if a.cmd == "benchmark":
+            benchmark.score(a)
+            a.runs, a.baseline, a.paired_conditions = [a.run], None, not a.smoke
+        elif a.latency_pair or a.latency_store:
             from .latency_study import release_sources
 
             if a.smoke or not a.latency_pair or not a.latency_store or not a.out:

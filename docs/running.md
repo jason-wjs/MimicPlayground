@@ -79,6 +79,61 @@ seed=0
 
 The default is `--recipe official`. The separate `--recipe budget30` extends iteration limits or the trainer clock, with the same external cutoff. This can change schedules that depend on the iteration limit. The extended recipe requests a save every 30 s for PartyMimic and MimicNow, or every 600 updates for XMimic. Use new names and separate reports. Check the late training logs before interpreting an extended run.
 
+## Benchmark one completed run
+
+Once the training observer reports `completed`, use the same CPU command
+for an Official or Budget30 run on BONES-129K or Full-323K. For example,
+to score the XMimic calibration run above, set `CPU` to a logical CPU on
+an idle physical core. Set `LOCKS` to a directory shared by all timing
+jobs on this host. Choose the number of workers for your CPU and memory
+allocation. This example allows up to eight.
+
+```bash
+RUN=runs/xm-s0
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  .venv/bin/mplay benchmark "$RUN" --store "$STORE" --python "$MN" \
+    --workers 8 --latency-cpu "$CPU" --latency-lock-dir "$LOCKS" \
+    --out runs/xm-calibration
+```
+
+The command checks the training ledger, weight hashes and log. It exports
+the last eligible save and checks inference against the native fixture.
+It measures single-core latency first, so a contested core can be detected
+before a long replay. Then it runs nominal, 20 ms delay and randomized
+dynamics on the complete library. It builds the same tables, paired
+condition analysis and offline HTML as `mplay report "$RUN" --paired-conditions`
+with a fresh `--out` directory. Open `runs/xm-calibration/report.html`.
+The command never uploads anything. Keep the source run and queue private.
+
+The [adapter tutorial](adapters.md) shows how to pass a trusted exporter
+for a new method. For training without real data, `--smoke` checks all
+synthetic saves and prints an unranked result. Omit the store, latency
+options and output directory for that check.
+
+### Resume or inspect a submission
+
+```bash
+.venv/bin/mplay queue status "$RUN/benchmark-queue"
+.venv/bin/mplay queue progress "$RUN/benchmark-queue" --counters-only
+```
+
+If the command stops before publication, inspect the error, correct it
+and repeat the same command. It rechecks the requested stages, including
+cached results, and resumes verified batches. Latency always requires
+one uninterrupted measurement on the requested core. A cached trace
+must pass [the isolation checks](queue.md#keep-latency-measurements-isolated).
+Use one dispatcher per run. The command leaves unrelated queue entries
+alone. It accepts the [queue's resource limits](queue.md#keep-headroom-for-other-projects)
+and [shared CPU pool](queue.md#share-one-capacity-budget-across-queues).
+
+If you already ran a full nominal replay of the same checkpoint, use
+`--reuse-nominal` and keep the original batch size. To assess quality
+limits, add `--gates FILE`. These limits apply to the report and leave
+the required replay coverage unchanged. Earlier saves may still need
+work to certify a speed record. For several runs or an asynchronous
+training pipeline, use the [finite queue](queue.md#submit-and-drain-a-finite-queue)
+and [release a cohort](results.md#release-a-cohort) after scoring.
+
 ## CPU verification and scoring
 
 The [README](../README.md) shows how to export the public MimicNow policy. Export PartyMimic and replay its failures as a regression set. Use the PartyMimic environment for its own exports and the MimicNow environment for MimicNow and XMimic. The score command verifies the checkpoint digest, exports it once, then uses the independent CPU environment for all physics and inference.

@@ -20,9 +20,8 @@ PY=runs/adapter-env/bin/python
 FILE=examples/linear_adapter.py
 RUN=runs/linear-smoke
 .venv/bin/mplay train linear --repo . --out "$RUN" --smoke --python "$PY" --adapter "$FILE"
-.venv/bin/mplay score-run "$RUN" --smoke --python "$PY" --adapter "$FILE"
+.venv/bin/mplay benchmark "$RUN" --smoke --python "$PY" --adapter "$FILE" --workers 2
 .venv/bin/mplay check-controller "$RUN/eval/ckpt_000001.npz/policy.onnx" --smoke
-.venv/bin/mplay report "$RUN" --smoke
 .venv/bin/mplay archive "$RUN" --to runs/linear-private
 ```
 
@@ -89,22 +88,22 @@ The residual interface puts the residual into the next history entry.
 ## Train once and submit the saved policy
 
 Set `REPO`, `FILE`, `PY`, `STORE` and `CPU` to your checkout, adapter, Python
-environment, verified store and an available physical CPU. Keep the chosen
-CPU and its SMT sibling free of competing work during latency measurement.
+environment, verified store and one logical CPU on a free physical core.
+Set `LOCKS` to the directory shared by timing jobs on this host. Keep the
+chosen CPU and its SMT sibling free of competing work while measuring latency.
 
 ```bash
 RUN=runs/custom-official-s1
 CUDA_VISIBLE_DEVICES=0 .venv/bin/mplay train custom --recipe official --seed 1 \
   --out "$RUN" --store "$STORE" --repo "$REPO" --python "$PY" --adapter "$FILE"
-.venv/bin/mplay queue add runs/custom-queue "$RUN" --stage final \
-  --store "$STORE" --python "$PY" --adapter "$FILE"
-.venv/bin/mplay queue add runs/custom-queue "$RUN" --stage latency \
-  --store "$STORE" --python "$PY" --adapter "$FILE"
-.venv/bin/mplay queue run runs/custom-queue --workers 8 --latency-cpu "$CPU"
-.venv/bin/mplay report "$RUN" --out runs/custom-report
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  .venv/bin/mplay benchmark "$RUN" --store "$STORE" --python "$PY" --adapter "$FILE" \
+    --workers 8 --latency-cpu "$CPU" --latency-lock-dir "$LOCKS" --out runs/custom-report
 ```
 
-The report ranks a complete checkpoint. A speed record can still be unresolved
+Open `runs/custom-report/report.html` for a single-run leaderboard. The
+[one-run procedure](running.md#benchmark-one-completed-run) checks the
+training records and scores the last eligible checkpoint. A speed record can still be unresolved
 until earlier saves are ruled out. See [CPU queue and reuse](queue.md) and
 [the certification procedure](running.md). A formal comparison uses seeds 1,
 2 and 3 with the same upstream commit and adapter digests. Seed 0 calibrates
