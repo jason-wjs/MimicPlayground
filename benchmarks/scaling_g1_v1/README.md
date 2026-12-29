@@ -150,6 +150,18 @@ PartyMimic and XMimic differed by 0.076 mm in the nominal mean. XMimic had lower
 
 For NablaMimic, all 65 working-set shards had been loaded before each measured checkpoint. The final saves captured 2,880, 2,880 and 2,816 updates. Loading a shard does not imply that every motion contributed to a gradient. On eight reserved sources per seed, the largest absolute difference between the ONNX and pinned JAX outputs was below 0.000002 for both the raw residual and normalized action.
 
+## Independent NablaMimic working-set study
+
+The [interim report](nabla_fast.json) contains one completed pair, seed 1, on the four-shard schedule. The 1,800-second budget produced 3,840 updates on BONES-SEED and 3,520 on Full-323K. The first saves after every shard became available occurred at 626.14 and 1,397.52 seconds. Availability does not establish that the trainer sampled every motion. This research recipe has a shorter replay window than the benchmark recipes.
+
+| Seed 1 | Shared clips | Recovered | Lost | Failures, BONES → Full | Shared MPJPE, mm |
+|---|---:|---:|---:|---:|---:|
+| Nominal | 281 | 7 | 3 | 12 → 8 | 26.311 → 24.335 |
+| 20 ms delay | 266 | 20 | 5 | 25 → 10 | 26.409 → 24.915 |
+| DR | 272 | 15 | 4 | 20 → 9 | 26.399 → 25.113 |
+
+Failures count all 296 attempts per policy and condition. The error columns use each pair's common successes. A single seed cannot establish consistency across training runs, so the three-seed aggregate is empty.
+
 ## Reading the [summary](summary.json)
 
 - Each `rows` record describes a method, recipe, seed, training set and profile. `updates` is the method's outer iteration count from its numbered checkpoint or MimicNow's final timing record. It is null when no exact count is available. Iterations can include different work across methods. `checkpoint_s` measures the latest eligible save. Timing information repeats for profiles measured on the same policy.
