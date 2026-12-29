@@ -1,4 +1,4 @@
-"""A finite, resumable CPU queue. A single dispatcher gives one replay all available cores."""
+"""A finite, resumable CPU queue with one dispatcher per directory."""
 
 import argparse
 import fcntl
@@ -149,7 +149,7 @@ def _lock(directory):
     fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield
+        yield fd
     finally:
         os.close(fd)
 
@@ -305,6 +305,37 @@ def _score(item, options, path, args, free, affinity):
             os.sched_setaffinity(0, affinity)
 
 
+def _eligible(options, attempted):
+    # A prior running record is safe to retry once its dispatcher lock is gone.
+    for item in _jobs(options.directory):
+        if item["id"] in attempted or item["state"] == "done":
+            continue
+        if item["state"] != "failed" or options.retry:
+            yield item
+
+
+def _attempt(item, options, select):
+    path = options.directory / f"{item['id']}.json"
+    try:
+        _execute(item, options, path, select)
+    except (MemoryPressure, latency_guard.Contended, replay_pool.Busy) as e:
+        item.update(state="blocked", error=str(e))
+    except Exception as e:  # noqa: BLE001 - isolate backend failures at the job boundary
+        item.update(state="failed", error=f"{type(e).__name__}: {e}", finished=time.time())
+    save(path, item)
+    return item["state"] == "blocked"
+
+
+def _serial(options):
+    attempted = set()
+    select = verified_selections() if getattr(options, "cache_selections", False) else selection
+    while not options.limit or len(attempted) < options.limit:
+        item = next(_eligible(options, attempted), None)
+        if item is None or _attempt(item, options, select):
+            break
+        attempted.add(item["id"])
+
+
 def drain(options):
     pool = getattr(options, "pool", None)
     cpus, mib = getattr(options, "pool_cpus", None), getattr(options, "pool_mib", None)
@@ -312,34 +343,16 @@ def drain(options):
         pool is None or cpus is None or mib is None or cpus < 1 or mib < options.worker_mib
     ):
         raise ValueError("Specify --pool, --pool-cpus and --pool-mib with room for at least one worker")
-    attempted = set()
-    select = verified_selections() if getattr(options, "cache_selections", False) else selection
-    with _lock(options.directory):
-        while not options.limit or len(attempted) < options.limit:
-            # A prior running record is safe to retry once its dispatcher lock is gone.
-            item = next(
-                (
-                    j
-                    for j in _jobs(options.directory)
-                    if j["id"] not in attempted
-                    and j["state"] != "done"
-                    and (j["state"] != "failed" or options.retry)
-                ),
-                None,
-            )
-            if item is None:
-                break
-            attempted.add(item["id"])
-            path = options.directory / f"{item['id']}.json"
-            try:
-                _execute(item, options, path, select)
-            except (MemoryPressure, latency_guard.Contended, replay_pool.Busy) as e:
-                item.update(state="blocked", error=str(e))
-                save(path, item)
-                break
-            except Exception as e:  # noqa: BLE001 - isolate backend failures at the job boundary
-                item.update(state="failed", error=f"{type(e).__name__}: {e}", finished=time.time())
-            save(path, item)
+    parallel = getattr(options, "parallel_jobs", 1)
+    if parallel < 1:
+        raise ValueError("Use a positive --parallel-jobs count")
+    with _lock(options.directory) as lock:
+        if parallel == 1:
+            _serial(options)
+        else:
+            from .replay_parallel import drain_independent
+
+            drain_independent(options, lock)
     return status(options.directory)
 
 
@@ -370,6 +383,9 @@ def configure(sub, default_xml):
     c = commands.add_parser("run", help="Drain ready jobs once, with a single CPU pool")
     c.add_argument("directory", type=Path)
     c.add_argument("--workers", type=int, default=0, help="Worker cap, 0 uses available cores")
+    c.add_argument(
+        "--parallel-jobs", type=int, default=1, help="Share the worker cap across independent runs"
+    )
     c.add_argument("--reserve-cpus", type=int, default=2)
     c.add_argument("--reserve-mib", type=int, default=4096)
     c.add_argument("--worker-mib", type=int, default=1536)

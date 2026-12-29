@@ -30,13 +30,44 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 
 A training manifest must exist before submission. Jobs waiting for GPU admission (`ready`), training (`running`) or passing native checks (`validating`) stay in the waiting state until a later drain sees `completed`. Specify the same export environment as `score-run`, including `--party` if required. Use an absolute path to the actual virtual environment interpreter. Submit trusted local runs only. A queue entry can load checkpoint data and execute the selected exporter.
 
-- Lower priority numbers run first. Duplicate submissions share a job ID. One dispatcher runs one checkpoint stage at a time and rechecks the queue between jobs. A submitted training process can keep running independently.
+- Lower priority numbers run first. Duplicate submissions share a job ID. By default one dispatcher runs one checkpoint stage at a time and rechecks the queue between jobs. A submitted training process can keep running independently.
 - Each invocation visits each job at most once. It exits after draining ready work. Re-run after waiting jobs finish training or after memory pressure subsides. Add `--retry` to reconsider failed jobs. Inspect `counts` and each error in the JSON output, including after a successful dispatcher exit.
 - Worker count is limited by CPU affinity, the cgroup CPU quota minus the requested reserve, available host and cgroup memory, and optionally `--workers`. An explicit CPU mask intersects the quota after the reserve. The dispatcher considers inactive file cache reclaimable. It stops submitting work when memory falls below the reserve. Already running work still needs headroom. Size `--worker-mib` for the largest batch and choose a reserve for GPU jobs, the parent process and concurrent tasks.
 - On a 48-core quota, reserving 16 cores leaves up to 32 for replay. Lower the reserve to 2 only when competing jobs are idle. Separate queues can share the budget below. Without one, assign disjoint CPU masks and cap their combined worker count.
 - A latency job uses one specified CPU, one environment and a fresh uninterrupted measurement. Keep the chosen CPU and its SMT sibling free of other work. The dispatcher restores its affinity afterwards.
 
 Use the same filesystem for an output and its private working directory. It must support exclusive file locks, atomic rename and hard links. Keep raw policies, journal files, job metadata and clip results out of public reports.
+
+### Run independent jobs together
+
+For a queue of short development replays, try splitting the worker
+budget across distinct runs. For example, with four CPU workers and
+two ready runs, each receives at most two workers when they start
+together. The default concurrency is one job. A single long replay
+can already distribute its batches over the full worker budget.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  .venv/bin/mplay queue run "$DEV_Q" --workers 4 --parallel-jobs 2 \
+  --reserve-mib 16384 --worker-mib 3072 --cache-selections
+```
+
+The dispatcher uses separate processes and gives idle workers to the
+next independent runs in priority order. It serializes jobs that share
+a resolved run directory, including symlink aliases, or read another
+active run as their failure baseline. A latency job waits for earlier
+work to finish and runs alone. A memory or isolation blockage stops
+new admissions while other active jobs finish. The limit on inspected
+jobs applies to the whole drain. A failed export can be retried on
+its own. Existing private journals retain their original batch boundaries.
+
+Each scoring process may keep its own validated selection cache. Allow
+memory for each process, its exports and its private cache in addition
+to the replay workers. Use immutable stores with `--cache-selections`.
+Set CPU and memory reserves for other applications on the node. Queue
+locking protects a single queue directory. Keep dependent stages for
+one run in the same queue and avoid overlapping output paths across
+independent dispatchers.
 
 ### Share one capacity budget across queues
 
