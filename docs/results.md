@@ -53,6 +53,13 @@ study can have different update counts. Seed 0 stays separate.
 
 ## Compare saved policies along a training run
 
+Open **Checkpoint history** and choose a seed, metric and condition.
+Select any saved point to inspect changes from the preceding save.
+Switch between save time and update number when both are available.
+The [published histories](../benchmarks/g1_curves_v1/) use the same
+512-motion selection as the development table. The **Learning curves**
+tab in the ranked panel uses a separate 4,096-motion nominal screen.
+
 Use `mplay learning-curve` with completed G1 runs of the same method,
 implementation, recipe, dataset and budget. Each requested save needs
 its own three-condition `dev` replay. Keep the weights, ONNX files,
@@ -80,6 +87,8 @@ same motion must have the same length. Error and actuator metrics give
 each common motion equal weight. When none qualify the measurements are
 null. Adding a seed can change this set and every displayed error.
 These aggregates are diagnostics and cannot certify a leaderboard result.
+Add them to the explorer with `--curves` or put them under
+`benchmarks/g1_curves_v1/` before the next `--benchmarks` build.
 
 ## Check development results while full replays run
 

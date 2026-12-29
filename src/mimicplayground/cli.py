@@ -135,6 +135,9 @@ def main():
     c.add_argument("--latency-studies", type=Path, nargs="+", help="Two guarded replays for dev policies")
     c.add_argument("--start-studies", type=Path, nargs="+", help="Source-paired Full-323K start conditions")
     c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
+    c.add_argument(
+        "--curves", type=Path, nargs="+", help="Verified G1 checkpoint histories on fixed dev sets"
+    )
     c.add_argument("--research", type=Path, nargs="+", help="Repeated, matched XMimic research comparisons")
     c.add_argument(
         "--paired", type=Path, nargs="+", help="Paired-304K data audit followed by Sparse5 results"
@@ -199,6 +202,7 @@ def main():
             "diagnostics",
             "cohorts",
             "studies",
+            "curves",
             "research",
             "paired",
             "latency_studies",

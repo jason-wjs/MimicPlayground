@@ -161,6 +161,40 @@ def check(page, source, width):
                     s in page.locator("#" + area).inner_text() for s in ("undefined", "NaN", "Infinity")
                 )
                 layout()
+    curves = payload.get("curves", [])
+    assert page.locator("#history").is_visible() == bool(curves)
+    for i, series in enumerate(curves):
+        page.locator("#historyCase").select_option(index=i)
+        assert f"{series['common_success']:,} shared" in page.locator("#historySummary").inner_text()
+        page.locator("#historyKeys button").last.click()
+        points = series["runs"][-1]["points"]
+        assert page.locator("#historyRows tr").count() == len(points)
+        page.locator("#historyProfile").select_option("dr")
+        page.locator("#historyMetric").select_option("lost")
+        assert page.locator("#historyGraph [data-point]").count() == (len(points) - 1) * len(series["runs"])
+        page.locator("#historyRows button").first.click()
+        assert page.locator("#historyPick").input_value() == "0"
+        assert "First selected" in page.locator("#historyDetail").inner_text()
+        page.locator("#historyMetric").select_option("failed")
+        graph = page.locator("#historyGraph")
+        graph.locator("[data-point]").last.press("Enter")
+        assert page.locator("#historyPick").input_value() == str(len(points) - 1)
+        assert graph.locator('[aria-pressed="true"]').count() == 1
+        failed = points[-1]["profiles"]["dr"]["failed"]
+        assert f"{failed:,} / {series['clips']:,}" in page.locator("#historyDetail").inner_text()
+        for name in ("mpjpe_mm", "saturation"):
+            page.locator("#historyMetric").select_option(name)
+            if series["common_success"]:
+                assert graph.locator("circle.hit").count() == len(points) * len(series["runs"])
+            else:
+                assert "No common successes" in graph.text_content()
+        if series["recipe"] == "native6h":
+            page.locator("#historyAxis").select_option("trainer_s")
+            assert "Trainer time" in graph.text_content()
+        page.locator("#historyAxis").select_option("checkpoint_s")
+        page.locator("#historyMetric").select_option("failed")
+        assert not any(s in page.locator("#history").inner_text() for s in ("NaN", "undefined", "Infinity"))
+        layout()
     for i, dataset in enumerate(payload.get("dev", [])):
         page.locator("#devDataset").select_option(index=i)
         recipe = page.locator("#devRecipe")

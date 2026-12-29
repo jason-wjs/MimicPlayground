@@ -564,7 +564,9 @@ def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=()):
     return list(datasets.values())
 
 
-def render(groups, *, release=False, scaling=None, dev=None, cohorts=None, studies=None, paired=None):
+def render(
+    groups, *, release=False, scaling=None, dev=None, cohorts=None, studies=None, paired=None, curves=None
+):
     """The only dynamic HTML is safe JSON plus a fixed set of relative download links."""
     if not groups:
         raise ValueError("At least one result group is required")
@@ -575,6 +577,8 @@ def render(groups, *, release=False, scaling=None, dev=None, cohorts=None, studi
         payload["cohorts"] = cohorts
     if studies:
         payload["studies"] = studies
+    if curves:
+        payload["curves"] = curves
     if paired:
         payload["paired"] = paired
     data = json.dumps(payload, separators=(",", ":"), allow_nan=False)
@@ -607,6 +611,7 @@ def release_inputs(root):
         "latency_studies": sorted((root / "cpu_replay_v1").glob("latency-*.json")),
         "start_studies": sorted((root / "g1_starts_v1").glob("*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
+        "curves": sorted((root / "g1_curves_v1").glob("*.json")),
         "research": sorted((root / "g1_research_v1").glob("*.json")),
         "paired": sorted(paired.glob("*.json"), key=lambda p: (p != audit, p.name)),
     }
@@ -624,8 +629,9 @@ def build(
     paired=None,
     latency_studies=None,
     start_studies=None,
+    curves=None,
 ):
-    from . import paired_view, research_view, study_view
+    from . import curve_view, paired_view, research_view, study_view
 
     ranked = {}
     groups = [load_group(path, ranked=ranked) for path in paths]
@@ -640,6 +646,7 @@ def build(
         ),
         cohorts=cohort_series(cohorts or []),
         studies=study_view.series(studies or []) + research_view.series(research or []),
+        curves=curve_view.series(curves or [], diagnostics or []),
         paired=paired_view.series(paired or []),
     )
     out.parent.mkdir(parents=True, exist_ok=True)

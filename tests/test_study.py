@@ -413,3 +413,133 @@ def test_checkpoint_curve_native_exposes_both_clocks_and_verifies_all_stamps(tri
     save(root / "run.json", info)
     with pytest.raises(ValueError, match="clocks"):
         collect([root], tmp_path, updates=[2000, 5000])
+
+
+@pytest.fixture
+def curve_file(trial, tmp_path):
+    from mimicplayground.learning_curve import collect
+
+    path = tmp_path / "curve.json"
+    a, b = [trial("stream-fp32", seed=i) for i in (1, 2)]
+    _switch_outcomes(a, 4000, {1})
+    _switch_outcomes(b, 5000, {2}, "dr")
+    report = collect([a, b], tmp_path, updates=[2000, 4000, 5000])
+    report["runs"][0]["points"][0]["source"] = "secret-run"
+    save(path, report)
+    return path
+
+
+def test_learning_curve_view_preserves_units_and_removes_private_fields(curve_file):
+    from mimicplayground.curve_view import series
+
+    (group,) = series([curve_file])
+    assert group["title"] == FULL.title
+    assert group["targets"] == [2000, 4000, 5000]
+    assert group["common_success"] == 1 and group["clips"] == 4
+    assert [r["seed"] for r in group["runs"]] == [1, 2]
+    row = group["runs"][0]["points"][1]["profiles"]["nominal"]
+    assert row["lost"] == row["recovered"] == 1 and row["shared"]["mpjpe_mm"] == 3
+    assert "secret-run" not in json.dumps(group) and "sha256" not in json.dumps(group)
+    with pytest.raises(ValueError, match="Duplicate"):
+        series([curve_file, curve_file])
+
+
+def test_learning_curve_view_checks_existing_result_for_the_same_policy(trial, tmp_path):
+    from mimicplayground import curve_view, learning_curve
+
+    run = trial("stream-fp32")
+    info = read(run / "run.json")
+    info.update(recipe="official", timing_eligible=True, budget_s=1800)
+    save(run / "run.json", info)
+    curve = learning_curve.collect([run], tmp_path, before=[600, 1800])
+    obs = dict(curve["runs"][0]["points"][-1])
+    obs.update(
+        method=info["method"],
+        seed=info["seed"],
+        recipe="official",
+        upstream=info["commit"],
+        adapter_sha256=info["adapter_sha256"],
+    )
+    path = tmp_path / "sample.json"
+    ref = tmp_path / "summary.json"
+    save(path, curve)
+    save(ref, curve | {"runs": [obs]})
+    assert len(curve_view.series([path], [ref])) == 1
+    obs["policy_sha256"] = "e" * 64
+    save(ref, curve | {"runs": [obs]})
+    with pytest.raises(ValueError, match="Last curve point"):
+        curve_view.series([path], [ref])
+    obs["checkpoint_s"] -= 1
+    save(ref, curve | {"runs": [obs]})
+    with pytest.raises(ValueError, match="last development"):
+        curve_view.series([path], [ref])
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        "timed",
+        "recipe",
+        "method",
+        "update",
+        "clock",
+        "cuts",
+        "first",
+        "lost",
+        "recover",
+        "count",
+        "shared",
+        "steps",
+        "version",
+        "profiles",
+        "seed",
+        "policy",
+        "finite",
+        "saturation",
+    ],
+)
+def test_learning_curve_view_rejects_contradictions(curve_file, invalid):
+    from mimicplayground.curve_view import series
+
+    data = read(curve_file)
+    a, b, _ = data["runs"][0]["points"]
+    outcome = b["profiles"]["nominal"]
+    if invalid == "timed":
+        data["diagnostic_only"] = False
+    elif invalid == "recipe":
+        data["recipe"] = "official"
+    elif invalid == "method":
+        data["method"] = "secret-run/abc"
+    elif invalid == "update":
+        b["update"] += 1
+    elif invalid == "clock":
+        b["checkpoint_s"] = a["checkpoint_s"]
+    elif invalid == "cuts":
+        data.update(axis="before", targets=[600, 750, 900])
+    elif invalid == "first":
+        a["profiles"]["nominal"]["lost"] = 1
+    elif invalid == "lost":
+        outcome["lost"] = 0
+    elif invalid == "recover":
+        outcome.update(lost=2, recovered=2)
+    elif invalid == "count":
+        data["common_success"] = 3
+    elif invalid == "steps":
+        data["common_steps"] = 0
+    elif invalid == "shared":
+        outcome["shared"] = None
+    elif invalid == "version":
+        data["schema"] = "next"
+    elif invalid == "profiles":
+        del a["profiles"]["dr"]
+    elif invalid == "seed":
+        data["runs"][1]["seed"] = 1
+    elif invalid == "policy":
+        b["policy_sha256"] = "bad"
+    elif invalid == "finite":
+        outcome["shared"]["mpjpe_mm"] = -1
+    elif invalid == "saturation":
+        outcome["shared"]["saturation"] = 1.1
+    save(curve_file, data)
+    with pytest.raises(ValueError):
+        series([curve_file])

@@ -179,6 +179,7 @@ def test_public_tree_does_not_pick_up_arbitrary_experiment_json(tmp_path):
     inputs = dashboard.release_inputs(root)
     assert inputs["paired"][0] == root / "paired304k_v1/data.json"
     assert inputs["studies"] == sorted((root / "g1_studies_v1").glob("*.json"))
+    assert inputs["curves"] == sorted((root / "g1_curves_v1").glob("*.json"))
     assert inputs["research"] == sorted((root / "g1_research_v1").glob("*.json"))
 
 

@@ -1,0 +1,134 @@
+{
+  "schema": "g1-learning-curve-v1",
+  "diagnostic_only": true,
+  "protocol": "full323k-g1-h100-v1",
+  "split": "dev",
+  "ids_sha256": "615b5bec57782e768c00d08c64c4e152b707683381a7e80f9e1a68916348fd03",
+  "fixture_sha256": "c6a90cbcfd8dfee76665f4d978ba6d180ae23634155ac18605df35f08a0e429e",
+  "clips": 512,
+  "method": "partymimic",
+  "recipe": "study",
+  "scope": "full323k",
+  "budget_s": 900,
+  "implementation": {
+    "commit": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+    "adapter_sha256": "f39d21f1ab2592b49cebeb4c5f15aa776ee47c3abf3c6801a591482877fa69ba",
+    "execution_sha256": "b6bef0ca6cd9ca33f7f6e2ef01394cb8e54eb384dcb40331f0d124ae902d90cd",
+    "party_loader_sha256": "88a2ae9548ab3108d117b3c63f59dcce9040d356cd57af92ab7afe68eb3346d7"
+  },
+  "training_reference": "stream-fp32",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "observer_limit_s": 900,
+  "common_success": 501,
+  "common_steps": 333125,
+  "axis": "before",
+  "targets": [
+    600,
+    900
+  ],
+  "runs": [
+    {
+      "seed": 0,
+      "points": [
+        {
+          "checkpoint_s": 599.3220002092421,
+          "checkpoint_sha256": "2ee85ffe3978d8222af5e1ed25a01a8e4a917d7ca861a815c406e880523e820f",
+          "policy_sha256": "8ecfdc80ebbc8d4a5ba00b9f9b0e1bbb9c4d2bcf10d3caa715371b1691d94ecd",
+          "onnx_max_abs_error": 9.5367431640625e-07,
+          "update": 2000,
+          "profiles": {
+            "nominal": {
+              "failed": 7,
+              "lost": null,
+              "recovered": null,
+              "shared": {
+                "mpjpe_mm": 13.822294880912144,
+                "joint_mae_deg": 1.814590510486011,
+                "root_xy_cm": 28.100307250893998,
+                "target_rate_rad_s": 2.1048020126360574,
+                "saturation": 0.0003411498461409311,
+                "p95_mpjpe_mm": 25.38196895649191
+              }
+            },
+            "delay20": {
+              "failed": 6,
+              "lost": null,
+              "recovered": null,
+              "shared": {
+                "mpjpe_mm": 13.990865172555822,
+                "joint_mae_deg": 1.8967703951431518,
+                "root_xy_cm": 20.982883509699604,
+                "target_rate_rad_s": 2.2554715250918167,
+                "saturation": 0.0004211129959048025,
+                "p95_mpjpe_mm": 26.804155059088338
+              }
+            },
+            "dr": {
+              "failed": 4,
+              "lost": null,
+              "recovered": null,
+              "shared": {
+                "mpjpe_mm": 13.919699885937582,
+                "joint_mae_deg": 1.8663548205883136,
+                "root_xy_cm": 24.177110862920735,
+                "target_rate_rad_s": 2.08087860651591,
+                "saturation": 0.0003639648849831632,
+                "p95_mpjpe_mm": 25.47135977357699
+              }
+            }
+          }
+        },
+        {
+          "checkpoint_s": 880.1725839115679,
+          "checkpoint_sha256": "7af0b7a08e8f8b061608b47d5243f65b5850842b65e3ea27746c38241513169b",
+          "policy_sha256": "5643c5dbd8c898441591c4256a92ffc616688050224eb97b41419d33b989bac0",
+          "onnx_max_abs_error": 1.430511474609375e-06,
+          "update": 4271,
+          "profiles": {
+            "nominal": {
+              "failed": 1,
+              "lost": 0,
+              "recovered": 6,
+              "shared": {
+                "mpjpe_mm": 12.89361394242094,
+                "joint_mae_deg": 1.8009139155504035,
+                "root_xy_cm": 25.95209192589911,
+                "target_rate_rad_s": 2.0183605447040134,
+                "saturation": 0.0003311385778342551,
+                "p95_mpjpe_mm": 23.623781518052336
+              }
+            },
+            "delay20": {
+              "failed": 3,
+              "lost": 0,
+              "recovered": 3,
+              "shared": {
+                "mpjpe_mm": 12.784401927963941,
+                "joint_mae_deg": 1.839873547187997,
+                "root_xy_cm": 20.162615553522894,
+                "target_rate_rad_s": 2.2122591024997282,
+                "saturation": 0.00035318334277690275,
+                "p95_mpjpe_mm": 24.273342852332636
+              }
+            },
+            "dr": {
+              "failed": 0,
+              "lost": 0,
+              "recovered": 4,
+              "shared": {
+                "mpjpe_mm": 12.974666082662527,
+                "joint_mae_deg": 1.8274382054673441,
+                "root_xy_cm": 22.759475907206202,
+                "target_rate_rad_s": 2.0660550837512104,
+                "saturation": 0.000335642218239952,
+                "p95_mpjpe_mm": 24.230791538976675
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
