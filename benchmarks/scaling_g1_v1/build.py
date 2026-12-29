@@ -125,10 +125,15 @@ def load_trials(manifest, store, *, allow_nabla=False):
 
 def load_evidence(manifest, store, read_run):
     """Apply the same selection, export, simulator and per-clip checks to each report."""
+    return load_entries(manifest.parent, compare.read(manifest), store, read_run)
+
+
+def load_entries(root, entries, store, read_run):
+    """Validate one set of policies and replays, including one cut of a multi-cut manifest."""
     policies, runs, trials, commits = set(), set(), {}, {}
     identity = None
-    for item in compare.read(manifest):
-        key, commit, policy, training = read_run(manifest.parent / item["run"], item)
+    for item in entries:
+        key, commit, policy, training = read_run(root / item["run"], item)
         if key in runs or not item["replays"]:
             raise ValueError("Supply each run once with at least one held-out replay")
         if commit != commits.setdefault(key[0], commit) or policy in policies:
@@ -136,7 +141,7 @@ def load_evidence(manifest, store, read_run):
         runs.add(key)
         policies.add(policy)
         for path in item["replays"]:
-            folder = manifest.parent / path
+            folder = root / path
             header = compare.read(folder / "summary.json")
             if header["protocol"] != held.PROTOCOL or header["split"] != "all296":
                 raise ValueError("This diagnostic requires the all296 held-out split")

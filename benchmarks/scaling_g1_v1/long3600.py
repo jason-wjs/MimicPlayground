@@ -41,8 +41,8 @@ class _Control:
     finished: float
 
 
-def report(motions, trials, identity, checked):
-    """Publish paired seeds as they finish. Each six-way aggregate needs its own three seeds."""
+def metadata(trials, identity, checked):
+    """Require a complete pair of policies, profiles and private controls for every seed."""
     seeds = {m: sorted({k[2] for k in trials if k[0] == m}) for m in LAYOUT}
     expected = {
         (m, "study", s, scope, profile)
@@ -58,13 +58,9 @@ def report(motions, trials, identity, checked):
         or checked != {(m, s) for m, values in seeds.items() for s in values}
     ):
         raise ValueError("Supply verified pairs on all profiles for consecutive seeds starting at 1")
-    summary = build.summarize(motions, trials)
-    for pair in summary["pairs"]:
-        pair.update(same_gpu=True, same_cache_start=True)
     return {
-        **summary,
+        **build.identity(SCHEMA),
         **identity,
-        "schema": SCHEMA,
         "study": "long3600",
         "timing_eligible": False,
         "training_sets": build.TRAINING,
@@ -73,6 +69,15 @@ def report(motions, trials, identity, checked):
         "complete": all(values == list(build.SEEDS) for values in seeds.values()),
         "profiles": list(build.PROFILES),
     }
+
+
+def report(motions, trials, identity, checked):
+    """Publish paired seeds as they finish. Each six-way aggregate needs its own three seeds."""
+    header = metadata(trials, identity, checked)
+    summary = build.summarize(motions, trials)
+    for pair in summary["pairs"]:
+        pair.update(same_gpu=True, same_cache_start=True)
+    return {**summary, **header}
 
 
 def _mimicnow(run, cmd, dataset, args, last):
@@ -241,7 +246,13 @@ def checkpoint(run, private):
         (method, "study", seed, scope),
         info["commit"],
         digest,
-        {"updates": updates, "checkpoint_s": last["seconds"], "training_reference": LAYOUT[method]},
+        {
+            "updates": updates,
+            "checkpoint_s": last["seconds"],
+            "training_reference": LAYOUT[method],
+            "checkpoint_sha256": last["sha256"],
+            "policy_sha256": digest,
+        },
     )
 
 

@@ -269,3 +269,33 @@ Use the private manifest format from the paired report. Each entry points to a t
 The builder checks the actual command, resolved trainer settings, streamed frame count, library fingerprints, GPU samples, timed terminal weight, export and replay records. Each matched pair must follow the [predeclared training order](../../docs/execution.md#one-hour-g1-studies) with no overlap between its two reservations. It compares physical device IDs and initial cache fingerprints privately. Only the decisions `same_gpu` and `same_cache_start` enter the report. The checkpoint clock includes startup, compilation and durable saving. Equal budgets can produce different update counts.
 
 A snapshot can include completed pairs for one tracker while the other is still running. Each tracker needs seeds 1–3 before it contributes a six-policy mean. The `complete` flag becomes true after both trackers finish all three pairs. These unranked results stay separate from the official and 30-minute comparisons.
+
+### How does transfer change during the hour?
+
+The [held-out curve builder](long_curve.py) replays the same four [observer cuts](../../docs/execution.md#one-hour-g1-studies) used for development curves. Extending the earlier checkpoints to the 296 reserved references was a follow-up analysis. The 3,600-second endpoint stays the primary comparison.
+
+For each cut, take the latest durable save that appeared on or before the cut. A checkpoint's filename can describe a target time much earlier than the observed save. For example, in the first Full-323K MimicNow run, the checkpoint labeled 840 seconds appeared after 926 seconds. The 900-second measurement therefore uses the save observed at 812.077 seconds. Read `checkpoint_s` alongside `cut_s`. The intermediate MimicNow saves report null updates because the file and observer records have no exact count.
+
+Reuse each verified ONNX export. Run the held-out evaluator on all 296 references and all three profiles for each earlier policy. Reuse the final policy's existing held-out replays. In the private manifest, each run has a `replays` object indexed by the four cuts. Each value lists directories containing disjoint profiles for that one policy.
+
+```json
+[
+  {"run": "runs/bones-mn-s1", "replays": {
+    "900": ["heldout/bones-mn-s1/900"], "1800": ["heldout/bones-mn-s1/1800"],
+    "2700": ["heldout/bones-mn-s1/2700"], "3600": ["heldout/bones-mn-s1/last"]}},
+  {"run": "runs/full-mn-s1", "replays": {
+    "900": ["heldout/full-mn-s1/900"], "1800": ["heldout/full-mn-s1/1800"],
+    "2700": ["heldout/full-mn-s1/2700"], "3600": ["heldout/full-mn-s1/last"]}}
+]
+```
+
+```bash
+.venv/bin/python benchmarks/scaling_g1_v1/long_curve.py "$CURVE_MANIFEST" \
+  --store "$HELD" --out "$OUT"
+```
+
+Both one-hour reports include the SHA-256 digests of the weight and ONNX policy to bind shared points across reports. Timing, training identity, per-policy failure counts and pair coverage must agree at the final cut. Errors can differ because the curve holds the success set fixed across time.
+
+- `rows` compares both libraries at all four times using the motions completed by all eight policies for that seed and profile.
+- `pairs` counts recoveries, losses and joint outcomes at each time on all 296 motions.
+- `matched` needs three seeds. It uses one 24-policy intersection per tracker and profile. Means and sample standard deviations summarize the three seed averages on that same set. An empty intersection gives null errors.

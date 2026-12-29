@@ -1,5 +1,6 @@
 """Matched one-hour research pairs have independent private evidence and anonymous output."""
 
+import hashlib
 import json
 import runpy
 import sys
@@ -12,6 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks.scaling_g1_v1 import build, long3600
 from mimicplayground import data, execution
 from mimicplayground.catalog import BONES, FULL
+
+
+def digests(method, seed, scope, cut):
+    return {
+        k: hashlib.sha256(f"{method}-{seed}-{scope}-{cut}-{k}".encode()).hexdigest()
+        for k in ("checkpoint_sha256", "policy_sha256")
+    }
 
 
 def _trials(mn, party):
@@ -27,6 +35,7 @@ def _trials(mn, party):
                     "training_reference": long3600.LAYOUT[method],
                     "updates": (12100 if method == "mimicnow" else 27600) + seed,
                     "checkpoint_s": 3580.0 + seed,
+                    **digests(method, seed, scope, 3600),
                 }
                 trials[method, "study", seed, scope, profile] = training, observations
                 checked.add((method, seed))
@@ -208,6 +217,10 @@ def test_rechecks_the_command_loader_ledger_and_terminal_export(tmp_path, method
     assert row["training_reference"] == long3600.LAYOUT[method]
     assert row["updates"] == (12000 if method == "mimicnow" else 28200)
     assert row["checkpoint_s"] == 3591.0 and len(digest) == 64
+    assert (
+        row["policy_sha256"] == digest
+        and row["checkpoint_sha256"] == json.loads((run / "checkpoints.json").read_text())[-1]["sha256"]
+    )
     info = json.loads((run / "run.json").read_text())
     for change in (
         {"recipe": "official"},
