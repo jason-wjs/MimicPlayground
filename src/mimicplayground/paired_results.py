@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +20,22 @@ from .robots import ROBOTS, robot
 
 COUNT = sum(HELDOUT.values())
 REPLAY = "paired-heldout-s0-v1"
+
+# G1 uses one playback. H2 and A3 each have a second playback on G1's time grid.
+OUTCOMES = (
+    ("g1", "native"),
+    ("h2", "native"),
+    ("a3", "native"),
+    ("h2", "g1_duration"),
+    ("a3", "g1_duration"),
+)
+
+
+def _success_patterns(traces, seed):
+    """Keep anonymous counts for each combination of completed playbacks on one source."""
+    samples = [traces[(seed, robot), profile] for robot, profile in OUTCOMES]
+    counts = Counter("".join("0" if x["fell"] else "1" for x in row) for row in zip(*samples, strict=True))
+    return {"seed": seed, "counts": dict(sorted(counts.items()))}
 
 
 def duration_change(native, matched):
@@ -194,6 +211,7 @@ def summarize(work, controls, runs):
         "runtime": runtime,
         "clips": COUNT,
         "common_completed": len(common),
+        "success_patterns": [_success_patterns(traces, seed) for seed in sorted(seeds)],
         "runs": [records[seed, r.alias] for seed in sorted(seeds) for r in ROBOTS],
     }
 

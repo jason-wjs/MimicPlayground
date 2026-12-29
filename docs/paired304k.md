@@ -182,6 +182,20 @@ Open **Cross-robot transfer** in the [offline explorer](../benchmarks/index.html
 to compare target counts, progress and completion under the two playback
 conditions. The [reporting guide](results.md) shows how to add a cohort.
 
+Under **Which robots completed the same motions?**, choose a playback
+duration. Each of the 296 source intervals belongs to exactly one of eight
+groups, from all three robots completing it to none. The count below the
+chart follows the same intervals through both durations for one seed.
+For error measurements the comparison uses a stricter intersection
+across every seed in the selected file.
+
+The optional `success_patterns` field stores these joint counts per seed.
+Its five digits indicate completion by G1, H2 and A3 at native duration,
+then H2 and A3 at G1 duration. A 1 means completion. For example,
+`11001` means that G1 and H2 completed the native interval. At G1
+duration H2 failed and A3 completed it. G1 uses one replay throughout.
+The report stores counts without source names or motion IDs.
+
 The [standing PD control](../benchmarks/paired304k_v1/standing_pd.json)
 ignores the target after initialization. No control finished a full held-out
 clip. For both H2 and A3, the fall step stayed identical for all 296 pairs

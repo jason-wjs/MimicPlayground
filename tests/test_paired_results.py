@@ -154,6 +154,7 @@ def test_compare_durations_on_identical_completed_sources(tmp_path, monkeypatch)
     result = results.summarize(tmp_path, [], runs)
     assert result["diagnostic_only"] and result["recipe"] == "stage1"
     assert result["common_completed"] == 2
+    assert result["success_patterns"] == [{"seed": 1, "counts": {"11111": 2, "00011": 1, "11100": 1}}]
     assert len(result["runs"]) == 3
     assert "secret" not in json.dumps(result)
     for rec in result["runs"]:
@@ -197,6 +198,7 @@ def test_control_is_target_independent(tmp_path, monkeypatch):
         write(folder, rows, data)
     out = results.summarize(tmp_path, paths, [])
     assert out["recipe"] == "standing-pd" and out["common_completed"] == 0
+    assert out["success_patterns"] == [{"seed": None, "counts": {"00000": 4}}]
     for row in out["runs"]:
         assert row["profiles"]["native"]["common_mean"] is None and row["seed"] is None
         if "duration_change" in row:

@@ -34,6 +34,7 @@ def test_actual_cross_robot_controls_keep_denominators_and_null_errors():
 
 def learned(seeds=(1, 2, 3)):
     d = read(PD)
+    d.pop("success_patterns", None)
     rows = d.pop("runs")
     d.update(recipe="stage1", common_completed=3, runs=[])
     for seed in seeds:
@@ -58,6 +59,52 @@ def learned(seeds=(1, 2, 3)):
                 row["duration_change"].update(both_completed=4, lost=1, recovered=1, both_failed=290)
             d["runs"].append(row)
     return d
+
+
+def pattern_report(seeds=(1,)):
+    data = learned(seeds)
+    # Each robot completes five motions. They are not the same five motions.
+    row = {"11111": 3, "01111": 1, "11000": 1, "10100": 1, "00011": 1, "00000": 289}
+    data["success_patterns"] = [{"seed": seed, "counts": row.copy()} for seed in seeds]
+    return data
+
+
+def test_pairing_tracks_shared_losses_across_robots_and_both_durations(tmp_path):
+    d = pattern_report()
+    d["runs"].reverse()
+    d["success_patterns"][0]["extra"] = "HIDDEN"
+    save(tmp_path / "learned.json", d)
+    [trial] = paired_view.series([AUDIT, tmp_path / "learned.json"])["trials"]
+    assert "HIDDEN" not in json.dumps(trial)
+    assert trial["outcomes"]["native"] == {"111": 3, "011": 1, "110": 1, "101": 1, "000": 290}
+    assert trial["outcomes"]["g1_duration"] == {"111": 3, "011": 2, "100": 2, "000": 289}
+    assert trial["outcomes"]["both"] == 3
+
+
+@pytest.mark.parametrize("error", ["trials", "seed", "counts", "value", "duration", "global", "alias"])
+def test_reject_patterns_incompatible_with_any_measured_totals(tmp_path, error):
+    d = pattern_report()
+    p = d["success_patterns"][0]
+    counts = p["counts"]
+    if error == "trials":
+        d["success_patterns"].append(p)
+    elif error == "seed":
+        p["seed"] = True
+    elif error == "counts":
+        counts["00000"] -= 1
+    elif error == "value":
+        counts["11000"] = True
+    elif error == "duration":
+        counts.pop("01111")
+        counts.pop("00000")
+        counts.update({"01100": 1, "00011": 2, "00000": 288})
+    elif error == "global":
+        d["common_completed"] = 2
+    elif error == "alias":
+        counts["trace"] = counts.pop("11000")
+    save(tmp_path / "bad.json", d)
+    with pytest.raises(ValueError):
+        paired_view.series([AUDIT, tmp_path / "bad.json"])
 
 
 def test_learned_rows_have_one_fixed_intersection_per_cohort(tmp_path):

@@ -122,6 +122,16 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #rotation tr[aria-current=true]{background:var(--wash)}
 #rotation tr[aria-current=true] th{box-shadow:inset 3px 0 var(--accent)}
 #rotationSummary{font-size:16px;color:var(--ink)}
+#morphOverlap{margin-top:22px}
+#morphOverlap h3{margin:0}
+#morphOverlap .axis{margin:10px 0}
+#morphBreakdown{display:grid;gap:9px;margin:14px 0}
+.pattern{display:grid;grid-template-columns:140px minmax(30px,1fr) 38px;gap:12px;align-items:center}
+.pattern strong{text-align:right}
+.pattern .measure{height:13px;margin:0}
+.pattern:first-child .measure div{background:var(--c1)}
+.pattern:last-child .measure div{background:var(--muted)}
+@media(max-width:460px){.pattern{font-size:12px;grid-template-columns:108px minmax(30px,1fr) 30px;gap:6px}}
 #history .axis label:first-child{flex:1 1 min(100%,310px);min-width:0}
 #historyGraph{display:block;width:100%;height:250px}
 #historyGraph text{fill:var(--muted);font:12px system-ui,sans-serif}
@@ -572,6 +582,16 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </table>
     </div>
     <p id="morphNote"></p>
+    <div id="morphOverlap" hidden>
+      <div class="row">
+        <h3>Which robots completed the same motions?</h3>
+        <label class="stacked">Playback duration<select id="morphDuration">
+          <option value="native">Native</option><option value="g1_duration">Match G1</option>
+        </select></label>
+      </div>
+      <div id="morphBreakdown" aria-live="polite"></div>
+      <p id="morphShared"></p>
+    </div>
   </section>
   <details>
     <summary>How to read the experiment</summary>
@@ -1620,6 +1640,25 @@ if(paired){
   };
   const base=["step_fraction","completion_macro","completed","completed_steps","total_steps"];
   const trial=()=>paired.trials[Number(get("morphGroup").value)];
+  function overlap(){
+    const data=trial().outcomes,chart=get("morphBreakdown");
+    chart.replaceChildren();
+    get("morphOverlap").hidden=!data;
+    if(!data)return;
+    const outcomes=data[get("morphDuration").value];
+    const combinations=[["111","All three"],["110","G1 and H2 only"],["101","G1 and A3 only"],
+      ["011","H2 and A3 only"],["100","G1 only"],["010","H2 only"],["001","A3 only"],["000","None"]];
+    for(const [key,label] of combinations){
+      const n=outcomes[key]??0,row=node("div",chart,undefined,"pattern");
+      node("span",row,label);
+      node("div",node("div",row,undefined,"measure")).style.width=100*n/paired.heldout+"%";
+      node("strong",row,fmt(n));
+    }
+    const mixed=paired.heldout-(outcomes["000"]??0)-(outcomes["111"]??0);
+    text("morphShared","The robots differed on "+fmt(mixed)+" of "+fmt(paired.heldout)+
+      " source intervals. All three completed "+fmt(data.both)+" intervals at both durations in this trial.");
+  }
+  get("morphDuration").onchange=overlap;
   text("morphIntro","The three training libraries share "+fmt(paired.train)+" source intervals each. Replay "+fmt(paired.heldout)+
     " held-out intervals from "+fmt(paired.recordings)+" recordings at each robot’s retargeted duration, then match G1’s duration. G1 uses the same targets in both views. A3 uses a closed-chain model.");
   options("morphGroup",paired.trials.map((t,i)=>[i,t.recipe==="standing-pd"?"Standing PD control":"S0 Stage 1 · "+(t.seed===0?"Calibration":"Seed "+t.seed)]));
@@ -1654,6 +1693,7 @@ if(paired){
     const last=get("morphMetric").value;
     const keys=trial().common?Object.keys(measures):base;
     options("morphMetric",keys.map(k=>[k,measures[k][0]]),keys.includes(last)?last:keys[0]);
+    overlap();
     morphView();
   }
   get("morphGroup").onchange=morphChoices;

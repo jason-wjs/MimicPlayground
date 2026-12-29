@@ -13,6 +13,14 @@
   },
   "clips": 296,
   "common_completed": 0,
+  "success_patterns": [
+    {
+      "seed": null,
+      "counts": {
+        "00000": 296
+      }
+    }
+  ],
   "runs": [
     {
       "robot": "g1",

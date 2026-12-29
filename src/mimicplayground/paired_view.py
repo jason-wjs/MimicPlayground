@@ -1,10 +1,12 @@
 """Check public Paired-304K counts and expose a small subset for offline comparisons."""
 
 import math
+import re
+from collections import Counter
 
 from .compare import read
 from .paired import COUNTS, HELDOUT, HELDOUT_SHA, TRAIN_SHA
-from .paired_results import COUNT, MEASURES, REPLAY
+from .paired_results import COUNT, MEASURES, OUTCOMES, REPLAY
 from .paired_train import simulation_capacity
 from .robots import ROBOTS
 
@@ -132,6 +134,42 @@ def _trial(raw, r, targets, common, trained):
     return result
 
 
+def _patterns(data, pairs, seeds, common):
+    """Validate all five marginals, both duration changes and the shared intersection."""
+    result = {}
+    for observation in data:
+        seed, counts = observation["seed"], observation["counts"]
+        if (
+            (seed is not None and type(seed) is not int)
+            or seed not in seeds
+            or seed in result
+            or any(not re.fullmatch("[01]{5}", k) or not _count(n, COUNT) for k, n in counts.items())
+            or sum(counts.values()) != COUNT
+        ):
+            raise ValueError("Invalid joint completion counts")
+        for i, (robot, profile) in enumerate(OUTCOMES):
+            row = pairs[seed, robot]
+            total = sum(n for flags, n in counts.items() if flags[i] == "1")
+            if total != row["profiles"][profile]["completed"]:
+                raise ValueError("Joint completion counts disagree with individual results")
+            if profile == "g1_duration":
+                native = OUTCOMES.index((robot, "native"))
+                both = sum(n for flags, n in counts.items() if flags[native] == flags[i] == "1")
+                if both != row["duration_change"]["both_completed"]:
+                    raise ValueError("Joint completion counts disagree with the duration change")
+        native, matched = Counter(), Counter()
+        for flags, n in counts.items():
+            native[flags[:3]] += n
+            matched[flags[0] + flags[3:]] += n
+        result[seed] = {"native": dict(native), "g1_duration": dict(matched), "both": counts.get("11111", 0)}
+    if set(result) != seeds:
+        raise ValueError("Missing robot outcomes for a seed")
+    totals = [row["both"] for row in result.values()]
+    if not sum(totals) - (len(totals) - 1) * COUNT <= common <= min(totals):
+        raise ValueError("Impossible intersection across seeds and durations")
+    return result
+
+
 def _cohort(d, targets):
     recipe = d["recipe"]
     if (
@@ -156,10 +194,12 @@ def _cohort(d, targets):
         and (any(type(s) is not int or s < 0 for s in seeds) or 0 in seeds and len(seeds) > 1)
     ):
         raise ValueError("Use all three robots for each seed and separate calibration")
+    patterns = _patterns(d["success_patterns"], pairs, seeds, common) if "success_patterns" in d else {}
     for seed in sorted(seeds):
         yield {
             "seed": seed,
             "recipe": recipe,
+            **({"outcomes": patterns[seed]} if patterns else {}),
             "common": common,
             "policies": len(pairs),
             "rows": [_trial(pairs[seed, r.alias], r, targets, common, trained) for r in ROBOTS],

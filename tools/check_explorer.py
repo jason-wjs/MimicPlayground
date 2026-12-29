@@ -128,6 +128,18 @@ def check(page, source, width):
         if selector.is_visible():
             for i in range(selector.locator("option").count()):
                 selector.select_option(index=i)
+                if pick == "morphGroup":
+                    study = payload["paired"]["trials"][i]
+                    data = study.get("outcomes")
+                    assert page.locator("#morphOverlap").is_visible() == bool(data)
+                    if data:
+                        for profile in ("native", "g1_duration"):
+                            page.locator("#morphDuration").select_option(profile)
+                            counts = page.locator("#morphBreakdown strong").all_text_contents()
+                            assert len(counts) == 8
+                            assert sum(map(int, counts)) == payload["paired"]["heldout"]
+                            assert int(counts[0]) == data[profile].get("111", 0)
+                            layout()
                 if pick == "heldGroup":
                     panel = payload["cohorts"][i]
                     measure = page.locator("#heldMetric")
