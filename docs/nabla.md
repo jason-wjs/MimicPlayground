@@ -160,6 +160,25 @@ On one H100 80 GB with four CPU cores and the async allocator, all three formal 
 
 Save times come from `checkpoints.json`. Startup estimates subtract the last logged trainer time from the elapsed time between process launch and the final log write. Exchange totals sum the upstream trainer's rounded per-exchange durations. Across the formal seeds, CPU prefetch waits accounted for 0.09–0.12 seconds per run after the first load. Exchanges occupied 1.3–1.4% of the logged training loop. Sampled GPU memory reached 61,655 MiB and the largest observed training-process RSS was 31.4 GiB. Budget for additional memory in the controller and concurrent CPU replay processes.
 
+### Upstream schedule under the same time limit
+
+Each `official` seed completed one exchange at update 2,000. Its last durable actor had access to 16 of 65 shards, containing 32,000 of the 129,514 motions. The first possible save after all shards is update 16,250. With `budget30`, all three formal seeds reached the corresponding update 2,624. These counts describe the training inputs available before a save. Use CPU MuJoCo replays to measure tracking quality.
+
+| Seed | Approx. startup (s) | Saved actors | Last saved update | Last save (s) | Exchange time (s) | Sampled device peak (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0, calibration | 117 | 12 | 3000 | 1772.495 | 4.5 | 61,563 |
+| 1 | 217 | 12 | 3000 | 1779.201 | 4.7 | 61,465 |
+| 2 | 250 | 11 | 2750 | 1723.847 | 4.6 | 61,533 |
+| 3 | 228 | 11 | 2750 | 1764.719 | 4.6 | 61,497 |
+
+Seeds 1–3 used four CPU cores and the same physical H100 as their `budget30` runs. All six used CUDA async with preallocation disabled and memory fraction 0.90. The three formal `official` runs each reported 57.06 GiB peak live JAX memory. The largest individual process reached 31.35 GiB RSS. The first two working sets had the same ordered shard lists for each seed across recipes, and the first logged actor losses matched exactly.
+
+We reconstructed a private JAX cache for each `official` seed from files with modification times before the corresponding `budget30` launch. We checked the keys, sizes, modification times and SHA256 digests of the copied files. All three launches added the expected seed-specific initialization probe during the timed run. Each probe had the same key as the original and different compiled bytes. Existing entries stayed unchanged, which alone cannot establish a cache hit. This reconstruction approximates the original cache state.
+
+The two series also used different observer revisions. The later adapter writes the trainer clock immediately before publishing each actor and the observer records device samples and audits working sets. Those checks, residual compilation, checkpoint cadence and rotation cadence all affect the comparison. Treat the times as separate observations of the two recipes.
+
+Calibration seed 0 ran on a different H100 with three CPU cores and a private copy of a warm cache. The JAX, CUDA and engine file inventories stayed unchanged. Both seed 0 measurements are separate from the three formal seeds.
+
 ### Allocator and memory experiments
 
 On a dedicated H100, preallocating a single BFC pool at fraction 0.90 passed two separate seed 0 stress tests. Both used the full eight-shard working set and the same 1,000-row replay. The short run completed 352 updates with five exchanges every 64 updates. The longer run completed 2,592 updates with eight exchanges every 320 updates and reached all 65 shards. For the latter, sampled device memory reached 75,635 MiB, JAX peak live memory reached 62.52 GB and peak host RSS reached 33.53 GiB. Check available memory before choosing this option.
