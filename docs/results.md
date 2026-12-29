@@ -502,6 +502,31 @@ With no common completions the table leaves these measurements blank.
 Adding a new run can change the shared set. Display filters leave it fixed.
 This comparison does not change the frontier, scores or recommendation rules.
 
+### Check whether failures repeat across seeds
+
+In **Robustness**, scroll to **Do the same motions fail across seeds?**
+and choose one replay condition. An entry appears once all three final
+policies of a method have full replays. A method with only one visible
+seed still uses all three in this comparison. Earlier frontier points
+and calibration policies are excluded.
+
+For each method, sum the first three counts to get the number of distinct
+motions that failed at least once. Weight the counts by 1, 2 and 3 to
+recover the total number of failed rollouts. Equal totals can hide very
+different sets of difficult motions. For motions completed by all three
+policies, the explorer also shows the median and P95 of the per-motion
+range of local MPJPE. A small range describes consistency. Check the
+absolute error separately.
+
+The report command computes these values while reading the same data
+for `--paired-conditions`. Version 3 of `conditions.json` stores eight
+counts per profile in `repeatability`. Each bin index encodes the seeds
+that failed, with weights 1, 2 and 4 in the order of the three run names.
+For example, bin 5 counts motions that failed for seeds 1 and 3 only.
+The builder checks every seed's failure total against the fixed-budget
+table and verifies the full motion count. Versions 1 and 2 still load
+without this panel.
+
 The main explorer displays fixed-budget points, robustness, screened learning
 curves and the [seven-objective frontier](protocol.md). The speedrun panel
 distinguishes a full pass from a certified earliest pass. Unresolved earlier

@@ -99,6 +99,25 @@ def check(page, source, width):
                 if detail["common"]:
                     assert f"{detail['common']:,}" in page.locator("#conditionSummary").inner_text()
                 layout()
+            repeat = page.locator("#seedRepeat")
+            studies = detail.get("repeatability", {})
+            shown = [s for m, s in studies.items() if any(r["method"] == m for r in keep)]
+            assert repeat.is_visible() == bool(shown)
+            if shown:
+                for condition in ("dr", "delay20", "nominal"):
+                    page.locator("#repeatProfile").select_option(condition)
+                    series = repeat.locator("tbody tr")
+                    assert series.count() == len(shown)
+                    for i, study in enumerate(shown):
+                        metrics = study["profiles"][condition]
+                        bins = metrics["failure_patterns"]
+                        counts = [
+                            sum(x for k, x in enumerate(bins) if k.bit_count() == n) for n in (1, 2, 3, 0)
+                        ]
+                        cells = series.nth(i).locator("td").all_text_contents()
+                        assert cells[:4] == [f"{x:,}" for x in counts]
+                        assert (cells[4] == "—") == (not bins[0])
+                    layout()
         cap_dr = page.locator('[data-limit="dr_failed"]')
         cap_dr.fill("0.5")
         assert page.locator("#limitError").is_visible() and rows.count() == 0

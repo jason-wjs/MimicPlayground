@@ -421,6 +421,24 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </table>
     </div>
     <p>Positive changes mean higher local MPJPE. P95 Δ is the 95th percentile of the per-motion change. Worse % counts motions with any increase in error. The shared motion set stays fixed when filtering rows.</p>
+    <div id="seedRepeat" hidden>
+      <h3>Do the same motions fail across seeds?</h3>
+      <p>Count each motion once per method. A failure in all three runs is a stronger candidate for investigation than a failure in just one. Only methods with verified final policies for seeds 1, 2 and 3 appear here. Each visible method uses all three seeds, even if you filter individual policies above.</p>
+      <div class="axis">
+        <label class="stacked">Replay condition<select id="repeatProfile">
+          <option value="nominal">Nominal</option>
+          <option value="delay20">20 ms command delay</option>
+          <option value="dr">Randomized dynamics</option>
+        </select></label>
+      </div>
+      <div class="grid" role="region" tabindex="0" aria-label="Failure counts and local error variation across seeds">
+        <table>
+          <thead><tr><th>Method</th><th>Failed in 1</th><th>Failed in 2</th><th>Failed in 3</th><th>Passed all 3</th><th>Median range, mm</th><th>P95 range, mm</th></tr></thead>
+          <tbody id="seedRepeatRows"></tbody>
+        </table>
+      </div>
+      <p>For each motion completed by all three seeds, subtract the smallest local MPJPE from the largest. The last two columns summarize these ranges. Each method has its own set of shared successes.</p>
+    </div>
   </section>
   <details id="medians"><summary>Method medians and paired checks</summary><div id="summary"></div></details>
   <section id="scaling" hidden>
@@ -1332,12 +1350,27 @@ function table(rows){
     }
   }
 }
+function seedRepeats(list,studies={}){
+  const body=get("seedRepeatRows"),profile=get("repeatProfile").value;
+  body.replaceChildren();
+  const visible=new Set(list.map(r=>r.method));
+  for(const [method,study] of Object.entries(studies)){
+    if(!visible.has(method))continue;
+    const row=study.profiles[profile],b=row.failure_patterns;
+    const tr=node("tr",body);
+    node("th",tr,display(method)).scope="row";
+    for(const count of [b[1]+b[2]+b[4],b[3]+b[5]+b[6],b[7],b[0]])node("td",tr,fmt(count));
+    for(const span of [row.median_span_mm,row.p95_span_mm])node("td",tr,fmt(span,2));
+  }
+  get("seedRepeat").hidden=!body.rows.length;
+}
 function conditionTable(list){
   const g=current(),d=g.conditions,section=get("conditions");
   const bars=get("conditionBars"),body=get("conditionRows");
   section.hidden=state.view!=="robust"||!d||!list.length;
   bars.replaceChildren();body.replaceChildren();
   if(section.hidden)return;
+  seedRepeats(list,d.repeatability);
   const profile=get("condition").value;
   const max=Math.max(1,...g.fixed.flatMap(r=>{
     const p=d.runs[r.run][profile];
@@ -1363,6 +1396,7 @@ function conditionTable(list){
     "No motion was completed by every policy in all three conditions."));
 }
 get("condition").onchange=()=>table(source());
+get("repeatProfile").onchange=()=>table(source());
 function summary(){
   const box=get("summary");box.replaceChildren();
   const g=current();

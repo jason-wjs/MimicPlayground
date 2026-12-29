@@ -33,6 +33,22 @@ def test_official_robustness_uses_joint_completions_and_counts_switches():
     assert seed["lost"] == 82 and seed["recovered"] == 83
 
 
+def test_official_repeated_failures_are_final_policy_results_only():
+    group = dashboard.load_group(COHORTS.parents[1] / "official_g1_v1/comparison.json")
+    outcomes = group["conditions"]["repeatability"]
+    for method in ("partymimic", "xmimic", "mimicnow"):
+        assert outcomes[method]["runs"] == [f"{method}-official-s{i}" for i in (1, 2, 3)]
+    bins = outcomes["partymimic"]["profiles"]["nominal"]["failure_patterns"]
+    assert [sum(x for k, x in enumerate(bins) if k.bit_count() == n) for n in range(4)] == [
+        129073,
+        329,
+        96,
+        16,
+    ]
+    assert outcomes["xmimic"]["profiles"]["dr"]["failure_patterns"][-1] == 3
+    assert outcomes["mimicnow"]["profiles"]["delay20"]["failure_patterns"][-1] == 1
+
+
 def test_official_xmimic_screening_costs_cover_each_save_once_without_certifying_a_pass():
     paths = sorted((COHORTS.parents[1] / "cpu_replay_v1/screening").glob("full-xm-official-s*.json"))
     data = [json.loads(path.read_bytes()) for path in paths]

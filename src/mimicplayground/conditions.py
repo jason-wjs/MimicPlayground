@@ -7,11 +7,12 @@ import math
 import numpy as np
 
 from .catalog import for_scope
-from .compare import IDENTITY, replay
+from .compare import IDENTITY, RULES, replay
 from .sim import PROFILES
 
 SCHEMA = "g1-paired-conditions-v1"
 WITH_EARLIER = "g1-paired-conditions-v2"
+WITH_REPEATS = "g1-paired-conditions-v3"
 ERRORS = ("mpjpe_mm", "root_xy_cm")
 SHIFTS = PROFILES[1:]
 
@@ -152,6 +153,72 @@ def changes(before, after, left, right):
     }
 
 
+def _seed_groups(points):
+    """Only use a complete set of formal seeds for a method in this recipe."""
+    seeds = RULES["formal_seeds"]
+    groups = {}
+    for name, row in points.items():
+        seed = row.get("seed")
+        if seed not in seeds:
+            continue
+        group = groups.setdefault(row["method"], {})
+        if seed in group or type(seed) is not int:
+            raise ValueError("Expected distinct formal seeds per method")
+        group[seed] = name
+    return {
+        method: [runs[s] for s in seeds] for method, runs in sorted(groups.items()) if len(runs) == len(seeds)
+    }
+
+
+def _repeat_profile(names, profile, failed, values):
+    # In bin k, bit i is set if the i-th policy failed. Keep only the counts.
+    pattern = sum(failed[name][profile].astype(np.uint8) << i for i, name in enumerate(names))
+    bins = np.bincount(pattern, minlength=2 ** len(names)).tolist()
+    median = p95 = None
+    if bins[0]:
+        positions = np.stack([values[name][profile][pattern == 0, 0] for name in names])
+        median, p95 = np.percentile(np.ptp(positions, axis=0), [50, 95]).tolist()
+    return {"failure_patterns": bins, "median_span_mm": median, "p95_span_mm": p95}
+
+
+def _check_repeats(data, points, n, common):
+    groups = _seed_groups(points)
+    if not groups or not isinstance(data, dict) or data.keys() != groups.keys():
+        raise ValueError("Expected all complete seed groups")
+    for method, names in groups.items():
+        study = data[method]
+        if (
+            not isinstance(study, dict)
+            or set(study) != {"runs", "profiles"}
+            or study["runs"] != names
+            or not isinstance(study["profiles"], dict)
+            or set(study["profiles"]) != set(PROFILES)
+        ):
+            raise ValueError("Seed comparison differs from the ranked policies")
+        for p, row in study["profiles"].items():
+            if not isinstance(row, dict) or set(row) != {"failure_patterns", "median_span_mm", "p95_span_mm"}:
+                raise ValueError("Unexpected repeatability fields")
+            bins = row["failure_patterns"]
+            if (
+                not isinstance(bins, list)
+                or len(bins) != 2 ** len(names)
+                or not all(_count(v, n) for v in bins)
+                or sum(bins) != n
+                or bins[0] < common
+            ):
+                raise ValueError("Invalid failure pattern counts")
+            for i, name in enumerate(names):
+                failed = sum(count for k, count in enumerate(bins) if k & (1 << i))
+                if failed != points[name][_failure_key(p)]:
+                    raise ValueError("Failure pattern disagrees with a seed total")
+            median, high = row["median_span_mm"], row["p95_span_mm"]
+            if bins[0]:
+                if not _finite(median) or not _finite(high) or not 0 <= median <= high:
+                    raise ValueError("Invalid MPJPE range across seeds")
+            elif median is not None or high is not None:
+                raise ValueError("MPJPE range requires shared successes")
+
+
 def collect(paths, manifest, points, *, frontier=()):
     spec = for_scope(manifest["scope"])
     if (
@@ -180,9 +247,18 @@ def collect(paths, manifest, points, *, frontier=()):
             raise ValueError("Failure counts differ from the earlier frontier entry")
         profiles = {p: changes(before[p], failed[name][p], left[p], values[name][p]) for p in PROFILES}
         earlier.append({"run": name, "seconds": row["seconds"], "profiles": profiles})
+    repeats = {
+        method: {
+            "runs": names,
+            "profiles": {p: _repeat_profile(names, p, failed, values) for p in PROFILES},
+        }
+        for method, names in _seed_groups(points).items()
+    }
+    schema = WITH_EARLIER if earlier else SCHEMA
     return checked(
         {
-            "schema": WITH_EARLIER if earlier else SCHEMA,
+            "schema": WITH_REPEATS if repeats else schema,
+            **({"repeatability": repeats} if repeats else {}),
             **({"earlier": earlier} if earlier else {}),
             "manifest_sha256": _stamp(manifest),
             "common": int(common.sum()),
@@ -252,14 +328,19 @@ def check_change(profile, change, early, last, n):
 
 def checked(data, manifest, points, *, frontier=()):
     """Allow only bounded aggregate fields consistent with the ranked condition totals."""
-    has_earlier = data.get("schema") == WITH_EARLIER
+    has_repeats = data.get("schema") == WITH_REPEATS
+    has_earlier = data.get("schema") == WITH_EARLIER or (
+        has_repeats and manifest and any(v.get("earlier_frontier") for v in manifest["runs"].values())
+    )
     fields = {"schema", "manifest_sha256", "common", "runs"}
+    if has_repeats:
+        fields.add("repeatability")
     if has_earlier:
         fields.add("earlier")
     if (
         not manifest
         or set(data) != fields
-        or data["schema"] not in (SCHEMA, WITH_EARLIER)
+        or data["schema"] not in (SCHEMA, WITH_EARLIER, WITH_REPEATS)
         or data["manifest_sha256"] != _stamp(manifest)
         or data["runs"].keys() != points.keys()
         or data["runs"].keys() != manifest["runs"].keys()
@@ -270,6 +351,8 @@ def checked(data, manifest, points, *, frontier=()):
     n, common = manifest["clips"], data["common"]
     if not _count(common, n):
         raise ValueError("Invalid common completion count")
+    if has_repeats:
+        _check_repeats(data["repeatability"], points, n, common)
     max_excluded = 0
     for name, metrics in data["runs"].items():
         if set(metrics) != set(PROFILES):

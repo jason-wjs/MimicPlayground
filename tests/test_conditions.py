@@ -51,6 +51,84 @@ def build(monkeypatch):
     return conditions.collect(paths, manifest, points), manifest, points
 
 
+@pytest.fixture
+def repeats(monkeypatch):
+    raw, paths, manifest, points = sample()
+    raw["c"] = deepcopy(raw["a"])
+    raw["c"][0]["policy_sha256"] = "c" * 64
+    manifest["runs"]["c"] = {"policy_sha256": "c" * 64, "checkpoint_sha256": "d" * 64}
+    paths["c"] = "c"
+    points["c"] = deepcopy(points["a"])
+    # Seed order differs from both the policy names and the motion order on disk.
+    for seed, name in enumerate(("b", "c", "a"), start=1):
+        points[name].update(method="example", seed=seed)
+        for i, record in raw[name][1].items():
+            record["nominal"]["mpjpe_mm"] += seed * i
+            record["dr"]["failed"] = True
+        points[name]["dr_failed"] = 4
+        raw[name][0]["profiles"]["dr"]["failed"] = 4
+    monkeypatch.setattr(conditions, "replay", raw.get)
+    monkeypatch.setattr(conditions, "for_scope", lambda _: SimpleNamespace(clips=4, protocol="test"))
+    return paths, manifest, points
+
+
+def test_seed_repeats_count_exact_patterns_and_motion_level_spread(repeats):
+    paths, manifest, points = repeats
+    data = conditions.collect(paths, manifest, points)
+    assert data["common"] == 0
+    study = data["repeatability"]["example"]
+    assert study["runs"] == ["b", "c", "a"]
+    nominal = study["profiles"]["nominal"]
+    assert nominal["failure_patterns"] == [2, 1, 0, 0, 0, 0, 1, 0]
+    # Motions 1 and 3 pass nominally in all seeds. Their MPJPE spans are 2 and 6 mm.
+    assert nominal["median_span_mm"] == 4
+    assert nominal["p95_span_mm"] == pytest.approx(5.8)
+    assert study["profiles"]["dr"] == {
+        "failure_patterns": [0] * 7 + [4],
+        "median_span_mm": None,
+        "p95_span_mm": None,
+    }
+    assert conditions.checked(data, manifest, points) == data
+
+
+@pytest.mark.parametrize("seed", [0, 4])
+def test_only_a_complete_formal_seed_set_has_repeats(repeats, seed):
+    paths, manifest, points = repeats
+    points["c"]["seed"] = seed
+    data = conditions.collect(paths, manifest, points)
+    assert "repeatability" not in data
+    assert data["schema"] == conditions.SCHEMA
+
+
+@pytest.mark.parametrize(
+    "defect", ["seed", "order", "missing", "private", "sums", "boolean", "span", "empty"]
+)
+def test_repeatability_reconciles_with_each_seed(repeats, defect):
+    paths, manifest, points = repeats
+    data = conditions.collect(paths, manifest, points)
+    study = data["repeatability"]["example"]
+    nominal = study["profiles"]["nominal"]
+    if defect == "seed":
+        points["a"]["seed"] = 2
+    elif defect == "order":
+        study["runs"].reverse()
+    elif defect == "missing":
+        data["repeatability"].clear()
+    elif defect == "private":
+        nominal["ids"] = [0]
+    elif defect == "sums":
+        # Same total failures and number of motions, moved to a different seed.
+        nominal["failure_patterns"] = [2, 1, 0, 1, 0, 0, 0, 0]
+    elif defect == "boolean":
+        nominal["failure_patterns"][1] = True
+    elif defect == "span":
+        nominal["p95_span_mm"] = 1.0
+    else:
+        study["profiles"]["dr"]["median_span_mm"] = 0
+    with pytest.raises(ValueError):
+        conditions.checked(data, manifest, points)
+
+
 def test_transitions_pair_motion_ids_and_keep_the_joint_success_set(monkeypatch):
     result, manifest, points = build(monkeypatch)
     assert result["common"] == 1

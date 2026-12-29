@@ -1,5 +1,160 @@
 {
-  "schema": "g1-paired-conditions-v2",
+  "schema": "g1-paired-conditions-v3",
+  "repeatability": {
+    "mimicnow": {
+      "runs": [
+        "mimicnow-official-s1",
+        "mimicnow-official-s2",
+        "mimicnow-official-s3"
+      ],
+      "profiles": {
+        "nominal": {
+          "failure_patterns": [
+            129510,
+            3,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "median_span_mm": 2.941104277525061,
+          "p95_span_mm": 7.706549315390178
+        },
+        "delay20": {
+          "failure_patterns": [
+            129425,
+            26,
+            22,
+            2,
+            29,
+            8,
+            1,
+            1
+          ],
+          "median_span_mm": 3.0013175503848295,
+          "p95_span_mm": 8.572126959328076
+        },
+        "dr": {
+          "failure_patterns": [
+            129465,
+            27,
+            9,
+            0,
+            9,
+            4,
+            0,
+            0
+          ],
+          "median_span_mm": 2.989015342074744,
+          "p95_span_mm": 8.100054722232077
+        }
+      }
+    },
+    "partymimic": {
+      "runs": [
+        "partymimic-official-s1",
+        "partymimic-official-s2",
+        "partymimic-official-s3"
+      ],
+      "profiles": {
+        "nominal": {
+          "failure_patterns": [
+            129073,
+            64,
+            173,
+            33,
+            92,
+            18,
+            45,
+            16
+          ],
+          "median_span_mm": 1.1764775601552415,
+          "p95_span_mm": 4.211816905275136
+        },
+        "delay20": {
+          "failure_patterns": [
+            129144,
+            86,
+            97,
+            15,
+            116,
+            16,
+            27,
+            13
+          ],
+          "median_span_mm": 1.24037504854096,
+          "p95_span_mm": 4.595702126048041
+        },
+        "dr": {
+          "failure_patterns": [
+            129153,
+            77,
+            110,
+            18,
+            105,
+            17,
+            20,
+            14
+          ],
+          "median_span_mm": 1.2505081960718254,
+          "p95_span_mm": 4.389561859526229
+        }
+      }
+    },
+    "xmimic": {
+      "runs": [
+        "xmimic-official-s1",
+        "xmimic-official-s2",
+        "xmimic-official-s3"
+      ],
+      "profiles": {
+        "nominal": {
+          "failure_patterns": [
+            129512,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "median_span_mm": 1.5176806564151555,
+          "p95_span_mm": 4.432505394127052
+        },
+        "delay20": {
+          "failure_patterns": [
+            129370,
+            49,
+            29,
+            0,
+            52,
+            7,
+            7,
+            0
+          ],
+          "median_span_mm": 1.6458102748959766,
+          "p95_span_mm": 5.393859179166192
+        },
+        "dr": {
+          "failure_patterns": [
+            129459,
+            17,
+            13,
+            0,
+            18,
+            3,
+            1,
+            3
+          ],
+          "median_span_mm": 1.638440538631123,
+          "p95_span_mm": 5.000729806347826
+        }
+      }
+    }
+  },
   "earlier": [
     {
       "run": "xmimic-official-s1",

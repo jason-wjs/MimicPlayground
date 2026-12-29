@@ -136,6 +136,33 @@ For XMimic seed 1, mean local MPJPE on this set rose from 15.27 to
 17.59 mm under delay. The membership of this set can change when more
 policies are included. The full-library table retains every motion.
 
+## Do failures repeat across seeds?
+
+Each row counts distinct motions out of 129,514 under one condition.
+For example, PartyMimic had 569 nominal failures over three runs. They
+affected 441 motions, with 329 failing once, 96 twice and 16 every time.
+Under randomized dynamics, XMimic had three motions that failed in all
+three runs, even though none failed in all three nominal runs.
+
+| Method | Condition | Failed once | Failed twice | Failed three times | Passed all three | Median / P95 range, mm |
+|---|---|---:|---:|---:|---:|---:|
+| XMimic | Nominal | 2 | 0 | 0 | 129,512 | 1.52 / 4.43 |
+| MimicNow | Nominal | 4 | 0 | 0 | 129,510 | 2.94 / 7.71 |
+| PartyMimic | Nominal | 329 | 96 | 16 | 129,073 | 1.18 / 4.21 |
+| XMimic | 20 ms delay | 130 | 14 | 0 | 129,370 | 1.65 / 5.39 |
+| MimicNow | 20 ms delay | 77 | 11 | 1 | 129,425 | 3.00 / 8.57 |
+| PartyMimic | 20 ms delay | 299 | 58 | 13 | 129,144 | 1.24 / 4.60 |
+| XMimic | Randomized | 48 | 4 | 3 | 129,459 | 1.64 / 5.00 |
+| MimicNow | Randomized | 45 | 4 | 0 | 129,465 | 2.99 / 8.10 |
+| PartyMimic | Randomized | 292 | 55 | 14 | 129,153 | 1.25 / 4.39 |
+
+For motions that passed all three seeds in a row, the range is the
+largest local MPJPE minus the smallest. The percentiles measure variation
+among successful replays. A policy can have a narrow range and many
+failures. The [counts by seed combination](comparison/conditions.json)
+feed the **Robustness** panel of the [offline explorer](../index.html).
+See [how to read these counts](../../docs/results.md#check-whether-failures-repeat-across-seeds).
+
 ## Rebuild the explorer from aggregates
 
 Run this Bash command from the repository root after installing the CPU
