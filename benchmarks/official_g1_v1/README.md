@@ -74,8 +74,8 @@ table and paired recommendations use only the final eligible save.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | XMimic | 3 | 51.23 | 16.38 | 6.00 | 85 | 21 | 5.260 |
 | XMimic | 1 | 52.11 | 16.02 | 5.46 | 28 | 23 | 5.130 |
-| XMimic | 1 | 61.64 | 15.49 | 5.19 | 56 | 23 | 2.726 |
-| MimicNow | 2 | 893.25 | 20.80 | 6.79 | 26 | 9 | 1.482 |
+| XMimic | 1 | 61.64 | 15.49 | 5.19 | 56 | 23 | 6.114 |
+| MimicNow | 2 | 893.25 | 20.80 | 6.79 | 26 | 9 | 3.335 |
 
 In seed 1, another 9.53 seconds of XMimic training reduced position error
 and doubled failures with delay. In seed 3, the final save cut delay
@@ -83,14 +83,15 @@ failures to 66 but failed one nominal motion and left the frontier.
 The [manifest](comparison/dataset_manifest.json) links each early
 pass to its own weight and policy hashes.
 
-The two earlier saves were timed later on the same pinned CPU as the
-final saves. The [isolation checks](../../docs/queue.md#keep-latency-measurements-isolated)
+The two earlier saves and the first of two independent measurements for
+each final save used the same pinned CPU. The [isolation checks](../../docs/queue.md#keep-latency-measurements-isolated)
 covered both SMT siblings. Each trial used the same 32 motions and
 9,413 calls. No call reached the 20 ms control period. On seed 1 the
 longest took 11.795 ms, other CPU activity was 3.33% and the thread
 spent 3.76% of replay time off CPU. For seed 3 the corresponding
-measurements were 10.562 ms, 1.35% and 0.39%. The original final-policy
-measurements were collected under different host load. Differences
+measurements were 10.562 ms, 1.35% and 0.39%. The table reports the first
+guarded measurement for each final save. The [second measurements](../cpu_replay_v1/latency-bones-official.json)
+used a different CPU and reversed run order. Host load varied. Differences
 between these trials cannot isolate a policy-speed effect or establish
 a worst-case latency bound.
 

@@ -247,7 +247,7 @@
       }
     }
   ],
-  "manifest_sha256": "3f07d11e164903f6502e399b35c9f228edc4d2c3d18ed874ea4e6208159e58cc",
+  "manifest_sha256": "5e9d3242ad5ee69d364c639a03871707b25396b0b69c5a9b8b3d03fb15d42e44",
   "common": 128533,
   "runs": {
     "mimicnow-official-s1": {

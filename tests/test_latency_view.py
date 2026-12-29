@@ -15,7 +15,11 @@ DEV = ROOT / "g1_dev_v1/bones129k.json"
 
 
 def test_latency_repeats_match_only_the_requested_policies(tmp_path):
-    assert release_inputs(ROOT)["latency_studies"] == [STUDY]
+    assert release_inputs(ROOT)["latency_studies"] == [
+        STUDY,
+        STUDY.with_name("latency-bones-official.json"),
+        STUDY.with_name("latency-full-official.json"),
+    ]
     item = read(STUDY)
     one = item["runs"][0]
     item["runs"] = [one]

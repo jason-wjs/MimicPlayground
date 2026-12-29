@@ -34,18 +34,22 @@ do not estimate a failure rate for unseen policies.
 NablaMimic's two BONES recipes both run for up to 30 minutes. In seed 1,
 the official policy saved at update 3,000 after its sampler had loaded
 16 of 65 shards containing 32,000 motions. Budget30 saved at update 2,880
-after loading all 129,514 motions. Both policies ran on the same 512
-development motions. Errors include the executed portion of failed clips.
+after loading all 129,514 motions. In seed 2 the last eligible official
+save came at update 2,750 with the same 16 shards loaded. Budget30
+again loaded all 65. All policies ran on the same 512 development
+motions. Errors include the executed portion of failed clips.
 
-| Recipe | Save, s | Nominal failures | 20 ms failures | Randomized failures | Nominal MPJPE, mm |
-|---|---:|---:|---:|---:|---:|
-| Official | 1,779.20 | 10 | 13 | 15 | 29.00 |
-| Budget30 | 1,770.91 | 3 | 9 | 4 | 25.65 |
+| Seed | Recipe | Save, s | Nominal failures | 20 ms failures | Randomized failures | Nominal MPJPE, mm |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | Official | 1,779.20 | 10 | 13 | 15 | 29.00 |
+| 1 | Budget30 | 1,770.91 | 3 | 9 | 4 | 25.65 |
+| 2 | Official | 1,723.85 | 13 | 21 | 16 | 28.38 |
+| 2 | Budget30 | 1,794.17 | 6 | 12 | 8 | 27.78 |
 
 The [training audit](../../docs/nabla.md) verifies when each shard became
 available. Individual motions may never be sampled. Rotation also changes
 how often the collector restarts, and the two recipes save at different
-intervals. This pair cannot isolate the effect of data exposure.
+intervals. These pairs cannot isolate the effect of data exposure.
 
 ## When the number of failures stays the same
 
@@ -79,7 +83,7 @@ between saves.
 - A failure rules out a perfect score on that save. A 512-motion pass
   cannot certify coverage. Use [the coverage audit](../../docs/queue.md)
   to check which earlier saves still need evidence.
-- For BONES Budget30 and Full-323K official seeds 1–3, open
+- For BONES Budget30 and the official recipes on both libraries, open
   **Controller latency on two CPU cores**
   to compare [independent timing measurements](../cpu_replay_v1/) of the
   same policies on 32 nominal motions.

@@ -169,18 +169,20 @@ def test_full_candidates_share_at_least_32_motion_checks_without_certifying_them
         assert unresolved <= pending
 
 
-def test_budget30_release_uses_the_first_guarded_trial_on_the_exact_policy():
+@pytest.mark.parametrize("recipe", ["budget30", "official"])
+def test_bones_release_uses_the_first_guarded_trial_on_the_exact_policy(recipe):
     root = COHORTS.parents[1]
-    path = root / "budget30_g1_v1/comparison.json"
+    path = root / f"{recipe}_g1_v1/comparison.json"
     manifest = json.loads((path.with_suffix("") / "dataset_manifest.json").read_bytes())
-    timing = json.loads((root / "cpu_replay_v1/latency-bones-budget30.json").read_bytes())
+    timing_path = root / f"cpu_replay_v1/latency-bones-{recipe}.json"
+    timing = json.loads(timing_path.read_bytes())
     by_run = {(r["method"], r["seed"]): r for r in timing["runs"]}
     ranked = {}
     report = dashboard.load_group(path, ranked=ranked)
     assert report["cohort"] == "comparison" and report["clips"] == 129514
-    dev = dashboard.dev_groups([root / "g1_dev_v1/bones129k.json"], ranked=ranked)
-    policies = {(r["method"], r["seed"]): r for r in dev[0]["runs"] if r["recipe"] == "budget30"}
-    assert "xmimic-budget30-s1" in manifest["runs"]
+    dev = dashboard.dev_groups([root / "g1_dev_v1/bones129k.json"], [timing_path], ranked=ranked)
+    policies = {(r["method"], r["seed"]): r for r in dev[0]["runs"] if r["recipe"] == recipe}
+    assert f"xmimic-{recipe}-s1" in manifest["runs"]
     for row in report["fixed"]:
         key = row["method"], row["seed"]
         proof = manifest["runs"][row["run"]]
@@ -193,6 +195,20 @@ def test_budget30_release_uses_the_first_guarded_trial_on_the_exact_policy():
         assert policy["nominal_trace"][-1]["full_nominal"]
         assert policy["matched_full"]["count"] == row["count"] == 129514
         assert policy["matched_full"]["nominal"]["failed"] == row["failed"]
+
+
+def test_full_latency_repeats_use_the_same_saved_policies_as_development():
+    root = COHORTS.parents[1]
+    timing = root / "cpu_replay_v1/latency-full-official.json"
+    (group,) = dashboard.dev_groups([root / "g1_dev_v1/full323k.json"], [timing])
+    paired = {(r["method"], r["seed"]): r for r in group["runs"] if "latency_trials" in r}
+    for method in ("xmimic", "mimicnow", "partymimic"):
+        for seed in (1, 2, 3):
+            row = paired[method, seed]
+            assert row["recipe"] == "official"
+            a, b = row["latency_trials"]
+            assert a["samples"] == b["samples"] == 21310
+            assert a["at_or_above_limit"] == b["at_or_above_limit"] == 0
 
 
 def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_alone(tmp_path):
