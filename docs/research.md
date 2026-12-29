@@ -87,6 +87,27 @@ done
   --updates 3000 3000 --out runs/research/delay-joint.json
 ```
 
+### Repeat a seed on a second H100
+
+To check reproducibility, train the same variant twice with one seed,
+the same update schedule and separate copies of one initial compiler
+cache. Record each starting `cache-start.json` in the run directory.
+Export and replay all scheduled saves on the development set, then run
+
+```bash
+.venv/bin/python -m mimicplayground.research_repeat "$FIRST" "$REPEAT" \
+  --store "$STORE" --out runs/research/repeated-seed.json
+```
+
+The audit requires distinct physical H100s of the same model and memory,
+matching Python packages, driver, training arguments and cache records.
+It checks the saved files and exports independently. For each condition,
+`changed_rows` counts motions with any difference in the reported metrics,
+including partial trajectories. Absolute MPJPE differences use only common
+successes. File equality, agreement of motion scores and equality of every
+simulation state are different claims. This audit checks the first two.
+A repeated seed adds no independent seed to the method comparison.
+
 ## Train
 
 Follow [the setup guide](running.md) to prepare the pinned XMimic checkout,

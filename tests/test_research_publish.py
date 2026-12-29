@@ -139,6 +139,81 @@ def test_publication_rechecks_private_files_without_exposing_paths_or_motion_ids
         research_publish._point(dev, identity, {}, lengths)
 
 
+def _replicas(tmp_path, dev):
+    runs = []
+    for i in (1, 2):
+        run = make_run(tmp_path / f"private-run-{i}", 1, "delay", dev)
+        info = json.loads((run / "run.json").read_bytes())
+        info["gpu"] = f"NVIDIA H100 80GB HBM3, 81559, GPU-{i:08d}-0000-1111-2222-0123456789ab"
+        save(run / "run.json", info)
+        save(
+            run / "environment.json",
+            {
+                "python": "private-python",
+                "platform": "private-platform",
+                "driver": "580",
+                "packages": {"private-module": "1.0"},
+                "variables": {
+                    "CUDA_VISIBLE_DEVICES": str(i),
+                    "XDG_CACHE_HOME": str(run),
+                    "OMP_NUM_THREADS": "1",
+                },
+            },
+        )
+        cache = {"schema": "study-cache-v1", "method": "xmimic", "files": 2, "bytes": 13, "sha256": "4" * 64}
+        save(run / "cache-start.json", cache)
+        runs.append(run)
+    return runs
+
+
+def test_repeated_seed_across_devices_checks_motion_rows_and_preserves_privacy(tmp_path, dev):
+    from mimicplayground import research_repeat
+
+    runs = _replicas(tmp_path, dev)
+    report = research_repeat.audit(tmp_path, *runs)
+    assert "GPU-" not in json.dumps(report) and "private" not in json.dumps(report)
+    assert report["diagnostic_only"] and report["seed"] == 1 and report["variant"] == "delay"
+    (row,) = report["checkpoints"]
+    assert row["same_policy"] and row["same_weights"]
+    assert all(r["changed_rows"] == 0 and r["shared"] == 512 for r in row["profiles"].values())
+    path = runs[1] / "eval/ckpt_006000.npz/dev"
+    items = [json.loads(line) for line in (path / "clips.jsonl").read_text().splitlines()]
+    for i in (0, 1):
+        items[i]["nominal"]["mpjpe_mm"] += 1 - i * 2
+    items[0]["dr"].update(failed=True, steps=1, progress=0.1)
+    summary = json.loads((path / "summary.json").read_bytes())
+    summary["profiles"] = {k: aggregate([r[k] for r in items]) for k in PROFILES}
+    save(path / "summary.json", summary)
+    (path / "clips.jsonl").write_text("".join(json.dumps(r) + "\n" for r in reversed(items)))
+    row = research_repeat.audit(tmp_path, *runs)["checkpoints"][0]
+    assert row["profiles"]["nominal"]["changed_rows"] == 2
+    assert row["profiles"]["nominal"]["max_abs_delta_mm"] == 1
+    assert row["profiles"]["dr"]["lost"] == 1 and row["profiles"]["dr"]["shared"] == 511
+    assert row["profiles"]["delay20"]["changed_rows"] == 0
+
+
+@pytest.mark.parametrize(
+    "file,key,value",
+    [
+        ("environment.json", "driver", "581"),
+        ("cache-start.json", "sha256", "9" * 64),
+        ("run.json", "gpu", "NVIDIA H100 80GB HBM3, 81559, GPU-00000001-0000-1111-2222-0123456789ab"),
+        ("run.json", "gpu", "NVIDIA H100 PCIe, 81559, GPU-00000002-0000-1111-2222-0123456789ab"),
+        ("run.json", "seed", 2),
+        ("run.json", "adapter_sha256", "1" * 64),
+        ("weights/args.json", "batch_size", 13),
+    ],
+)
+def test_repeated_seed_rejects_mismatched_trials(tmp_path, dev, file, key, value):
+    from mimicplayground import research_repeat
+
+    runs = _replicas(tmp_path, dev)
+    path = runs[1] / file
+    save(path, json.loads(path.read_bytes()) | {key: value})
+    with pytest.raises(ValueError):
+        research_repeat.audit(tmp_path, *runs)
+
+
 def test_delay_joint_compares_matched_devices_per_seed_and_conceals_identifiers(tmp_path, dev):
     runs = [
         tuple(make_run(tmp_path / f"{name}-{s}", s, name, dev) for name in ("delay", "delay-joint"))
