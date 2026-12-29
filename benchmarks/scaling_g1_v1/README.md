@@ -292,6 +292,8 @@ The builder checks the actual command, resolved trainer settings, streamed frame
 
 A snapshot can include completed pairs for one tracker while the other is still running. Each tracker needs seeds 1–3 before it contributes a six-policy mean. The `complete` flag becomes true after both trackers finish all three pairs. These unranked results stay separate from the official and 30-minute comparisons.
 
+The [MimicNow clock audit](../../docs/execution.md#where-mimicnow-spends-the-hour) shows how often each policy checked the entire training set. For both seeds, these checks took about 14 minutes on BONES and 30 minutes on Full. The larger library left time for 44–45% fewer saved updates. The [timeline](mimicnow_clock.json) separates the initial screening from the repeated checks.
+
 ### How does transfer change during the hour?
 
 The [held-out curve builder](long_curve.py) replays the same four [observer cuts](../../docs/execution.md#one-hour-g1-studies) used for development curves. Extending the earlier checkpoints to the 296 reserved references was a follow-up analysis. The 3,600-second endpoint stays the primary comparison.

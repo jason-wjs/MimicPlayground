@@ -214,10 +214,13 @@ number of exams and the time remaining for updates.
 |---:|---|---:|---:|---:|---:|---:|
 | 1 | BONES | 18.6 s | 36 | 23.9 s | 862.2 s | 17,059 |
 | 1 | Full | 86.4 s | 16 | 111.7 s | 1,787.8 s | 9,435 |
+| 2 | BONES | 18.4 s | 36 | 23.6 s | 849.8 s | 17,323 |
+| 2 | Full | 86.6 s | 16 | 111.5 s | 1,790.9 s | 9,516 |
 
-The logged exam durations account for 24.0% and 49.7% of the two
-one-hour budgets after rounding. The median rate over 50-update logging
-intervals changed from 6.62 to 6.56 updates per second. That median
+The logged exams took 23.6–24.0% of each hour on BONES and 49.7% on
+Full, excluding the initial screening. The median rates over 50-update
+logging intervals changed from 6.62 to 6.56 updates per second for seed 1
+and from 6.68 to 6.65 for seed 2. The median
 can hide occasional long pauses. Use the number of
 saved updates and the [paired transfer results](../benchmarks/scaling_g1_v1/long3600.json)
 to interpret the entire run. A training-time risk prediction is not a
@@ -234,7 +237,8 @@ added to obtain GPU compute time.
 
 ```bash
 .venv/bin/python benchmarks/scaling_g1_v1/exam_time.py \
-  "$MN_BONES_S1" "$MN_FULL_S1" --out runs/mimicnow_clock.json
+  "$MN_BONES_S1" "$MN_FULL_S1" "$MN_BONES_S2" "$MN_FULL_S2" \
+  --out runs/mimicnow_clock.json
 ```
 
 ### Compare one earlier save with the final save
