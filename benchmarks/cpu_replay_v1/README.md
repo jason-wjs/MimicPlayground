@@ -144,6 +144,15 @@ At 99.99% coverage all 568 remained unresolved, since none of the checks
 found more than 32 failures on one save. Each method had its own choice
 of witnesses. These counts cannot rank policy quality.
 
+We then aligned all 39 unresolved saves on the same 27 witness motions.
+The two original selections shared 22 of 23 motions after the XMimic
+second round. A later search nominated four new motions for all 39
+saves. One earlier motion was missing for the 20 MimicNow candidates.
+Those two checks took 335.24 and 63.59 seconds on one worker, respectively.
+All 176 additional rollouts finished, covering 182,590 control steps.
+The checks ruled out no additional saves. Passing the shared subset
+still leaves all 39 unverified on the complete library.
+
 ## Repeat a 50 Hz controller on two physical cores
 
 The [paired timing audit](latency-bones-budget30.json) covers every
@@ -216,6 +225,36 @@ Use [the CPU benchmark commands](../../docs/queue.md) with
 ONNX policy for each run. Worker throughput can vary with memory locality,
 host load and policy size. Do not multiply a single-worker result by the
 host core count to predict a full run.
+
+## Where does a single replay thread spend its time?
+
+The [component explorer](../index.html#compute) shows time measured by
+the thread CPU clock for the 512-motion nominal development replay.
+We used batch 96 and alternated two plain and two instrumented passes in
+the order plain, measured, measured, plain. Per-motion results had to
+match between passes. The time shares pool the two measured passes.
+Timer Δ compares total thread time with and without instrumentation.
+
+| Policy, seed 1 | Control steps | MuJoCo integration | ONNX inference | Other control work | Timer Δ |
+|---|---:|---:|---:|---:|---:|
+| [MimicNow Official](components/mimicnow-official-s1-nominal.json) | 186,072 | 44.3% | 44.4% | 7.7% | +0.2% |
+| [NablaMimic Budget30](components/nablamimic-budget30-s1-nominal.json) | 185,637 | 55.2% | 31.3% | 9.3% | +6.6% |
+| [PartyMimic Official](components/partymimic-official-s1-nominal.json) | 186,072 | 56.4% | 30.4% | 9.0% | +1.6% |
+| [XMimic Official](components/xmimic-official-s1-nominal.json) | 186,072 | 43.7% | 44.9% | 7.6% | +1.0% |
+
+Integration measures the four MuJoCo steps within one control interval.
+Inference includes output validation. The omitted fraction covers setup,
+observations and reference conversion, metrics, batching and dispatch.
+Each policy made 6,980 batched predictions. NablaMimic stopped early on
+three motions. These are single-worker development measurements on a
+shared host. Clock reads and changes in host load can affect the shares.
+
+For a component taking a fraction `f` of the time and a proposed speedup
+`s`, the explorer estimates total speedup as `1 / (1 - f + f / s)`.
+For example, doubling the speed of inference alone would give about
+1.18× for PartyMimic and 1.29× for XMimic, assuming all other costs
+stay constant. These are projections. The measurements below test an
+actual change in how the control interval is executed.
 
 ## Four physics steps per control interval
 
