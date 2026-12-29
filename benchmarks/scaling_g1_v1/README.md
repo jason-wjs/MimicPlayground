@@ -141,6 +141,16 @@ Supply the same profiles for both sides of each pair. A single replay directory 
 
 The [builder](build.py) checks the training identity, checkpoint timing, last weight digest, ONNX export and parity fixture, simulator identity, action profiles, exact held-out selection, clip lengths and replay aggregates. Each method must use one upstream revision across both training sets and a consistent loader and motion representation within each set. The default comparison accepts XMimic, MimicNow and PartyMimic. The public fields omit filenames, machine identifiers, policy digests and clip-level results.
 
+Use the same paired manifest with `--sources` to check how frequently each direction of change occurs across source paths.
+
+```bash
+.venv/bin/python benchmarks/scaling_g1_v1/build.py "$MANIFEST" --store "$HELD" --sources --out "$OUT"
+```
+
+The source comparison uses seeds 1–3. Each method, recipe and profile has a six-policy success set. Each row reports both the original and the shared counts of clips and source paths, plus failures on all attempts. A source missing every window from the success set contributes no observation. No shared sources gives null metrics.
+
+Each delta is the Full-323K error minus the BONES-SEED error. For each seed, first average the paired deltas of surviving windows within each source. Give every represented source equal weight in `seed_deltas`. Average the three seed deltas within a source to count sources with lower, equal and higher errors. The `improved_all_seeds` and `worsened_all_seeds` counts require a strict change in the same direction for every seed. `leave_one_out` gives the minimum and maximum means obtained by omitting any one source, with null for fewer than two sources. This range measures sensitivity to one source and carries no confidence level.
+
 For the recipe comparison, supply both Full-323K recipes and all three formal seeds for each included method and profile.
 
 ```bash

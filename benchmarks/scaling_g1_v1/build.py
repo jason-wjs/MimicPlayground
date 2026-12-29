@@ -250,6 +250,78 @@ def summarize(motions, trials):
     }
 
 
+def _source_effect(shared, group, profile, metric):
+    """Average the paired difference within each source before weighting sources equally."""
+    if not shared:
+        return None
+    changes = []
+    for ids in shared.values():
+        per_seed = []
+        for seed in SEEDS:
+            a, b = (group[seed, scope] for scope in SCOPES)
+            per_seed.append(statistics.mean(b[i][profile][metric] - a[i][profile][metric] for i in ids))
+        changes.append(per_seed)
+    means = [statistics.mean(row) for row in changes]
+    leave_one_out = None
+    if len(means) > 1:
+        # Removing the largest or smallest effect bounds every one-source omission.
+        leave_one_out = []
+        for extreme in (max(means), min(means)):
+            rest = means.copy()
+            rest.remove(extreme)
+            leave_one_out.append(statistics.mean(rest))
+    return {
+        "seed_deltas": [statistics.mean(values) for values in zip(*changes, strict=True)],
+        "mean_delta": statistics.mean(means),
+        "median_delta": statistics.median(means),
+        "leave_one_out": leave_one_out,
+        "improved": sum(m < 0 for m in means),
+        "unchanged": sum(m == 0 for m in means),
+        "worsened": sum(m > 0 for m in means),
+        "improved_all_seeds": sum(max(row) < 0 for row in changes),
+        "worsened_all_seeds": sum(min(row) > 0 for row in changes),
+    }
+
+
+def sources(motions, trials):
+    """Report the balance of gains and losses on each six-policy success intersection."""
+    groups = defaultdict(dict)
+    for (method, recipe, seed, scope, profile), (_, rows) in trials.items():
+        if seed in SEEDS:
+            groups[method, recipe, profile][seed, scope] = rows
+    expected = {(s, scope) for s in SEEDS for scope in SCOPES}
+    if not groups or any(group.keys() != expected for group in groups.values()):
+        raise ValueError("Each source comparison needs three complete pairs")
+    rows = []
+    for (method, recipe, profile), group in sorted(groups.items()):
+        for subset in ("all", *full.SUBSETS):
+            ids = [i for i, c in enumerate(motions) if subset == "all" or c["subset"] == subset]
+            shared = defaultdict(list)
+            for i in ids:
+                if not any(trajectory[i][profile]["failed"] for trajectory in group.values()):
+                    shared[motions[i]["source_sha256"]].append(i)
+            failed = [
+                sum(group[s, scope][i][profile]["failed"] for i in ids for s in SEEDS) for scope in SCOPES
+            ]
+            rows.append(
+                {
+                    "method": method,
+                    "recipe": recipe,
+                    "profile": profile,
+                    "subset": subset,
+                    "total_clips": len(ids),
+                    "shared_clips": sum(map(len, shared.values())),
+                    "total_sources": len({motions[i]["source_sha256"] for i in ids}),
+                    "shared_sources": len(shared),
+                    "bones_failed": failed[0],
+                    "full_failed": failed[1],
+                    "mpjpe_mm": _source_effect(shared, group, profile, "mpjpe_mm"),
+                    "root_xy_cm": _source_effect(shared, group, profile, "root_xy_cm"),
+                }
+            )
+    return {**identity("scaling-g1-sources-v1"), "seeds": list(SEEDS), "rows": rows}
+
+
 def recipes(motions, trials):
     """Compare the two Full-323K recipes on one success set shared by all six policies."""
     groups = defaultdict(dict)
@@ -384,6 +456,7 @@ def main():
     p.add_argument("--store", required=True, type=Path)
     p.add_argument("--out", type=Path)
     views = p.add_mutually_exclusive_group()
+    views.add_argument("--sources", action="store_true", help="Count source-level gains on shared successes")
     views.add_argument("--recipes", action="store_true", help="Compare official and budget30 on Full-323K")
     views.add_argument("--cohort", action="store_true", help="Compare three trackers on common successes")
     views.add_argument("--cohort-four", action="store_true", help="Include NablaMimic on BONES-SEED only")
@@ -391,6 +464,8 @@ def main():
     trials = load_trials(args.manifest, args.store, allow_nabla=args.cohort_four)
     if args.cohort or args.cohort_four:
         result = cohort(*trials, four=args.cohort_four)
+    elif args.sources:
+        result = sources(*trials)
     else:
         result = recipes(*trials) if args.recipes else summarize(*trials)
     if args.out:
