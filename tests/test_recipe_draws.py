@@ -4,6 +4,20 @@ import pytest
 from mimicplayground import recipe_draws as draws
 
 
+def test_adversarial_trimming_bounds_match_removing_every_possible_pair():
+    table = [[3, 12, 0], [2, 0, 1], [1, 0, 1]]
+    # Scores are case minus control, in {-1, 0, 1}. Pair types (Y,Y)
+    # and (N,N) cannot influence their sign whichever pair is removed.
+    assert draws.difference_bounds(table, 0) == pytest.approx([7 / 20, 11 / 20])
+    assert draws.difference_bounds(table, 1) == pytest.approx([6 / 19, 12 / 19])
+    assert draws.difference_bounds(table, 10) == pytest.approx([-3 / 10, 1])
+    assert draws.difference_bounds([[0, 2, 0], [0] * 3, [0] * 3], 1) == [1, 1]
+    assert draws.difference_bounds([[0] * 3, [0] * 3, [0, 0, 2]], 1) == [-1, 1]
+    for n in (-1, 0.5, 20):
+        with pytest.raises(ValueError):
+            draws.difference_bounds(table, n)
+
+
 def test_matching_uses_only_shared_successes_in_same_stratum_without_replacement():
     # Cases 0 and 1. Clip 2 failed a single policy, 3 is just below the bin.
     # Of the equally close clips in length, 4 is farther in height.

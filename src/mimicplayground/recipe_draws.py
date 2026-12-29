@@ -57,6 +57,26 @@ def _counts(codes):
     return {k: int(np.count_nonzero(codes == k)) for k in ORDER}
 
 
+def difference_bounds(paired, remove):
+    """Extremes of the matched rate difference after deleting any number of whole pairs."""
+    table = np.asarray(paired)
+    if table.shape != (3, 3) or table.dtype.kind not in "iu" or np.any(table < 0):
+        raise ValueError("Expected a nonnegative 3 by 3 matched table")
+    n = int(table.sum())
+    if type(remove) is not int or not 0 <= remove < n:
+        raise ValueError("At least one pair must remain")
+    keep = n - remove
+
+    def lowest(t):
+        # Force undecided rows negative and undecided columns positive.
+        # Keep every possible -1, then any zeros, then the unavoidable +1s.
+        losses = int(t[1:, [0, 2]].sum())
+        gains = int(t[0, 1])
+        return (max(gains - remove, 0) - min(losses, keep)) / keep
+
+    return [lowest(table), -lowest(table.T)]
+
+
 def _group(draws, final):
     return {
         "certain": int(np.count_nonzero(final == "Y")),
