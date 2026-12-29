@@ -185,13 +185,27 @@ def main():
         else:
             c.add_argument("--store", type=Path, help="Group 5 mm changes by duration and starting height")
         c.add_argument("--out", type=Path, required=True)
-    c = sub.add_parser("library-pair", help="Compare the BONES motions in two full training libraries")
-    c.add_argument("replays", nargs=2, type=Path, help="Final replay directories, BONES then Full-323K")
-    c.add_argument("--bones", type=Path, required=True, help="BONES comparison report")
-    c.add_argument("--full", type=Path, required=True, help="Full-323K report for the same recipe")
-    c.add_argument("--method", required=True)
-    c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
-    c.add_argument("--out", type=Path, required=True)
+    for command, n, description in (
+        ("library-pair", 2, "Compare the BONES motions in two full training libraries"),
+        (
+            "library-consistency",
+            6,
+            "Compare the same BONES motions across two training libraries and three seeds",
+        ),
+    ):
+        c = sub.add_parser(command, help=description)
+        c.add_argument(
+            "replays",
+            nargs=n,
+            type=Path,
+            help="Final replay directories, BONES then Full-323K within each seed in order",
+        )
+        c.add_argument("--bones", type=Path, required=True, help="BONES comparison report")
+        c.add_argument("--full", type=Path, required=True, help="Full-323K report for the same recipe")
+        c.add_argument("--method", required=True)
+        if command == "library-pair":
+            c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
+        c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("nabla-access", help="Compare identical BONES motions by NablaMimic shard order")
     c.add_argument("runs", type=Path, nargs=3, help="Training roots in formal seed order, 1 then 2 then 3")
     c.add_argument("--report", type=Path, required=True, help="BONES report with paired conditions")
@@ -223,6 +237,7 @@ def main():
     c.add_argument("--recipe-consistency", type=Path, nargs="+", help="All-seed per-motion recipe outcomes")
     c.add_argument("--recipe-draws", type=Path, nargs="+", help="Matched follow-up under fresh dynamics")
     c.add_argument("--library-pairs", type=Path, nargs="+", help="Matched BONES and Full-323K replays")
+    c.add_argument("--library-consistency", type=Path, nargs="+", help="Three matched training library pairs")
     c.add_argument(
         "--start-studies", type=Path, nargs="+", help="Full-323K paired starts and optional population checks"
     )
@@ -340,6 +355,10 @@ def main():
         from .failure_timing import publish
 
         result = publish(a)
+    elif a.cmd == "library-consistency":
+        from .library_consistency import publish
+
+        result = publish(a)
     elif a.cmd == "nabla-access":
         from .nabla_access import publish
 
@@ -372,6 +391,7 @@ def main():
             "recipe_consistency",
             "recipe_draws",
             "library_pairs",
+            "library_consistency",
             "start_studies",
             "failure_timing",
         )

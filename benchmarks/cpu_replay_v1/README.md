@@ -153,17 +153,23 @@ additional rollouts found at least one failure on every remaining save.
 
 ### Did XMimic reach 99.99% on Full?
 
-For Official seed 1, no saved actor reached 99.99%. The last one
-failed [55 full replays](../g1_failure_timing_v1/). To check the 22
-earlier saves, we froze 81 distinct reference motions from 19 policies,
+All 66 earlier Official saves across seeds 1–3 failed more than the
+32 motions allowed at 99.99% on Full. To check the 22 earlier saves
+per seed, we froze 81 distinct reference motions from 19 policies,
 including the completed first seed and 2,732 sealed batches from the
-two ongoing nominal replays. We replayed each earlier policy on all 81
-motions. Each failed between 35 and 80 of them. The limit is 32 on
-the entire library.
+two other nominal replays. We replayed each earlier policy on all 81
+motions. The table gives the range of observed failure counts per
+save and the cost of these additional rollouts.
 
-These checks added 1,782 rollouts, 627,806 control steps and 1,961.56
-seconds of recorded replay time on one worker. They exclude 99.99%
-without measuring any earlier policy's exact failure count. Open
+| Official seed | Failures per earlier save | Rollouts | Control steps | Single-worker replay seconds |
+|---|---:|---:|---:|---:|
+| 1 | 35–80 | 1,782 | 627,806 | 1,961.56 |
+| 2 | 40–80 | 1,782 | 562,814 | 1,892.65 |
+| 3 | 34–80 | 1,782 | 630,089 | 1,962.07 |
+
+The last save of seed 1 also missed the target, with
+[55 full replay failures](../g1_failure_timing_v1/). The other two
+last saves still need a full nominal result. Open
 [the full audit](../g1_dev_v1/full323k.json) for the lower bound at
 each save. The first pass at 99.9% remains unresolved.
 
@@ -278,6 +284,12 @@ seven new motions brought the screen to 88. Each of the five
 remaining MimicNow seed 3 saves failed at least one. The 13 candidates
 made 91 attempts, taking 66,963 control steps and 233.47 seconds on
 one worker.
+
+Expanding nominations to failures under any development condition
+across 38 final policies added 20 new motions. The eight remaining
+saves passed all 20 in nominal replay. The common screen reached 108
+motions at an additional cost of 160 rollouts, 83,832 control steps
+and 180.36 seconds on one worker.
 
 The [development audit](../g1_dev_v1/full323k.json) records the
 accumulated costs. Of 568 Budget30 saves across seeds 1–3, 560 have

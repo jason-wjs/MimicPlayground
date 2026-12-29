@@ -18,7 +18,8 @@ def failure_pattern(names, profile, failed):
     return sum(failed[name][profile].astype(np.uint8) << i for i, name in enumerate(names))
 
 
-def _profile(groups, profile, failed, values):
+def paired_profile(groups, profile, failed, values):
+    """Compare the shared motion rows of two complete groups in formal seed order."""
     left, right = (failure_pattern(names, profile, failed) for names in groups)
     bins = np.bincount(BINS * left + right, minlength=BINS**2).reshape(BINS, BINS)
     common = (left == 0) & (right == 0)
@@ -40,7 +41,7 @@ def collect(repeats, failed, values):
     pairs = []
     for methods in combinations(sorted(repeats), 2):
         groups = [repeats[m]["runs"] for m in methods]
-        profiles = {p: _profile(groups, p, failed, values) for p in PROFILES}
+        profiles = {p: paired_profile(groups, p, failed, values) for p in PROFILES}
         pairs.append({"methods": list(methods), "profiles": profiles})
     return pairs
 
@@ -85,22 +86,26 @@ def check(pairs, repeats, n, shared):
         ):
             raise ValueError("Unexpected method pair or profile")
         for profile, row in pair["profiles"].items():
-            if not isinstance(row, dict) or set(row) != {"failures", "directions", *ERRORS}:
-                raise ValueError("Unexpected method pair measurements")
-            bins = row["failures"]
             a, b = (repeats[m]["profiles"][profile]["failure_patterns"] for m in methods)
-            if (
-                not _matrix(bins, BINS, n)
-                or list(map(sum, bins)) != a
-                or list(map(sum, zip(*bins, strict=True))) != b
-                or bins[0][0] < shared
-            ):
-                raise ValueError("Inconsistent method pair failure counts")
-            common = bins[0][0]
-            grid = row["directions"]
-            if (
-                not _matrix(grid, 3, common)
-                or sum(map(sum, grid)) != common
-                or not all(_means(row[k], common) for k in ERRORS)
-            ):
-                raise ValueError("Invalid method pair error comparison")
+            check_profile(row, a, b, n, shared)
+
+
+def check_profile(row, a, b, n, shared=0):
+    if not isinstance(row, dict) or set(row) != {"failures", "directions", *ERRORS}:
+        raise ValueError("Unexpected method pair measurements")
+    bins = row["failures"]
+    if (
+        not _matrix(bins, BINS, n)
+        or list(map(sum, bins)) != a
+        or list(map(sum, zip(*bins, strict=True))) != b
+        or bins[0][0] < shared
+    ):
+        raise ValueError("Inconsistent method pair failure counts")
+    common = bins[0][0]
+    grid = row["directions"]
+    if (
+        not _matrix(grid, 3, common)
+        or sum(map(sum, grid)) != common
+        or not all(_means(row[k], common) for k in ERRORS)
+    ):
+        raise ValueError("Invalid method pair error comparison")

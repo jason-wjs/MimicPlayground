@@ -757,6 +757,7 @@ def release_inputs(root):
         "recipe_consistency": sorted((root / "g1_recipe_pairs_v1/consistency").glob("*.json")),
         "recipe_draws": sorted((root / "g1_recipe_pairs_v1/draws").glob("*.json")),
         "library_pairs": sorted((root / "g1_library_pairs_v1").glob("*.json")),
+        "library_consistency": sorted((root / "g1_library_pairs_v1/consistency").glob("*.json")),
         "start_studies": sorted((root / "g1_starts_v1").glob("*.json"))
         + sorted((root / "g1_starts_v1/population").glob("*.json")),
         "failure_timing": sorted((root / "g1_failure_timing_v1").glob("*.json")),
@@ -792,6 +793,7 @@ def build(
     recipe_consistency=None,
     recipe_draws=None,
     library_pairs=None,
+    library_consistency=None,
     start_studies=None,
     failure_timing=None,
     curves=None,
@@ -812,6 +814,7 @@ def build(
         reservation_view,
         study_view,
     )
+    from . import library_consistency as library_study
     from . import library_pairs as library_view
     from . import nabla_access as shard_view
     from . import recipe_consistency as consistent
@@ -830,6 +833,7 @@ def build(
     consistent.attach(recipe_consistency or [], ranked, groups)
     recipe_draw_view.attach(recipe_draws or [], ranked)
     library_view.attach(library_pairs or [], ranked)
+    library_study.attach(library_consistency or [], ranked, groups)
     shard_view.attach(nabla_access or [], ranked, groups)
     doc = render(
         groups,

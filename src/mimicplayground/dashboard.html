@@ -1436,6 +1436,28 @@ function compareAcrossSeeds(info,r,opened,group){
   node("div",panel,fmt(r.recovered_any)+" recovered at least once · "+fmt(r.recovered_all)+" in all three seeds");
   node("small",panel,fmt(r.reversed)+" switched between loss and recovery across seeds. Both totals include them.");
 }
+function libraryCohort(info,row){
+  const area=node("div",info);area.id="libraryCohort";
+  node("h3",area,"BONES across three seeds");
+  node("div",area,fmt(row.lost_any)+" motions lost and "+fmt(row.recovered_any)+" recovered in at least one seed.");
+  node("small",area,"A motion can switch direction between seeds and count in both totals.");
+  node("strong",area,fmt(row.common)+" completed by all six policies");
+  if(!row.common)return;
+  for(const [key,label,unit] of [["mpjpe_mm","Local MPJPE","mm"],["root_xy_cm","Root XY","cm"]]){
+    const [a,b]=row[key],mean=xs=>xs.reduce((x,y)=>x+y,0)/xs.length;
+    const change=b.map((v,i)=>v-a[i]),delta=mean(change);
+    const signed=v=>(v>0?"+":"")+fmt(v,2);
+    node("strong",area,label+" · "+fmt(mean(a),2)+" → "+fmt(mean(b),2)+" "+unit);
+    node("div",area,"Mean change "+signed(delta)+" "+unit);
+    node("small",area,"By seed · "+change.map(signed).join(" / ")+" "+unit);
+  }
+  const d=row.directions,left=d[0][0],right=d[2][2],split=d[0][2]+d[2][0];
+  node("strong",area,"Both errors lower in every seed");
+  node("div",area,"BONES training · "+fmt(left));
+  node("div",area,"Full-323K training · "+fmt(right));
+  node("small",area,fmt(split)+" favored different libraries for pose and root. "+
+    fmt(row.common-left-right-split)+" had a tie or changed direction.");
+}
 function compareMotionChanges(box,item,kind,stamp){
   const picker=node("select",box);picker.id=kind+"Condition";
   const descriptions={save:"Compare this checkpoint with the last save",recipe:"Compare official and Budget30 final policies",
@@ -1466,12 +1488,18 @@ function compareMotionChanges(box,item,kind,stamp){
     }
     if(item.consistency)compareAcrossSeeds(info,item.consistency[profile],opened,group);
     if(kind==="library"){
+      const cohort=item.cohort?.[profile];
+      if(cohort)libraryCohort(info,cohort);
       node("h3",info,"Full-323K by source");
       node("small",info,"All motions, including steps before a failure");
       for(const [key,label] of [["bones_seed","BONES"],["motion_decode","Motion Decode"],["100style","100STYLE"]]){
         const s=item.by_subset[profile][key], row=node("div",info,"","source");
         node("strong",row,label+" · "+fmt(s.clips)+" clips");
         node("div",row,fmt(s.failed)+" failed · "+fmt(s.mpjpe_mm,2)+" mm MPJPE");
+        if(cohort){
+          const counts=cohort.sources[key];
+          node("small",row,fmt(counts.any)+" failed in any seed · "+fmt(counts.all)+" in all three");
+        }
       }
     }
   }

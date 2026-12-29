@@ -228,3 +228,192 @@ def test_release_rejects_inconsistent_coverage_and_leaks(evidence, section, key,
     target[key] = value
     with pytest.raises(ValueError):
         library_pairs.checked(pair, ranked)
+
+
+@pytest.fixture
+def cohort(evidence, tmp_path):
+    ranked, raw = evidence
+    paths, pairs, groups = [], [], []
+    for seed in (1, 2, 3):
+        for spec in (BONES, FULL):
+            scope = spec.scope
+            path = f"{scope}-{seed}"
+            paths.append(path)
+            manifest, row = deepcopy(ranked[scope, "xmimic", "official", 1])
+            row["seed"] = seed
+            summary, samples = deepcopy(raw[scope])
+            if seed == 2 and scope == FULL.scope:
+                samples[2]["nominal"]["failed"] = True
+                samples[3]["nominal"]["failed"] = False
+            policy = f"{len(paths):064x}"
+            summary["policy_sha256"] = manifest["runs"][row["run"]]["policy_sha256"] = policy
+            raw[path] = (summary, samples)
+            ranked[scope, "xmimic", "official", seed] = manifest, row
+        data = library_pairs.collect(ranked, "xmimic", "official", seed, paths[-2:])
+        dest = tmp_path / f"pair-{seed}.json"
+        dest.write_text(json.dumps(data))
+        pairs.append(dest)
+    for spec in (BONES, FULL):
+        profiles = {}
+        for profile in PROFILES:
+            counts = [0] * 8
+            for i in raw[spec.scope][1]:
+                mask = sum(
+                    1 << (seed - 1)
+                    for seed in (1, 2, 3)
+                    if raw[f"{spec.scope}-{seed}"][1][i][profile]["failed"]
+                )
+                counts[mask] += 1
+            profiles[profile] = {"failure_patterns": counts}
+        groups.append(
+            {
+                "scope": spec.scope,
+                "recipe": "official",
+                "cohort": "comparison",
+                "conditions": {"repeatability": {"xmimic": {"profiles": profiles}}},
+            }
+        )
+    library_pairs.attach(pairs, ranked)
+    return ranked, groups, paths
+
+
+def test_six_way_overlap_excludes_any_failure_but_retains_all_three_source_histograms(cohort, tmp_path):
+    from mimicplayground import library_consistency as study
+
+    ranked, groups, paths = cohort
+    raw = study.collect(ranked, groups, "xmimic", "official", paths)
+    nominal = raw["profiles"]["nominal"]
+    match = nominal["overlap"]
+    assert match["failures"][0][0] == 1
+    assert match["failures"][7][0] == match["failures"][0][2] == match["failures"][0][5] == 1
+    assert match["mpjpe_mm"] == [[11.0] * 3, [9.0] * 3]
+    assert match["root_xy_cm"] == [[0.5] * 3, [1.5] * 3]
+    assert match["directions"] == [[0] * 3, [0] * 3, [1, 0, 0]]
+    assert raw["profiles"]["delay20"]["overlap"]["mpjpe_mm"] is None
+    assert nominal["sources"] == {
+        "bones_seed": [2, 0, 1, 0, 0, 1, 0, 0],
+        "motion_decode": [1, 0, 0, 0, 0, 0, 0, 1],
+        "100style": [0] * 7 + [1],
+    }
+    dest = tmp_path / "study.json"
+    dest.write_text(json.dumps(raw))
+    study.attach([dest], ranked, groups)
+    for _, row in ranked.values():
+        view = row["library_pair"]["cohort"]["nominal"]
+        assert view["common"] == 1
+        assert view["sources"]["motion_decode"] == {"any": 1, "all": 1}
+        assert view["sources"]["bones_seed"] == {"any": 2, "all": 0}
+        assert view["lost_any"] == 2 and view["recovered_any"] == 1
+        assert "sha256" not in json.dumps(view)
+    with pytest.raises(ValueError, match="Duplicate"):
+        study.attach([dest], ranked, groups)
+
+
+def test_library_cohort_command_publishes_only_aggregates(cohort, tmp_path, monkeypatch, capsys):
+    snapshots, groups, paths = cohort
+    measured = conditions.replay
+    monkeypatch.setattr(conditions, "replay", lambda path: measured(path.name))
+
+    def load(path, *, ranked):
+        ranked.update({k: v for k, v in snapshots.items() if k[0] == path.name})
+        return next(g for g in groups if g["scope"] == path.name)
+
+    monkeypatch.setattr(dashboard, "load_group", load)
+    path = tmp_path / "g1_library_pairs_v1" / "consistency" / "xm.json"
+    argv = [
+        "mplay",
+        "library-consistency",
+        *paths,
+        "--bones",
+        BONES.scope,
+        "--full",
+        FULL.scope,
+        "--method",
+        "xmimic",
+        "--out",
+        str(path),
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
+    cli.main()
+    actual = json.loads(path.read_bytes())
+    assert actual == json.loads(capsys.readouterr().out)
+    assert actual["diagnostic_only"] and "source_motion" not in str(actual)
+    assert all(p not in str(actual) for p in paths)
+    (tmp_path / "official_g1_v1").mkdir()
+    (tmp_path / "official_g1_v1/comparison.json").touch()
+    assert dashboard.release_inputs(tmp_path)["library_consistency"] == [path]
+    with pytest.raises(FileExistsError):
+        cli.main()
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "seed",
+        "scope",
+        "settings",
+        "selection",
+        "count",
+        "extra",
+        "mask",
+        "bool",
+        "pattern",
+        "margins",
+        "directions",
+        "metric",
+        "large",
+        "nan",
+        "duplicate",
+        "missing",
+        "unknown",
+    ],
+)
+def test_library_cohort_rejects_incompatible_policies_and_invented_overlap(cohort, case, tmp_path):
+    from mimicplayground import library_consistency as study
+
+    ranked, groups, paths = cohort
+    report = study.collect(ranked, groups, "xmimic", "official", paths)
+    nominal = report["profiles"]["nominal"]
+    match = nominal["overlap"]
+    key = (FULL.scope, "xmimic", "official", 3)
+    manifest, row = ranked[key]
+    if case == "seed":
+        del ranked[key]
+    if case == "scope":
+        report["recipe"] = "budget30"
+    if case == "settings":
+        manifest["runs"][row["run"]]["adapter_sha256"] = "7" * 64
+    if case == "selection":
+        report["policies_sha256"] = "9" * 64
+    if case == "count":
+        nominal["sources"]["100style"][0] += 1
+    if case == "extra":
+        nominal["sources"]["clip_ids"] = []
+    if case == "mask":
+        nominal["sources"]["bones_seed"] = [3, 0, 0, 0, 0, 0, 0, 1]
+    if case == "bool":
+        nominal["sources"]["100style"][-1] = True
+    if case == "pattern":
+        groups[1]["conditions"]["repeatability"]["xmimic"]["profiles"]["nominal"]["failure_patterns"][0] += 1
+    if case == "margins":
+        # Swap one pair of outcomes while preserving both libraries' failure patterns.
+        f = match["failures"]
+        f[7][0], f[0][2], f[7][2], f[0][0] = 0, 0, 1, 2
+    if case == "directions":
+        match["directions"] = [[0, 0, 1], [0] * 3, [0] * 3]
+    if case == "metric":
+        report["profiles"]["dr"]["overlap"]["mpjpe_mm"][0][0] += 0.001
+    if case == "large":
+        match["root_xy_cm"][1][0] = 500
+    if case == "nan":
+        match["mpjpe_mm"][0][0] = float("nan")
+    if case == "duplicate":
+        row["library_pair"]["cohort"] = {}
+    if case == "missing":
+        del row["library_pair"]
+    if case == "unknown":
+        report["private"] = "/private"
+    dest = tmp_path / "consistency.json"
+    dest.write_text(json.dumps(report))
+    with pytest.raises(ValueError):
+        study.attach([dest], ranked, groups)

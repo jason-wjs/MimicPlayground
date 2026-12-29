@@ -144,6 +144,36 @@ condition report. Apply the same procedure to other complete cohorts.
 The training data, compute time and sometimes implementation change
 together. This comparison cannot separate their effects.
 
+Run the three individual `library-pair` comparisons first. Both report
+directories must include `conditions.json` from `report --paired-conditions`.
+Pass the private final replay directories in seed order, alternating
+the two training sets. Each directory must contain a complete three-condition
+replay. No extra simulation is needed.
+
+```bash
+.venv/bin/mplay library-consistency \
+  "$BONES_FINAL_1" "$FULL_FINAL_1" "$BONES_FINAL_2" "$FULL_FINAL_2" \
+  "$BONES_FINAL_3" "$FULL_FINAL_3" --method xmimic \
+  --bones "$BONES_REPORT" --full "$FULL_REPORT" --out runs/library-cohort.json
+.venv/bin/mplay dashboard "$BONES_REPORT" "$FULL_REPORT" \
+  --library-pairs runs/library-xm-official-s{1,2,3}.json \
+  --library-consistency runs/library-cohort.json --out runs/library.html
+```
+
+For a combined release put the six-policy JSON in
+`benchmarks/g1_library_pairs_v1/consistency/`. Open **BONES → Full-323K**
+on a final checkpoint. **BONES across three seeds** shows how many
+distinct motions were lost or recovered in at least one seed. These
+sets can overlap. Change the replay condition to recompute the view.
+
+In `overlap.failures`, the row index encodes failure after BONES
+training and the column after Full training. The three low bits of
+each index represent seeds 1, 2 and 3 in order. Cell [0][0] counts
+shared successes. In `overlap.directions` the rows represent local
+MPJPE and the columns horizontal drift. Index 0 favors BONES on every
+seed, 1 is mixed or tied and 2 favors Full on every seed. The
+`sources` counts use the failure index of the three Full policies.
+
 ## Separate held-out check
 
 The original hold-out manifest supplies 296 candidate G1 clips outside the training extension. There is no observed overlap with the extension by source path, normalized recording label or exact qpos. The separate [window audit](../benchmarks/scaling_g1_v1/overlap.json) searched every training clip, including the unchanged BONES-SEED prefix. It found zero exact copies of a complete held-out 50 Hz joint sequence, even inside longer clips. The audit ignores the root transform and all velocities. It can miss partial copies, time shifts from resampling, new retargets and other near duplicates. This is a small test of transfer to the reserved sources. It never certifies training coverage.

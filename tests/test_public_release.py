@@ -244,12 +244,17 @@ def test_official_xmimic_screening_costs_cover_each_save_once_without_certifying
     assert sum(v["replay_s"] for v in trials) == pytest.approx(619.19, abs=0.01)
 
 
-def test_full_xmimic_seed_one_rules_out_9999_but_leaves_999_open():
+@pytest.mark.parametrize(("seed", "minimum"), [(1, 35), (2, 40), (3, 34)])
+def test_full_xmimic_earlier_saves_rule_out_9999_but_leave_999_open(seed, minimum):
     data = json.loads((COHORTS.parents[1] / "g1_dev_v1/full323k.json").read_bytes())
-    row = next(r for r in data["runs"] if (r["method"], r["recipe"], r["seed"]) == ("xmimic", "official", 1))
+    row = next(
+        r for r in data["runs"] if (r["method"], r["recipe"], r["seed"]) == ("xmimic", "official", seed)
+    )
     trace = row["nominal_trace"]
-    assert len(trace) == 23 and trace[-1]["full_nominal"] and trace[-1]["failure_floor"] == 55
-    assert all(not p["full_nominal"] and 32 < p["failure_floor"] <= 323 for p in trace[:-1])
+    assert len(trace) == 23
+    if seed == 1:
+        assert trace[-1]["full_nominal"] and trace[-1]["failure_floor"] == 55
+    assert all(not p["full_nominal"] and minimum <= p["failure_floor"] <= 323 for p in trace[:-1])
     witness = row["subset_costs"]["witness"]
     assert witness["clip_replays"] >= 20 * 16 + 22 * 81
     assert witness["unique_exclusions"]["99.99"] == 22
@@ -374,7 +379,7 @@ def test_bones_cross_condition_witnesses_account_for_unsuccessful_screening():
         assert not any(witness["unique_exclusions"].values())
 
 
-def test_full_candidates_share_at_least_88_motion_checks_without_certifying_them():
+def test_full_candidates_share_at_least_108_motion_checks_without_certifying_them():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
     formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
@@ -383,9 +388,9 @@ def test_full_candidates_share_at_least_88_motion_checks_without_certifying_them
     assert sum(p["failure_floor"] > 0 for p in points) >= 560
     for method, label, seed, added, remaining in (
         ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5 + 3 * 9, 0),
-        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + 19, 1),
+        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + 19 + 20, 1),
         ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 19, 0),
-        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * 19, 7),
+        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (19 + 20), 7),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"

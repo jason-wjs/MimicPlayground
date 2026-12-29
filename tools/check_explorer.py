@@ -336,6 +336,17 @@ def check(page, source, width):
                 assert f"{change['common']:,} shared" in info
                 for block in comparison["by_subset"][name].values():
                     assert f"{block['clips']:,} clips" in info and f"{block['failed']:,} failed" in info
+                assert page.locator("#libraryCohort").is_visible() == ("cohort" in comparison)
+                if "cohort" in comparison:
+                    cohort = comparison["cohort"][name]
+                    assert f"{cohort['common']:,} completed by all six" in info
+                    assert f"{cohort['lost_any']:,} motions lost" in info
+                    for totals in cohort["sources"].values():
+                        assert (
+                            f"{totals['any']:,} failed in any seed · {totals['all']:,} in all three" in info
+                        )
+                    if cohort["common"]:
+                        assert f"Full-323K training · {cohort['directions'][2][2]:,}" in info
                 layout()
             break
         for pos, row in enumerate(policies):
