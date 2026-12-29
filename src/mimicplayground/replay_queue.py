@@ -476,9 +476,12 @@ def configure(sub, default_xml):
     c.add_argument("additional", metavar="QUEUE", type=Path, nargs="*", help="Other queues on this host")
     c.add_argument("--since", type=Path, help="Measure only work completed since a previous progress JSON")
     c.add_argument("--readers", type=int, default=1, help="Concurrent readers for sealed replay batches")
+    c.add_argument(
+        "--steps-per-core-s", type=float, help="Estimate core hours for single final saves at this rate"
+    )
 
 
-def _progress(args):
+def _progress(args, estimate=None):
     from .replay_progress import brief
 
     previous = read(args.since) if getattr(args, "since", None) else None
@@ -486,7 +489,7 @@ def _progress(args):
     if not getattr(args, "additional", None):
         if previous is not None and "jobs" not in previous:
             raise ValueError("Expected a single-queue progress snapshot")
-        return brief(status(args.directory), previous, readers=readers)
+        return brief(status(args.directory), previous, readers=readers, estimate=estimate)
 
     paths = [p.resolve() for p in (args.directory, *args.additional)]
     if not all(p.is_dir() for p in paths):
@@ -498,7 +501,7 @@ def _progress(args):
     totals, queues = Counter(), {}
     for path in paths:
         prior = previous["queues"].get(path.name, {"jobs": []}) if previous is not None else None
-        snapshot = brief(status(path), prior, readers=readers)
+        snapshot = brief(status(path), prior, readers=readers, estimate=estimate)
         totals.update(snapshot["counts"])
         queues[path.name] = snapshot
     return {"counts": dict(totals), "queues": queues}
@@ -510,5 +513,12 @@ def queue(args):
     if not args.directory.is_dir():
         raise ValueError("Queue directory does not exist")
     if args.operation == "progress":
-        return _progress(args)
+        from .replay_progress import WorkEstimate
+
+        rate = getattr(args, "steps_per_core_s", None)
+        estimate = WorkEstimate(rate) if rate is not None else None
+        result = _progress(args, estimate)
+        if estimate is not None:
+            result["work"] = estimate.summary()
+        return result
     return status(args.directory) if args.operation == "status" else drain(args)

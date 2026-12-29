@@ -4,13 +4,77 @@ import hashlib
 import json
 import math
 import time
-from collections import deque
+from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 from itertools import islice
 from pathlib import Path
 
 from .catalog import for_evidence
 from .compare import read
+from .sim import PROFILES
+
+
+class WorkEstimate:
+    """Plan CPU hours across full-library jobs at a user-supplied per-core rate."""
+
+    def __init__(self, rate):
+        if type(rate) not in (int, float) or not math.isfinite(rate) or rate <= 0:
+            raise ValueError("Expected a positive finite --steps-per-core-s")
+        self.rate = rate
+        self.omitted = Counter()
+        self.targets = set()
+        self.steps = 0
+
+    def add(self, job, row):
+        stage = job["stage"]
+        if stage not in ("nominal", "final"):
+            self.omitted["subset"] += 1
+            return
+        if job.get("unresolved") is not None or job["select"] != ["last"]:
+            self.omitted["selection"] += 1
+            return
+        try:
+            target, remaining = self._remaining(job, row)
+        except (OSError, KeyError, TypeError, IndexError, ValueError):
+            self.omitted["unavailable"] += 1
+            return
+        if target in self.targets:
+            raise ValueError("Two queues target the same replay. Use one for the work estimate.")
+        self.targets.add(target)
+        self.steps += remaining
+        row["remaining_steps"] = remaining
+
+    @staticmethod
+    def _remaining(job, row):
+        run = Path(job["run"]).resolve()
+        info = read(run / "run.json")
+        if info["status"] != "completed" or info["scope"] in ("smoke", "subset"):
+            raise ValueError("No final library selection")
+        dataset = for_evidence(info["scope"], info["protocol"])
+        name = read(run / "checkpoints.json")[-1]["file"]
+        folder = run / "eval" / name
+        stage = job["stage"]
+        profiles = PROFILES if stage == "final" else ("nominal",)
+        if job.get("reuse_nominal"):
+            profiles = profiles[1:]
+        total = (dataset.frames - dataset.clips) * len(profiles)
+        if not profiles or (folder / stage).exists():
+            raise ValueError("Already published or invalid stage")
+        if row["state"] == "queued" and not (folder / f".{stage}.partial").exists():
+            return (folder, stage), total
+        (obs,) = row["partial"]
+        if obs["checkpoint"] != name or obs["total_steps"] != total or tuple(obs["profiles"]) != profiles:
+            raise ValueError("Mismatched queue and journal")
+        return (folder, stage), total - obs["completed_steps"]
+
+    def summary(self):
+        return {
+            "steps_per_core_s": self.rate,
+            "estimated_jobs": len(self.targets),
+            "omitted": dict(self.omitted),
+            "remaining_steps": self.steps if self.targets else None,
+            "core_hours": self.steps / self.rate / 3600 if self.targets else None,
+        }
 
 
 def read_part(file, token):
@@ -135,7 +199,7 @@ def _interval(obs, previous):
     )
 
 
-def brief(data, previous=None, *, readers=1):
+def brief(data, previous=None, *, readers=1, estimate=None):
     """Expose short local names, leaving motion IDs, directories and commands private."""
     if type(readers) is not int or readers < 1:
         raise ValueError("Expected a positive number of readers")
@@ -183,4 +247,8 @@ def brief(data, previous=None, *, readers=1):
         except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError):
             # Publication removes the journal immediately. Do not interfere with the writer.
             partial.append({"status": "unavailable"})
+    if estimate is not None:
+        pending = (item["job"] for item in data["jobs"] if item["state"] != "done")
+        for job, row in zip(pending, jobs, strict=True):
+            estimate.add(job, row)
     return {"counts": data["counts"], "jobs": jobs}

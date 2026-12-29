@@ -502,6 +502,37 @@ without an interval estimate. Use a multi-queue baseline for multi-queue
 queries, even when the second query includes only some earlier queues.
 For one queue, start with its own snapshot.
 
+### Budget CPU hours across queues
+
+Use `--steps-per-core-s` with your measured control steps per CPU second
+to include waiting full-library work. For example, at an assumed rate
+of 1,250 steps per CPU second, run
+
+```sh
+.venv/bin/mplay queue progress "$NOMINAL" "$CONDITIONS" --readers 4 \
+  --steps-per-core-s 1250
+```
+
+The top-level `work` record gives `remaining_steps`, `core_hours`, the
+number of included jobs and the reasons for omissions. This estimate
+covers `nominal` and `final` jobs for the last save of a completed
+training run. A queued full three-condition job contributes three times
+the library's control steps. A job with `--reuse-nominal` contributes
+only two, assuming the nominal replay will pass verification. A running
+or interrupted job gets credit for every checksummed batch, including
+the unexecuted remainder of a motion that terminated early. Two queues
+targeting the same stage and save are rejected.
+
+Check `omitted` before using the total. Subsets, other checkpoint
+selections, dynamic filters and jobs with unavailable evidence have no
+projection. If no jobs qualify the estimate is null. The calculation
+assumes that remaining motions run to completion at the chosen rate.
+It omits export, file checks and aggregation. Dividing core hours by
+your CPU allocation assumes all cores stay busy and the jobs can run
+concurrently. Use separate rates for workloads with different costs.
+
+### Check progress on a shared filesystem
+
 By default one thread reads completed batches. On a network filesystem,
 `--readers 4` can overlap file reads. The scan keeps one pending batch
 per reader and verifies every checksum and motion ID. It never starts

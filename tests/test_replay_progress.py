@@ -56,6 +56,96 @@ def test_remaining_work_uses_control_lengths_and_credits_early_termination(tmp_p
     assert {p: p.stat().st_mtime_ns for p in path.iterdir()} == before
 
 
+def test_capacity_covers_open_and_waiting_full_jobs_without_double_charging_nominal(tmp_path, monkeypatch):
+    import sys
+
+    first, next_q = tmp_path / "initial", tmp_path / "stress"
+    path = pending(first, monkeypatch)
+    root = path.parents[2]
+    save(root / "run.json", {"scope": "bones129k", "protocol": "test", "status": "completed"})
+    next_q.mkdir()
+    for number, stage in enumerate(("final", "dev", "nominal"), 1):
+        key = str(number) * 64
+        job = {"stage": stage, "run": str(root), "select": ["last"]}
+        if stage == "final":
+            job["reuse_nominal"] = True
+        elif stage == "nominal":
+            job.update(unresolved="100", select=["all"])
+        entry = {"job": job, "state": "queued", "id": key, "priority": number, "submitted": 0}
+        save(next_q / (key + ".json"), entry)
+    args = SimpleNamespace(directory=first, operation="progress", additional=[next_q], steps_per_core_s=2)
+    out = queue(args)
+    assert str(tmp_path) not in json.dumps(out)
+    assert out["work"]["estimated_jobs"] == 2
+    assert out["work"]["omitted"] == {"subset": 1, "selection": 1}
+    assert out["work"]["remaining_steps"] == 9 + 2 * 189
+    assert out["work"]["core_hours"] == pytest.approx(387 / 7200)
+    active, queued = [v["jobs"][0] for v in out["queues"].values()]
+    assert active["remaining_steps"] == 9
+    assert queued["remaining_steps"] == 378
+    assert "work" not in queue(SimpleNamespace(directory=first, operation="progress"))
+    from mimicplayground import cli
+
+    monkeypatch.setattr(sys, "argv", ["mplay", "queue", "progress", str(first), "--steps-per-core-s", "2"])
+    cli.main()
+
+
+@pytest.mark.parametrize("stage,reuse", [("nominal", False), ("final", False), ("final", True)])
+def test_work_estimates_match_actual_profile_counts_after_a_restart(tmp_path, monkeypatch, stage, reuse):
+    profiles = ("nominal",) if stage == "nominal" else ("nominal", "delay20", "dr")
+    path = pending(tmp_path, monkeypatch, profiles, reuse)
+    root = path.parents[2]
+    save(root / "run.json", {"scope": "bones129k", "protocol": "test", "status": "completed"})
+    job = tmp_path / ("a" * 64 + ".json")
+    item = json.loads(job.read_text())
+    item["job"]["reuse_nominal"] = reuse
+    save(job, item | {"attempts": 2, "state": "blocked"})
+    args = SimpleNamespace(directory=tmp_path, operation="progress", steps_per_core_s=10)
+    out = queue(args)
+    assert out["work"]["remaining_steps"] == 9 * (len(profiles) - int(reuse))
+    assert out["jobs"][0]["partial"][0]["projected_remaining_s"] is None
+    (path / "00000001.part").write_bytes(b"truncated")
+    assert queue(args)["work"]["omitted"] == {"unavailable": 1}
+    assert queue(args)["work"]["core_hours"] is None
+
+
+@pytest.mark.parametrize("rate", [0, -1, True, float("nan"), float("inf")])
+def test_invalid_capacity_rate_is_rejected(rate, tmp_path):
+    with pytest.raises(ValueError, match="steps-per-core"):
+        queue(SimpleNamespace(directory=tmp_path, operation="progress", steps_per_core_s=rate))
+
+
+def test_capacity_rejects_two_queues_for_the_same_final_save(tmp_path, monkeypatch):
+    q, other = tmp_path / "first", tmp_path / "duplicate"
+    path = pending(q, monkeypatch)
+    save(path.parents[2] / "run.json", {"scope": "bones129k", "protocol": "test", "status": "completed"})
+    other.mkdir()
+    item = "a" * 64 + ".json"
+    (other / item).write_bytes((q / item).read_bytes())
+    with pytest.raises(ValueError, match="same"):
+        queue(SimpleNamespace(directory=q, additional=[other], operation="progress", steps_per_core_s=1200))
+
+
+def test_capacity_treats_waiting_training_and_pending_publication_as_unknown(tmp_path):
+    run = tmp_path / "training"
+    run.mkdir()
+    key = "b" * 64
+    job = {"run": str(run), "select": ["last"], "stage": "final"}
+    save(
+        tmp_path / (key + ".json"), {"id": key, "job": job, "priority": 1, "submitted": 1, "state": "queued"}
+    )
+    args = SimpleNamespace(directory=tmp_path, operation="progress", steps_per_core_s=1250)
+    assert queue(args)["work"]["core_hours"] is None
+    info = {"scope": "full323k", "protocol": "full323k-g1-h100-v1", "status": "running"}
+    save(run / "run.json", info)
+    save(run / "checkpoints.json", [{"file": "policy.pt"}])
+    assert queue(args)["work"]["omitted"] == {"unavailable": 1}
+    save(run / "run.json", info | {"status": "completed"})
+    assert queue(args)["work"]["remaining_steps"] == 3 * (216506882 - 323439)
+    (run / "eval/policy.pt/final").mkdir(parents=True)
+    assert queue(args)["work"]["remaining_steps"] is None
+
+
 def test_parallel_progress_reads_the_same_sealed_parts_without_writing(tmp_path, monkeypatch):
     path = pending(tmp_path, monkeypatch, ("nominal", "delay20", "dr"), True)
     before = {p: p.read_bytes() for p in path.iterdir()}
