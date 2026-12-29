@@ -220,10 +220,16 @@ seconds on one worker.
 At 2,556 sealed batches, two further motions brought the common screen
 to 40. Each of the 31 remaining policies attempted both. Two more
 MimicNow seed 2 saves failed. The 62 rollouts used 54,503 control steps
-and 153.03 seconds on one worker. The [development audit](../g1_dev_v1/full323k.json)
+and 153.03 seconds on one worker.
+
+At 3,144 sealed batches, five new motions brought the common screen to
+45. The final MimicNow seed 1 policy failed one of them. Testing all
+29 candidates took 145 rollouts, 120,920 control steps and 401.18 seconds
+on one worker. The [development audit](../g1_dev_v1/full323k.json)
 records the accumulated costs. Of 568 Budget30 saves across seeds 1–3,
-539 have at least one failure and 29 still need further checks. No
-subset success enters the full-library leaderboard.
+540 have at least one nominal failure. The remaining 28 include 17
+XMimic seed 3 saves and 3, 2 and 6 MimicNow saves from seeds 1, 2 and 3.
+No subset success enters the full-library leaderboard.
 
 ## Repeat a 50 Hz controller on two physical cores
 

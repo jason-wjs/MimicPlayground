@@ -734,7 +734,7 @@
         },
         {
           "seconds": 1792.7252258583903,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         }
       ],
@@ -755,17 +755,17 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 80,
-          "clip_replays": 1392,
-          "steps": 832943,
-          "replay_s": 986.9815814942122,
+          "replays": 84,
+          "clip_replays": 1412,
+          "steps": 848813,
+          "replay_s": 1035.3169971257448,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 56
+            "100": 57
           }
         }
       },
@@ -1159,10 +1159,10 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 96,
-          "clip_replays": 1456,
-          "steps": 868964,
-          "replay_s": 1074.6329635605216,
+          "replays": 98,
+          "clip_replays": 1466,
+          "steps": 877368,
+          "replay_s": 1090.311754476279,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
@@ -1563,10 +1563,10 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 98,
-          "clip_replays": 1460,
-          "steps": 967065,
-          "replay_s": 1158.1281390488148,
+          "replays": 104,
+          "clip_replays": 1490,
+          "steps": 992277,
+          "replay_s": 1213.7878498584032,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
@@ -5053,10 +5053,10 @@
         },
         "witness": {
           "saves": 66,
-          "replays": 159,
-          "clip_replays": 1508,
-          "steps": 1396019,
-          "replay_s": 2062.0219585187733,
+          "replays": 176,
+          "clip_replays": 1593,
+          "steps": 1467453,
+          "replay_s": 2343.5298145115376,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
