@@ -47,6 +47,35 @@ def check(page, source, width):
         else:
             assert page.locator("#recipeChange").count() == 0
         page.locator("#limits summary").click()
+        match_all = page.locator("#allSeeds")
+        formal = group["cohort"] == "comparison"
+        assert match_all.is_visible() == formal
+        if formal:
+            table = page.locator("#seedLimits tbody")
+            nominal = page.locator('[data-limit="failed"]')
+            matches = {}
+            for row in policies:
+                matches.setdefault(row["method"], {})[row["seed"]] = row
+            match_all.check()
+            assert rows.count() == 3 * sum(len(d) == 3 for d in matches.values())
+            assert table.inner_text().count("Missing save") == 3 * len(matches) - len(policies)
+            nominal.fill("0")
+            stable = [d for d in matches.values() if len(d) == 3 and not any(r["failed"] for r in d.values())]
+            assert rows.count() == 3 * len(stable)
+            assert table.inner_text().count("Nominal failures") == sum(r["failed"] > 0 for r in policies)
+            page.locator("#seed").select_option(index=1)
+            assert rows.count() == len(stable)
+            page.locator("#seed").select_option("all")
+            nominal.fill("")
+            page.locator("#covered").check()
+            assert rows.count() == 3 * len(stable)
+            page.locator("#covered").uncheck()
+            view("pareto")
+            assert not match_all.is_visible() and rows.count() == len(group["pareto"])
+            view("trade")
+            assert match_all.is_checked()
+            match_all.uncheck()
+            assert rows.count() == len(policies)
         budget = page.locator('[data-limit="seconds"]')
         budget.fill("0")
         assert rows.count() == 0 and "No matching" in page.locator("#inspect").inner_text()
@@ -81,7 +110,7 @@ def check(page, source, width):
         budget.fill("-5")
         assert page.locator("#limitError").is_visible() and rows.count() == 0
         budget.fill("")
-        for key in ("mpjpe_mm", "p99_ms", "dr_failed", "delay20_failed"):
+        for key in ("mpjpe_mm", "root_xy_cm", "p99_ms", "failed", "dr_failed", "delay20_failed"):
             control = page.locator(f'[data-limit="{key}"]')
             values = [p[key] for p in policies if p.get(key) is not None]
             cap = min(values, default=0)
@@ -147,6 +176,7 @@ def check(page, source, width):
         assert latency.input_value() == "1000"
         page.locator("#reset").click()
         assert latency.input_value() == "" and rows.count() == len(policies)
+        assert not match_all.is_checked()
         assert not page.locator("#limits").evaluate("el => el.open")
         layout()
 

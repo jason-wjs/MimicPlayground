@@ -64,6 +64,11 @@ nav button:focus-visible{outline-offset:-3px}
 .caps input{width:100%;min-width:0;background:var(--surface);color:var(--ink);cursor:text;padding:8px 10px;border:1px solid var(--rule);border-radius:7px}
 .caps input:invalid{border-color:var(--alert)}
 #limits small{display:block;line-height:1.5;margin-top:9px}
+#seedRule{margin-top:12px;align-items:center;gap:8px;flex-wrap:wrap}
+#seedRule:not([hidden]){display:flex}
+#seedRule small{margin-top:0}
+#seedLimits{margin-top:12px}
+#seedLimits td{white-space:normal;min-width:106px;font-size:13px;vertical-align:top}
 .visual{display:grid;grid-template-columns:minmax(0,1fr) 295px;background:var(--surface);border:1px solid var(--rule);border-radius:13px;overflow:hidden}
 .chart{padding:19px 22px;min-width:0}
 #plot{display:block;width:100%;height:312px;overflow:visible;margin-top:5px}
@@ -330,7 +335,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <div id="methods" aria-label="Visible methods"></div>
     <div class="switches">
       <label>Seed<select id="seed"></select></label>
-      <label id="coverageLabel"><input type="checkbox" id="covered">Zero failures</label>
+      <label id="coverageLabel"><input type="checkbox" id="covered">Zero nominal failures</label>
       <button id="reset">Reset</button>
     </div>
   </div>
@@ -339,12 +344,27 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <div class="caps">
       <label class="stacked">Save time (s)<input data-limit="seconds" type="number" min="0" step="any" placeholder="Any"></label>
       <label class="stacked">Local MPJPE (mm)<input data-limit="mpjpe_mm" type="number" min="0" step="any" placeholder="Any"></label>
-      <label class="stacked">P99 inference (ms)<input data-limit="p99_ms" type="number" min="0" step="any" placeholder="Any"></label>
+      <label class="stacked">Root drift (cm)<input data-limit="root_xy_cm" type="number" min="0" step="any" placeholder="Any"></label>
+      <label class="stacked">P99 control (ms)<input data-limit="p99_ms" type="number" min="0" step="any" placeholder="Any"></label>
+      <label class="stacked">Nominal failures<input data-limit="failed" type="number" min="0" step="1" placeholder="Any"></label>
       <label class="stacked">20 ms failures<input data-limit="delay20_failed" type="number" min="0" step="1" placeholder="Any"></label>
       <label class="stacked">DR failures<input data-limit="dr_failed" type="number" min="0" step="1" placeholder="Any"></label>
     </div>
     <small>Enter inclusive upper bounds. Filters use unrounded values and omit saves missing a requested measure. The published frontier and method medians stay fixed.</small>
     <small id="limitError" class="warn" role="alert" hidden>Use nonnegative limits and whole numbers for failures.</small>
+    <div id="seedRule" hidden>
+      <label><input type="checkbox" id="allSeeds">Require all three seeds to meet the limits</label>
+      <small id="seedStatus" aria-live="polite"></small>
+    </div>
+    <div id="seedLimits" hidden>
+      <div class="grid" role="region" aria-label="Limits checked on every final policy" tabindex="0">
+        <table>
+          <thead><tr><th>Method</th><th>Seed 1</th><th>Seed 2</th><th>Seed 3</th></tr></thead>
+          <tbody id="seedLimitRows"></tbody>
+        </table>
+      </div>
+      <small>Each cell lists unmet limits for the final save. This check uses every method and seed before display filters. It does not change the benchmark recommendations.</small>
+    </div>
   </details>
   <div class="visual">
     <div class="chart">
@@ -837,7 +857,7 @@ const metrics = {
   p95_mpjpe_mm:["P95 MPJPE","mm",2],foot_slide_cm_s:["Foot sliding","cm/s",2],
   delay20_failed:["20 ms failures","",0],dr_failed:["DR failures","",0],
   delay20_mpjpe_mm:["20 ms MPJPE","mm",2],dr_mpjpe_mm:["DR MPJPE","mm",2],
-  rate:["Target rate","rad/s",2],saturation:["Saturation","%",3],p99_ms:["P99 inference","ms",3],
+  rate:["Target rate","rad/s",2],saturation:["Saturation","%",3],p99_ms:["P99 control","ms",3],
   certified:["Certified","s",2],observed:["Observed","s",2],resolution:["Save interval","s",2],
   screenFailures:["Screen failures","",0],screenError:["Screen MPJPE","mm",2],
   logged_steps:["Training steps","",0],median_iters_s:["Median throughput","it/s",2],
@@ -851,9 +871,10 @@ const value = (row,key,units=true) => val(row,key)===null?"—":fmt(val(row,key)
 const title = r => display(r.method)+" · s"+r.seed;
 const statusText = {certified:"Certified",unresolved:"Unresolved",not_reached:"Not reached"};
 const phase = {calibration:"Calibration",comparison:"Comparison",additional:"Additional seeds"};
+const formalSeeds=[1,2,3];
 function matchedSeeds(group) {
   const methods = new Set(group.fixed.map(row=>row.method));
-  return [1,2,3].filter(s=>group.fixed.filter(row=>row.seed===s).length===methods.size);
+  return formalSeeds.filter(s=>group.fixed.filter(row=>row.seed===s).length===methods.size);
 }
 function cohortLabel(group) {
   if(group.cohort!=="comparison")return phase[group.cohort];
@@ -891,26 +912,54 @@ const runSpeed = row => current().speed.find(s=>s.run===row.run);
 const visible = r => !state.hidden.has(r.method) && (get("seed").value==="all" || +get("seed").value===r.seed);
 const level = () => get("level").value;
 const caps=Array.from(document.querySelectorAll("[data-limit]"));
-function limited(points){
+function bounds(){
   const invalid=caps.some(c=>!c.validity.valid);
-  const active=caps.filter(c=>c.value!=="");
-  text("limitCount",invalid?" · Invalid limit":active.length?" · "+active.length+" active":"");
-  get("limitError").hidden=!invalid;
-  if(invalid)return [];
-  return points.filter(r=>active.every(c=>{
-    const value=r[c.dataset.limit];
-    // Parse the original decimal as precisely as the embedded JSON. Some
-    // browsers round valueAsNumber even with step="any".
-    return Number.isFinite(value)&&value<=Number(c.value);
-  }));
+  // Parse the original decimal. A browser may round valueAsNumber even with step="any".
+  const active=new Map(caps.filter(c=>c.value!=="").map(c=>[c.dataset.limit,Number(c.value)]));
+  const final=state.view==="trade"||state.view==="robust";
+  if(final&&get("covered").checked)active.set("failed",0);
+  const group=current(),formal=final&&group.cohort==="comparison";
+  const every=formal&&get("allSeeds").checked;
+  function unmet(row){
+    if(!row)return ["Missing save"];
+    const reasons=[];
+    for(const [k,cap] of active){
+      if(!Number.isFinite(row[k]))reasons.push(metrics[k][0]+" unavailable");
+      else if(row[k]>cap)reasons.push(metrics[k][0]);
+    }
+    return reasons;
+  }
+  const checks=new Map(),met=new Set();
+  if(formal&&!invalid){
+    for(const m of new Set(group.fixed.map(r=>r.method))){
+      const results=formalSeeds.map(s=>unmet(group.fixed.find(r=>r.method===m&&r.seed===s)));
+      checks.set(m,results);
+      if(results.every(reasons=>!reasons.length))met.add(m);
+    }
+  }
+  return {invalid,active,formal,every,checks,met,unmet};
 }
-function source(){
+function showLimits({invalid,active,formal,every,checks,met}){
+  const count=active.size+(every?1:0);
+  text("limitCount",invalid?" · Invalid limit":count?" · "+count+" active":"");
+  get("limitError").hidden=!invalid;
+  get("seedRule").hidden=!formal;
+  get("seedLimits").hidden=!every||invalid;
+  text("seedStatus",formal&&!invalid?met.size+" of "+checks.size+" methods meet all limits in three seeds.":"");
+  const body=get("seedLimitRows");
+  body.replaceChildren();
+  if(every&&!invalid){
+    for(const [m,results] of checks){
+      const tr=node("tr",body);
+      node("th",tr,display(m)).scope="row";
+      for(const reasons of results)node("td",tr,reasons.join(", ")||"Meets limits",reasons.length?"":"good");
+    }
+  }
+}
+function source(limits=bounds()){
   const g=current();
   let points = state.view==="pareto" ? g.pareto : g.fixed;
   points=points.filter(visible);
-  if(state.view==="trade" || state.view==="robust") {
-    if(get("covered").checked) points=points.filter(r=>!r.failed);
-  }
   if(state.view==="curve"){
     return points.flatMap(r=>(runSpeed(r).screen||[]).map(s=>({
       method:r.method,run:r.run,seed:r.seed,seconds:s.seconds,
@@ -925,7 +974,8 @@ function source(){
         resolution:level()==="100"?speed.resolution_s:null};
     });
   }
-  return limited(points);
+  if(limits.invalid)return [];
+  return points.filter(r=>limits.every?limits.met.has(r.method):!limits.unmet(r).length);
 }
 function setView(view){
   state.view=view;
@@ -946,7 +996,7 @@ function setView(view){
 }
 function reset(){
   const g=current();
-  state.hidden.clear();get("covered").checked=false;
+  state.hidden.clear();get("covered").checked=false;get("allSeeds").checked=false;
   get("limits").open=false;
   for(const c of caps)c.value="";
   options("seed",[["all","All"],...Array.from(new Set(g.fixed.map(r=>r.seed))).sort((a,b)=>a-b).map(v=>[v,"s"+v])],"all");
@@ -1295,7 +1345,8 @@ function summary(){
   }
 }
 function draw(){
-  const v=state.view,rows=source();
+  const v=state.view,limits=bounds(),rows=source(limits);
+  showLimits(limits);
   if(!rows.some(r=>keyOf(r)===state.main))state.main=rows.length?keyOf(rows[0]):null;
   text("note",{
     trade:"Each dot is the last eligible policy from one training run. Lower values are better on both default axes.",
@@ -1309,7 +1360,7 @@ function draw(){
 }
 options("group",groups.map((g,i)=>[String(i),g.title+" · "+recipeName(g.recipe)+" · "+cohortLabel(g)]),"0");
 for(const btn of document.querySelectorAll("[data-view]"))btn.onclick=()=>setView(btn.dataset.view);
-for(const id of ["seed","covered","x","y","level"])get(id).onchange=draw;
+for(const id of ["seed","covered","allSeeds","x","y","level"])get(id).onchange=draw;
 for(const c of caps)c.oninput=draw;
 get("group").onchange=reset;get("reset").onclick=reset;
 reset();

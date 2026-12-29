@@ -69,12 +69,18 @@ The [adapter tutorial](docs/adapters.md) exercises training, export, replay and 
 ## Reading the results
 
 - **Speedrun** reports the earliest saved policy with zero nominal failures. A subset can rule out an earlier checkpoint. A full run is required to certify a pass. Unresolved times stay blank.
-- **Fixed budget** uses the last durable save within 1,800 s, including initialization and any runtime compilation. The official recipes can finish early. The [Budget30 track](benchmarks/budget30_g1_v1/) studies extended training.
+- **Fixed budget** uses the last durable save within 1,800 s, including initialization and any runtime compilation. The official recipes can finish early. The [Budget30 track](benchmarks/budget30_g1_v1/) studies extended training. [Paired replays](benchmarks/g1_recipe_pairs_v1/) show which motions improve or regress.
 - **Pareto frontier** retains non-dominated, fully covered checkpoints with complete three-profile evidence. See the [early passes](benchmarks/official_g1_v1/#earlier-passes-on-the-frontier) to compare earlier and later policies from the same training run.
 - **Robustness** measures changes under 20 ms command delay and randomized gains, ground friction and command delay.
 - **Scaling** compares matched training seeds on the same held-out motions. Both data composition and total duration change when moving to Full-323K.
 
 One from-scratch run can earn a checkpoint result after complete replay and latency checks. Seed 0 is calibration. Formal method comparisons pair seeds 1, 2 and 3. Keep official stopping rules, the extended `budget30` recipes and exploratory studies separate. Subsets and incomplete jobs cannot certify full coverage.
+
+To find a method that consistently fits your time and error limits,
+open **Checkpoint limits** in the [leaderboard](benchmarks/index.html)
+and select **Require all three seeds to meet the limits**. The
+[walkthrough](docs/results.md#rebuild-the-published-explorer) shows how
+to distinguish a missing result from a missed target.
 
 [Run a benchmark](docs/running.md) · [Protocol and metrics](docs/protocol.md) · [Publish results](docs/results.md) · [Thresholds](configs/protocols/boneseed_g1_h100_v1.yaml)
 

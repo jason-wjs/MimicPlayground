@@ -34,12 +34,28 @@ To select specific inputs, use the individual options below in place
 of `--benchmarks`.
 
 In **Trade-offs**, **Robustness** or **Pareto frontier**, expand
-**Checkpoint limits** to filter by training seconds, local MPJPE, P99
-latency and failures under delay or randomization. A time limit here
+**Checkpoint limits** to filter by training seconds, local MPJPE, root
+drift, controller P99 and failure counts under any of the three conditions.
+A time limit here
 filters saved policies. To find the first successful save, use **Speedrun**.
 Limits apply together to unrounded measurements. A missing measurement
 cannot satisfy a limit. Changing a limit leaves the original Pareto set,
 method summaries and readiness for recommendation unchanged.
+
+For a question about training consistency, select a comparison group
+in **Trade-offs** or **Robustness**. Check **Require all three seeds to
+meet the limits**. Each method must have a final eligible save for each
+of seeds 1, 2 and 3. The table shows missing saves and unmet limits for
+each seed. Choosing one seed for the chart leaves all three in this check.
+Earlier Pareto points and calibration results do not substitute for a
+missing final policy.
+
+For example, in [BONES official](../benchmarks/official_g1_v1/) set the
+save time to 900 seconds and nominal failures to 1. XMimic meets both
+limits on all three final policies. MimicNow seed 1 missed the failure
+limit. Tightening the nominal limit to zero rules out both methods
+despite individual seeds with complete coverage. This filter does not
+test paired regressions or replace the [recommendation criteria](protocol.md#ranking-and-recommendation).
 
 With Playwright for Python and Firefox already installed, run
 `python tools/check_explorer.py runs/results.html` to test the generated
