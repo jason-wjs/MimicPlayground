@@ -149,3 +149,26 @@ def test_build_from_quarter_hour_manifest_and_reject_a_swapped_replay(tmp_path, 
     manifest.write_text(json.dumps(entries))
     with pytest.raises(ValueError, match="Incompatible policies"):
         long_curve.generate(manifest, tmp_path)
+
+
+def test_released_curves_end_at_the_same_linked_policies_as_the_one_hour_report():
+    from mimicplayground import long_view
+
+    root = Path(build.__file__).parent
+    last, curve = [build.compare.read(root / name) for name in ("long3600.json", "long_curve.json")]
+    assert long_view.checked(last, curve)
+    for report in (last, curve):
+        text = json.dumps(report)
+        assert not any(key in text for key in ("/", "\\", "@", "GPU-", "cache_sha256", "source_sha256"))
+        actors = {}
+        for row in report["rows"]:
+            key = row["method"], row["seed"], row["training_set"], row.get("cut_s", 3600)
+            identity = row["policy_sha256"], row["checkpoint_sha256"], row["updates"], row["checkpoint_s"]
+            assert actors.setdefault(key, identity) == identity
+        assert len(actors) * len(build.PROFILES) == len(report["rows"])
+    for section in ("rows", "pairs"):
+        for row in curve[section]:
+            if row["cut_s"] != 3600:
+                continue
+            shared = {k: v for k, v in row.items() if k != "cut_s" and not k.startswith("shared_")}
+            assert sum(all(entry[k] == v for k, v in shared.items()) for entry in last[section]) == 1

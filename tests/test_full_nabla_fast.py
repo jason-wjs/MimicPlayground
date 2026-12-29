@@ -245,3 +245,17 @@ def test_generate_preserves_simulator_identity_and_rejects_mixed_versions(tmp_pa
     path.write_text(json.dumps(build.compare.read(path) | {"ort": "other"}))
     with pytest.raises(ValueError, match="simulation identities"):
         fast.generate(manifest, tmp_path)
+
+
+def test_released_working_set_snapshot_is_verifiable_without_private_paths():
+    from mimicplayground import fast_view
+
+    text = Path(build.__file__).with_name("nabla_fast.json").read_text()
+    assert not any(k in text for k in ("/", "\\", "@", "GPU-", "source_sha256", "policy_sha256"))
+    raw = json.loads(text)
+    summary = fast_view.checked(raw)
+    assert len(summary["profiles"]) == 3
+    assert all(len(profile["pairs"]) == len(raw["seeds"]) for profile in summary["profiles"].values())
+    assert all(
+        (profile["matched"] is not None) == raw["complete"] for profile in summary["profiles"].values()
+    )
