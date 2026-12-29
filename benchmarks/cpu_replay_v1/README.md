@@ -151,6 +151,22 @@ additional rollouts found at least one failure on every remaining save.
 | 2 | 2 | 2 | 33,452 | 29.96 |
 | 3 | 3 | 3 | 40,681 | 38.64 |
 
+### Did XMimic reach 99.99% on Full?
+
+For Official seed 1, no saved actor reached 99.99%. The last one
+failed [55 full replays](../g1_failure_timing_v1/). To check the 22
+earlier saves, we froze 81 distinct reference motions from 19 policies,
+including the completed first seed and 2,732 sealed batches from the
+two ongoing nominal replays. We replayed each earlier policy on all 81
+motions. Each failed between 35 and 80 of them. The limit is 32 on
+the entire library.
+
+These checks added 1,782 rollouts, 627,806 control steps and 1,961.56
+seconds of recorded replay time on one worker. They exclude 99.99%
+without measuring any earlier policy's exact failure count. Open
+[the full audit](../g1_dev_v1/full323k.json) for the lower bound at
+each save. The first pass at 99.9% remains unresolved.
+
 ### Do failures from the official recipe transfer to longer runs?
 
 We kept the same 16 motions from the official XMimic runs and replayed

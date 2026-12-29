@@ -23,6 +23,7 @@ and [replay manifest](comparison/dataset_manifest.json).
 | XMimic | 2 | 1,786.99 | 0 | 7 | 4 | 12.68 |
 | MimicNow | 2 | 1,792.89 | 0 | 32 | 6 | 19.77 |
 | PartyMimic | 2 | 1,782.23 | 108 | 106 | 112 | 12.55 |
+| NablaMimic | 2 | 1,794.17 | 1,913 | 3,633 | 3,111 | 27.65 |
 | XMimic | 3 | 1,797.21 | 0 | 22 | 7 | 12.85 |
 | MimicNow | 3 | 1,792.52 | 3 | 14 | 5 | 19.62 |
 
@@ -76,6 +77,11 @@ coverage is unresolved. It cannot enter the zero-failure frontier.
 Delay lost 1,830 nominal successes and recovered 490 nominal failures.
 Randomization lost 1,525 and recovered 484.
 
+NablaMimic seed 2 completed 127,601 nominal motions (98.5229%).
+This final save missed the 99% target. Earlier saves could still
+have reached it. Delay lost 2,353 nominal successes and recovered
+633 failures. Randomization lost 1,830 and recovered 632.
+
 All four seed 1 policies completed the same **125,113 motions** under
 all three conditions. PartyMimic tracked the relative positions most
 closely on this set. XMimic had the smallest horizontal root error.
@@ -89,8 +95,8 @@ motions on which these policies differ in coverage.
 | PartyMimic | 12.06 | 14.53 |
 | NablaMimic | 24.83 | 12.97 |
 
-Across the **9 final policies** in the [current report](comparison/conditions.json),
-**125,018 motions** passed every policy under all three conditions.
+Across the **10 final policies** in the [current report](comparison/conditions.json),
+**121,752 motions** passed every policy under all three conditions.
 The table above keeps the four seed 1 policies together.
 
 The [frontier](comparison/pareto.json) can include a verified final save

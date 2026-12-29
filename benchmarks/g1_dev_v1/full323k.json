@@ -7563,112 +7563,112 @@
       "nominal_trace": [
         {
           "seconds": 16.841868594288826,
-          "failure_floor": 30,
+          "failure_floor": 80,
           "full_nominal": false
         },
         {
           "seconds": 17.63885087519884,
-          "failure_floor": 3,
+          "failure_floor": 80,
           "full_nominal": false
         },
         {
           "seconds": 19.695239637047052,
-          "failure_floor": 1,
+          "failure_floor": 67,
           "full_nominal": false
         },
         {
           "seconds": 21.803538262844086,
-          "failure_floor": 14,
+          "failure_floor": 63,
           "full_nominal": false
         },
         {
           "seconds": 23.90722105652094,
-          "failure_floor": 14,
+          "failure_floor": 63,
           "full_nominal": false
         },
         {
           "seconds": 25.962010573595762,
-          "failure_floor": 13,
+          "failure_floor": 57,
           "full_nominal": false
         },
         {
           "seconds": 28.017178639769554,
-          "failure_floor": 12,
+          "failure_floor": 50,
           "full_nominal": false
         },
         {
           "seconds": 30.27797031030059,
-          "failure_floor": 14,
+          "failure_floor": 48,
           "full_nominal": false
         },
         {
           "seconds": 32.38265913724899,
-          "failure_floor": 14,
+          "failure_floor": 59,
           "full_nominal": false
         },
         {
           "seconds": 34.435494404286146,
-          "failure_floor": 14,
+          "failure_floor": 53,
           "full_nominal": false
         },
         {
           "seconds": 36.53742525354028,
-          "failure_floor": 13,
+          "failure_floor": 50,
           "full_nominal": false
         },
         {
           "seconds": 38.59325110539794,
-          "failure_floor": 14,
+          "failure_floor": 51,
           "full_nominal": false
         },
         {
           "seconds": 40.69737770408392,
-          "failure_floor": 14,
+          "failure_floor": 43,
           "full_nominal": false
         },
         {
           "seconds": 43.102817099541426,
-          "failure_floor": 14,
+          "failure_floor": 43,
           "full_nominal": false
         },
         {
           "seconds": 45.358764071017504,
-          "failure_floor": 14,
+          "failure_floor": 40,
           "full_nominal": false
         },
         {
           "seconds": 47.61564077064395,
-          "failure_floor": 13,
+          "failure_floor": 42,
           "full_nominal": false
         },
         {
           "seconds": 49.92065277695656,
-          "failure_floor": 13,
+          "failure_floor": 35,
           "full_nominal": false
         },
         {
           "seconds": 70.12727242335677,
-          "failure_floor": 13,
+          "failure_floor": 41,
           "full_nominal": false
         },
         {
           "seconds": 72.33432740345597,
-          "failure_floor": 14,
+          "failure_floor": 39,
           "full_nominal": false
         },
         {
           "seconds": 74.54329810291529,
-          "failure_floor": 14,
+          "failure_floor": 43,
           "full_nominal": false
         },
         {
           "seconds": 76.80428393930197,
-          "failure_floor": 14,
+          "failure_floor": 44,
           "full_nominal": false
         },
         {
           "seconds": 79.30633148923516,
-          "failure_floor": 13,
+          "failure_floor": 41,
           "full_nominal": false
         },
         {
@@ -7703,20 +7703,21 @@
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 3
+            "100": 0
           }
         },
         "witness": {
-          "saves": 20,
-          "clip_replays": 320,
-          "steps": 94002,
-          "replay_s": 192.35068079084158,
+          "saves": 23,
+          "replays": 42,
+          "clip_replays": 2102,
+          "steps": 721808,
+          "replay_s": 2153.910639781505,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
             "99": 0,
             "99.9": 0,
-            "99.99": 0,
+            "99.99": 22,
             "100": 19
           }
         }

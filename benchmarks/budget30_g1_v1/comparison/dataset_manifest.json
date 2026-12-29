@@ -130,6 +130,33 @@
       "policy_sha256": "e49c6230e742c409fd1c73b8535d61e37845c9a776ee1da763e77b7627cd0a50",
       "replay_s": 46493.049657702446
     },
+    "nablamimic-budget30-s2": {
+      "upstream": "bfbb2a6773b4776c17402a34a93ec7589d9c7c18",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          2.1907886,
+          2.4117485999999975
+        ],
+        "trace_sha256": [
+          "a234ac78974854b3ca7d94d13c3f82b7a479a4e26aac964ea9c1c7a788be49fa",
+          "446c76cf933b093e297aa7a92c0f24026fdef419062a697447a971376fe859b3"
+        ],
+        "guard_sha256": [
+          "bba641f32811d77aef8b1db9048ba24529fd99039444bb5e8f7f3aea57cb0afb",
+          "8f283529554a743a7125d35fa1c7e26f10de7b3edc0cfef03af6b1da0a7c8a63"
+        ]
+      },
+      "adapter_sha256": "de9c14daa31f437151d25154e57095d8599cfcaaafe3c443ceb27b4802ec3b7b",
+      "party_loader_sha256": null,
+      "nabla_train_sha256": "6ed6498e09902a69b0daffdec9589a9e2d914fccaf6ee5194d70dd699f816207",
+      "nabla_adapter_sha256": "8ca5c7044565b8d032cb333be8205d0d18f998e625161e6e47658fb61ac68e32",
+      "nabla_cache_sha256": "51d375105065337bf2a34ec7142348a91e10cb8971ad5072e596d0b627056e3b",
+      "checkpoint_sha256": "564daabb9b99ba045b7c79d32c51bac836800319f66620e9d551923c8acdb3c4",
+      "policy_sha256": "bd6786eec2f5795be4722cdba7d6bfb8c16286c30bec598553f250ed06a9ce35",
+      "replay_s": 40219.742001418024
+    },
     "partymimic-budget30-s1": {
       "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
       "latency_pair": {

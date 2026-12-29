@@ -244,6 +244,18 @@ def test_official_xmimic_screening_costs_cover_each_save_once_without_certifying
     assert sum(v["replay_s"] for v in trials) == pytest.approx(619.19, abs=0.01)
 
 
+def test_full_xmimic_seed_one_rules_out_9999_but_leaves_999_open():
+    data = json.loads((COHORTS.parents[1] / "g1_dev_v1/full323k.json").read_bytes())
+    row = next(r for r in data["runs"] if (r["method"], r["recipe"], r["seed"]) == ("xmimic", "official", 1))
+    trace = row["nominal_trace"]
+    assert len(trace) == 23 and trace[-1]["full_nominal"] and trace[-1]["failure_floor"] == 55
+    assert all(not p["full_nominal"] and 32 < p["failure_floor"] <= 323 for p in trace[:-1])
+    witness = row["subset_costs"]["witness"]
+    assert witness["clip_replays"] >= 20 * 16 + 22 * 81
+    assert witness["unique_exclusions"]["99.99"] == 22
+    assert witness["unique_exclusions"]["99.9"] == 0
+
+
 def test_official_full_library_has_a_counterexample_for_every_formal_save():
     data = json.loads((COHORTS.parents[1] / "g1_dev_v1/full323k.json").read_bytes())
     rows = {(r["method"], r["seed"]): r for r in data["runs"] if r["recipe"] == "official" and r["seed"]}

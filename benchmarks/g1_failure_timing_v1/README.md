@@ -12,7 +12,9 @@ completed 323,384 of 323,439 nominal replays. Its 55 failures meet
 the 99.9% threshold. They exceed the 32 allowed for 99.99%. The
 [first-pass record](../g1_dev_v1/full323k.json) still has unresolved
 earlier saves for 99.9%. The save time gives an upper bound on when
-that level was reached.
+that level was reached. Each of the 22 earlier saves has at least
+35 [verified failures](../cpu_replay_v1/#did-xmimic-reach-9999-on-full).
+This rules out 99.99% for this entire seed.
 
 | Source | Failed / motions | Simulated hours | Failures per hour | Failed by 1 s / eligible | Failed by 2 s / eligible |
 |---|---:|---:|---:|---:|---:|
