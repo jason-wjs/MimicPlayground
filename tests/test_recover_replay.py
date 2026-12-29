@@ -193,6 +193,48 @@ def test_recovery_is_atomic_when_paths_change(copies, monkeypatch, phase):
     assert sha(journal.file(0)) == before
 
 
+def test_pool_identifies_the_actual_export_across_run_copies(copies, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from mimicplayground import replay_pool, score
+
+    args, _, out, _, _ = copies
+    _, dst, name, stage, store, xml = args
+    other = tmp_path / "replica"
+    shutil.copytree(dst, other)
+    options = {
+        "xml": xml,
+        "store": store,
+        "stage": stage,
+        "batch": 2,
+        "workers": 1,
+        "resume": True,
+        "selection": recovery.selection,
+        "replay_pool": tmp_path / "pool",
+        "select": ["last"],
+    }
+    # Run the real export verification. Stop both dispatchers before physics.
+    for run in (other, dst):
+        doc = run / "run.json"
+        save(doc, json.loads(doc.read_bytes()) | {"method": "xmimic"})
+    first = SimpleNamespace(**options, run=dst)
+    second = SimpleNamespace(**(options | {"run": other, "select": [name]}))
+    calls = []
+
+    def simulate(*a, **kw):
+        calls.append(a[0])
+        if len(calls) == 1:
+            with pytest.raises(replay_pool.Busy):
+                score.score_run(second)
+        return {"states": "a" * 64, "profiles": {"nominal": {"failed": 0}}}
+
+    monkeypatch.setattr(score, "evaluate", simulate)
+    assert score.score_run(first)["scored"] == 1
+    assert calls == [out.parent / "policy.onnx"]
+    assert score.score_run(second)["scored"] == 1
+    assert len(calls) == 2
+
+
 @pytest.mark.parametrize(
     "fault",
     [

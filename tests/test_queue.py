@@ -493,6 +493,49 @@ def test_large_replay_waits_for_a_useful_worker_count_before_starting(tmp_path, 
     assert result["jobs"][0]["workers"] == 3
 
 
+def test_replica_collision_allows_unrelated_replay_to_start(tmp_path, monkeypatch, capsys):
+    from mimicplayground import replay_pool
+    from mimicplayground import replay_queue as q
+
+    spool, pool = tmp_path / "queue", tmp_path / "pool"
+    for priority, name in enumerate(("duplicate", "independent"), 1):
+        run = tmp_path / name
+        run.mkdir()
+        save(run / "run.json", {"status": "completed"})
+        mplay(
+            monkeypatch,
+            capsys,
+            "add",
+            spool,
+            run,
+            "--python",
+            sys.executable,
+            "--store",
+            tmp_path,
+            "--stage",
+            "nominal",
+            "--priority",
+            priority,
+        )
+    monkeypatch.setattr(q, "limits", lambda: {"cpus": 4, "quota_cpus": 48, "available_mib": 65536})
+    calls = []
+
+    def score(args):
+        assert args.replay_pool == pool
+        with replay_pool.unique_replay(pool, {"actor": args.run.name}, ("nominal",)):
+            calls.append(args.run.name)
+            return {"scored": 1}
+
+    monkeypatch.setattr(q, "score_run", score)
+    options = ["run", spool, "--pool", pool, "--pool-cpus", 8, "--pool-mib", 16384]
+    with replay_pool.unique_replay(pool, {"actor": "duplicate"}, ("nominal",)):
+        result = mplay(monkeypatch, capsys, *options)
+        assert result["counts"] == {"blocked": 1, "done": 1}
+        assert calls == ["independent"]
+    assert mplay(monkeypatch, capsys, *options)["counts"] == {"done": 2}
+    assert calls == ["independent", "duplicate"]
+
+
 def test_worker_minimum_applies_after_cpu_and_pool_limits(tmp_path, monkeypatch, capsys):
     from mimicplayground import replay_pool
     from mimicplayground import replay_queue as q

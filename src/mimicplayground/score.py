@@ -7,7 +7,7 @@ import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
-from . import adapter
+from . import adapter, replay_pool
 from .catalog import FULL, for_scope
 from .compare import read, replay
 from .data import sha
@@ -272,7 +272,21 @@ def score_run(args):
             reuse = policy.parent / "nominal"
             if not (reuse / "summary.json").is_file():
                 raise ValueError("The requested nominal replay is unavailable")
-        with nullcontext() if resume else tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
+        pool = getattr(args, "replay_pool", None)
+        claim = nullcontext()
+        if pool is not None and split == "full" and not smoke:
+            # Resolve "last", "next" and filtered lists before claiming work.
+            # Copies of a run may have different paths and worker counts.
+            inputs = {
+                "checkpoint": record,
+                "policy": sha(policy),
+                "xml": sha(args.xml),
+                "selection": prepared[0],
+                "batch": batch,
+            }
+            claim = replay_pool.unique_replay(pool, inputs, profiles[1:] if reuse else profiles)
+        staging = nullcontext() if resume else tempfile.TemporaryDirectory(dir=folder.parent)
+        with staging as tmp, claim:
             pending = folder if resume else Path(tmp) / "pending"
             if isolation is not None:
                 started = isolation.start()

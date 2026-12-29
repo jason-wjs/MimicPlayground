@@ -1,14 +1,19 @@
 """Limit concurrent CPU workers across cooperating queues on one host."""
 
 import fcntl
+import hashlib
 import json
 import os
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from tempfile import mkstemp
 
 
 class Busy(RuntimeError):
     """Another dispatcher currently owns the requested capacity."""
+
+
+class Duplicate(Busy):
+    """An identical replay is active. Other jobs may still fit."""
 
 
 @contextmanager
@@ -50,6 +55,35 @@ def _live(path, cpus, mib):
             else:
                 vacant = entry
     return previous_workers, previous_mib, vacant
+
+
+@contextmanager
+def unique_replay(directory, inputs, profiles):
+    """Exclude duplicate physics work across copies of the same training run."""
+    # The directory mutex protects creation and removal. The profile locks
+    # outlive the mutex and are automatically released if the dispatcher dies.
+    with ExitStack() as locks:
+        owned = []
+        try:
+            with _ledger(directory) as path:
+                for profile in profiles:
+                    key = json.dumps([inputs, profile], sort_keys=True, allow_nan=False).encode()
+                    entry = path / (hashlib.sha256(key).hexdigest() + ".active")
+                    fd = os.open(entry, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+                    locks.callback(os.close, fd)
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError as e:
+                        raise Duplicate(
+                            f"Another pool worker is replaying this checkpoint under {profile}"
+                        ) from e
+                    owned.append(entry)
+            yield
+        finally:
+            if owned:
+                with _ledger(directory):
+                    for entry in owned:
+                        entry.unlink(missing_ok=True)
 
 
 @contextmanager

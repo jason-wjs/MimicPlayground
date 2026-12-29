@@ -80,3 +80,53 @@ def test_pool_uses_per_dispatcher_slots_and_releases_them_on_errors(tmp_path):
             assert grant["workers"] == 4
             raise RuntimeError("probe")
     assert len(list(tmp_path.iterdir())) <= 2
+
+
+def test_identical_rollouts_cannot_run_twice_in_one_pool(tmp_path):
+    inputs = {"policy": "A", "selection": {"batch": 96, "scope": "full"}}
+    clone = {"selection": {"scope": "full", "batch": 96}, "policy": "A"}
+    with pool.unique_replay(tmp_path, inputs, ("nominal",)):
+        with (
+            pytest.raises(pool.Busy, match="nominal"),
+            pool.unique_replay(tmp_path, clone, ("dr", "nominal")),
+        ):
+            pytest.fail("One profile was already running")
+        # The failed claim releases any profiles acquired before the collision.
+        with (
+            pool.unique_replay(tmp_path, inputs, ("delay20", "dr")),
+            pool.unique_replay(tmp_path, inputs | {"policy": "B"}, ("nominal",)),
+            pool.unique_replay(tmp_path / "other", inputs, ("nominal",)),
+            pytest.raises(pool.Busy),
+            pool.unique_replay(tmp_path, inputs, ("dr",)),
+        ):
+            pass
+    with pool.unique_replay(tmp_path, clone, ("nominal", "delay20", "dr")):
+        pass
+    assert not list(tmp_path.rglob("*.active"))
+
+
+def test_interrupted_replay_lock_does_not_block_a_restart(tmp_path):
+    program = """import os,sys
+from pathlib import Path
+from mimicplayground.replay_pool import unique_replay
+with unique_replay(Path(sys.argv[1]), {"key": "same"}, ("nominal",)):
+    print("held", flush=True)
+    sys.stdin.readline()
+    os._exit(17)
+"""
+    env = os.environ | {"PYTHONPATH": str(Path(pool.__file__).resolve().parents[1])}
+    with subprocess.Popen(
+        [sys.executable, "-c", program, str(tmp_path)],
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as child:
+        assert child.stdout.readline().strip() == "held"
+        with pytest.raises(pool.Busy), pool.unique_replay(tmp_path, {"key": "same"}, ("nominal",)):
+            pass
+        child.communicate("\n", timeout=15)
+        assert child.returncode == 17
+    with pool.unique_replay(tmp_path, {"key": "same"}, ("nominal",)):
+        pass
+    assert not list(tmp_path.rglob("*.active"))

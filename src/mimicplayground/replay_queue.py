@@ -338,6 +338,7 @@ def _execute(item, options, path, select):
 
     args.guard = guard
     pool = getattr(options, "pool", None)
+    args.replay_pool = pool
     reservation = (
         replay_pool.claim(
             pool,
@@ -409,6 +410,10 @@ def _attempt(item, options, select):
         item.pop(old, None)
     try:
         _execute(item, options, path, select)
+    except replay_pool.Duplicate as e:
+        item.update(state="blocked", error=str(e))
+        save(path, item)
+        return False  # Other jobs can use the available capacity.
     except (MemoryPressure, latency_guard.Contended, replay_pool.Busy) as e:
         item.update(state="blocked", error=str(e))
     except Exception as e:  # noqa: BLE001 - isolate backend failures at the job boundary

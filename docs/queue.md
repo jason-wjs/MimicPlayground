@@ -195,6 +195,18 @@ reservations and the worker count and memory estimate granted to it.
 Active dispatchers must agree on both totals. They can use different
 `--worker-mib` estimates. A latency measurement only requests one slot.
 
+The pool also prevents two dispatchers from replaying the same
+full-library condition at the same time, even under different run
+directories. After resolving each save it checks the checkpoint record,
+ONNX digest, XML, selection and batch size. A fresh final replay claims
+all three conditions. A final replay with `--reuse-nominal` claims only
+the two stress conditions. A collision marks the second job `blocked`.
+The dispatcher moves on to unrelated jobs. Check the first job before
+retrying. If a different copy finished,
+[check its evidence](#recover-from-another-copy-of-the-same-run).
+This coordination only covers active dispatchers sharing the same pool.
+Direct `score-run` commands and separate pools run independently.
+
 Locks release automatically when the dispatcher exits. An unlocked
 slot can be reused even if its last owner crashed. Keep the directory
 private and leave its files in place while any queue is running.
