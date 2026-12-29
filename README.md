@@ -115,6 +115,10 @@ to distinguish a missing result from a missed target.
 
 [Run a benchmark](docs/running.md) · [Protocol and metrics](docs/protocol.md) · [Publish results](docs/results.md) · [Thresholds](configs/protocols/boneseed_g1_h100_v1.yaml)
 
+When adding a tracker, [check the expanded leaderboard](docs/results.md#check-an-expanded-leaderboard)
+against the previous release. A new policy can change which motions
+all trackers finish, even when existing full-library results stay fixed.
+
 ## Scope and data
 
 New G1 methods can use a [single Python adapter](examples/linear_adapter.py). Each method controls its own trainer, simulator and motion representation. Shared interfaces define the data, clock, controller inputs and outputs, motor model, scoring and reports.

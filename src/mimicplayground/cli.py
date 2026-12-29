@@ -45,6 +45,9 @@ def main():
     benchmark.configure(sub, xml)
     c = sub.add_parser("verify-results", help="Check a public benchmarks directory without private replays")
     c.add_argument("directory", type=Path)
+    c = sub.add_parser("check-extension", help="Check that an expanded cohort preserves previous results")
+    c.add_argument("previous", type=Path, help="Earlier comparison.json or calibration.json")
+    c.add_argument("current", type=Path, help="New aggregate for the same protocol, recipe and cohort")
     c = sub.add_parser(
         "recover-replay", help="Check a complete replay against a second copy's interrupted journal"
     )
@@ -345,6 +348,10 @@ def main():
         from .release_check import verify
 
         result = verify(a.directory)
+    elif a.cmd == "check-extension":
+        from .release_extension import check
+
+        result = check(a.previous, a.current)
     elif a.cmd == "recover-replay":
         from .recovery import recover
 

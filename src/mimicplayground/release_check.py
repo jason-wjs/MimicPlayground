@@ -1,6 +1,7 @@
 """Cross-check released tables, policy comparisons and the offline explorer using public data."""
 
 import math
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -173,7 +174,16 @@ def _traces(data, manifest, dev):
     return count
 
 
-def _tables(path, tmp, dev):
+@dataclass(frozen=True)
+class VerifiedCohort:
+    group: dict
+    manifest: dict
+    data: dict
+    pairs: dict
+    counts: dict
+
+
+def verified_cohort(path, tmp, dev):
     """Use the same CSV emitter as the publisher to check every field and row."""
     data = read(path)
     directory = path.with_suffix("")
@@ -219,14 +229,17 @@ def _tables(path, tmp, dev):
             raise ValueError("Invalid final policy in dataset_manifest.json")
     for row in data["fixed_budget"] + data["pareto"]:
         _rollout(row, spec)
-    if dashboard.load_group(path)["cohort"] != path.stem:
+    group = dashboard.load_group(path)
+    if group["cohort"] != path.stem:
         raise ValueError("Unexpected calibration or comparison cohort")
     frontier(data)
-    return {
+    pairs = read(directory / "paired.json")
+    counts = {
         "frontier_points": len(data["pareto"]),
         "verified_traces": _traces(data, manifest, dev),
-        "seed_pairs": _pairs(data, manifest["baseline"], read(directory / "paired.json")),
+        "seed_pairs": _pairs(data, manifest["baseline"], pairs),
     }
+    return VerifiedCohort(group, manifest, data, pairs, counts)
 
 
 def verify(root):
@@ -241,7 +254,7 @@ def verify(root):
         for i, path in enumerate(inputs["paths"]):
             scratch = Path(temp) / str(i)
             scratch.mkdir()
-            for k, n in _tables(path, scratch, dev).items():
+            for k, n in verified_cohort(path, scratch, dev).counts.items():
                 counts[k] = counts.get(k, 0) + n
         explorer = Path(temp) / "index.html"
         result = dashboard.build(out=explorer, **inputs)

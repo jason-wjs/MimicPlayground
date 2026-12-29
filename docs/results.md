@@ -63,6 +63,56 @@ This checks consistency across the published files. Verifying the actual
 trajectories, looking for omitted checkpoints and reproducing per-motion
 statistics still require the private evidence.
 
+### Check an expanded leaderboard
+
+When adding a method, adding seeds or finishing earlier replays, check
+the same cohort in both releases. Keep each JSON file together with its
+directory of tables. You can compare two snapshots without a training
+checkout, simulator or weights.
+
+```bash
+.venv/bin/mplay check-extension \
+  "$PREVIOUS/benchmarks/official_g1_v1/comparison.json" \
+  benchmarks/official_g1_v1/comparison.json
+```
+
+Both cohorts must pass the report and download checks. The command
+checks the protocol and hardware, retains each original fixed-budget
+row and its provenance, and checks previously published paired
+outcomes. It accepts additional coverage evidence. A certified time
+must stay fixed, and a previously observed pass still bounds the
+first pass. An older Pareto point may leave the frontier only when
+a surviving point dominates it. The output names these points and
+lists new runs and changes in coverage.
+
+The shared motion set can shrink as the cohort grows. The output gives
+both counts and the largest absolute change in nominal mean local MPJPE
+on that set among the retained policies. For example, adding the first
+NablaMimic Official seed reduced the common set from 128,533 to 123,361
+motions. PartyMimic seed 1 changed from 12.76 to 12.31 mm on the shared
+set. All nine existing full-library rows and all four frontier points
+stayed identical. The same policy was measured on a different set of
+motions.
+
+To reproduce this comparison from the repository history, run
+
+```bash
+dir=$(mktemp -d)
+cohort=benchmarks/official_g1_v1
+for revision in c96ba84 7dce873; do
+  mkdir "$dir/$revision"
+  git archive "$revision" "$cohort/comparison.json" "$cohort/comparison" \
+    | tar -x -C "$dir/$revision"
+done
+.venv/bin/mplay check-extension \
+  "$dir/c96ba84/$cohort/comparison.json" "$dir/7dce873/$cohort/comparison.json"
+```
+
+The check compares two aggregate reports. It cannot reconstruct the
+shared IDs or prove which individual motions left the set. Run
+`verify-results` on the full release as well to check checkpoint
+histories, linked studies and the rendered page.
+
 ## Rebuild the README chart
 
 The two figures use the same BONES comparison tables as the offline
