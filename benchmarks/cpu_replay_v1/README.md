@@ -54,6 +54,14 @@ elsewhere. This snapshot cannot resolve 99.99% coverage for any of the
 200 saves. The [development panel](../index.html#dev) incorporates
 later evidence when the explorer is rebuilt.
 
+A [second round for seed 3](screening/full-xm-budget30-s3-round2.json)
+combined the updated full replay batches with eight complete development
+replays from the official MimicNow and PartyMimic runs. Excluding the
+original 16 motions yielded seven new candidates. The 19 remaining
+policies completed all 133 new rollouts, leaving the same saves
+unresolved. These additional 94,848 control steps took 184.86 seconds.
+Scheduling only new motions avoided repeating 304 earlier rollouts.
+
 ## Repeat a 50 Hz controller on two physical cores
 
 The [paired timing audit](latency-bones-budget30.json) covers every

@@ -62,7 +62,7 @@ def test_official_xmimic_screening_costs_cover_each_save_once_without_certifying
 
 def test_budget30_first_witness_round_leaves_unverified_saves_unranked():
     path = COHORTS.parents[1] / "cpu_replay_v1/screening"
-    data = [json.loads(p.read_bytes()) for p in sorted(path.glob("full-xm-budget30-s*.json"))]
+    data = [json.loads(p.read_bytes()) for p in sorted(path.glob("full-xm-budget30-s[1-3].json"))]
     assert [d["seed"] for d in data] == [1, 2, 3]
     assert [d["saves"] for d in data] == [67, 67, 66]
     assert [d["milestones"]["100"]["unresolved"] for d in data] == [0, 0, 19]
@@ -82,6 +82,21 @@ def test_budget30_first_witness_round_leaves_unverified_saves_unranked():
     trials = [d["subset_costs"]["witness"] for d in data]
     assert sum(v["steps"] for v in trials) == 2560827
     assert sum(v["replay_s"] for v in trials) == pytest.approx(3395.44, abs=0.01)
+
+
+def test_seven_new_witness_clips_do_not_certify_the_remaining_budget30_saves():
+    directory = COHORTS.parents[1] / "cpu_replay_v1/screening"
+    first, second = [
+        json.loads((directory / f"full-xm-budget30-s3{suffix}.json").read_bytes())
+        for suffix in ("", "-round2")
+    ]
+    a, b = (d["subset_costs"].pop("witness") for d in (first, second))
+    assert first == second and a["saves"] == b["saves"] == 66
+    assert b["unique_exclusions"] == a["unique_exclusions"]
+    assert b["replays"] - a["saves"] == 19
+    assert b["clip_replays"] - a["clip_replays"] == 19 * 7
+    assert b["steps"] - a["steps"] == 94848
+    assert b["replay_s"] - a["replay_s"] == pytest.approx(184.86, abs=0.01)
 
 
 def test_dev_and_full_rows_link_only_with_identical_policies_and_runtime(tmp_path):
