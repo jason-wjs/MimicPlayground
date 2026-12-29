@@ -405,8 +405,11 @@ def _sampled_device(row):
 def _nominal_evidence(row, spec):
     """Recompute each time bound from the public save history, independently of ranked results."""
     from .boards import trace_levels
+    from .coverage_view import costs
 
     if "nominal_trace" not in row:
+        if "subset_costs" in row:
+            raise ValueError("Subset costs require checkpoint evidence")
         return {}
     trace = []
     previous = 0
@@ -428,7 +431,11 @@ def _nominal_evidence(row, spec):
         or trace[-1]["failure_floor"] < row["profiles"]["nominal"]["failed"]
     ):
         raise ValueError("Nominal evidence does not match the development run")
-    return {"nominal_trace": trace, "coverage": trace_levels(trace, spec.scope)}
+    levels = trace_levels(trace, spec.scope)
+    result = {"nominal_trace": trace, "coverage": levels}
+    if "subset_costs" in row:
+        result["subset_costs"] = costs(row["subset_costs"], trace, levels, spec)
+    return result
 
 
 def _matched_full(ranked, data, row):

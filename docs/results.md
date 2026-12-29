@@ -238,6 +238,23 @@ only one row. The audit checks every weight digest and verifies the
 recorded nominal evidence against the development runtime. Rebuild the
 aggregate after additional CPU results finish.
 
+Add `--coverage-costs` when the original source also contains the same
+final development replay. This checks the source summary against the
+development run and reads the saved weights once for both the cost audit
+and the nominal trace. Source verification also reads subset results that
+have since been superseded by full replays. Without this option a separate
+development copy is sufficient.
+
+In **Nominal coverage by checkpoint**, select a target and a run, then
+expand **How much work did the subset checks take?**. The table counts
+all measured subset work, even if several checks found the same failure.
+Each unique exclusion is attributed to exactly one type of check. If a
+second type independently rules out the same save, neither takes credit.
+Only saves before the first observed pass can contribute. The recorded
+time is a sum of replay intervals, which can overlap. It does not measure
+the full queue duration or CPU core-hours. See the [cost
+definitions](queue.md#measure-which-checks-helped) before comparing runs.
+
 For each checkpoint, `nominal_trace` stores only the observer time, a
 lower bound on nominal failures and a flag indicating whether all motions
 have been replayed. A zero lower bound is also possible when nothing has

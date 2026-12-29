@@ -437,6 +437,22 @@ def check(page, source, width):
             assert page.locator("#auditStrip i").first.get_attribute("aria-current") == "true"
             page.locator("#auditRows button").first.click()
             assert page.locator("#auditRows tr").first.get_attribute("data-selected") == "true"
+            panel = page.locator("#auditCosts")
+            assert panel.is_visible() == bool(runs[0].get("subset_costs"))
+            if panel.is_visible():
+                panel.locator("summary").click()
+                for key in ("99.99", "100"):
+                    page.locator("#auditLevel").select_option(key)
+                    costs = list(runs[0]["subset_costs"].values())
+                    assert page.locator("#costRows td:last-child").all_text_contents() == [
+                        f"{d['unique_exclusions'][key]:,}" for d in costs
+                    ]
+                    assert (
+                        f"{sum(d['clip_replays'] for d in costs):,} clip replays"
+                        in page.locator("#auditWork").inner_text()
+                    )
+                layout()
+                panel.locator("summary").click()
             layout()
     print(f"{width}px, {len(payload['groups'])} groups OK", flush=True)
 

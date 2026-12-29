@@ -99,6 +99,41 @@ def test_seven_new_witness_clips_do_not_certify_the_remaining_budget30_saves():
     assert b["replay_s"] - a["replay_s"] == pytest.approx(184.86, abs=0.01)
 
 
+def test_full_budget30_replays_cover_six_runs_with_a_22_motion_screen():
+    data = json.loads((COHORTS.parents[1] / "g1_dev_v1/full323k.json").read_bytes())
+    directory = COHORTS.parents[1] / "cpu_replay_v1/screening"
+    expected = {"mimicnow": ("mn", [60, 60, 60], [4, 8, 8]), "partymimic": ("party", [62, 61, 62], [0] * 3)}
+    total = 0
+    for method, (label, saves, unresolved) in expected.items():
+        trials = sorted(
+            (
+                r
+                for r in data["runs"]
+                if r["recipe"] == "budget30" and r["method"] == method and r["seed"] in (1, 2, 3)
+            ),
+            key=lambda r: r["seed"],
+        )
+        assert [r["seed"] for r in trials] == [1, 2, 3]
+        for row, count, left in zip(trials, saves, unresolved, strict=True):
+            path = directory / f"full-{label}-budget30-s{row['seed']}.json"
+            audit = json.loads(path.read_bytes())
+            assert audit["diagnostic_only"] is True and audit["full_nominal"] == 0
+            assert (audit["protocol"], audit["scope"]) == (data["protocol"], data["scope"])
+            assert (audit["method"], audit["recipe"], audit["seed"]) == (method, "budget30", row["seed"])
+            assert audit["saves"] == row["saved"] == len(row["nominal_trace"])
+            witness = audit["subset_costs"]["witness"]
+            assert witness["saves"] == count
+            assert witness["clip_replays"] == 22 * count
+            assert witness["min_workers"] == witness["max_workers"] == 1
+            assert witness["unique_exclusions"]["100"] == count - left
+            assert audit["milestones"]["100"]["unresolved"] == left
+            assert audit["milestones"]["99.99"]["unresolved"] == row["saved"]
+            assert row["subset_costs"]["witness"]["clip_replays"] >= witness["clip_replays"]
+            assert all(witness["unique_exclusions"][target] == 0 for target in ("99", "99.9", "99.99"))
+            total += witness["clip_replays"]
+    assert total == 8030
+
+
 def test_dev_and_full_rows_link_only_with_identical_policies_and_runtime(tmp_path):
     root = COHORTS.parents[1]
     path = root / "official_g1_v1/comparison.json"

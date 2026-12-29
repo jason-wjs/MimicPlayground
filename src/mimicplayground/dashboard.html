@@ -567,6 +567,17 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </table>
       </div>
       <p id="auditNote"></p>
+      <details id="auditCosts" hidden>
+        <summary>How much work did the subset checks take?</summary>
+        <p id="auditWork" aria-live="polite"></p>
+        <div class="grid" role="region" aria-label="Subset screening costs" tabindex="0">
+          <table>
+            <thead><tr><th>Check</th><th>Saves</th><th>Rounds</th><th>Clip replays</th><th>Control steps</th><th>Replay s</th><th>Workers</th><th>Unique exclusions</th></tr></thead>
+            <tbody id="costRows"></tbody>
+          </table>
+        </div>
+        <p>Each unique exclusion rules out an earlier save that no other check could rule out by itself at this target. Repeated witness rounds count separately toward the work. Development replays include all three conditions. Recorded durations exclude export and initial store checks and can overlap across workers.</p>
+      </details>
     </div>
   </section>
   <section id="history" hidden>
@@ -1416,6 +1427,22 @@ if(dev.length){
       " measured calls took at least 20 ms. Host load can vary between trials. These checks do not certify real-time performance.");
     metric.onchange=draw;draw();
   }
+  function auditCosts(run,target){
+    get("auditCosts").hidden=!run.subset_costs;
+    if(!run.subset_costs)return;
+    const body=get("costRows"),names={quick:"Quick",dev:"Development",screen:"Screen",witness:"Witness",tail:"Tail"};
+    body.replaceChildren();
+    let clips=0,unique=0,seconds=0;
+    for(const [stage,d] of Object.entries(run.subset_costs)){
+      const tr=node("tr",body);node("th",tr,names[stage]);
+      const workers=d.min_workers===d.max_workers?fmt(d.min_workers):fmt(d.min_workers)+"–"+fmt(d.max_workers);
+      for(const n of [d.saves,d.replays,d.clip_replays,d.steps])node("td",tr,fmt(n));
+      for(const s of [fmt(d.replay_s,2),workers,fmt(d.unique_exclusions[target])])node("td",tr,s);
+      clips+=d.clip_replays;seconds+=d.replay_s;unique+=d.unique_exclusions[target];
+    }
+    text("auditWork",title(run)+" · "+target+"% coverage · "+fmt(clips)+" clip replays, "+
+      fmt(seconds,2)+" s of recorded replay time and "+fmt(unique)+" unique exclusions across checks.");
+  }
   function auditView(rows){
     const audited=rows.filter(r=>r.coverage),picker=get("auditRun"),level=get("auditLevel");
     get("audit").hidden=!audited.length;
@@ -1426,6 +1453,7 @@ if(dev.length){
     function checks(reset){
       const target=level.value,run=audited.find(r=>title(r)===picker.value);
       const history=run.nominal_trace,max=run.coverage[target].allowed_failures;
+      auditCosts(run,target);
       body.replaceChildren();strip.replaceChildren();
       for(const r of audited){
         const mark=r.coverage[target],tr=node("tr",body);

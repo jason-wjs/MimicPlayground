@@ -1,0 +1,79 @@
+{
+  "schema": "g1-coverage-audit-v1",
+  "diagnostic_only": true,
+  "protocol": "full323k-g1-h100-v1",
+  "scope": "full323k",
+  "method": "partymimic",
+  "recipe": "budget30",
+  "seed": 2,
+  "saves": 62,
+  "full_nominal": 0,
+  "milestones": {
+    "99": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "unresolved",
+      "allowed_failures": 3234,
+      "ruled_out": 0,
+      "unresolved": 62,
+      "next_save_s": 145.3688488304615
+    },
+    "99.9": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "unresolved",
+      "allowed_failures": 323,
+      "ruled_out": 0,
+      "unresolved": 62,
+      "next_save_s": 145.3688488304615
+    },
+    "99.99": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "unresolved",
+      "allowed_failures": 32,
+      "ruled_out": 0,
+      "unresolved": 62,
+      "next_save_s": 145.3688488304615
+    },
+    "100": {
+      "seconds": null,
+      "observed_s": null,
+      "status": "not_reached",
+      "allowed_failures": 0,
+      "ruled_out": 62,
+      "unresolved": 0,
+      "next_save_s": null
+    }
+  },
+  "subset_costs": {
+    "dev": {
+      "saves": 1,
+      "clip_replays": 1536,
+      "steps": 1017891,
+      "replay_s": 251.02350970357656,
+      "min_workers": 3,
+      "max_workers": 3,
+      "unique_exclusions": {
+        "99": 0,
+        "99.9": 0,
+        "99.99": 0,
+        "100": 1
+      }
+    },
+    "witness": {
+      "saves": 61,
+      "clip_replays": 1342,
+      "steps": 748296,
+      "replay_s": 810.1309711709619,
+      "min_workers": 1,
+      "max_workers": 1,
+      "unique_exclusions": {
+        "99": 0,
+        "99.9": 0,
+        "99.99": 0,
+        "100": 61
+      }
+    }
+  }
+}

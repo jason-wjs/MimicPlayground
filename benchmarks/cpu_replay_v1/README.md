@@ -105,6 +105,32 @@ policies completed all 133 new rollouts, leaving the same saves
 unresolved. These additional 94,848 control steps took 184.86 seconds.
 Scheduling only new motions avoided repeating 304 earlier rollouts.
 
+### What remains after screening all nine Full Budget30 runs?
+
+For MimicNow and PartyMimic, three live XMimic nominal replays supplied
+1,157 sealed batches. We added all eight development replays from the
+official MimicNow and PartyMimic runs, including calibration. This gave
+22 distinct motions. All 365 unresolved saves were replayed on these same
+motions. The three final PartyMimic policies had already failed at least
+one development motion. We skipped those saves.
+
+| Method and seed | Saved | Ruled out by development | Additional saves ruled out by witnesses | Unresolved | Witness steps | Witness seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| [MimicNow 1](screening/full-mn-budget30-s1.json) | 60 | 0 | 56 | 4 | 763,051 | 867.08 |
+| [MimicNow 2](screening/full-mn-budget30-s2.json) | 60 | 0 | 52 | 8 | 742,200 | 857.32 |
+| [MimicNow 3](screening/full-mn-budget30-s3.json) | 60 | 0 | 52 | 8 | 833,780 | 930.85 |
+| [PartyMimic 1](screening/full-party-budget30-s1.json) | 63 | 1 | 62 | 0 | 869,689 | 852.63 |
+| [PartyMimic 2](screening/full-party-budget30-s2.json) | 62 | 1 | 61 | 0 | 748,296 | 810.13 |
+| [PartyMimic 3](screening/full-party-budget30-s3.json) | 63 | 1 | 62 | 0 | 876,595 | 858.82 |
+
+These 8,030 motion replays used 5,176.83 seconds on one worker. They
+ruled out 345 more saves for perfect coverage. Including the development
+failures and the XMimic rounds above, 529 of 568 timed saves had at least
+one known failure. The 39 remaining candidates need further verification.
+At 99.99% coverage all 568 remained unresolved, since none of the checks
+found more than 32 failures on one save. Each method had its own choice
+of witnesses. These counts cannot rank policy quality.
+
 ## Repeat a 50 Hz controller on two physical cores
 
 The [paired timing audit](latency-bones-budget30.json) covers every
