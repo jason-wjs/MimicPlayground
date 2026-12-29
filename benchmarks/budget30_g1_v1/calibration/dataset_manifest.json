@@ -1,0 +1,46 @@
+{
+  "protocol": "boneseed-g1-h100-v1",
+  "revision": "local-v003",
+  "states": "088d5caaa935ca1fad9c6f09d0145fad12af1a97f2d5437b592a95cd5a5098ce",
+  "fixture_sha256": "1499ee5644dd5ef9854a6175ed4df85b56b3389f27df34b14a38d910814230b2",
+  "init": "p_init",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "scope": "bones129k",
+  "clips": 129514,
+  "frames": 47333530,
+  "milestones": {
+    "99": 1295,
+    "99.9": 129,
+    "99.99": 12,
+    "100": 0
+  },
+  "index_sha256": "afd768012cddc6dfddbe5b0128e81906b166ff0e9b097aa749d502fb851eabbb",
+  "ordered_names_sha256": "40b301ba24d1343e24b06fdf1e7ae5c8dffe5462ac29ceb837988ed2b2246ced",
+  "rules_sha256": "6150d5488841c5eb5dd09fda2e2e9ae6f4087aed549e47ed791d0fcef4269507",
+  "budget_s": 1800,
+  "recipe": "budget30",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "memory_mib": 81559,
+  "driver": "590.48.01",
+  "cpu": "Intel(R) Xeon(R) Platinum 8468",
+  "latency_affinity": [
+    91
+  ],
+  "baseline": null,
+  "quality_gates": null,
+  "runs": {
+    "nablamimic-budget30-s0": {
+      "upstream": "bfbb2a6773b4776c17402a34a93ec7589d9c7c18",
+      "adapter_sha256": "de9c14daa31f437151d25154e57095d8599cfcaaafe3c443ceb27b4802ec3b7b",
+      "party_loader_sha256": null,
+      "nabla_train_sha256": "6ed6498e09902a69b0daffdec9589a9e2d914fccaf6ee5194d70dd699f816207",
+      "nabla_adapter_sha256": "8ca5c7044565b8d032cb333be8205d0d18f998e625161e6e47658fb61ac68e32",
+      "nabla_cache_sha256": "51d375105065337bf2a34ec7142348a91e10cb8971ad5072e596d0b627056e3b",
+      "checkpoint_sha256": "73879c68f153a7a0eb7ac5160458c2d0a9e8f0a76293dd427b9e7664c84e4cdb",
+      "policy_sha256": "1c4bce14b54939af4266ab9c12e8e6bb4b0123d6a506473f507cdbcba035b219",
+      "replay_s": 38027.595244161785
+    }
+  }
+}

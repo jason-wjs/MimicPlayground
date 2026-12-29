@@ -76,6 +76,45 @@ attributed to storage precision alone. A larger position error on this
 calibration seed also needs replication. The ranked recipe retains FP32.
 
 To reproduce the calibration, use the [paired study procedure](../../docs/execution.md)
-with `--update 2000`. Compare seeds 1–3 separately at update 4,000 and at
-the last save. Keep the elapsed time, update count and memory readings
-from each run together.
+with `--update 2000`.
+
+### Does the memory saving persist across seeds?
+
+We repeated the comparison with [three new training seeds](party-velocity-s123.json).
+In each pair FP16 refers only to the stored joint velocities. All six
+runs used one H100 and 900 seconds each. Both layouts loaded the same
+323,439 training clips and used the same 512 development motions.
+
+| Seed | Sampled peak MiB, FP32 / FP16 | Saved MiB | Median updates/s, FP32 / FP16 |
+|---:|---:|---:|---:|
+| 1 | 78,565 / 66,587 | 11,978 | 8.66 / 8.06 |
+| 2 | 78,567 / 66,587 | 11,980 | 8.08 / 8.06 |
+| 3 | 78,565 / 66,587 | 11,978 | 8.63 / 8.05 |
+
+The loader allocated 11,976 MiB less at peak in all three pairs. The
+three-second device sampler recorded a similar reduction of 11.70 GiB.
+FP16 reached fewer saved updates within the same budget in each seed.
+Initialization and compilation contribute to the observed difference.
+
+| Seed | Update, FP32 / FP16 | Nominal failures, FP32 / FP16 | Shared | Paired MPJPE in mm, FP32 / FP16 |
+|---:|---:|---:|---:|---:|
+| 1 | 2,000 | 6 / 2 | 506 | 14.833 / 14.652 |
+| 1 | 4,000 | 3 / 4 | 507 | 13.110 / 13.374 |
+| 1 | 6,000 / 5,650 | 4 / 1 | 508 | 12.954 / 13.133 |
+| 2 | 2,000 | 3 / 4 | 507 | 13.769 / 14.261 |
+| 2 | 4,000 | 2 / 3 | 509 | 13.201 / 13.220 |
+| 2 | 6,000 / 5,862 | 2 / 3 | 507 | 12.991 / 12.651 |
+| 3 | 2,000 | 4 / 4 | 507 | 13.609 / 13.852 |
+| 3 | 4,000 | 3 / 2 | 509 | 13.160 / 13.235 |
+| 3 | 6,050 / 5,786 | 4 / 5 | 504 | 12.373 / 12.386 |
+
+The first two rows per seed compare the same update numbers. The third
+uses the last save inside the budget. At update 4,000 the FP16 mean
+position error increased by 0.264, 0.019 and 0.075 mm on each pair's
+shared successes. At the last save the direction differed by seed.
+The memory reduction replicated. These samples do not establish
+quality equivalence. The ranked recipe retains FP32.
+
+Use `--update 2000 --update 4000` with all six training directories.
+Open [Training studies](../index.html#studies) to inspect the paired
+changes for command delay and randomized dynamics as well.

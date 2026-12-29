@@ -1,0 +1,2 @@
+run,method,seed,time_to_coverage_s,resolution_s,time_to_quality_s,t99_seconds,t99_observed_s,t99_status,t99.9_seconds,t99.9_observed_s,t99.9_status,t99.99_seconds,t99.99_observed_s,t99.99_status,t100_seconds,t100_observed_s,t100_status
+nablamimic-budget30-s0,nablamimic,0,,,,,,unresolved,,,unresolved,,,unresolved,,,not_reached

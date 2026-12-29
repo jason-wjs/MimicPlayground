@@ -1,0 +1,29 @@
+{
+  "schema": "g1-paired-conditions-v1",
+  "manifest_sha256": "bba54cc6b190babc5194a95e1daf87ab521d816253fe6d5055b2e8f31a79b4ff",
+  "common": 124739,
+  "runs": {
+    "nablamimic-budget30-s0": {
+      "nominal": {
+        "mpjpe_mm": 26.214593122258076,
+        "root_xy_cm": 14.633372306538774
+      },
+      "delay20": {
+        "lost": 1900,
+        "recovered": 726,
+        "mpjpe_mm": 28.534560357440856,
+        "root_xy_cm": 19.354044808563717,
+        "worse": 93182,
+        "p95_delta_mm": 10.397768555652425
+      },
+      "dr": {
+        "lost": 1506,
+        "recovered": 736,
+        "mpjpe_mm": 28.052069597852253,
+        "root_xy_cm": 17.759995819796945,
+        "worse": 90369,
+        "p95_delta_mm": 8.395508442514199
+      }
+    }
+  }
+}
