@@ -53,18 +53,20 @@ def _live(path, cpus, mib):
 
 
 @contextmanager
-def claim(directory, cpus, mib, *, workers, worker_mib):
+def claim(directory, cpus, mib, *, workers, worker_mib, min_workers=1):
     """Take one file lock per active job. Admit fewer workers if needed."""
     if any(type(v) is not int or v < 1 for v in (cpus, mib, workers, worker_mib)) or worker_mib > mib:
         raise ValueError("Use positive integer pool budgets with room for at least one worker")
+    if type(min_workers) is not int or not 1 <= min_workers <= workers:
+        raise ValueError("Invalid minimum worker count")
 
     fd = None
     try:
         with _ledger(directory) as path:
             used, reserved, slot = _live(path, cpus, mib)
             count = min(workers, cpus - used, (mib - reserved) // worker_mib)
-            if count < 1:
-                raise Busy("Shared CPU or memory budget exhausted")
+            if count < min_workers:
+                raise Busy(f"Shared pool allows {count} workers, need at least {min_workers}")
             allocation = {
                 "cpus": cpus,
                 "mib": mib,

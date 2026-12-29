@@ -114,7 +114,18 @@ def test_parallel_admission_stops_on_memory_pressure(tmp_path, monkeypatch):
     assert not any(j["attempts"] for j in result["jobs"])
 
 
-def test_latency_waits_for_prior_replays_and_uses_its_own_core(tmp_path, monkeypatch):
+def test_parallel_admission_preserves_the_minimum_for_each_replay(tmp_path, monkeypatch):
+    for i in range(5):
+        submit(tmp_path, str(i), priority=i)
+    parallel(monkeypatch, lambda args: {"scored": 1})
+    result = drain(tmp_path, monkeypatch, "--parallel-jobs", 5, "--workers", 7, "--min-workers", 3)
+    assert result["counts"] == {"done": 5}
+    assert [j["workers"] for j in result["jobs"][:2]] == [4, 3]
+    assert all(3 <= j["workers"] <= 7 for j in result["jobs"])
+
+
+@pytest.mark.parametrize("minimum", [1, 2])
+def test_latency_waits_for_prior_replays_and_uses_its_own_core(tmp_path, monkeypatch, minimum):
     for i, stage in enumerate(("dev", "latency", "dev")):
         submit(tmp_path, str(i), priority=i, stage=stage)
     order = []
@@ -127,7 +138,18 @@ def test_latency_waits_for_prior_replays_and_uses_its_own_core(tmp_path, monkeyp
         return {"scored": 1}
 
     parallel(monkeypatch, score)
-    result = drain(tmp_path, monkeypatch, "--parallel-jobs", 2, "--workers", 4, "--latency-cpu", cpu)
+    result = drain(
+        tmp_path,
+        monkeypatch,
+        "--parallel-jobs",
+        2,
+        "--workers",
+        4,
+        "--latency-cpu",
+        cpu,
+        "--min-workers",
+        minimum,
+    )
     assert result["counts"] == {"done": 3}
     assert order == ["dev", "latency", "dev"]
 

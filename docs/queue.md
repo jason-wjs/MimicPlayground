@@ -38,6 +38,28 @@ A training manifest must exist before submission. Jobs waiting for GPU admission
 
 Use the same filesystem for an output and its private working directory. It must support exclusive file locks, atomic rename and hard links. Keep raw policies, journal files, job metadata and clip results out of public reports.
 
+### Wait for enough workers for a long replay
+
+A full-library job keeps the worker count it receives at startup. If
+memory is tight for a few seconds, the default minimum of one can turn
+that brief shortage into hours of slower replay. Set a minimum per job
+and a finite memory wait when draining long jobs.
+
+```bash
+.venv/bin/mplay queue run "$FULL_Q" --workers 20 --min-workers 12 \
+  --reserve-cpus 16 --reserve-mib 16384 --worker-mib 1536 \
+  --memory-wait-seconds 180
+```
+
+Here the dispatcher waits up to 180 seconds for at least 34,816 MiB of
+estimated headroom. It starts with 12 to 20 workers as CPU, memory and
+shared pool capacity permit. If the wait expires, the CPU mask is too
+small or a competing job holds too many pool slots, the job stays
+`blocked` without starting a new attempt. Only memory has a timed wait.
+Run the drain again once capacity returns. The checks between batches
+still protect the reserve. With `--parallel-jobs`, every simultaneous job
+needs its own minimum. Latency measurements always run alone on one CPU.
+
 ### Run independent jobs together
 
 For a queue of short development replays, try splitting the worker

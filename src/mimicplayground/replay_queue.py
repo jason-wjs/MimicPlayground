@@ -233,7 +233,8 @@ def _execute(item, options, path, select):
     if latency and options.latency_cpu not in affinity:
         raise ValueError("Choose one available --latency-cpu for latency measurements")
     pause = options.memory_wait_seconds
-    free = await_memory(options.reserve_mib + options.worker_mib, pause)
+    minimum = 1 if latency else getattr(options, "min_workers", 1)
+    free = await_memory(options.reserve_mib + minimum * options.worker_mib, pause)
     workers = capacity(
         free,
         workers=options.workers,
@@ -242,6 +243,8 @@ def _execute(item, options, path, select):
         worker_mib=options.worker_mib,
     )
     args.workers = 1 if latency else workers
+    if args.workers < minimum:
+        raise replay_pool.Busy(f"CPU capacity allows {args.workers} workers, need at least {minimum}")
     args.resume = not latency
     args.verify_cached = True
 
@@ -257,6 +260,7 @@ def _execute(item, options, path, select):
             options.pool_mib,
             workers=args.workers,
             worker_mib=options.worker_mib,
+            min_workers=minimum,
         )
         if pool is not None
         else nullcontext()
@@ -337,6 +341,8 @@ def _serial(options):
 
 
 def drain(options):
+    if options.worker_mib < 1:
+        raise ValueError("Use a positive --worker-mib estimate")
     pool = getattr(options, "pool", None)
     cpus, mib = getattr(options, "pool_cpus", None), getattr(options, "pool_mib", None)
     if any(v is not None for v in (pool, cpus, mib)) and (
@@ -346,6 +352,11 @@ def drain(options):
     parallel = getattr(options, "parallel_jobs", 1)
     if parallel < 1:
         raise ValueError("Use a positive --parallel-jobs count")
+    minimum = getattr(options, "min_workers", 1)
+    if minimum < 1 or (options.workers and minimum > options.workers):
+        raise ValueError("Use a positive --min-workers no larger than the worker cap")
+    if pool is not None and minimum > min(cpus, mib // options.worker_mib):
+        raise ValueError("The shared pool cannot accommodate --min-workers")
     with _lock(options.directory) as lock:
         if parallel == 1:
             _serial(options)
@@ -383,6 +394,9 @@ def configure(sub, default_xml):
     c = commands.add_parser("run", help="Drain ready jobs once, with a single CPU pool")
     c.add_argument("directory", type=Path)
     c.add_argument("--workers", type=int, default=0, help="Worker cap, 0 uses available cores")
+    c.add_argument(
+        "--min-workers", type=int, default=1, help="Minimum workers per replay at admission, except latency"
+    )
     c.add_argument(
         "--parallel-jobs", type=int, default=1, help="Share the worker cap across independent runs"
     )

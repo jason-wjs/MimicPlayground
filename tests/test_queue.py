@@ -306,3 +306,69 @@ def test_memory_pressure_blocks_before_the_next_batch_and_allows_retry(tmp_path,
     monkeypatch.setattr(q, "score_run", lambda a: a.guard() or {"scored": 1})
     assert mplay(monkeypatch, capsys, "run", spool)["counts"] == {"blocked": 1}
     assert mplay(monkeypatch, capsys, "run", spool)["counts"] == {"done": 1}
+
+
+def test_large_replay_waits_for_a_useful_worker_count_before_starting(tmp_path, monkeypatch, capsys):
+    from mimicplayground import replay_queue as q
+
+    run, spool = tmp_path / "run", tmp_path / "spool"
+    run.mkdir()
+    save(run / "run.json", {"status": "completed"})
+    mplay(monkeypatch, capsys, "add", spool, run, "--smoke", "--python", sys.executable)
+    # A single worker fits immediately. Three fit only after the second poll.
+    free = iter([5120, 6144, 7168, 4096])
+    monkeypatch.setattr(q, "limits", lambda: {"cpus": 8, "available_mib": next(free)})
+    pauses = []
+    monkeypatch.setattr(q.time, "sleep", pauses.append)
+    monkeypatch.setattr(q, "score_run", lambda a: a.guard() or {"scored": 1})
+    result = mplay(
+        monkeypatch,
+        capsys,
+        "run",
+        spool,
+        "--workers",
+        5,
+        "--min-workers",
+        3,
+        "--worker-mib",
+        1024,
+        "--memory-wait-seconds",
+        10,
+    )
+    assert pauses == [1, 1]
+    assert result["counts"] == {"done": 1}
+    assert result["jobs"][0]["workers"] == 3
+
+
+def test_worker_minimum_applies_after_cpu_and_pool_limits(tmp_path, monkeypatch, capsys):
+    from mimicplayground import replay_pool
+    from mimicplayground import replay_queue as q
+
+    run, spool = tmp_path / "run", tmp_path / "spool"
+    run.mkdir()
+    save(run / "run.json", {"status": "completed"})
+    mplay(monkeypatch, capsys, "add", spool, run, "--smoke", "--python", sys.executable)
+    resources = {"cpus": 2, "quota_cpus": 48, "available_mib": 65536}
+    monkeypatch.setattr(q, "limits", lambda: resources)
+    calls = []
+    monkeypatch.setattr(q, "score_run", lambda a: calls.append(a.workers) or {"scored": 1})
+    options = ["run", spool, "--pool", tmp_path, "--pool-cpus", 6, "--pool-mib", 16384]
+
+    def dispatch():
+        return mplay(monkeypatch, capsys, *options, "--min-workers", 4)["jobs"][0]
+
+    blocked = dispatch()
+    assert blocked["state"] == "blocked" and blocked["attempts"] == 0
+    resources["cpus"] = 8
+    with replay_pool.claim(tmp_path, 6, 16384, workers=3, worker_mib=1536):
+        busy = dispatch()
+        assert busy["state"] == "blocked" and busy["attempts"] == 0
+        assert calls == []
+    assert dispatch()["state"] == "done" and calls == [6]
+    for n in (0, -1, 4):
+        with pytest.raises(ValueError, match="min-workers"):
+            mplay(monkeypatch, capsys, *options, "--workers", 3, "--min-workers", n)
+    with pytest.raises(ValueError, match="pool"):
+        mplay(monkeypatch, capsys, *options, "--min-workers", 5, "--worker-mib", 4096)
+    with pytest.raises(ValueError, match="worker-mib"):
+        mplay(monkeypatch, capsys, *options, "--worker-mib", 0)

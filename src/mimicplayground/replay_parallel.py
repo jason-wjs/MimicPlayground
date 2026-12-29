@@ -92,7 +92,8 @@ def _budget(options):
 
 def drain_independent(options, lock):
     budget = _budget(options)
-    width = min(options.parallel_jobs, budget, options.limit or budget)
+    minimum = getattr(options, "min_workers", 1)
+    width = min(options.parallel_jobs, budget // minimum, options.limit or budget)
     if width <= 1:
         return queue._serial(options)
     pending = {}
@@ -101,7 +102,7 @@ def drain_independent(options, lock):
     with _executor(width, lock) as pool:
         while True:
             free = budget - sum(n for _, n in pending.values())
-            slots = min(width - len(pending), free)
+            slots = min(width - len(pending), free // minimum)
             if options.limit:
                 slots = min(slots, options.limit - len(attempted))
             if slots and not blocked:
