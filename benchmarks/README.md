@@ -30,6 +30,7 @@ recommendation.
 | Question | Start here |
 | --- | --- |
 | Where are failures already known? | [Development replays](g1_dev_v1/) · [Coverage by checkpoint](index.html#dev) |
+| Does NablaMimic track motions from earlier shards more reliably? | [Working sets and paired outcomes](../docs/nabla-access.md) · [Aggregates](g1_nabla_access_v1/) |
 | When did tracking change during training? | [Checkpoint history](g1_curves_v1/) · [Explorer](index.html#history) |
 | What changed with more updates, smaller motion buffers or a new reward? | [Training studies](g1_studies_v1/) · [XMimic experiments](g1_research_v1/) · [Explorer](index.html#studies) |
 | Does the same seed reproduce across H100s? | [XMimic repeats](g1_research_v1/#repeat-the-same-training-on-a-second-h100) | Six repeated runs and 18 pairs of exports replayed under three conditions |

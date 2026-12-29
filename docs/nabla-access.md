@@ -59,6 +59,39 @@ The [two training revisions](../benchmarks/g1_recipe_pairs_v1/) and
 their exchange schedules differ. This design cannot isolate the causal
 effect of showing the trainer a particular motion.
 
+## Budget30 results
+
+The three [final actors](../benchmarks/budget30_g1_v1/) reached 2,880,
+2,880 and 2,816 updates. Each had access to all 65 shards. The
+[aggregate](../benchmarks/g1_nabla_access_v1/budget30.json) compares
+early and later availability. For each pair, A and B denote the lower
+and higher seed numbers. Each direction gives failures with early
+access followed by failures with later access on the same motions.
+
+| Pair | A only, early / later | B only, early / later | Balanced nominal change, pp | Local MPJPE change, mm | Root XY change, cm |
+|---|---:|---:|---:|---:|---:|
+| 1 and 2 | 213 / 344 | 313 / 233 | −0.106 | −0.080 | −0.102 |
+| 1 and 3 | 263 / 604 | 545 / 256 | −0.093 | −0.097 | +0.009 |
+| 2 and 3 | 331 / 452 | 429 / 327 | −0.043 | −0.050 | +0.041 |
+
+The two directions have opposite signs in **every pair**. In the 1
+and 3 comparison, for example, seed 1 failed less often in both
+subsets. With seed 1 receiving early access, the difference was
+−1.218 points. With seed 3 receiving early access it was +1.032
+points. Averaging gives −0.093 points. Looking at only the first
+direction would substantially overstate the association with order.
+
+| Pair | 20 ms delay, pp | Randomized dynamics, pp |
+|---|---:|---:|
+| 1 and 2 | −0.090 | −0.025 |
+| 1 and 3 | −0.107 | −0.111 |
+| 2 and 3 | −0.050 | −0.020 |
+
+These are small average differences on overlapping subsets. They do
+not establish how much changing the exchange period would improve
+tracking. A controlled study would keep the initialization and update
+budget fixed and vary the order independently.
+
 ## Reproduce and verify
 
 Use a BONES [comparison report](results.md#release-a-cohort) built with

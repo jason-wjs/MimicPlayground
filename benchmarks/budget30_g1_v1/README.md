@@ -3,7 +3,7 @@
 This track uses the last durable save within 1,800 seconds on one H100.
 The [official recipes](../official_g1_v1/) have separate stopping rules.
 Choose **BONES** and **Budget30** in the [offline explorer](../index.html).
-**Comparison** contains full replays of seeds 1–3 as they finish.
+**Comparison** contains all four trackers at seeds 1–3.
 **Calibration** shows [NablaMimic seed 0](calibration.json) separately.
 Pair all three seeds before making a recommendation about a method.
 
@@ -27,6 +27,7 @@ and [replay manifest](comparison/dataset_manifest.json).
 | XMimic | 3 | 1,797.21 | 0 | 22 | 7 | 12.85 |
 | MimicNow | 3 | 1,792.52 | 3 | 14 | 5 | 19.62 |
 | PartyMimic | 3 | 1,782.03 | 168 | 203 | 168 | 12.60 |
+| NablaMimic | 3 | 1,768.98 | 2,647 | 4,702 | 3,938 | 26.64 |
 
 XMimic seed 1 still completed the library at update 42,000. One motion failed
 under both perturbations, leaving 129,490 motions that passed all three
@@ -86,6 +87,19 @@ This final save missed the 99% target. Earlier saves could still
 have reached it. Delay lost 2,353 nominal successes and recovered
 633 failures. Randomization lost 1,830 and recovered 632.
 
+NablaMimic seed 3 completed 126,867 nominal motions (97.9562%).
+Delay lost 2,589 nominal successes and recovered 534 failures.
+Randomization lost 1,928 and recovered 637. Across all three seeds
+4,096 distinct motions failed at least once under nominal control.
+Of these, 2,801 failed once, 834 twice and 461 at every seed.
+All 65 shards were available during training. In the [shard-order
+analysis](../../docs/nabla-access.md#budget30-results), early access
+corresponded to 0.043–0.106 percentage points fewer nominal failures
+on average across the two directions of each seed pair. The direction
+of the difference reversed when the seeds exchanged roles.
+
+### Common successes
+
 All four seed 1 policies completed the same **125,113 motions** under
 all three conditions. PartyMimic tracked the relative positions most
 closely on this set. XMimic had the smallest horizontal root error.
@@ -99,9 +113,22 @@ motions on which these policies differ in coverage.
 | PartyMimic | 12.06 | 14.53 |
 | NablaMimic | 24.83 | 12.97 |
 
-Across the **11 final policies** in the [current report](comparison/conditions.json),
-**121,687 motions** passed every policy under all three conditions.
-The table above keeps the four seed 1 policies together.
+Across the **12 final policies** in the [current report](comparison/conditions.json),
+**118,824 motions** passed every policy under all three conditions.
+These are the medians of three seed means on that fixed set. The
+controller P99 column gives the median of the three pinned measurements.
+
+| Method | Nominal local MPJPE, mm | Nominal root XY error, cm | Controller P99, ms |
+|---|---:|---:|---:|
+| XMimic | 11.75 | 2.96 | 4.446 |
+| MimicNow | 18.84 | 5.04 | 2.383 |
+| PartyMimic | 11.15 | 13.28 | 2.180 |
+| NablaMimic | 23.73 | 11.97 | 2.191 |
+
+PartyMimic had the lowest median pose error. XMimic had the lowest
+median root error and was the only tracker to complete every nominal
+motion at all three seeds. MimicNow had fewer delayed and randomized
+failures than XMimic in seeds 1 and 3.
 
 The [frontier](comparison/pareto.json) can include a verified final save
 even when its [first passing time](comparison/speedrun.csv) is unresolved.
@@ -179,6 +206,22 @@ because MimicNow missed three nominal motions on seed 3. This result
 does not determine which controller is best for a tighter latency
 or perturbation budget. Inspect [both directions](../../docs/results.md#check-a-recommendation-in-either-direction)
 and the [timing measurements](../cpu_replay_v1/).
+
+### Does XMimic qualify against NablaMimic?
+
+**Yes, on BONES Budget30.** The [paired decision](comparison/conditions.json)
+checks the same motions within each seed, so the comparison includes
+more motions than the all-policy table above. XMimic reduced nominal
+failure counts, delay failures, randomized failures, MPJPE and foot
+slide at every seed. No regression crossed a protocol limit. NablaMimic
+had a lower controller P99 at every seed. The time budget includes
+training and saving. It does not set an identical number of updates.
+
+| Seed | Both completed | MPJPE decrease | Both had contact | Foot slide decrease |
+|---|---:|---:|---:|---:|
+| 1 | 128,222 | 50.1% | 127,399 | 13.7% |
+| 2 | 127,601 | 53.1% | 126,716 | 19.8% |
+| 3 | 126,867 | 50.8% | 126,395 | 21.2% |
 
 ## NablaMimic calibration
 

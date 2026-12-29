@@ -1,0 +1,15 @@
+# NablaMimic working sets on BONES-129K
+
+Use **Robustness** in the [explorer](../index.html) to select a recipe and
+compare tracking on the same motions when different training seeds
+loaded them in a different order. The [analysis and reproduction
+guide](../../docs/nabla-access.md) defines the two directions,
+denominators and limitations.
+
+- [Budget30](budget30.json) compares earlier and later access to
+  motions. All three policies could train on every shard.
+
+Each file contains assignment and failure counts, per-seed means,
+save updates and the cohort digest. It contains no individual motion
+identifiers. The release check binds all three policies and checks
+the count tables against the complete benchmark replays.

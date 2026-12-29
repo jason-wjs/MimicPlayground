@@ -276,6 +276,57 @@ def test_xmimic_vs_mimicnow_uses_both_directions_and_common_contacts(recipe):
         assert all(not d["eligible"] for both in group["pair_checks"] for d in both)
 
 
+def test_budget30_recommendations_and_nabla_failures_use_three_formal_seeds():
+    group = dashboard.load_group(COHORTS.parents[1] / "budget30_g1_v1/comparison.json")
+    data = group["conditions"]
+    decisions = {
+        tuple(row["methods"]): both
+        for row, both in zip(data["decision_inputs"], group["pair_checks"], strict=True)
+    }
+    assert len(decisions) == 6
+    assert {k for k, (a, _) in decisions.items() if a["eligible"]} == {
+        ("mimicnow", "xmimic"),
+        ("nablamimic", "xmimic"),
+    }
+    assert not any(b["eligible"] for _, b in decisions.values())
+    forward, _ = decisions["nablamimic", "xmimic"]
+    gains = {"coverage", "delay20", "dr", "foot_slide_cm_s", "mpjpe_mm"}
+    assert all(not r["regressions"] and gains.issubset(r["improved"]) for r in forward["seeds"])
+    pair = next(p for p in data["decision_inputs"] if p["methods"] == ["nablamimic", "xmimic"])
+    assert [s["common_success"] for s in pair["seeds"]] == [128222, 127601, 126867]
+    assert [s["contact_clips"] for s in pair["seeds"]] == [127399, 126716, 126395]
+    assert data["common"] == 118824
+    bins = data["repeatability"]["nablamimic"]["profiles"]["nominal"]["failure_patterns"]
+    assert [sum(x for k, x in enumerate(bins) if k.bit_count() == n) for n in range(4)] == [
+        125418,
+        2801,
+        834,
+        461,
+    ]
+
+
+def test_budget30_nabla_uses_each_policy_on_both_sides_of_the_shard_comparison():
+    from mimicplayground import nabla_access
+
+    root = COHORTS.parents[1]
+    ranked = {}
+    group = dashboard.load_group(root / "budget30_g1_v1/comparison.json", ranked=ranked)
+    path = root / "g1_nabla_access_v1/budget30.json"
+    assert path in dashboard.release_inputs(root)["nabla_access"]
+    nabla_access.attach([path], ranked, [group])
+    assert group["nabla_access"]["updates"] == [2880, 2880, 2816]
+    for profile, pairs in group["nabla_access"]["profiles"].items():
+        assert [p["seeds"] for p in pairs] == [[1, 2], [1, 3], [2, 3]]
+        for p, n in zip(pairs, (24000, 28000, 22000), strict=True):
+            a, b = p["directions"]
+            assert a["count"] == b["count"] == n
+            assert a["failed"][0] < a["failed"][1] and b["failed"][0] > b["failed"][1]
+        if profile == "nominal":
+            assert [p["balanced"]["failure_pp"] for p in pairs] == pytest.approx(
+                [-51 * 50 / 24000, -52 * 50 / 28000, -19 * 50 / 22000]
+            )
+
+
 def test_official_repeated_failures_are_final_policy_results_only():
     group = dashboard.load_group(COHORTS.parents[1] / "official_g1_v1/comparison.json")
     outcomes = group["conditions"]["repeatability"]

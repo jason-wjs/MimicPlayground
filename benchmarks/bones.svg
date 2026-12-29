@@ -117,8 +117,13 @@ text{font-family:system-ui,sans-serif;fill:var(--ink);font-variant-numeric:tabul
       <text x="18" y="489" font-size="16" font-weight="650">NablaMimic</text>
       <text x="757" y="489" font-size="16" text-anchor="end" data-value="failed">1,292</text>
       <text x="835" y="489" font-size="16" text-anchor="end" data-value="failed">1,913</text>
-      <text x="913" y="489" font-size="16" text-anchor="end" data-value="failed">—</text>
-      <text x="173" y="489" font-size="15" class="note">2 of 3 seeds complete</text>
+      <text x="913" y="489" font-size="16" text-anchor="end" data-value="failed">2,647</text>
+      <rect x="173" y="478" width="168" height="9" class="rule" />
+      <rect x="173" y="478" width="165.2852" height="9" class="seconds" data-value="seconds" data-max="1800" data-span="168" />
+      <text x="416" y="489" font-size="16" text-anchor="end" data-value="seconds">1770.91</text>
+      <rect x="438" y="478" width="168" height="9" class="rule" />
+      <rect x="438" y="478" width="149.1769" height="9" class="mpjpe_mm" data-value="mpjpe_mm" data-max="30" data-span="168" />
+      <text x="671" y="489" font-size="16" text-anchor="end" data-value="mpjpe_mm">26.64</text>
     </g>
   </g>
   <rect x="18" y="518" width="902" height="1" class="rule" />
