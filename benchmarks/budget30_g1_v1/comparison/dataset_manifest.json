@@ -301,5 +301,15 @@
       "policy_sha256": "03d8ee8e8ce16a3c3ff5c52bf179d6605c58cf24134a54c39faee661d9931211",
       "replay_s": 3383.155337344855
     }
+  },
+  "first_passes": {
+    "xmimic-budget30-s1": {
+      "seconds": 61.11122725531459,
+      "stage": "nominal",
+      "checkpoint_sha256": "c86610cdbd9d38bee61d5ebf700fdb5ca14b3b00784b5d973e90afb92b3246f4",
+      "policy_sha256": "f23b756e8a6e6d70b4b1f8a6c77c8bc2506396dd0a92177059fb1ea6ac4bc09c",
+      "mpjpe_mm": 15.436910478021083,
+      "root_xy_cm": 5.114867355351885
+    }
   }
 }

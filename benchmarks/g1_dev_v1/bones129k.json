@@ -5360,7 +5360,7 @@
         {
           "seconds": 61.11122725531459,
           "failure_floor": 0,
-          "full_nominal": false
+          "full_nominal": true
         },
         {
           "seconds": 87.64285429939628,
@@ -5757,7 +5757,7 @@
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 2
+            "100": 1
           }
         },
         "witness": {

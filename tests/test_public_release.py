@@ -168,6 +168,25 @@ def test_official_robustness_uses_joint_completions_and_counts_switches():
     assert seed["lost"] == 82 and seed["recovered"] == 83
 
 
+def test_budget30_first_pass_is_distinct_from_the_nominal_quality_gain_at_the_last_save():
+    root = COHORTS.parents[1]
+    group = dashboard.load_group(root / "budget30_g1_v1/comparison.json")
+    name = "xmimic-budget30-s1"
+    speed = next(r for r in group["speed"] if r["run"] == name)
+    assert speed["time_to_coverage_s"] == pytest.approx(61.1112272553)
+    assert speed["resolution_s"] == pytest.approx(30.2416225746)
+    assert speed["milestones"]["99.99"]["status"] == "unresolved"
+    assert speed["milestones"]["100"]["status"] == "certified"
+    assert all(row["run"] != name or row["seconds"] > speed["time_to_coverage_s"] for row in group["pareto"])
+    paired = group["conditions"]["after_coverage"][name]
+    assert (paired["common"], paired["lost"]) == (129514, 0)
+    assert (paired["better"], paired["worse"]) == (121313, 8201)
+    assert paired["mpjpe_mm"] == pytest.approx([15.43691, 12.808402])
+    assert paired["root_xy_cm"] == pytest.approx([5.114867, 3.301581])
+    assert paired["median_delta_mm"] == pytest.approx(-2.297608)
+    assert paired["p95_delta_mm"] == pytest.approx(0.20255494)
+
+
 def test_budget30_xmimic_final_success_does_not_require_a_frontier_entry():
     group = dashboard.load_group(COHORTS.parents[1] / "budget30_g1_v1/comparison.json")
     fixed = sorted((r for r in group["fixed"] if r["method"] == "xmimic"), key=lambda r: r["seed"])

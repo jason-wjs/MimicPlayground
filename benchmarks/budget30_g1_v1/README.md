@@ -28,7 +28,7 @@ and [replay manifest](comparison/dataset_manifest.json).
 | MimicNow | 3 | 1,792.52 | 3 | 14 | 5 | 19.62 |
 | PartyMimic | 3 | 1,782.03 | 168 | 203 | 168 | 12.60 |
 
-XMimic seed 1 completed the library at update 42,000. One motion failed
+XMimic seed 1 still completed the library at update 42,000. One motion failed
 under both perturbations, leaving 129,490 motions that passed all three
 conditions for this policy. On those motions, mean local error rose from
 12.81 mm to 15.34 mm with delay and 16.03 mm with randomized dynamics.
@@ -130,6 +130,31 @@ other 77 motions, 44 failed at least once for MimicNow alone, 25 for
 XMimic alone and eight for both. Use the
 [method comparison](../../docs/results.md#compare-two-methods-on-six-final-policies)
 to inspect the trade-offs under each condition.
+
+### What did XMimic gain after full coverage?
+
+The [speedrun](comparison/speedrun.csv) certifies the first complete
+pass of seed 1 at **61.11 seconds**, update 1,200. Its only earlier
+save, at 30.87 seconds, had at least nine confirmed failures. The
+30.24-second interval between saves limits the resolution of the
+record. Nine failures rule out 100% at that earlier save but leave
+99.99% open, since BONES permits 12 failures at that threshold.
+
+The last policy still completed all 129,514 motions. An additional
+1,732.64 seconds of training lowered mean local MPJPE by **17.0%**.
+Local error fell on 121,313 motions and rose on 8,201. The median
+per-motion change was −2.30 mm, while the 95th percentile was
++0.20 mm. A lower mean can hide a tail of regressions.
+
+| Seed | First → last save, s | Local MPJPE, mm | Root XY, cm | New failures |
+|---|---:|---:|---:|---:|
+| 1 | 61.11 → 1,793.75 | 15.44 → 12.81 | 5.11 → 3.30 | 0 |
+
+These [paired nominal results](comparison/conditions.json) compare
+saves in one training run. The first policy has no stress or latency
+measurement in this report. The [analysis plan](../../docs/after-coverage.md)
+excludes incomplete certificates. Use **Speedrun** at 100% in the
+explorer to inspect individual runs.
 
 ### Does XMimic qualify against MimicNow?
 

@@ -521,10 +521,10 @@ With the private run available, [queue a single nominal replay](queue.md#budget-
 to evaluate that checkpoint.
 
 For example, the BONES Budget30 XMimic seed 1 save at 1,793.75 s
-completed all motions. A successful final replay alone cannot establish
-the first pass. If the next unresolved save passes a full nominal replay,
-its time becomes the record for that run. A single failure rules it out
-at 100%. At 99.99%, the same library allows 12 failed motions.
+completed all motions. Earlier evidence moved the [certified time](../benchmarks/budget30_g1_v1/#what-did-xmimic-gain-after-full-coverage)
+to 61.11 s. The save at 30.87 s failed at least nine motions, enough
+to rule out 100%. At 99.99%, the same library allows 12 failures.
+The first passing time for this less stringent threshold is still open.
 
 Use `--coverage-from` to audit selected runs against their original
 checkpoints. Each source must contain the complete set of saved weights.

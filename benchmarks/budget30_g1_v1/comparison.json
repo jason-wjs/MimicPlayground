@@ -5,29 +5,29 @@
       "run": "xmimic-budget30-s1",
       "method": "xmimic",
       "seed": 1,
-      "time_to_coverage_s": null,
-      "resolution_s": null,
+      "time_to_coverage_s": 61.11122725531459,
+      "resolution_s": 30.2416225746274,
       "time_to_quality_s": null,
       "milestones": {
         "99": {
           "seconds": null,
-          "observed_s": 1793.7513060159981,
+          "observed_s": 61.11122725531459,
           "status": "unresolved"
         },
         "99.9": {
           "seconds": null,
-          "observed_s": 1793.7513060159981,
+          "observed_s": 61.11122725531459,
           "status": "unresolved"
         },
         "99.99": {
           "seconds": null,
-          "observed_s": 1793.7513060159981,
+          "observed_s": 61.11122725531459,
           "status": "unresolved"
         },
         "100": {
-          "seconds": null,
-          "observed_s": 1793.7513060159981,
-          "status": "unresolved"
+          "seconds": 61.11122725531459,
+          "observed_s": 61.11122725531459,
+          "status": "certified"
         }
       },
       "screen": [

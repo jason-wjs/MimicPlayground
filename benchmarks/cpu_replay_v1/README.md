@@ -104,6 +104,25 @@ recorded seconds on one worker. A failure under perturbation alone
 cannot rule out a nominal pass. Only full nominal replays can close
 the gap between a possible pass and a certified speed record.
 
+### Recovering a duplicate CPU replay
+
+Two CPU jobs working on separate copies of the same XMimic Budget30
+seed 1 run began evaluating update 1,200. We paused one job after
+168 batches. Once the other job finished, we [checked the
+interrupted copy](../../docs/queue.md#recover-from-another-copy-of-the-same-run).
+All 16,128 sealed motions agreed exactly with the complete replay.
+The training ledger, weight, export and shared evaluator identities
+matched. The older report lacked the NumPy version and hashes of the
+evaluator source and parity fixture. We retained the entire original
+report. The interrupted queue validated the cached result and scored
+zero new motions. Its partial journal was preserved.
+
+The [first complete pass](../budget30_g1_v1/#what-did-xmimic-gain-after-full-coverage)
+uses all 129,514 original measurements. A [shared CPU pool](../../docs/queue.md#share-one-capacity-budget-across-queues)
+can prevent concurrent duplicate replays among participating queues.
+The [work estimate](../../docs/queue.md#budget-cpu-hours-across-queues)
+also flags possible overlap before dispatch.
+
 ## Finding counterexamples on Full-323K
 
 Did any official XMimic save track every motion? We checked 23 saves per
