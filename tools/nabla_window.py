@@ -38,6 +38,15 @@ def select(run, clock, window):
         path = run / "native_timeline.json"
         if sha(path) != info["native_timeline_sha256"] or read(path) != clocks:
             raise ValueError("Native timeline changed")
+    if clock == "updates":
+        # An exact saved update is immutable as soon as both clocks are durable.
+        # Never substitute an adjacent snapshot if this update was skipped.
+        for record, entry in zip(records, clocks["checkpoints"], strict=True):
+            if str(entry["updates"]) == window:
+                return raw, record, entry
+        raise ValueError("No durable checkpoint at this exact update")
+    if clock not in ("observer_s", "trainer_s"):
+        raise ValueError("Unknown native checkpoint clock")
     if window == "final":
         if info["status"] != "completed":
             raise ValueError("Wait for native validation before freezing the final checkpoint")
@@ -166,7 +175,9 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--python", type=Path, help="PyTorch export interpreter")
     parser.add_argument("--clock", choices=("observer_s", "trainer_s"), default="observer_s")
-    parser.add_argument("--window", choices=("1800", "10800", "21600", "final"))
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--window", choices=("1800", "10800", "21600", "final"))
+    target.add_argument("--update", type=int, help="Exact durable update for a matched research comparison")
     parser.add_argument("--store", type=Path, help="BONES store for checking the exact dev selection")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--verify", action="store_true")
@@ -178,10 +189,12 @@ def main():
         result = attach_dev(args.run, args.out, args.store)
     elif args.verify:
         result = verify(args.run, args.out)
+    elif args.python and args.update is not None:
+        result = freeze(args.run, args.out, args.python, "updates", str(args.update))
     elif args.python and args.window:
         result = freeze(args.run, args.out, args.python, args.clock, args.window)
     else:
-        parser.error("Provide --python and --window when creating a new snapshot")
+        parser.error("Provide --python and either --window or --update when creating a new snapshot")
     print(json.dumps(result, indent=2))
 
 

@@ -94,6 +94,8 @@ SNAPSHOT=$ROOT/runs/nabla-native6h-s1-observer-1800
 
 Select `--window 10800` or `--window 21600` for the later boundaries. Use `--clock trainer_s` for the upstream clock. Only a completed run supports `--window final`. Run `--verify` again against the archived run before reusing a replay. The archive must include the corresponding `eval/` export. The training-only archive command leaves these exports separate.
 
+For a matched update across seeds, replace `--window 1800 --clock observer_s` with an exact update such as `--update 43000`. This option requires the requested checkpoint and its paired clock record to have been saved. It rejects missing updates. Label these comparisons by update count and report the elapsed times separately.
+
 Replay the frozen policy on the 512 development motions while training continues. Once training has completed and the source export is archived, point `NATIVE` to the completed run and attach the result.
 
 ```bash

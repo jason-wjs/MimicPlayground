@@ -115,6 +115,22 @@ def test_completed_run_can_end_exactly_on_the_boundary(run):
     assert window.select(root, "trainer_s", "21600")[2]["updates"] == 1000
 
 
+def test_match_exact_saved_update_during_training_and_after_archive(tmp_path, run):
+    window, root, _, _ = run
+    out = tmp_path / "by-update"
+    entry = window.freeze(root, out, Path(sys.executable), "updates", "750")
+    assert entry["updates"] == 750
+    assert read(out / "window.json")["clock"] == "updates"
+    for update in ("500.0", "501", "1000", "-1", "final"):
+        with pytest.raises(ValueError, match="exact update"):
+            window.select(root, "updates", update)
+    complete(*run)
+    assert window.verify(root, out) == entry
+    save(out / "window.json", read(out / "window.json") | {"window": "500"})
+    with pytest.raises(ValueError, match="changed"):
+        window.verify(root, out)
+
+
 @pytest.mark.parametrize("case", ["snapshot", "source", "parity", "timeline", "seed"])
 def test_window_rejects_changes(tmp_path, run, case):
     window, root, records, _ = run
