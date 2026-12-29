@@ -1128,7 +1128,7 @@
         },
         {
           "seconds": 1740.3391455821693,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -1159,17 +1159,17 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 100,
-          "clip_replays": 1484,
-          "steps": 892256,
-          "replay_s": 1108.8657747879624,
+          "replays": 102,
+          "clip_replays": 1514,
+          "steps": 905229,
+          "replay_s": 1144.2837063707411,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 58
+            "100": 59
           }
         }
       },
@@ -1527,7 +1527,7 @@
         },
         {
           "seconds": 1711.607196494937,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -1563,17 +1563,17 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 110,
-          "clip_replays": 1544,
-          "steps": 1036941,
-          "replay_s": 1369.0583153665066,
+          "replays": 116,
+          "clip_replays": 1634,
+          "steps": 1078442,
+          "replay_s": 1419.4410174675286,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 54
+            "100": 55
           }
         }
       },
@@ -4904,7 +4904,7 @@
         },
         {
           "seconds": 1266.8532126434147,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -5053,17 +5053,17 @@
         },
         "witness": {
           "saves": 66,
-          "replays": 193,
-          "clip_replays": 1746,
-          "steps": 1591295,
-          "replay_s": 2902.9489048421383,
+          "replays": 201,
+          "clip_replays": 1866,
+          "steps": 1646810,
+          "replay_s": 3063.4303382374346,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 58
+            "100": 59
           }
         }
       },
