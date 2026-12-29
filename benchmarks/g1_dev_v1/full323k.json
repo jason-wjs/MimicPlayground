@@ -1138,7 +1138,7 @@
         },
         {
           "seconds": 1792.2372097708285,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         }
       ],
@@ -1159,17 +1159,17 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 108,
-          "clip_replays": 1829,
-          "steps": 1032700,
-          "replay_s": 1348.733057577163,
+          "replays": 109,
+          "clip_replays": 5604,
+          "steps": 4715514,
+          "replay_s": 2928.5628753975034,
           "min_workers": 1,
-          "max_workers": 1,
+          "max_workers": 2,
           "unique_exclusions": {
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 59
+            "100": 60
           }
         }
       },
@@ -5053,12 +5053,12 @@
         },
         "witness": {
           "saves": 66,
-          "replays": 243,
-          "clip_replays": 4071,
-          "steps": 2539107,
-          "replay_s": 4380.652679149061,
+          "replays": 257,
+          "clip_replays": 30650,
+          "steps": 28360371,
+          "replay_s": 17613.36368707195,
           "min_workers": 1,
-          "max_workers": 1,
+          "max_workers": 2,
           "unique_exclusions": {
             "99": 0,
             "99.9": 0,

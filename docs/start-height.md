@@ -200,6 +200,18 @@ See the [queue example](queue.md#test-slow-low-starts-from-motion-decode)
 to reproduce the nomination and submit one policy.
 Full nominal replay remains necessary for any claim of perfect coverage.
 
+Of the 4,044 eligible starts, 12 were already in the first 108 common
+motions. The 256 shortest remaining clips ruled out none of the eight
+open saves. Another nomination covered one more eligible start before
+we replayed the last 3,775 on all eight saves.
+
+Those 30,200 replays found **one failure**. The final MimicNow seed 2
+policy failed at step 909 of 998, or 18.18 seconds into a 19.96-second
+motion. A two-second check would have missed it. This rules out perfect
+coverage for all 180 MimicNow Budget30 saves across seeds 1–3. The
+timing gives no evidence that the starting height caused this failure.
+All seven XMimic saves finished these 3,775 motions.
+
 ## Reproduce a cohort
 
 Start with the [validated store](full323k.md), the final development

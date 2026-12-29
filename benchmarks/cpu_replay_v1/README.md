@@ -300,12 +300,15 @@ A single nominal failure rules a save out of the 100% speedrun.
 | 108 | 8 | 0 | 8 | 160 | 83,832 | 180.36 |
 | 364 | 8 | 0 | 8 | 2,048 | 763,736 | 876.31 |
 | 384 | 8 | 0 | 8 | 160 | 87,552 | 98.79 |
+| 4,159 | 8 | 1 | 7 | 30,200 | 29,463,135 | 14,722.60 |
+| 4,181 | 7 | 0 | 7 | 154 | 40,943 | 89.94 |
 
-Each row gives incremental cost and the resulting common set. Through
-384 motions, each replay used one worker. The initial alignment took
-two passes. Across all nine runs, the initial selections and these
-rounds together used 15,282 rollouts, 9,630,945 steps and 13,071.77
-recorded replay seconds.
+Each row gives incremental cost and the resulting common set. The
+initial alignment took two passes. Each replay used one worker except
+the round ending at 4,159, which used two. Across all nine runs, the
+initial selections and these rounds together used 45,636 rollouts,
+39,135,023 steps and 27,884.31 seconds summed across replays. This
+sum measures elapsed time per replay, including periods of contention.
 
 - From 32 to 76 motions, nominations used 16 development policies and
   three XMimic Official nominal replays. The three journals had 2,005,
@@ -321,13 +324,21 @@ recorded replay seconds.
   still eligible. At 384, the three XMimic Official nominal replays
   supplied another 20 motions, using 4,682 sealed batches from seeds
   2 and 3 alongside the complete first seed.
+- At 4,159 we finished checking the remaining 3,775 slow, low starts.
+  The last MimicNow seed 2 save failed on one of them, at step 909 of
+  998. All 180 MimicNow and 188 PartyMimic saves now have at least one
+  confirmed failure.
+- At 4,181 all three XMimic Official nominal replays were complete.
+  Of the 126 motions that failed at least once, 104 had already been
+  screened. All seven remaining saves finished the other 22 motions.
 
 The [development audit](../g1_dev_v1/full323k.json) records the
-accumulated costs. Of 568 Budget30 saves across seeds 1–3, 560 have
-at least one nominal failure. Seven XMimic seed 3 saves and the last
-MimicNow seed 2 save remain unresolved. Only a complete replay can
-certify perfect coverage. The largest observed failure count among
-these 568 saves was 22, below the 32 allowed at 99.99%.
+accumulated costs. Of 568 Budget30 saves across seeds 1–3, **561**
+have at least one nominal failure. The remaining seven are XMimic
+seed 3 saves at 1,215.61, 1,317.99, 1,624.58, 1,650.20, 1,675.83,
+1,726.83 and 1,777.93 seconds. Only a complete replay can certify
+perfect coverage. The largest failure count found by this screening
+was 22, below the 32 allowed at 99.99%.
 
 ## Repeat a 50 Hz controller on two physical cores
 

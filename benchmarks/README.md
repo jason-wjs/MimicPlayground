@@ -30,10 +30,11 @@ recommendation.
 | Question | Start here |
 | --- | --- |
 | Where are failures already known? | [Development replays](g1_dev_v1/) · [Coverage by checkpoint](index.html#dev) |
+| Which Full-323K Budget30 saves could still pass every motion? | [Screening costs and unresolved saves](cpu_replay_v1/#what-remains-after-screening-all-nine-full-budget30-runs) · [How to nominate motions](../docs/queue.md#test-slow-low-starts-from-motion-decode) |
 | Does NablaMimic track motions from earlier shards more reliably? | [Working sets and paired outcomes](../docs/nabla-access.md) · [Aggregates](g1_nabla_access_v1/) |
 | When did tracking change during training? | [Checkpoint history](g1_curves_v1/) · [Explorer](index.html#history) |
 | What changed with more updates, smaller motion buffers or a new reward? | [Training studies](g1_studies_v1/) · [XMimic experiments](g1_research_v1/) · [Explorer](index.html#studies) |
-| Does the same seed reproduce across H100s? | [XMimic repeats](g1_research_v1/#repeat-the-same-training-on-a-second-h100) | Six repeated runs and 18 pairs of exports replayed under three conditions |
+| Does the same seed reproduce across H100s? | [Six repeated XMimic runs and 18 pairs of exports](g1_research_v1/#repeat-the-same-training-on-a-second-h100) |
 | Are low starts harder for the same recording? | [Start-height study](../docs/start-height.md) · [Official](g1_starts_v1/official.json) · [Budget30](g1_starts_v1/budget30.json) |
 | Which early failures would a paired test miss? | [All Motion Decode starts](../docs/start-height.md#which-starts-do-the-pairs-miss) · [Counts by policy](g1_starts_v1/population/) |
 | Do failures occur early or late in a motion? | [Full-323K timing](g1_failure_timing_v1/) · [Window definitions](../docs/failure-timing.md) |

@@ -619,18 +619,18 @@ def test_full_witness_table_accounts_for_every_round_after_alignment():
     assert counts[-1][3] == sum(not p["failure_floor"] for r in runs for p in r["nominal_trace"])
 
 
-def test_full_candidates_share_at_least_384_motion_checks_without_certifying_them():
+def test_full_candidates_share_at_least_4181_motion_checks_without_certifying_them():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
     formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
     points = [p for r in formal for p in r["nominal_trace"]]
     assert len(points) == 568
-    assert sum(p["failure_floor"] > 0 for p in points) >= 560
+    assert sum(p["failure_floor"] > 0 for p in points) >= 561
     for method, label, seed, added, remaining in (
         ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5 + 3 * 9, 0),
-        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + (384 - 69), 1),
+        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + (4159 - 69), 0),
         ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 19, 0),
-        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (384 - 69), 7),
+        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (4181 - 69), 7),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"
@@ -638,7 +638,7 @@ def test_full_candidates_share_at_least_384_motion_checks_without_certifying_the
         row = next(r for r in rows if (r["method"], r["seed"], r["recipe"]) == (method, seed, "budget30"))
         latest = row["subset_costs"]["witness"]
         assert latest["clip_replays"] >= initial["clip_replays"] + added
-        if label == "mn" and seed == 1:
+        if label == "mn":
             assert row["nominal_trace"][-1]["failure_floor"] >= 1
         unresolved = sum(not p["failure_floor"] and not p["full_nominal"] for p in row["nominal_trace"])
         assert unresolved <= remaining
