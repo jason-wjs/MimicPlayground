@@ -1,0 +1,60 @@
+# Does access to a motion predict better tracking?
+
+The [BONES training logs](nabla.md#upstream-schedule-under-the-same-time-limit)
+show which motion shards were available to each NablaMimic policy. In
+Official, each formal seed could use only its first 16 shards before
+the last durable save. Each seed saw a different permutation. This
+lets us compare two policies on exactly the same motions when only one
+could have trained on them.
+
+This exploratory analysis was specified after reviewing training
+schedules, aggregate development scores and the first complete
+Budget30 result, before examining outcomes by shard. It uses the whole
+129,514-motion benchmark. It adds no training split or ranking rule.
+
+## Compare both directions
+
+1. Within one recipe, use the last eligible policy of each formal
+   seed, 1, 2 and 3. Verify the training logs and declared order of
+   the shuffled 2,000-motion shards, including the shorter last shard.
+   The actor saved at an exchange still reflects the previous working
+   set. Count a shard as available only if training could use it for
+   at least one update before that save.
+2. Mark membership in the first two working sets, eight shards each.
+   For Official, the last actors at updates 3,000, 2,750 and 2,750
+   had access to exactly those sets. For Budget30, the first two
+   sets match the same seed in Official. All 65 shards were available
+   before each final save. The Budget30 comparison therefore concerns
+   order and possible repeated exposure.
+3. For a seed pair A and B, select motions in A's first 16 shards and
+   outside B's first 16. Compare A and B on those motions. Repeat with
+   A and B reversed. Each side contributes the same number of motions.
+
+| Seed pair | A only | B only | Both | Neither |
+|---|---:|---:|---:|---:|
+| 1 and 2 | 24,000 | 24,000 | 8,000 | 73,514 |
+| 1 and 3 | 28,000 | 28,000 | 4,000 | 69,514 |
+| 2 and 3 | 22,000 | 22,000 | 10,000 | 75,514 |
+
+## Measures and limits
+
+The primary measure is the **difference in nominal failure rate** in
+percentage points. Subtract the rate outside the first 16 from the
+rate inside them. Average the two directions equally and show them
+individually. Report all three seed pairs. Keep motions failed by
+both policies in both denominators.
+
+Secondary measures use the same comparison with 20 ms delay or
+randomized dynamics. For each condition separately, compare local
+MPJPE and horizontal root drift only where all three policies completed
+the motion. Average differences across motions in each direction
+before giving both directions equal weight. If either direction lacks
+shared successes, leave the balanced error difference undefined.
+
+A negative result means fewer failures or smaller errors for the
+policy with the motion in its first 16 shards. Motions can reappear in
+multiple pairs and seeds affect optimization as well as order. Actual
+per-motion sampling is unknown. Compare policies within a recipe only.
+The [two training revisions](../benchmarks/g1_recipe_pairs_v1/) and
+their exchange schedules differ. This design cannot isolate the causal
+effect of showing the trainer a particular motion.
