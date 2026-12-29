@@ -393,6 +393,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       <label class="stacked">Experiment<select id="group"></select></label>
     </div>
     <p id="source"></p>
+    <p id="viewError" role="status" hidden>This link does not match a view in this release. Choose an experiment above.</p>
   </section>
   <nav aria-label="View">
     <button data-view="trade">Trade-offs</button>
@@ -492,6 +493,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <div class="section-title">
       <h2 id="tableTitle"></h2>
       <div class="row"><small id="status"></small>
+        <a id="viewLink" title="Open this experiment and view with the default filters">Bookmark view</a>
         <button id="exportRows" disabled aria-label="Download visible results as CSV">Download CSV</button>
       </div>
     </div>
@@ -1333,6 +1335,8 @@ function source(limits=bounds()){
 }
 function setView(view){
   state.view=view;
+  get("viewLink").href=viewHash(current(),view);
+  get("viewError").hidden=true;
   state.sort=null;
   state.main=null;
   const speed=view==="speed", curve=view==="curve", robust=view==="robust";
@@ -1348,7 +1352,7 @@ function setView(view){
   options("y",fields.map(k=>[k,label(k)]),curve?"screenError":robust?"dr_failed":"mpjpe_mm");
   draw();
 }
-function reset(){
+function reset(view="trade"){
   const g=current();
   state.hidden.clear();get("covered").checked=false;get("allSeeds").checked=false;
   get("limits").open=false;
@@ -1374,7 +1378,7 @@ function reset(){
     matchedSeeds(g).length+" of 3 seeds available for every listed method. A recommendation requires all three matched seeds.":"Additional seeds. Exploratory evidence only.";
   text("source",cohort+" "+fmt(g.frames-g.clips)+" nominal control steps for a complete pass.");
   text("footer",g.protocol+" · "+recipeName(g.recipe)+" · Only aggregate metrics are embedded.");
-  setView("trade");
+  setView(view);
 }
 function compareSaves(box,r,last){
   const item=current().conditions?.earlier?.find(p=>keyOf(p)===keyOf(r));
@@ -2146,8 +2150,27 @@ for(const btn of document.querySelectorAll("[data-view]"))btn.onclick=()=>setVie
 for(const id of ["seed","covered","allSeeds","x","y","level"])get(id).onchange=draw;
 for(const c of caps)c.oninput=draw;
 for(const c of targets)c.oninput=draw;
-get("group").onchange=reset;get("reset").onclick=reset;
-reset();
+get("group").onchange=()=>reset();get("reset").onclick=()=>reset();
+function viewHash(group,view){
+  return "#board/"+[group.scope,group.recipe,group.cohort,view].map(encodeURIComponent).join("/");
+}
+function followLink(){
+  const hash=window.location.hash;
+  get("viewError").hidden=true;
+  if(!hash.startsWith("#board/"))return;
+  for(const btn of document.querySelectorAll("[data-view]")){
+    const view=btn.dataset.view, index=groups.findIndex(g=>viewHash(g,view)===hash);
+    if(index<0)continue;
+    get("group").value=String(index);
+    reset(view);
+    window.scrollTo(0,0);
+    return;
+  }
+  get("viewError").hidden=false;
+}
+get("viewLink").onclick=()=>{if(window.location.hash===get("viewLink").hash)followLink()};
+window.addEventListener("hashchange",followLink);
+reset();followLink();
 new ResizeObserver(()=>plot(source())).observe(get("plot"));
 function directions(stripe,legend,change,total){
   stripe.replaceChildren();legend.replaceChildren();

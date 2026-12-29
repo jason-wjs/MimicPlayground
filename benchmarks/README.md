@@ -37,6 +37,7 @@ recommendation.
 | Are low starts harder for the same recording? | [Start-height study](../docs/start-height.md) · [Official](g1_starts_v1/official.json) · [Budget30](g1_starts_v1/budget30.json) |
 | Which early failures would a paired test miss? | [All Motion Decode starts](../docs/start-height.md#which-starts-do-the-pairs-miss) · [Counts by policy](g1_starts_v1/population/) |
 | Do failures occur early or late in a motion? | [Full-323K timing](g1_failure_timing_v1/) · [Window definitions](../docs/failure-timing.md) |
+| Which motions fail across training seeds? | [Three-seed overlap](g1_failure_timing_v1/#which-motions-fail-repeatedly) · [Joint timing histogram](g1_failure_timing_v1/xm-official-overlap.json) |
 | What did training cost and which weights were retained? | [Compute and archives](compute_v1/) · [Explorer](index.html#compute) |
 | What limits replay throughput and controller latency? | [CPU measurements](cpu_replay_v1/) · [Queue guide](../docs/queue.md) |
 

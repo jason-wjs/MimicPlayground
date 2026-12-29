@@ -6,6 +6,33 @@ import json
 from pathlib import Path
 
 
+def check_view_links(page, source, groups):
+    # Lookup uses stable identifiers. A release may reorder or add experiments.
+    last = groups[-1]
+    link = page.locator("#viewLink")
+    base = f"#board/{last['scope']}/{last['recipe']}/{last['cohort']}/"
+    page.goto(source.as_uri() + base + "speed")
+    page.locator('[data-view="speed"][aria-pressed=true]').wait_for()
+    assert page.locator("#group").input_value() == str(len(groups) - 1)
+    assert link.get_attribute("href") == base + "speed"
+    page.locator("#seed").select_option(index=1)
+    page.locator('[data-view="pareto"]').click()
+    assert link.get_attribute("href") == base + "pareto"
+    page.goto(source.as_uri() + base + "robust")
+    page.locator('[data-view="robust"][aria-pressed=true]').wait_for()
+    assert page.locator("#seed").input_value() == "all"
+    page.goto(source.as_uri() + "#board/unknown/official/comparison/speed")
+    page.locator("#viewError").wait_for()
+    assert link.get_attribute("href") == base + "robust"
+    page.goto(source.as_uri() + "#board/%ZZ")
+    assert page.locator("#viewError").is_visible()
+    page.goto(source.as_uri() + "#dev")
+    page.locator("#viewError").wait_for(state="hidden")
+    assert link.get_attribute("href") == base + "robust"
+    page.goto(source.as_uri())
+    page.locator("#group").select_option(index=0)
+
+
 def check(page, source, width):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
@@ -17,6 +44,7 @@ def check(page, source, width):
     )
     assert not repeated_ids, repeated_ids
     payload = json.loads(page.locator("#mplay-data").text_content())
+    check_view_links(page, source, payload["groups"])
     rows = page.locator("#body tr[data-key]")
 
     def layout():

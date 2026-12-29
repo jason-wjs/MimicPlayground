@@ -162,6 +162,16 @@ replays still agreed at every horizon on all 1,466 paired motions.
 |---|---:|---:|---:|---:|---:|
 | 1 | 12 | 12 | 0 | 0 | 15 |
 | 2 | 13 | 13 | 1 | 14 | 28 |
+| 3 | 12 | 12 | 0 | 2 | 17 |
+
+The [third XMimic policy](../benchmarks/g1_starts_v1/population/xm-official-s3.json)
+failed on 32 clips by two seconds, including 15 from discovery
+recordings. Of the remaining 17, 12 were slow, low starts from ten
+recordings. All 12 failed within half a second. One was in the paired
+sample. Short and full replays again agreed on every paired clip.
+The [joint timing table](../benchmarks/g1_failure_timing_v1/#which-motions-fail-repeatedly)
+counts shared failures across all start types, including the discovery
+recordings.
 
 The slow, low count changed by one. The larger difference came from
 the 111,273 slow starts at reference height, where the second policy

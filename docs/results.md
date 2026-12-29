@@ -4,6 +4,18 @@ Keep the run tree on authorized storage. Only aggregate reporting artifacts
 belong under `benchmarks/`. The [offline explorer](../benchmarks/index.html)
 requires no server, external assets or credentials.
 
+## Link to an experiment
+
+Select the experiment and panel, then use **Bookmark view**. The link
+opens that dataset, recipe, seed cohort and panel with default filters.
+For example, open the [Budget30 learning curves](../benchmarks/index.html#board/bones129k/budget30/comparison/curve)
+or [Official trade-offs](../benchmarks/index.html#board/bones129k/official/comparison/trade).
+To share a view across checkouts, append the part starting with
+`#board/` to the recipient's own copy of the explorer. The link uses
+names, so adding new experiments does not change its meaning. If a view
+is missing in a release, the page displays a warning. Use **Download CSV**
+to preserve a particular selection of policies and filters.
+
 ## Verify a release offline
 
 After `uv sync --locked --python 3.12`, run the check from the repository root.

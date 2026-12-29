@@ -15,6 +15,7 @@ COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohort
     [
         (1, 55, 216_153_497, 2, 30, 32, 2.33032124, 5.561795),
         (2, 75, 216_142_874, 0, 33, 44, 10.41622511, 24.85781819),
+        (3, 64, 216_155_311, 3, 31, 32, 1.99744417, 4.76725280),
     ],
 )
 def test_full_xmimic_nominal_failure_timing_matches_recorded_exposure(
@@ -40,6 +41,27 @@ def test_full_xmimic_nominal_failure_timing_matches_recorded_exposure(
     assert decode["failed"] * bones["clips"] / bones["failed"] / decode["clips"] == pytest.approx(clip_ratio)
 
 
+def test_full_xmimic_three_seed_overlap_distinguishes_early_and_late_failures():
+    root = COHORTS.parents[1]
+    (dev,) = dashboard.dev_groups(
+        [root / "g1_dev_v1/full323k.json"],
+        failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
+    )
+    (row,) = [
+        r
+        for r in dev["runs"]
+        if (r["method"], r["recipe"]) == ("xmimic", "official") and "failure_overlap" in r
+    ]
+    counts = row["failure_overlap"]["nominal"]
+    assert counts["bones_seed"]["full"] == [129502, 10, 0, 2]
+    assert counts["100style"]["full"] == [3753, 0, 0, 0]
+    decode = counts["motion_decode"]
+    assert decode["full"] == [190058, 79, 6, 29]
+    assert decode["windows"][:2] == [[190133, 11, 1, 27], [190113, 23, 2, 27]]
+    assert decode["windows"][-1] == [0, 0, 0, 0]
+    assert sum(i * n for i, n in enumerate(decode["full"])) == 49 + 73 + 56
+
+
 def test_full_xmimic_start_population_reconciles_each_seed_with_its_paired_prefixes():
     root = COHORTS.parents[1]
     starts = root / "g1_starts_v1"
@@ -51,7 +73,7 @@ def test_full_xmimic_start_population_reconciles_each_seed_with_its_paired_prefi
     rows = {
         r["seed"]: r["windows"] for r in dev["starts"]["official"]["population"] if r["method"] == "xmimic"
     }
-    for seed, low, ref_first, ref_two, total in [(1, 12, 0, 0, 15), (2, 13, 1, 14, 28)]:
+    for seed, low, ref_first, ref_two, total in [(1, 12, 0, 0, 15), (2, 13, 1, 14, 28), (3, 12, 0, 2, 17)]:
         windows = rows[seed]
         for horizon in ("25", "50", "100"):
             view = windows[horizon]
@@ -378,8 +400,7 @@ def test_full_xmimic_earlier_saves_rule_out_9999_but_leave_999_open(seed, minimu
     )
     trace = row["nominal_trace"]
     assert len(trace) == 23
-    if seed in (1, 2):
-        assert trace[-1]["full_nominal"] and trace[-1]["failure_floor"] == {1: 55, 2: 75}[seed]
+    assert trace[-1]["full_nominal"] and trace[-1]["failure_floor"] == {1: 55, 2: 75, 3: 64}[seed]
     assert all(not p["full_nominal"] and minimum <= p["failure_floor"] <= 323 for p in trace[:-1])
     witness = row["subset_costs"]["witness"]
     assert witness["clip_replays"] >= 20 * 16 + 22 * 81

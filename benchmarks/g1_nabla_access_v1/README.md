@@ -1,6 +1,6 @@
 # NablaMimic working sets on BONES-129K
 
-Use **Robustness** in the [explorer](../index.html) to select a recipe and
+Open [Budget30 robustness](../index.html#board/bones129k/budget30/comparison/robust) to select a recipe and
 compare tracking on the same motions when different training seeds
 loaded them in a different order. The [analysis and reproduction
 guide](../../docs/nabla-access.md) defines the two directions,
