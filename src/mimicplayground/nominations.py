@@ -183,6 +183,17 @@ def freeze(store, xml, sources, out, limit, *, exclude=(), from_profile="nominal
         "ids": ids,
         "ids_sha256": selection_digest(ids),
     }
+    return {
+        **_publish(out, payload),
+        **provenance,
+        **({"excluded": dropped} if prior else {}),
+        "policies": len(policies),
+        "parts": sum(p["parts"] for p in policies.values()),
+    }
+
+
+def _publish(out, payload):
+    """Install one complete private list without replacing a previous selection."""
     raw = json.dumps(payload, allow_nan=False, sort_keys=True).encode() + b"\n"
     out.parent.mkdir(exist_ok=True, parents=True, mode=0o700)
     with NamedTemporaryFile(dir=out.parent) as temp:
@@ -190,13 +201,57 @@ def freeze(store, xml, sources, out, limit, *, exclude=(), from_profile="nominal
         temp.flush()
         os.fsync(temp.fileno())
         os.link(temp.name, out)
+    return {"candidates": len(payload["ids"]), "nomination_sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def freeze_starts(store, xml, discovery, out, limit, *, exclude=()):
+    """Select full references by starting state alone. Only fresh rollouts can rule out a save."""
+    from . import full, start_probe
+
+    if type(limit) is not int or not 1 <= limit <= SIZES["screen"]:
+        raise ValueError("Limit must be between 1 and 4096")
+    identity, bounds = selection(store, "full", False)
+    if identity["scope"] != full.SCOPE or identity["protocol"] != full.PROTOCOL:
+        raise ValueError("Low-start selection requires a verified Full-323K library")
+    xml_digest = sha(xml)
+    discovery_digest, original = _read_list(discovery)
+    source_ids = _verified_ids(original, identity, bounds, xml_digest)
+    prior, used = set(), set()
+    for path in exclude:
+        digest, data = _read_list(path)
+        used.update(_verified_ids(data, identity, bounds, xml_digest))
+        prior.add(digest)
+    motions = json.loads((store / "library.json").read_bytes())["motions"]
+    drop = {motions[i].get("source_sha256") for i in source_ids}
+    states = np.load(store / "states.npy", mmap_mode="r", allow_pickle=False)
+    speed, low, _ = start_probe.start_bands(motions, states[[b[1] for b in bounds]])
+    eligible = set()
+    for i in np.flatnonzero(low & (speed <= start_probe.SLOW_MPS)).tolist():
+        m = motions[i]
+        if (
+            m.get("subset") == "motion_decode"
+            and m["resampled_frames"] >= start_probe.FRAMES
+            and m["source_sha256"] not in drop
+        ):
+            eligible.add(i)
+    if not eligible - used:
+        raise ValueError("No remaining low starts after exclusions")
+    ids = sorted(sorted(eligible - used, key=lambda i: (motions[i]["resampled_frames"], i))[:limit])
+    payload = {
+        "schema": SCHEMA,
+        "identity": identity,
+        "xml_sha256": xml_digest,
+        "selection": "motion-decode-slow-low-v1",
+        "discovery_sha256": discovery_digest,
+        "excluded_sha256": sorted(prior),
+        "ids": ids,
+        "ids_sha256": selection_digest(ids),
+    }
     return {
-        "candidates": len(ids),
-        **provenance,
-        **({"excluded": dropped} if prior else {}),
-        "policies": len(policies),
-        "parts": sum(p["parts"] for p in policies.values()),
-        "nomination_sha256": hashlib.sha256(raw).hexdigest(),
+        **_publish(out, payload),
+        "eligible": len(eligible),
+        "excluded": len(eligible & used),
+        "planned_steps": sum(motions[i]["resampled_frames"] - 1 for i in ids),
     }
 
 

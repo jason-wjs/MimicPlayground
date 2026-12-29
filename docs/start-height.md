@@ -166,6 +166,8 @@ between rounds, omit their motions too. Each selected clip gets its full
 reference and a fresh nominal replay. Record the number of saves tested,
 new exclusions, motions attempted, control steps and worker time in the
 [screening audit](../benchmarks/cpu_replay_v1/#what-remains-after-screening-all-nine-full-budget30-runs).
+See the [queue example](queue.md#test-slow-low-starts-from-motion-decode)
+to reproduce the nomination and submit one policy.
 Full nominal replay remains necessary for any claim of perfect coverage.
 
 ## Reproduce a cohort

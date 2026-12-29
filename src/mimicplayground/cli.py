@@ -62,6 +62,19 @@ def main():
     c.add_argument(
         "--exclude", type=Path, action="append", default=[], help="Omit motions from a prior private list"
     )
+    c = sub.add_parser(
+        "nominate-starts", help="Select low, slow Motion Decode starts for full-length witnesses"
+    )
+    c.add_argument("--store", type=Path, required=True)
+    c.add_argument("--xml", type=Path, default=xml)
+    c.add_argument("--discovery", type=Path, required=True, help="Omit all recordings in this private list")
+    c.add_argument(
+        "--exclude", type=Path, action="append", default=[], help="Omit individual motions from a prior list"
+    )
+    c.add_argument(
+        "--limit", type=int, default=256, help="Select the shortest remaining motions, up to 4,096"
+    )
+    c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("coverage", help="Audit nominal speedrun evidence without starting a replay")
     c.add_argument("run", type=Path)
     c.add_argument("--costs", action="store_true", help="Include measured subset work and unique exclusions")
@@ -292,6 +305,10 @@ def main():
         result = freeze(
             a.store, a.xml, a.sources, a.out, a.limit, exclude=a.exclude, from_profile=a.from_profile
         )
+    elif a.cmd == "nominate-starts":
+        from .nominations import freeze_starts
+
+        result = freeze_starts(a.store, a.xml, a.discovery, a.out, a.limit, exclude=a.exclude)
     elif a.cmd == "replay-bench":
         result = replay_benchmark.run(a)
     elif a.cmd == "check-controller":

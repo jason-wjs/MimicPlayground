@@ -364,6 +364,37 @@ it. Rerunning either list reuses its verified result. The board checks
 the digest in the folder name and takes the largest observed failure
 count across rounds. Lists may overlap, so their counts never add up.
 
+### Test slow, low starts from Motion Decode
+
+The [population check](start-height.md#which-starts-do-the-pairs-miss)
+identified slow starts with low pelvis height as candidates for early
+failure. The `nominate-starts` command uses the same height, speed and
+length thresholds on the complete Full-323K reference library. It needs
+the original private discovery list. All segments from the recordings
+in that list are ineligible. Each `--exclude` removes only the individual
+motions on a previous list. Include every earlier list tested across
+the remaining policies.
+
+```bash
+first="$PRIVATE/low-shortest.json"
+prior=(--exclude "$ids" --exclude "$PRIVATE/nomination-02.json")
+.venv/bin/mplay nominate-starts --store "$FULL_STORE" --xml "$XML" \
+  --discovery "$DISCOVERY" "${prior[@]}" --limit 256 --out "$first"
+.venv/bin/mplay queue add "$Q" "$RUN" --python "$EXPORT_PY" \
+  --store "$FULL_STORE" --xml "$XML" --stage witness \
+  --failures-from "$first" --unresolved 100
+```
+
+The command takes the shortest eligible clips first, breaking ties by
+library ID. `planned_steps` counts the reference control steps per policy
+in the selected list. Failures can reduce the executed count. Run the
+queue with the [resource limits above](#submit-and-drain-a-finite-queue)
+and check `mplay coverage`. For a second round, repeat the nomination with
+`--limit 4096 --exclude "$first"`, retaining the earlier exclusions and
+choosing a fresh output file. Each witness uses the whole reference,
+including every step after the first two seconds. The selection alone
+cannot change the coverage record.
+
 ### Measure which checks helped
 
 Run `.venv/bin/mplay coverage "$RUN" --costs` to audit completed subsets.
