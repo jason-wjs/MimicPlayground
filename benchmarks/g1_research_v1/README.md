@@ -55,6 +55,24 @@ and 3,089 seconds for the candidate. Both reused compiled programs.
 The [publication example](../../docs/research.md#publish-a-development-comparison)
 regenerates the three matched updates from the private runs.
 
+## Difficult starts
+
+The [sampling comparison](hard-moments.json) raises the requested share of
+starts near difficult moments from 20% to 40% after the initial 30% phase
+ends at update 850. Every policy completed the 512 motions in each condition.
+Each cell is the median of the three within-seed changes.
+
+| Updates | Nominal ΔMPJPE (mm) | Nominal ΔP95 MPJPE (mm) | 20 ms delay ΔMPJPE (mm) | Randomized ΔMPJPE (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| 6,000 | +0.146 | +1.496 | +0.214 | +0.044 |
+| 36,000 | +0.164 | +0.205 | +0.275 | +0.081 |
+| 72,000 | +0.230 | −1.155 | +0.168 | +0.236 |
+
+At 72,000 updates, the nominal 95th percentile of per-motion MPJPE fell by
+1.155, 1.296 and 0.419 mm for seeds 1, 2 and 3. Mean nominal error rose by
+0.230, 0.525 and 0.153 mm. Only 193, 127 and 204 of the 512 motions improved.
+Mean error also rose under delay and randomized dynamics in every seed.
+
 ## Read a report
 
 Each JSON file records one contrast. Each entry in `pairs` holds one training
