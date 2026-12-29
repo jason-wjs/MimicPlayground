@@ -91,3 +91,30 @@ recover every single-seed count in every duration and failure band.
 This measures repeatability on training motions. Multiple windows
 can come from one recording. Seed agreement alone cannot separate
 reference difficulty, controller limitations and simulator effects.
+
+### Reproduce the overlap table
+
+Choose the three `nominal` directories or the three `final` directories
+of the final saves, in seed order. Each must cover the complete library.
+The command reads one replay at a time and aligns motions by global ID.
+
+```bash
+.venv/bin/mplay failure-overlap "$SEED1" "$SEED2" "$SEED3" \
+  --store "$FULL_STORE" --out runs/xm-official-overlap.json
+```
+
+Publish the aggregate beside its three single-seed files in
+`benchmarks/g1_failure_timing_v1/`. Under **Dev results**, choose
+Full-323K, the recipe and the formal seed group. Change **Count
+failures through** to move between the whole motion and a fixed
+horizon. Choosing one seed hides the joint table. Replace a nominal
+aggregate with the three-condition version once all three are complete.
+
+Each nonzero histogram entry has five integers. The first gives the
+zero-based scheduled duration band. The next three give the zero-based
+failure intervals for seeds 1, 2 and 3. A value of −1 means completion.
+The last field counts distinct motions. The release check matches the
+three export digests in order, requires the same method, recipe and
+evaluation environment, and projects the joint table back onto each
+single-seed table. Neither clip IDs nor source paths are needed in
+the public release.

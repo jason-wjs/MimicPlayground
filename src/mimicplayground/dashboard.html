@@ -802,6 +802,16 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </table>
       </div>
       <p>A motion qualifies if the reference reaches the selected time, even if the policy fell earlier. A dash indicates no eligible motions. The last three columns always use whole replays, counting simulated time up to termination.</p>
+      <section id="overlap" hidden>
+        <h3>Do the same motions fail across seeds?</h3>
+        <p>Each eligible motion counts once. The last column gives the fraction of motions with a failure that failed at all three seeds. A dash means none failed in the selected window.</p>
+        <div class="grid" role="region" aria-label="Number of training seeds failing on the same motion" tabindex="0">
+          <table>
+            <thead><tr><th>Tracker</th><th>Source</th><th>Never</th><th>One seed</th><th>Two seeds</th><th>All three</th><th>All / any</th></tr></thead>
+            <tbody id="overlapRows"></tbody>
+          </table>
+        </div>
+      </section>
     </details>
     <details id="starts" hidden>
       <summary id="startTitle">Paired starts</summary>
@@ -2606,6 +2616,9 @@ if(dev.length){
     text("exposureScope","Complete replays for "+included.length+" of "+rows.length+
       " selected policies under this condition. Each replay covers all 323,439 training motions. The source blocks differ in duration and content.");
     const names={bones_seed:"BONES-SEED",motion_decode:"Motion Decode","100style":"100STYLE"};
+    const cohorts=included.filter(r=>r.failure_overlap?.[profile]&&
+      included.filter(other=>other.method===r.method).length===3);
+    get("overlap").hidden=!cohorts.length;
     function draw(){
       bars.replaceChildren();body.replaceChildren();
       const k=Number(picker.value),marks=[];
@@ -2627,6 +2640,19 @@ if(dev.length){
       }
       const high=Math.max(0,...marks.map(m=>m.rate||0));
       for(const {mark,rate} of marks)mark.style.width=(high&&rate?100*rate/high:0)+"%";
+      const overlap=get("overlapRows");
+      overlap.replaceChildren();
+      for(const r of cohorts){
+        for(const [key,name] of Object.entries(names)){
+          const group=r.failure_overlap[profile][key];
+          const counts=k<0?group.full:group.windows[k];
+          const failed=counts[1]+counts[2]+counts[3];
+          const tr=node("tr",overlap);
+          node("th",tr,display(r.method));node("td",tr,name);
+          for(const n of counts)node("td",tr,fmt(n),"overlapCount");
+          node("td",tr,failed?fmt(100*counts[3]/failed,1)+"%":"—");
+        }
+      }
     }
     picker.onchange=draw;draw();
   }

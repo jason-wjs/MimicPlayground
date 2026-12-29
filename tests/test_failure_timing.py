@@ -60,6 +60,182 @@ def test_zero_eligible_and_zero_failures_are_distinct(replays):
     assert result["windows"][-3:] == [[1, 0], [0, 0], [0, 0]]
 
 
+@pytest.fixture
+def seeds(replays, monkeypatch):
+    from mimicplayground import failure_overlap as overlap
+
+    examples = []
+    for i in range(3):
+        meta, motions, rows = copy.deepcopy(replays)
+        meta["policy_sha256"] = str(i + 1) * 64
+        if i == 1:
+            # This seed recovers four failures. The 100-step failure persists.
+            for j in (1, 2, 4, 6):
+                rows[j]["nominal"] = {"steps": motions[j]["resampled_frames"] - 1, "failed": False}
+        if i == 2:
+            rows[6]["nominal"] = {"steps": 51, "failed": True}
+            rows[4]["nominal"] = {"steps": 101, "failed": False}
+        meta["profiles"]["nominal"] = {
+            k: sum(r["nominal"][k] for r in rows.values()) for k in ("steps", "failed")
+        }
+        examples.append((meta, motions, dict(reversed(rows.items())) if i == 1 else rows))
+    monkeypatch.setattr(timing, "evidence", lambda store, k: examples[k])
+    reports = [timing.collect(None, i) for i in range(3)]
+    joint = overlap.collect(None, [0, 1, 2])
+    return joint, reports, examples
+
+
+def test_failure_overlap_tracks_motion_ids_and_the_planned_horizon(seeds):
+    from mimicplayground import failure_overlap as overlap
+
+    joint, reports, examples = seeds
+    assert "/secret" not in json.dumps(joint)
+    result = overlap.checked(joint, reports)["nominal"]["bones_seed"]
+    assert result["full"] == [2, 1, 3, 1]
+    assert result["windows"][0] == [4, 1, 1, 0]
+    assert result["windows"][1] == [2, 0, 1, 1]
+    for index, h in enumerate(timing.HORIZONS):
+        expected = [0] * 4
+        for i, m in enumerate(examples[0][1]):
+            if m["resampled_frames"] - 1 >= h:
+                n = sum(r[i]["nominal"]["failed"] and r[i]["nominal"]["steps"] <= h for _, _, r in examples)
+                expected[n] += 1
+        assert result["windows"][index] == expected
+
+
+def test_stress_overlap_and_zero_eligible(seeds):
+    from mimicplayground import failure_overlap as overlap
+
+    _, _, examples = seeds
+    for j, (meta, motions, rows) in enumerate(examples):
+        motions[6]["resampled_frames"] = 501
+        rows[6]["nominal"] = {"steps": 500, "failed": False}
+        sums = {k: sum(r["nominal"][k] for r in rows.values()) for k in ("steps", "failed")}
+        meta["profiles"] = {p: sums for p in PROFILES}
+        for r in rows.values():
+            r.update({p: r["nominal"].copy() for p in PROFILES})
+    timing.SOURCES["bones_seed"] = (7, 1149)
+    reports = [timing.collect(None, i) for i in range(3)]
+    joint = overlap.collect(None, [0, 1, 2])
+    result = overlap.checked(joint, reports)
+    assert result["dr"] == result["delay20"] == result["nominal"]
+    assert result["dr"]["bones_seed"]["windows"][-1] == [0] * 4
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "extra",
+        "duplicate",
+        "zero",
+        "type",
+        "too_long",
+        "wrong_count",
+        "missing",
+        "wrong_seed",
+        "occurrence",
+        "condition",
+        "schedule",
+        "implementation",
+        "fields",
+    ],
+)
+def test_failure_overlap_must_reproduce_every_seed_and_failure_interval(seeds, bad):
+    from mimicplayground import failure_overlap as overlap
+
+    joint, reports, _ = seeds
+    rows = joint["profiles"]["nominal"]["bones_seed"]
+    if bad == "extra":
+        joint["private"] = [1]
+    elif bad == "duplicate":
+        rows.insert(0, rows[0])
+    elif bad == "zero":
+        rows[0][-1] = 0
+    elif bad == "type":
+        rows[0][-1] = True
+    elif bad == "too_long":
+        rows[0][1] = 2
+    elif bad == "wrong_count":
+        rows[1][-1] += 1
+    elif bad == "missing":
+        rows.pop()
+    elif bad == "wrong_seed":
+        reports.reverse()
+    elif bad == "occurrence":
+        row = next(r for r in rows if r[0] == 6)
+        row[1] = 1
+    elif bad == "condition":
+        joint["profiles"]["dr"] = joint["profiles"]["nominal"]
+    elif bad == "schedule":
+        reports[1]["profiles"]["nominal"]["bones_seed"][1]["planned"] += 1
+    elif bad == "implementation":
+        reports[2]["ort"] = "other"
+    else:
+        rows[0].append(0)
+    with pytest.raises(ValueError):
+        overlap.checked(joint, reports)
+
+
+def test_duplicate_export_or_changed_environment_invalidates_overlap(seeds):
+    from mimicplayground import failure_overlap as overlap
+
+    _, _, examples = seeds
+    for selected in ([0, 1], [0, 1, 2, 2], [0, 0, 1]):
+        with pytest.raises(ValueError):
+            overlap.collect(None, selected)
+    examples[1][0]["mujoco"] = "changed"
+    with pytest.raises(ValueError):
+        overlap.collect(None, [0, 1, 2])
+
+
+def test_overlap_import_binds_the_three_formal_saves_even_if_sorted_first(seeds, tmp_path):
+    from mimicplayground import failure_overlap as overlap
+
+    joint, records, _ = seeds
+    dest = tmp_path / "group.json"
+    inputs = SimpleNamespace(store=None, replays=[0, 1, 2], out=dest)
+    overlap.publish(inputs)
+    assert json.loads(dest.read_text()) == joint
+    with pytest.raises(FileExistsError):
+        overlap.publish(inputs)
+    paths = [dest]
+    runs = []
+    for seed, r in enumerate(records, 1):
+        path = tmp_path / f"single-{seed}.json"
+        path.write_text(json.dumps(r))
+        paths.append(path)
+        runs.append(
+            {
+                "seed": seed,
+                "method": "example",
+                "recipe": "official",
+                "policy_sha256": r["policy_sha256"],
+                "nominal_trace": [
+                    {
+                        "full_nominal": True,
+                        "failure_floor": timing.checked(r)["nominal"]["bones_seed"]["failed"],
+                    }
+                ],
+            }
+        )
+
+    def attach(files, policies):
+        data = {FULL.scope: {"runs": copy.deepcopy(policies)}}
+        source = {FULL.scope: {**records[0], "runs": policies}}
+        timing.attach(files, data, source, None)
+        return data[FULL.scope]["runs"]
+
+    a, b, c = attach(paths, runs)
+    assert a["failure_overlap"]["nominal"]["bones_seed"]["full"] == [2, 1, 3, 1]
+    assert all("failure_overlap" not in r for r in (b, c))
+    for subset in (paths[:-1], [*paths, dest]):
+        with pytest.raises(ValueError):
+            attach(subset, runs)
+    for change in ({"method": "other"}, {"recipe": "budget30"}, {"seed": 0}, {"seed": 1}):
+        with pytest.raises(ValueError):
+            attach(paths, [*runs[:2], runs[2] | change])
+
+
 @pytest.mark.parametrize(
     "field,value",
     [

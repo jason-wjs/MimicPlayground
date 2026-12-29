@@ -1096,6 +1096,13 @@ def check(page, source, width):
                     if condition in r.get("failure_timing", {})
                 ]
                 assert bool(tables) == page.locator("#exposure").is_visible()
+                overlaps = [
+                    r["failure_overlap"][condition]
+                    for r in selected_rows
+                    if condition in r.get("failure_overlap", {})
+                    and sum(t["method"] == r["method"] for t in selected_rows) == 3
+                ]
+                assert bool(overlaps) == page.locator("#overlap").is_visible()
                 if tables:
                     horizons = page.locator("#exposureWindow")
                     for index in (*range(6), -1):
@@ -1111,6 +1118,25 @@ def check(page, source, width):
                             expected
                         )
                         assert page.locator("#exposureBars .measure").count() == len(expected)
+                        if overlaps:
+                            repeated = page.locator("#overlapRows tr").evaluate_all(
+                                "rows => rows.map(r => Array.from(r.children).slice(2).map(c=>c.textContent))"
+                            )
+                            counts = [
+                                s["windows"][index] if index >= 0 else s["full"]
+                                for table in overlaps
+                                for s in table.values()
+                            ]
+                            assert sorted(t[:4] for t in repeated) == sorted(
+                                [f"{n:,}" for n in row] for row in counts
+                            )
+                            for *cells, ratio in repeated:
+                                n = [int(s.replace(",", "")) for s in cells]
+                                total = sum(n[1:])
+                                if total:
+                                    assert abs(float(ratio.removesuffix("%")) - 100 * n[3] / total) <= 0.051
+                                else:
+                                    assert ratio == "—"
                     horizons.select_option("1")
                     layout()
                 pairs = [

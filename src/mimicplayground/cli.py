@@ -227,6 +227,12 @@ def main():
     c.add_argument("replay", type=Path, help="Complete nominal or final replay directory")
     c.add_argument("--store", type=Path, required=True)
     c.add_argument("--out", type=Path, required=True)
+    c = sub.add_parser("failure-overlap", help="Count Full-323K motions failing at one, two or three seeds")
+    c.add_argument(
+        "replays", type=Path, nargs=3, help="Full replays of the same method and recipe at seeds 1, 2 and 3"
+    )
+    c.add_argument("--store", type=Path, required=True)
+    c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")
     c.add_argument("reports", type=Path, nargs="*", help="Release directories or aggregate report JSON files")
     c.add_argument("--benchmarks", type=Path, help="Rebuild all published panels from a benchmarks directory")
@@ -379,6 +385,10 @@ def main():
         result = publish(a)
     elif a.cmd == "failure-timing":
         from .failure_timing import publish
+
+        result = publish(a)
+    elif a.cmd == "failure-overlap":
+        from .failure_overlap import publish
 
         result = publish(a)
     elif a.cmd == "library-consistency":

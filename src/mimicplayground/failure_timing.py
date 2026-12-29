@@ -25,7 +25,7 @@ def _empty():
     return [{"clips": 0, "planned": 0, "steps": 0, "falls": [0] * (i + 1)} for i in range(len(HORIZONS) + 1)]
 
 
-def collect(store, replay):
+def collect(store, replay, *, observations=None):
     meta, motions, rows = evidence(store, replay)
     if (
         meta["scope"] != FULL.scope
@@ -40,13 +40,18 @@ def collect(store, replay):
         length = motion["resampled_frames"] - 1
         source = motion.get("subset", "bones_seed")
         group = bisect_right(HORIZONS, length)
+        if observations is not None:
+            observations[i] = source, group, {}
         for p, m in outcomes.items():
             b = tables[p][source][group]
             b["clips"] += 1
             b["planned"] += length
             b["steps"] += m["steps"]
-            if m["failed"]:
-                b["falls"][bisect_left(HORIZONS, m["steps"])] += 1
+            interval = bisect_left(HORIZONS, m["steps"]) if m["failed"] else -1
+            if interval >= 0:
+                b["falls"][interval] += 1
+            if observations is not None:
+                observations[i][2][p] = interval
     record = {
         "schema": SCHEMA,
         "diagnostic_only": True,
@@ -155,8 +160,14 @@ def publish(args):
 
 def attach(paths, datasets, sources, ranked):
     """Only the policy with a matching complete nominal trace may display these counts."""
+    from . import failure_overlap
+
+    policies, cohorts = {}, []
     for path in paths:
         data = read(path)
+        if isinstance(data, dict) and data.get("schema") == failure_overlap.SCHEMA:
+            cohorts.append(data)
+            continue
         result = checked(data)
         source = sources.get(FULL.scope, {})
         if any(source.get(k) != data[k] for k in ENVIRONMENT):
@@ -189,3 +200,6 @@ def attach(paths, datasets, sources, ranked):
                     if any(b["failed"] != sources_by_name[k]["failed"] for k, b in blocks.items()):
                         raise ValueError("Different failure counts in library comparison")
         row["failure_timing"] = result
+        policies[data["policy_sha256"]] = data, row
+    for cohort in cohorts:
+        failure_overlap.attach(cohort, policies)
