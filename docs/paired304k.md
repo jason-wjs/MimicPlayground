@@ -262,12 +262,22 @@ a matched update count. The elapsed times can differ between runs.
 | 1 | G1 | 3,079.78 | 286 | 286 | 0 / 0 |
 | 1 | H2 | 2,924.20 | 288 | 287 | 1 / 0 |
 | 1 | A3 | 2,980.16 | 288 | 288 | 0 / 0 |
+| 2 | G1 | 2,825.80 | 288 | 288 | 0 / 0 |
+| 2 | H2 | 3,316.58 | 288 | 288 | 0 / 0 |
+| 2 | A3 | 3,587.17 | 288 | 288 | 0 / 0 |
 
 In seed 1, all three robots completed 285 intervals at native duration.
 Matching G1 duration changed one outcome. H2 fell on a motion that it
 had completed at native duration. The other 284 shared completions
 persisted. Seven intervals were incomplete in all five replays. The A3
 numerical stop above counts as incomplete.
+
+In seed 2 the three totals match, but the successful motions differ.
+G1 and H2 completed one interval A3 missed. A3 completed another
+interval that both G1 and H2 missed. Both differences occurred at both
+durations and in both seeds. The same seven intervals remained incomplete
+in every replay. Another 284 passed every replay, leaving three intervals
+whose outcome changed between seeds. Seed 2 had no numerical stops.
 
 In the [explorer](../benchmarks/index.html#morph), choose **Changed
 outcomes only**. Each row groups source intervals with the same pattern
