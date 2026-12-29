@@ -134,6 +134,25 @@ def test_full_budget30_replays_cover_six_runs_with_a_22_motion_screen():
     assert total == 8030
 
 
+def test_full_candidates_share_at_least_32_motion_checks_without_certifying_them():
+    root = COHORTS.parents[1]
+    rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
+    for method, label, seed, extra, pending in (
+        ("mimicnow", "mn", 1, 10, 4),
+        ("mimicnow", "mn", 2, 10, 8),
+        ("mimicnow", "mn", 3, 10, 8),
+        ("xmimic", "xm", 3, 9, 19),
+    ):
+        suffix = "-round2" if label == "xm" else ""
+        path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"
+        initial = json.loads(path.read_bytes())["subset_costs"]["witness"]
+        row = next(r for r in rows if (r["method"], r["seed"], r["recipe"]) == (method, seed, "budget30"))
+        latest = row["subset_costs"]["witness"]
+        assert latest["clip_replays"] >= initial["clip_replays"] + pending * extra
+        unresolved = sum(not p["failure_floor"] and not p["full_nominal"] for p in row["nominal_trace"])
+        assert unresolved <= pending
+
+
 def test_budget30_release_uses_the_first_guarded_trial_on_the_exact_policy():
     root = COHORTS.parents[1]
     path = root / "budget30_g1_v1/comparison.json"

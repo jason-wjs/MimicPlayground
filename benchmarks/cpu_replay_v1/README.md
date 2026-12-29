@@ -153,6 +153,14 @@ All 176 additional rollouts finished, covering 182,590 control steps.
 The checks ruled out no additional saves. Passing the shared subset
 still leaves all 39 unverified on the complete library.
 
+After the three nominal journals reached 2,005 sealed batches, the same
+19 sources supplied five new motions. Each of the 39 remaining policies
+passed all five. The additional 195 rollouts used 195,312 control steps
+and 338.34 seconds on one worker. They bring the common screen to
+32 motions. For all 39 saves the time to perfect coverage remains
+unresolved. The [development audit](../g1_dev_v1/full323k.json) includes
+these costs. No subset success enters the full-library leaderboard.
+
 ## Repeat a 50 Hz controller on two physical cores
 
 The [paired timing audit](latency-bones-budget30.json) covers every
