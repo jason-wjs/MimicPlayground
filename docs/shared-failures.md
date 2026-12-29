@@ -154,3 +154,34 @@ the sensitivity checks. Selecting a single seed hides this comparison.
 In the accuracy table, choose **Individual seeds** to inspect the
 averages contributing to each median. Its controls use whole motions
 and are independent of the failure threshold and time window.
+
+### Include the original BONES training runs
+
+Use the same nine Full replays as above. Add both options below along
+with `--paired-errors` to produce one combined report. Supply the path
+to the Official BONES comparison JSON and each policy's private
+three-condition `final` directory in the same order as its Full partner.
+
+```bash
+.venv/bin/mplay shared-failures \
+  "$XM1" "$XM2" "$XM3" "$MN1" "$MN2" "$MN3" "$PARTY1" "$PARTY2" "$PARTY3" \
+  --store "$FULL_STORE" --overlaps "$XM_OVERLAP" "$MN_OVERLAP" "$PARTY_OVERLAP" \
+  --paired-errors --bones-report "$BONES_REPORT" \
+  --bones-replays "$BX1" "$BX2" "$BX3" "$BM1" "$BM2" "$BM3" "$BP1" "$BP2" "$BP3" \
+  --out runs/shared-with-bones.json
+```
+
+The reader checks the pinned BONES fixture and the source, ID and
+planned duration of every motion before comparing outcomes. The
+`retention.failures` rows contain two nine-bit failure masks and a
+count. The first mask describes BONES training and the second Full
+training. In both, bit zero is XMimic seed 1 and bit eight is
+PartyMimic seed 3. Two zero masks select the common completions.
+
+To verify the means, combine the common group with `bones_other` to
+recover each BONES policy's all-motion scores. Combine it with
+`full_only` to recover the means on the original nine-way Full
+intersection for the BONES block. Weight each group by its count.
+The release check verifies the Full failure patterns, each BONES
+failure total and all available [per-seed pairs](full323k.md#did-the-larger-library-change-tracking-on-bones).
+Reproducing each joint count still requires the private replays.

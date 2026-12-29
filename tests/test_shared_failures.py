@@ -74,6 +74,227 @@ def accuracy_panel(panel, monkeypatch):
     return trials, cohorts, records
 
 
+@pytest.fixture
+def retention_panel(accuracy_panel, monkeypatch):
+    from dataclasses import replace
+
+    from mimicplayground import conditions, retention
+    from mimicplayground.nominations import selection_digest
+    from mimicplayground.sim import PROFILES
+
+    trials, cohorts, records = accuracy_panel
+    spec = replace(retention.BONES, clips=3, frames=201)
+    monkeypatch.setattr(retention, "BONES", spec)
+    manifest = timing.full.manifest_fields(spec) | {
+        "xml_sha256": "a" * 64,
+        "mujoco": "test",
+        "ort": "test",
+        "recipe": "official",
+        "rules_sha256": "c" * 64,
+        "budget_s": 1800,
+        "gpu": "H100",
+        "memory_mib": 81559,
+        "driver": "test",
+        "runs": {},
+    }
+    ranked, raw = {}, {}
+    for j in range(9):
+        method, seed = shared.METHODS[j // 3], j % 3 + 1
+        name = f"{method}-official-s{seed}"
+        source = manifest["runs"][name] = {
+            "upstream": "e" * 40,
+            "adapter_sha256": "d" * 64,
+            "checkpoint_sha256": f"{j + 100:064x}",
+            "policy_sha256": f"{j + 200:064x}",
+        }
+        rows = {}
+        for i, n in enumerate([49, 50, 99]):
+            # Recover XMimic s1 and MimicNow s1. PartyMimic s1 fails on both libraries.
+            failed = (j, i) in {(0, 0), (3, 1), (6, 1)}
+            steps = 1 if failed else n
+            row = {
+                "steps": steps,
+                "progress": steps / n,
+                "failed": failed,
+                "mpjpe_mm": 10 + i + 9 * j,
+                "root_xy_cm": 26 - i - j,
+            }
+            rows[i] = {p: row.copy() for p in PROFILES}
+        point = {
+            "method": method,
+            "recipe": "official",
+            "seed": seed,
+            "run": name,
+            "count": 3,
+            "seconds": 61 + j,
+            "root_xy_cm": 25 - j,
+        }
+        profiles = {}
+        for p in PROFILES:
+            sample = [r[p] for r in rows.values()]
+            obs = profiles[p] = {
+                "steps": sum(r["steps"] for r in sample),
+                "failed": sum(r["failed"] for r in sample),
+                "mpjpe_mm": 11 + j * 9,
+                "root_xy_cm": 25 - j,
+            }
+            prefix = "" if p == "nominal" else p + "_"
+            point.update({prefix + k: v for k, v in obs.items()})
+        ranked[spec.scope, method, "official", seed] = manifest, point
+        raw[j] = (
+            manifest.copy()
+            | {
+                "policy_sha256": source["policy_sha256"],
+                "profiles": profiles,
+                "count": 3,
+                "split": "full",
+                "ids_sha256": selection_digest(range(3)),
+            },
+            dict(reversed(rows.items())),
+        )
+    monkeypatch.setattr(conditions, "replay", lambda path: raw[path])
+    return trials, cohorts, records, ranked, raw
+
+
+def test_retention_matches_all_eighteen_policies_and_separates_lost_from_recovered(retention_panel):
+    _, cohorts, records, ranked, _ = retention_panel
+    data = shared.collect(None, range(9), cohorts, paired_errors=True, bones=(ranked, range(9)))
+    view = shared.checked(data, cohorts, records, ranked=ranked)
+    assert view["paired_errors"]["bones_seed"]["common_clips"] == 2
+    result = view["retention"]
+    assert (result["clips"], result["common_clips"]) == (3, 1)
+    assert result["lost"] == [0] * 7 + [1, 1]
+    assert result["recovered"] == [1, 0, 0, 1, 0, 0, 0, 0, 0]
+    assert result["both_failed"] == [0] * 6 + [1, 0, 0]
+    assert result["common"]["bones"]["mpjpe_mm"] == [12 + 9 * j for j in range(9)]
+    assert result["common"]["full"]["mpjpe_mm"] == [4 + 10 * j for j in range(9)]
+    assert result["common"]["bones"]["root_xy_cm"] == [24 - j for j in range(9)]
+    assert result["common"]["full"]["root_xy_cm"] == [28 - j for j in range(9)]
+    assert result["all"]["full"]["mpjpe_mm"] == [2 + 10 * j for j in range(9)]
+    assert result["all"]["bones"]["mpjpe_mm"] == [11 + 9 * j for j in range(9)]
+    assert result["seconds"] == list(range(61, 70))
+    assert "/private" not in json.dumps(data)
+
+
+@pytest.mark.parametrize("issue", ["order", "selection", "duration", "xml", "fixture", "prefix", "no_errors"])
+def test_retention_refuses_incompatible_libraries(retention_panel, issue):
+    trials, cohorts, _, ranked, raw = retention_panel
+    paths = list(range(9))
+    if issue == "order":
+        paths.reverse()
+    elif issue == "selection":
+        raw[0][0]["ids_sha256"] = "d" * 64
+    elif issue == "duration":
+        raw[0][1][0]["nominal"]["progress"] = 1 / 48
+    elif issue == "xml":
+        next(iter(ranked.values()))[0]["xml_sha256"] = "f" * 64
+    elif issue == "fixture":
+        next(iter(ranked.values()))[0]["fixture_sha256"] = "f" * 64
+    elif issue == "prefix":
+        for _, motions, _ in trials:
+            motions[2], motions[3] = motions[3], motions[2]
+    with pytest.raises(ValueError):
+        shared.collect(None, range(9), cohorts, paired_errors=issue != "no_errors", bones=(ranked, paths))
+
+
+@pytest.mark.parametrize(
+    "issue",
+    ["digest", "no_ranking", "lost", "old", "count", "order", "excess", "mean", "other", "all", "field"],
+)
+def test_public_retention_requires_evidence_and_checks_both_margins(retention_panel, issue):
+    _, cohorts, records, ranked, _ = retention_panel
+    data = shared.collect(None, range(9), cohorts, paired_errors=True, bones=(ranked, range(9)))
+    info = data["retention"]
+    if issue == "digest":
+        info["bones_sha256"] = "d" * 64
+    elif issue == "no_ranking":
+        ranked = {}
+    elif issue == "lost":
+        info["failures"][0][1] ^= 1
+    elif issue == "old":
+        info["failures"][0][0] ^= 2
+    elif issue == "count":
+        info["failures"][0][2] = True
+    elif issue == "order":
+        info["failures"].reverse()
+    elif issue == "excess":
+        info["failures"][-1][0] += 512
+    elif issue == "mean":
+        info["common"]["full"]["mpjpe_mm"][0] += 1
+    elif issue == "other":
+        info["bones_other"]["root_xy_cm"][3] -= 1
+    elif issue == "all":
+        next(iter(ranked.values()))[1]["mpjpe_mm"] += 1
+    elif issue == "field":
+        info["path"] = "/private"
+    with pytest.raises(ValueError):
+        shared.checked(data, cohorts, records, ranked=ranked)
+
+
+def test_retention_checks_existing_three_condition_comparisons(retention_panel):
+    _, cohorts, records, ranked, _ = retention_panel
+    data = shared.collect(None, range(9), cohorts, paired_errors=True, bones=(ranked, range(9)))
+    initial = next(iter(ranked.values()))[1]
+    profile = {"lost": 0, "recovered": 1}
+    initial["library_pair"] = {"profiles": {"nominal": profile}}
+    shared.checked(data, cohorts, records, ranked=ranked)
+    profile.update(lost=1, recovered=0)
+    with pytest.raises(ValueError, match="library pair"):
+        shared.checked(data, cohorts, records, ranked=ranked)
+
+
+def test_retention_handles_an_empty_intersection_without_imputing_a_zero_error(retention_panel):
+    _, cohorts, records, ranked, raw = retention_panel
+    # XMimic s2 loses the last remaining motion only after training on BONES.
+    meta, rows = raw[1]
+    rows[2]["nominal"]["failed"] = True
+    meta["profiles"]["nominal"]["failed"] = 1
+    list(ranked.values())[1][1]["failed"] = 1
+    data = shared.collect(None, range(9), cohorts, paired_errors=True, bones=(ranked, range(9)))
+    info = shared.checked(data, cohorts, records, ranked=ranked)["retention"]
+    assert info["common_clips"] == 0 and info["common"] is None
+    assert info["all"]["bones"]["root_xy_cm"][1] == 24
+    data["retention"]["common"]["full"] = info["all"]["full"]
+    with pytest.raises(ValueError, match="Empty motion"):
+        shared.checked(data, cohorts, records, ranked=ranked)
+
+
+def test_publish_retention_requires_matching_reports_and_replays(retention_panel, monkeypatch, tmp_path):
+    from mimicplayground import dashboard
+
+    _, cohorts, records, bindings, _ = retention_panel
+    files = []
+    for j, row in enumerate(cohorts):
+        files.append(tmp_path / f"overlap-{j}.json")
+        files[-1].write_text(json.dumps(row))
+    result = tmp_path / "public.json"
+    args = SimpleNamespace(
+        store=None,
+        replays=range(9),
+        overlaps=files,
+        paired_errors=True,
+        bones_report=tmp_path / "comparison.json",
+        bones_replays=None,
+        out=result,
+    )
+    with pytest.raises(ValueError, match="--bones-replays"):
+        shared.publish(args)
+    assert not result.exists()
+    monkeypatch.setattr(dashboard, "load_group", lambda path, *, ranked: ranked.update(bindings))
+    args.bones_replays = range(9)
+    assert shared.publish(args)["policies"] == 18
+    data = json.loads(result.read_bytes())
+    rows = [{"method": shared.METHODS[j // 3], "recipe": "official", "seed": j % 3 + 1} for j in range(9)]
+    policies = {rec["policy_sha256"]: (rec, rows[i]) for i, rec in enumerate(records)}
+    shared.attach(data, policies, cohorts, ranked=bindings)
+    assert rows[0]["retention"]["common_clips"] == 1
+    assert "retention" not in rows[0]["shared_failures"]
+    assert all("retention" not in r for r in rows[1:])
+    del data["paired_errors"]
+    with pytest.raises(ValueError, match="Missing paired"):
+        shared.checked(data, cohorts, records, ranked=bindings)
+
+
 def test_paired_errors_use_one_shared_set_and_weight_by_motion_across_sources(accuracy_panel):
     _, cohorts, records = accuracy_panel
     data = shared.collect(None, range(9), cohorts, paired_errors=True)
@@ -292,7 +513,15 @@ def test_attachment_requires_all_formal_official_policies_and_all_three_seed_tab
     groups = [write(i, c) for i, c in enumerate(cohorts)]
     inputs = [write(i + 3, r) for i, r in enumerate(records)]
     path = tmp_path / "all.json"
-    opts = SimpleNamespace(replays=range(9), overlaps=groups, out=path, store=None, paired_errors=False)
+    opts = SimpleNamespace(
+        replays=range(9),
+        overlaps=groups,
+        out=path,
+        store=None,
+        paired_errors=False,
+        bones_report=None,
+        bones_replays=None,
+    )
     shared.publish(opts)
     with pytest.raises(FileExistsError):
         shared.publish(opts)

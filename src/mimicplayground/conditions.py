@@ -70,7 +70,7 @@ def _stamp(manifest):
     return hashlib.sha256(json.dumps(manifest, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def measure(path, policy, manifest, common, *, sample=None, first=None):
+def measure(path, policy, manifest, common, *, sample=None, first=None, planned=None):
     summary, rows = replay(path)
     n = len(common)
     if (
@@ -85,6 +85,16 @@ def measure(path, policy, manifest, common, *, sample=None, first=None):
         raise ValueError("Different policy, motion library or replay runtime")
 
     # Retain only dense metric arrays between policies. Rollout order can differ.
+    if planned is not None and (
+        len(planned) != n
+        or any(
+            trial["steps"] > planned[i]
+            or not math.isclose(trial["progress"], trial["steps"] / planned[i], rel_tol=1e-12)
+            for i, row in rows.items()
+            for trial in row.values()
+        )
+    ):
+        raise ValueError("Different motion duration between evaluation libraries")
     if first is not None:
         from .after_coverage import match
 

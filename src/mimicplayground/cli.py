@@ -246,6 +246,10 @@ def main():
     c.add_argument(
         "--paired-errors", action="store_true", help="Compare errors on motions all nine policies complete"
     )
+    c.add_argument("--bones-report", type=Path, help="Official BONES comparison for the same nine seeds")
+    c.add_argument(
+        "--bones-replays", type=Path, nargs=9, help="BONES final replays in the same order as Full-323K"
+    )
     c.add_argument("--store", type=Path, required=True)
     c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")

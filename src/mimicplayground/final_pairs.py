@@ -101,13 +101,13 @@ def motion_deltas(delta):
     }
 
 
-def measure(paths, pair):
+def measure(paths, pair, *, planned=None):
     """Release the raw rows of each replay before loading the next one."""
     trials = []
     for path, (manifest, row, source) in zip(paths, pair, strict=True):
         n = manifest["clips"]
         _, values, failures, summary = conditions.measure(
-            path, source["policy_sha256"], manifest, np.ones(n, dtype=bool)
+            path, source["policy_sha256"], manifest, np.ones(n, dtype=bool), planned=planned
         )
         if (
             summary.get("ids_sha256") != selection_digest(range(n))

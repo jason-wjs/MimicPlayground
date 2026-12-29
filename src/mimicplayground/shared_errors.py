@@ -27,7 +27,7 @@ def fill(values, meta, rows):
             raise ValueError("Different all-motion error in nominal replay")
 
 
-def _means(values):
+def means(values):
     if not len(values):
         return None
     return dict(zip(ERRORS, values.mean(axis=0).T.tolist(), strict=True))
@@ -36,18 +36,18 @@ def _means(values):
 def collect(values, patterns, sources):
     """Columns 0 and 1 identify the source and duration. All other columns are failure intervals."""
     common = (patterns[:, 2:] == -1).all(axis=1)
-    result = {"all": _means(values)}
+    result = {"all": means(values)}
     for i, key in enumerate(sources):
         mask = patterns[:, 0] == i
         result[key] = {
-            "common": _means(values[mask & common]),
-            "other": _means(values[mask & ~common]),
-            "all": _means(values[mask]),
+            "common": means(values[mask & common]),
+            "other": means(values[mask & ~common]),
+            "all": means(values[mask]),
         }
     return result
 
 
-def _array(obj, n):
+def checked_array(obj, n):
     if not n:
         if obj is not None:
             raise ValueError("Empty motion set has no tracking error")
@@ -77,9 +77,9 @@ def checked(data, tables):
             raise ValueError("Expected the shared completions and their complement")
         bins = group["full"][0]
         n, common = sum(bins), bins[0]
-        kept = _array(errors["common"], common) * common
-        other = _array(errors["other"], n - common) * (n - common)
-        full = _array(errors["all"], n)
+        kept = checked_array(errors["common"], common) * common
+        other = checked_array(errors["other"], n - common) * (n - common)
+        full = checked_array(errors["all"], n)
         if not np.allclose((kept + other) / n, full, rtol=1e-10, atol=1e-12):
             raise ValueError("Tracking errors disagree within a source")
         total += n
@@ -87,7 +87,7 @@ def checked(data, tables):
         overall += full * n
         matched += kept
         view[key] = {"clips": n, "common_clips": common, "all": errors["all"], "common": errors["common"]}
-    if not np.allclose(overall / total, _array(data["all"], total), rtol=1e-10, atol=1e-12):
+    if not np.allclose(overall / total, checked_array(data["all"], total), rtol=1e-10, atol=1e-12):
         raise ValueError("Source errors contradict the pooled replay")
     view["library"] = {
         "clips": total,

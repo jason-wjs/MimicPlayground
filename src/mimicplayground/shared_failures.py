@@ -5,7 +5,7 @@ from collections import Counter
 
 import numpy as np
 
-from . import failure_overlap, shared_errors
+from . import failure_overlap, retention, shared_errors
 from . import failure_timing as timing
 from .compare import read
 from .nominations import valid_digest
@@ -27,7 +27,9 @@ def _policy_groups(groups):
     return groups
 
 
-def collect(store, paths, cohorts, *, paired_errors=False):
+def collect(store, paths, cohorts, *, paired_errors=False, bones=None):
+    if bones is not None and not paired_errors:
+        raise ValueError("Comparing training libraries requires paired errors")
     if len(paths) != 9 or len(cohorts) != 3:
         raise ValueError("Expected three replays per tracker and three overlap reports")
     groups = _policy_groups([c.get("policies") if isinstance(c, dict) else None for c in cohorts])
@@ -72,7 +74,9 @@ def collect(store, paths, cohorts, *, paired_errors=False):
     }
     if values is not None:
         data["paired_errors"] = shared_errors.collect(values, matrix, sources)
-    checked(data, cohorts, records)
+    if bones is not None:
+        data["retention"] = retention.collect(bones, METHODS, data, matrix, lengths, values)
+    checked(data, cohorts, records, ranked=bones[0] if bones is not None else None)
     return data
 
 
@@ -110,7 +114,7 @@ def _source(rows, margins):
     return {"full": tables[-1], "windows": tables[:-1]}
 
 
-def checked(data, cohorts, records):
+def checked(data, cohorts, records, *, ranked=None):
     if len(records) != 9 or len(cohorts) != 3:
         raise ValueError("Expected nine complete policies and three overlap reports")
     for m, cohort in enumerate(cohorts):
@@ -121,7 +125,7 @@ def checked(data, cohorts, records):
             raise ValueError("Different reference schedules across trackers")
     if (
         not isinstance(data, dict)
-        or data.keys() - {"paired_errors"}
+        or data.keys() - {"paired_errors", "retention"}
         != {"schema", "diagnostic_only", *ENVIRONMENT, "policies", "sources"}
         or data["schema"] != SCHEMA
         or data["diagnostic_only"] is not True
@@ -138,6 +142,12 @@ def checked(data, cohorts, records):
     }
     if "paired_errors" in data:
         result["paired_errors"] = shared_errors.checked(data["paired_errors"], result)
+    if "retention" in data:
+        if "paired_errors" not in result:
+            raise ValueError("Missing paired Full-323K measurements")
+        result["retention"] = retention.checked(
+            data["retention"], METHODS, ranked, data, result["paired_errors"]["bones_seed"]
+        )
     return result
 
 
@@ -158,19 +168,34 @@ def attach(data, policies, overlaps, *, ranked=None):
             raise ValueError("Expected one overlap per Official tracker in the specified order")
         cohorts.append(found[0])
     records, rows = zip(*(policies[k] for g in groups for k in g), strict=True)
-    counts = checked(data, cohorts, records)
+    counts = checked(data, cohorts, records, ranked=ranked)
     if "paired_errors" in counts:
         view = counts.pop("paired_errors")
         shared_errors.verify_ranked(view, rows, ranked or {})
         rows[0]["shared_errors"] = view
+    if "retention" in counts:
+        rows[0]["retention"] = counts.pop("retention")
     rows[0]["shared_failures"] = counts
 
 
 def publish(args):
+    from .dashboard import load_group
+
+    bones = None
+    if args.bones_report or args.bones_replays:
+        if not (args.bones_report and args.bones_replays and args.paired_errors):
+            raise ValueError("Supply --bones-report, --bones-replays and --paired-errors together")
+        ranked = {}
+        load_group(args.bones_report, ranked=ranked)
+        bones = ranked, args.bones_replays
     data = collect(
-        args.store, args.replays, [read(p) for p in args.overlaps], paired_errors=args.paired_errors
+        args.store,
+        args.replays,
+        [read(p) for p in args.overlaps],
+        paired_errors=args.paired_errors,
+        bones=bones,
     )
     with args.out.open("x") as f:
         json.dump(data, f, indent=2, allow_nan=False)
         f.write("\n")
-    return {"policies": 9, "out": str(args.out)}
+    return {"policies": 18 if bones else 9, "out": str(args.out)}
