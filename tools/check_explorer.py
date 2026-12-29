@@ -364,6 +364,9 @@ def check(page, source, width):
     for i, series in enumerate(curves):
         page.locator("#historyCase").select_option(index=i)
         assert f"{series['common_success']:,} shared" in page.locator("#historySummary").inner_text()
+        start, stop = series["targets"][0], series["targets"][-1]
+        span = f"{start:,}–{stop:,}" + ("" if series["axis"] == "updates" else " s")
+        assert span in page.locator("#historyCase option:checked").inner_text()
         page.locator("#historyKeys button").last.click()
         points = series["runs"][-1]["points"]
         training = series["runs"][-1].get("training")

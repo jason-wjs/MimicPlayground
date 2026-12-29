@@ -1701,9 +1701,13 @@ if(curves.length){
   };
   const axes={update:"Training update",checkpoint_s:"Save time (s)",trainer_s:"Trainer time (s)"};
   const descriptions={study:"Training study",native6h:"Native 6 h"};
+  const selectionTitle=c=>{
+    const span=fmt(c.targets[0])+"–"+fmt(c.targets.at(-1));
+    if(c.axis==="updates")return "Updates "+span;
+    return (c.axis==="trainer_before"?"Trainer":"Observer")+" cutoffs "+span+" s";
+  };
   const groupTitle=c=>[c.title,display(c.method),descriptions[c.recipe]||recipeName(c.recipe),
-    c.recipe==="study"?c.layout:null,c.axis==="updates"?"Updates "+fmt(c.targets[0])+"–"+fmt(c.targets.at(-1)):
-      c.axis==="trainer_before"?"Trainer cutoffs":"Observer cutoffs",
+    c.recipe==="study"?c.layout:null,selectionTitle(c),
     c.runs.map(r=>"s"+r.seed).join(", ")].filter(Boolean).join(" · ");
   const dataset=()=>curves[+get("historyCase").value];
   const key=()=>get("historyMetric").value;
@@ -1899,11 +1903,13 @@ if(studies.length){
     root_xy_cm:["Root drift"," cm",2],saturation:["Saturation","%",3],
     target_rate_rad_s:["Target rate"," rad/s",2],checkpoint_s:["Checkpoint time"," s",2]
   };
-  const researchNames={joint_reward:"Joint reward",hard_moments:"Difficult motions",delay_randomization:"Delay training",training_duration:"More updates"};
+  const researchNames={joint_reward:"Joint reward",hard_moments:"Difficult motions",delay_randomization:"Delay training",
+    delay_joint_reward:"Joint reward with delay training",training_duration:"More updates"};
   const variants={control:"Control",joint:"Joint reward","hard-moments":"Difficult motions","delay-control":"Delay control",delay:"Delay training","delay-joint":"Delay and joint reward"};
   function groupName(s){
     const kind=s.contrast?researchNames[s.contrast]:s.kind==="duration"?"Duration":"Velocity precision";
-    return [s.title,display(s.method),kind,s.layout].filter(Boolean).join(" · ");
+    const horizon=s.devices?fmt(s.iterations)+" updates per run":null;
+    return [s.title,display(s.method),kind,s.layout,horizon].filter(Boolean).join(" · ");
   }
   function comparison(s){
     const [a,b]=s.points;
@@ -1975,7 +1981,8 @@ if(studies.length){
       "Both policies trained for "+fmt(s.points[0].update)+" updates. The measured times can differ."):
       duration?"Compare the last save within "+fmt(s.cut)+" seconds with the final save of the same run.":
       "Compare FP32 and half-precision joint velocities "+(s.kind==="fixed_update"?"at update "+fmt(s.points[0].update)+".":"at the last save within "+fmt(s.budget)+" seconds.");
-    text("studyQuestion",question+(s.method==="nablamimic"?" The six-hour training clock starts after initialization. Cuts and saves use elapsed time from process launch.":"")+(s.seed===0?" Seed 0 is a calibration run.":""));
+    const matching=s.devices?" Each pair shares one H100. The study used "+fmt(s.devices)+" physical "+(s.devices===1?"device.":"devices."):"";
+    text("studyQuestion",question+matching+(s.method==="nablamimic"?" The six-hour training clock starts after initialization. Cuts and saves use elapsed time from process launch.":"")+(s.seed===0?" Seed 0 is a calibration run.":""));
     const bars=get("studyBars"),body=get("studyRows"),counts=get("outcomes");
     bars.replaceChildren();body.replaceChildren();counts.replaceChildren();
     const rows=p.rows.map((r,i)=>({...r,...s.points[i]}));

@@ -1701,9 +1701,13 @@ if(curves.length){
   };
   const axes={update:"Training update",checkpoint_s:"Save time (s)",trainer_s:"Trainer time (s)"};
   const descriptions={study:"Training study",native6h:"Native 6 h"};
+  const selectionTitle=c=>{
+    const span=fmt(c.targets[0])+"–"+fmt(c.targets.at(-1));
+    if(c.axis==="updates")return "Updates "+span;
+    return (c.axis==="trainer_before"?"Trainer":"Observer")+" cutoffs "+span+" s";
+  };
   const groupTitle=c=>[c.title,display(c.method),descriptions[c.recipe]||recipeName(c.recipe),
-    c.recipe==="study"?c.layout:null,c.axis==="updates"?"Updates "+fmt(c.targets[0])+"–"+fmt(c.targets.at(-1)):
-      c.axis==="trainer_before"?"Trainer cutoffs":"Observer cutoffs",
+    c.recipe==="study"?c.layout:null,selectionTitle(c),
     c.runs.map(r=>"s"+r.seed).join(", ")].filter(Boolean).join(" · ");
   const dataset=()=>curves[+get("historyCase").value];
   const key=()=>get("historyMetric").value;
