@@ -49,6 +49,37 @@ each failure or that the methods would behave similarly on hardware.
 An exclusive failure at one threshold can still fail a different
 tracker at fewer seeds. No policy selection or new ranking is implied.
 
+## How accurately do the nine policies follow the same motions?
+
+We specified this additional comparison after observing the three
+nominal XMimic replays and before any complete Full-323K nominal
+MimicNow or PartyMimic results. The shared-failure question above
+retains its own threshold. For tracking error, require **every one of
+the nine policies** to finish the same motion under nominal control.
+This avoids an advantage from evaluating different policies on
+different sets of successes.
+
+The primary quantity is local MPJPE in millimeters. For each policy,
+average over the shared completions in the complete library, weighting
+each motion equally. Report the three means and their median for each
+tracker alongside the three observed checkpoint times. Use the same
+motion set for horizontal root error in centimeters. Also report the
+three individual sources. Pool by motion count before taking a median
+over seeds. Never average source medians.
+
+As a sensitivity check, repeat the means on **all** motions, including
+the observed prefix of each failed replay. Keep failure counts and the
+size of the intersection visible. Choosing shared completions favors
+easier motions. Including failures makes the observation length depend
+on each policy. Neither view measures generalization. A nominal result
+alone cannot qualify a policy for the three-condition Pareto frontier.
+
+The shared count must equal the no-failure cell at the one-seed
+threshold for the whole motion. The common set and its complement must
+recover each policy's all-motion errors. Empty sets have no mean. Check
+the aggregate against the full replay, and against the ranked results
+when those policies also have complete three-condition reports.
+
 ## Reproduce the comparison
 
 Build the [individual and within-method tables](failure-timing.md#reproduce-the-overlap-table)
