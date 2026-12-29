@@ -247,6 +247,10 @@ save failed in each remaining run. The 16 candidates each replayed all
 15 new motions, using 109,989 control steps and 246.28 seconds on one
 worker across 240 rollouts.
 
+At 5,455 sealed batches, all 13 remaining saves passed seven more
+motions. These 91 rollouts added 26,039 control steps and 92.32
+seconds on one worker. The common screen now covers 76 motions.
+
 The [development audit](../g1_dev_v1/full323k.json) records the
 accumulated costs. Of 568 Budget30 saves across seeds 1–3, 555 have
 at least one nominal failure. Thirteen saves remain unresolved.

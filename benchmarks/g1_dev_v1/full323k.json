@@ -1159,10 +1159,10 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 102,
-          "clip_replays": 1514,
-          "steps": 905229,
-          "replay_s": 1144.2837063707411,
+          "replays": 103,
+          "clip_replays": 1521,
+          "steps": 907232,
+          "replay_s": 1152.1656765677035,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
@@ -1563,10 +1563,10 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 116,
-          "clip_replays": 1634,
-          "steps": 1078442,
-          "replay_s": 1419.4410174675286,
+          "replays": 121,
+          "clip_replays": 1669,
+          "steps": 1088457,
+          "replay_s": 1446.858008876443,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
@@ -5053,10 +5053,10 @@
         },
         "witness": {
           "saves": 66,
-          "replays": 201,
-          "clip_replays": 1866,
-          "steps": 1646810,
-          "replay_s": 3063.4303382374346,
+          "replays": 208,
+          "clip_replays": 1915,
+          "steps": 1660831,
+          "replay_s": 3120.4524763673544,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
