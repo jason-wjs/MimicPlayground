@@ -62,6 +62,24 @@ Failures were rare outside the discovery recordings. Height alone gives
 little guidance about which motions to prioritize for replay. The test
 leaves later failures and starts above the speed limit unmeasured.
 
+## Budget30 results
+
+The [nine 30-minute policies](../benchmarks/g1_starts_v1/budget30.json)
+used the same 733 recording pairs, replay runtime and horizons as the
+official group. Every reference-height start reached two seconds.
+
+| Tracker | 0.5 s | 1 s | 2 s | All three seeds |
+|---|---|---|---|---:|
+| MimicNow | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0 |
+| PartyMimic | 0, 0, 0 | 0, 0, 0 | 0, 1, 1 | 0 |
+| XMimic | 1, 1, 0 | 1, 1, 0 | 1, 1, 0 | 0 |
+
+Four of the 6,597 low starts terminated by two seconds. No recording
+failed across all three seeds for any tracker. A recording can occur
+nine times in that denominator, so these trials are dependent. The
+small counts do not determine whether the longer recipe changed the
+underlying risk.
+
 ## Reproduce a cohort
 
 Start with the [validated store](full323k.md), the final development
@@ -80,7 +98,9 @@ export CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_
   "$TRAIN"/{mn,party,xm}-official-s{1,2,3}
 ```
 
-Use a fresh output file. The private working directory contains
+For the second group, change the recipe and training names to
+`budget30`, set `--out "$PRIVATE/budget30.json"` and keep the same
+discovery file. Use a fresh output file. The private working directory contains
 resumable 96-clip batches from a single CPU worker. The tool checks the
 training ledger, final checkpoint and exported policy, hashes the store
 and compares the evaluation runtime across trials. It reads the same
