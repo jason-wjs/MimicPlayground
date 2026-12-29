@@ -26,6 +26,7 @@ and [replay manifest](comparison/dataset_manifest.json).
 | NablaMimic | 2 | 1,794.17 | 1,913 | 3,633 | 3,111 | 27.65 |
 | XMimic | 3 | 1,797.21 | 0 | 22 | 7 | 12.85 |
 | MimicNow | 3 | 1,792.52 | 3 | 14 | 5 | 19.62 |
+| PartyMimic | 3 | 1,782.03 | 168 | 203 | 168 | 12.60 |
 
 XMimic seed 1 completed the library at update 42,000. One motion failed
 under both perturbations, leaving 129,490 motions that passed all three
@@ -68,8 +69,11 @@ policies in seed 1. It missed 217 motions. The [recipe comparison](../g1_recipe_
 shows that longer training improved the mean error on shared successes
 even as the number of nominal failures increased.
 In seed 2, the same budget extension improved both measures. It
-recovered 218 nominal failures and introduced 59. The two seeds
-disagree on whether the longer recipe helps coverage.
+recovered 218 nominal failures and introduced 59. Seed 3 recovered
+118 and introduced 115. All three seeds tracked the shared nominal
+successes more closely on average. Only 19.3% of the motions completed
+by all six policies improved at every seed. See the
+[per-motion breakdown](../g1_recipe_pairs_v1/#how-often-does-the-direction-of-change-repeat).
 
 NablaMimic seed 1 completed 128,222 nominal motions, or 99.0024%.
 The last save met the 99% target with three failures to spare. Earlier
@@ -95,8 +99,8 @@ motions on which these policies differ in coverage.
 | PartyMimic | 12.06 | 14.53 |
 | NablaMimic | 24.83 | 12.97 |
 
-Across the **10 final policies** in the [current report](comparison/conditions.json),
-**121,752 motions** passed every policy under all three conditions.
+Across the **11 final policies** in the [current report](comparison/conditions.json),
+**121,687 motions** passed every policy under all three conditions.
 The table above keeps the four seed 1 policies together.
 
 The [frontier](comparison/pareto.json) can include a verified final save

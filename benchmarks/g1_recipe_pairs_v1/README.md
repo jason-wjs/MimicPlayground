@@ -222,5 +222,38 @@ still rose on 44.9% of shared successes.
 | 20 ms delay | 74 | 120 | 129,288 | 12.84 → 12.66 | 67,930 / 61,358 | −0.06 | +2.14 |
 | Randomized dynamics | 75 | 125 | 129,277 | 12.83 → 12.67 | 68,105 / 61,172 | −0.07 | +2.06 |
 
+For [seed 3](party-s3.json), the nominal failure count fell by just
+three. The paired data show that 233 motions changed outcome. Under
+delay and randomization, the longer recipe lost more motions than it
+recovered. Local tracking error on shared successes fell in all
+nine seed and condition comparisons.
+
+| Condition | Lost | Recovered | Shared successes | Mean local MPJPE, mm | Lower / higher error | Median change, mm | P95 change, mm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nominal | 115 | 118 | 129,228 | 12.83 → 12.42 | 85,906 / 43,322 | −0.39 | +1.64 |
+| 20 ms delay | 143 | 112 | 129,199 | 13.01 → 12.63 | 83,843 / 45,356 | −0.38 | +1.83 |
+| Randomized dynamics | 123 | 111 | 129,235 | 13.03 → 12.67 | 81,562 / 47,673 | −0.33 | +1.83 |
+
+### How often does the direction of change repeat?
+
+Across [all six policies](consistency/party.json), 128,893 motions
+passed every nominal replay. Error improved at all three seeds on
+24,843 of them (19.3%). On 95,873 (74.4%), the same motion improved
+at one seed and got worse at another. A 5 mm improvement at every
+seed occurred on 224 motions. Of those, 204 started in the lowest
+height band, which accounts for only 5,357 of the shared successes.
+
+| Condition | Six successes | Better at all seeds | Worse at all seeds | Mixed direction | Lost and recovered at different seeds |
+|---|---:|---:|---:|---:|---:|
+| Nominal | 128,893 | 24,843 | 8,177 | 95,873 | 105 |
+| 20 ms delay | 128,901 | 23,175 | 9,318 | 96,408 | 65 |
+| Randomized dynamics | 128,951 | 21,771 | 10,515 | 96,665 | 67 |
+
+The last column counts changes in completion across all 129,514
+motions. Under nominal dynamics 309 distinct motions were lost in
+at least one seed and 370 recovered in at least one seed. The 105
+motions counted both ways show why one seed can give a different
+answer about coverage.
+
 Use the [publication instructions](../../docs/results.md#pair-the-two-recipes-on-the-full-library)
 to repeat this analysis. The public files contain no motion IDs.

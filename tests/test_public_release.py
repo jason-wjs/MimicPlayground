@@ -471,6 +471,7 @@ def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_al
     studies = sources["recipe_consistency"]
     assert root / "g1_recipe_pairs_v1/consistency/xm.json" in studies
     assert root / "g1_recipe_pairs_v1/consistency/mn.json" in studies
+    assert root / "g1_recipe_pairs_v1/consistency/party.json" in studies
     out = tmp_path / "recipes.html"
     dashboard.build(reports, out, recipe_pairs=pairs, recipe_consistency=studies)
     data = json.loads(out.read_text().split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
@@ -497,6 +498,16 @@ def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_al
             assert nominal["minimum_mm"]["5"] == [1485, 32]
             assert nominal["groups"]["height"][0] == [5788, 5786, 1177, 21]
             assert pair["consistency"]["delay20"]["reversed"] == 5
+        party = {r["seed"]: r["recipe_pair"] for r in matched if r["method"] == "partymimic"}
+        assert set(party) == {1, 2, 3}
+        nominal = party[3]["profiles"]["nominal"]
+        assert (nominal["lost"], nominal["recovered"], nominal["common"]) == (115, 118, 129228)
+        repeat = party[3]["consistency"]
+        assert repeat["nominal"]["common"] == 128893 and repeat["nominal"]["mixed"] == 95873
+        assert repeat["nominal"]["minimum_mm"]["5"] == [224, 58]
+        assert repeat["nominal"]["groups"]["height"][0] == [5788, 5357, 204, 51]
+        assert [repeat[k]["reversed"] for k in ("nominal", "delay20", "dr")] == [105, 65, 67]
+        assert all(pair["consistency"] == repeat for pair in party.values())
         assert all("recipe_pair" not in p for p in group["pareto"])
     with pytest.raises(ValueError, match="Missing a full"):
         dashboard.build(reports[:1], tmp_path / "incomplete.html", recipe_pairs=pairs)
