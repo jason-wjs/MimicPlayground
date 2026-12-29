@@ -1,16 +1,87 @@
 """Compare two pinned CPU measurements of the same policies, independently of the leaderboard."""
 
 import re
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
 from .adapter import identify
 from .boards import evidence
 from .catalog import for_scope
-from .compare import RULES, read
+from .compare import IDENTITY, RULES, read
 from .data import sha
 from .diagnostics import ledger
 from .evaluate import SIZES, selection
+from .score import verified_digest
+
+
+@dataclass(frozen=True)
+class ReleaseTiming:
+    folder: Path
+    repeat: Path
+    latency: dict
+    proof: dict
+
+    def verify(self, row):
+        if (
+            self.latency["samples"] != row["latency_samples"]
+            or self.latency["p99_ms"] != row["p99_ms"]
+            or row["p99_ms"] != self.proof["p99_ms"][0]
+            or any(
+                sha(p / "latency/latency_ms.npy") != self.proof["trace_sha256"][i]
+                or sha(p / "latency/isolation.json") != self.proof["guard_sha256"][i]
+                for i, p in enumerate((self.folder, self.repeat))
+            )
+        ):
+            raise ValueError("Latency evidence changed after the paired audit")
+
+
+def release_sources(roots, pairs, store):
+    """Bind a whole cohort to the first guarded core without moving any original evidence."""
+    audit = collect(pairs, store)
+    rows = {(r["method"], r["recipe"], r["seed"]): r for r in audit["runs"]}
+    if not roots or len(roots) != len(rows):
+        raise ValueError("Require exactly one guarded latency pair per final policy")
+
+    def key(info):
+        return info["method"], info["recipe"], info["seed"]
+
+    sources = {key(read(first / "run.json")): (first, other) for first, other in pairs}
+    result = {}
+    for root in roots:
+        info = read(root / "run.json")
+        identity = key(info)
+        if identity not in sources:
+            raise ValueError("Unknown or duplicate release run in latency study")
+        first, other = sources.pop(identity)
+        saves = ledger(root, info["budget_s"])
+        if info != read(first / "run.json") or saves != read(first / "checkpoints.json"):
+            raise ValueError("Latency sources must have the original launch and checkpoint ledger")
+        ck, row = saves[-1], rows[identity]
+        original = root / "eval" / ck["file"]
+        primary = first / "eval" / ck["file"]
+        secondary = other / "eval" / ck["file"]
+        if verified_digest(original, ck, info) != row["policy_sha256"] or sha(
+            original / "policy.check.npz"
+        ) != sha(primary / "policy.check.npz"):
+            raise ValueError("Latency export differs from the original policy")
+        summary = read(primary / "latency/summary.json")
+        if (original / "latency/summary.json").exists() and original != primary:
+            if sha(original / "latency/clips.jsonl") != sha(primary / "latency/clips.jsonl"):
+                raise ValueError("Latency trajectories differ from the original run")
+            prior = evidence(original, "latency", ck, info)
+            if any(prior.get(k) != summary.get(k) for k in (*IDENTITY, "ids_sha256")):
+                raise ValueError("Latency protocol differs from the original run")
+        proof = {
+            "schema": "guarded-latency-pair-v1",
+            "trial": "first",
+            "p99_ms": [p["p99_ms"] for p in row["trials"]],
+            "trace_sha256": [sha(p / "latency/latency_ms.npy") for p in (primary, secondary)],
+            "guard_sha256": [sha(p / "latency/isolation.json") for p in (primary, secondary)],
+        }
+        result[root] = ReleaseTiming(primary, secondary, summary["latency"], proof)
+    return result
 
 
 def _runtime(result):

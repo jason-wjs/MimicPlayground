@@ -95,9 +95,9 @@ def replay_evidence(folder, stage, ck, info, *, expected_ids=None):
     return d, clips
 
 
-def load_runs(roots, smoke):
+def load_runs(roots, smoke, timing_sources=None):
     """Read complete leaderboard entries, including the last save and its latency test."""
-    yield from _load(roots, smoke, require_final=True)
+    yield from _load(roots, smoke, require_final=True, timing_sources=timing_sources)
 
 
 def _submissions(folder, stages):
@@ -126,7 +126,7 @@ def _timing(folder, ck, info, final, row, device):
     return current
 
 
-def _load(roots, smoke, *, require_final, reference=None, costs=False):
+def _load(roots, smoke, *, require_final, reference=None, costs=False, timing_sources=None):
     identity = None
     implementations = {}
     seen = set()
@@ -156,7 +156,8 @@ def _load(roots, smoke, *, require_final, reference=None, costs=False):
         seen.add((method, seed))
         rows = []
         device = None
-        for ck in checkpoint_ledger(root, info["budget_s"]):
+        ledger = checkpoint_ledger(root, info["budget_s"])
+        for ck in ledger:
             if sha(root / "weights" / ck["file"]) != ck["sha256"]:
                 raise ValueError("Checkpoint digest changed")
             row = {
@@ -229,8 +230,9 @@ def _load(roots, smoke, *, require_final, reference=None, costs=False):
                         foot_slide_cm_s=n["foot_slide_cm_s"],
                         contact_clips=n["contact_clips"],
                     )
-                    if require_final and not smoke and (folder / "latency/summary.json").is_file():
-                        device = _timing(folder, ck, info, d, row, device)
+                    timed = timing_sources[root].folder if timing_sources and ck is ledger[-1] else folder
+                    if require_final and not smoke and (timed / "latency/summary.json").is_file():
+                        device = _timing(timed, ck, info, d, row, device)
                 break
         if not require_final:
             yield rows

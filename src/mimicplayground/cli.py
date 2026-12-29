@@ -193,6 +193,15 @@ def main():
     c.add_argument("--gates", type=Path)
     c.add_argument("--out", type=Path, help="Write aggregate tables and an offline HTML report")
     c.add_argument("--baseline", help="Pair other methods against this method in the release")
+    c.add_argument("--latency-store", type=Path, help="Verify the quick split for --latency-pair")
+    c.add_argument(
+        "--latency-pair",
+        action="append",
+        nargs=2,
+        type=Path,
+        metavar=("PRIMARY", "REPEAT"),
+        help="Use the first guarded core for every final policy. Repeat once per run",
+    )
     c.add_argument(
         "--paired-conditions", action="store_true", help="Compare all three profiles on shared completions"
     )
@@ -308,14 +317,28 @@ def main():
             or not all(math.isfinite(v) and v >= 0 for v in gates.values())
         ):
             p.error("Invalid quality gates")
-        result = boards(load_runs(a.runs, a.smoke), gates)
+        sources = None
+        if a.latency_pair or a.latency_store:
+            from .latency_study import release_sources
+
+            if a.smoke or not a.latency_pair or not a.latency_store or not a.out:
+                raise ValueError("Use --latency-pair with --latency-store and a real --out release")
+            sources = release_sources(a.runs, a.latency_pair, a.latency_store)
+        result = boards(load_runs(a.runs, a.smoke, sources), gates)
         result["scope"] = result["fixed_budget"][0]["scope"]
         if a.baseline and not a.out:
             p.error("--baseline requires --out")
         if a.paired_conditions and not a.out:
             p.error("--paired-conditions requires --out")
         if a.out:
-            release(a.out, a.runs, result, a.baseline, paired_conditions=a.paired_conditions)
+            release(
+                a.out,
+                a.runs,
+                result,
+                a.baseline,
+                paired_conditions=a.paired_conditions,
+                timing_sources=sources,
+            )
     print(json.dumps(result, indent=2, allow_nan=False))
 
 

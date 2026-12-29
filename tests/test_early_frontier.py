@@ -83,6 +83,64 @@ def build(root):
     return boards.boards(boards.load_runs([root], False)) | {"scope": BONES.scope}
 
 
+def test_release_binds_primary_latency_and_preserves_the_original(completed, tmp_path):
+    from mimicplayground.latency_study import ReleaseTiming
+
+    root, _, last = completed
+    original = read(last / "latency/summary.json")
+    primary = tmp_path / "private-a"
+    folder = primary / "latency"
+    folder.mkdir(parents=True)
+    timing = original["latency"] | {"p99_ms": 9}
+    save(folder / "summary.json", original | {"latency": timing})
+    (folder / "latency_ms.npy").write_bytes(b"timing")
+    save(folder / "isolation.json", {"cpu": 88})
+    repeat = tmp_path / "private-b/latency"
+    repeat.mkdir(parents=True)
+    (repeat / "latency_ms.npy").write_bytes(b"repeat")
+    save(repeat / "isolation.json", {"cpu": 89})
+    proof = {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [9, 2],
+        "trace_sha256": [sha(p / "latency_ms.npy") for p in (folder, repeat)],
+        "guard_sha256": [sha(p / "isolation.json") for p in (folder, repeat)],
+    }
+    sources = {root: ReleaseTiming(primary, repeat.parent, timing, proof)}
+    result = boards.boards(boards.load_runs([root], False, sources)) | {"scope": BONES.scope}
+    assert [p["p99_ms"] for p in result["pareto"]] == [2, 9]
+    out = tmp_path / "public"
+    report.release(out, [root], result, None, timing_sources=sources)
+    assert read(last / "latency/summary.json") == original
+    panel = dashboard.load_group(out)
+    assert panel["fixed"][0]["p99_ms"] == 9
+    manifest = read(out / "dataset_manifest.json")
+    source = manifest["runs"]["xmimic-official-s1"]
+    assert source["latency_pair"] == proof
+    assert "private-a" not in str(manifest)
+    for change in (
+        {"schema": "other"},
+        {"trial": "minimum"},
+        {"p99_ms": [2, 9]},
+        {"p99_ms": [9, 0]},
+        {"p99_ms": [9, True]},
+        {"p99_ms": [9]},
+        {"guard_sha256": ["a", "b"]},
+        {"trace_sha256": ["6" * 64] * 2},
+        {"raw_path": "private"},
+    ):
+        source["latency_pair"] = proof | change
+        with pytest.raises(ValueError, match="latency"):
+            dashboard.group(result, manifest)
+    source["latency_pair"] = proof
+    for path in (repeat / "isolation.json", folder / "latency_ms.npy"):
+        previous = path.read_bytes()
+        path.write_bytes(b"changed")
+        with pytest.raises(ValueError, match="Latency"):
+            report.release(tmp_path / "changed", [root], result, None, timing_sources=sources)
+        path.write_bytes(previous)
+
+
 @pytest.mark.parametrize("timed", [True, False])
 def test_earlier_frontier_policy_has_its_own_provenance_and_optional_timing(completed, tmp_path, timed):
     root, early, last = completed

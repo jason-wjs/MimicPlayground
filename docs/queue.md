@@ -184,7 +184,10 @@ the same XML and thread settings for both runs. The output keeps the two
 distributions separate. Each has its own P99 and count of controller
 calls taking at least 20 ms. A passing P99 permits occasional overruns.
 These measurements exclude physics, transport and real hardware I/O.
-The comparison cannot certify real-time operation or change the rankings.
+The diagnostic table cannot certify real-time operation. To use the
+prespecified first measurement when a cohort spans multiple original
+timing cores, see [publishing a common timing run](results.md#use-one-timing-core-across-a-cohort).
+This keeps the original run directories intact.
 
 ## Rule out earlier checkpoints
 

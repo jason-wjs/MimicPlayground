@@ -39,6 +39,33 @@ def test_published_repeats_use_the_same_twelve_budget30_exports_as_development()
             assert (t["at_or_above_limit"] > 0) == (t["max_ms"] >= data["limit_ms"])
 
 
+def test_explorer_cross_checks_ranked_latency_against_the_same_public_pair():
+    from mimicplayground.dashboard import dev_groups
+
+    root = Path(__file__).resolve().parents[1] / "benchmarks"
+    times = root / "cpu_replay_v1/latency-bones-budget30.json"
+    dev = root / "g1_dev_v1/bones129k.json"
+    data, study_row = read(dev), read(times)["runs"][0]
+    key = ("method", "recipe", "seed")
+    row = next(r for r in data["runs"] if all(r[k] == study_row[k] for k in key))
+    proof = {"p99_ms": [t["p99_ms"] for t in study_row["trials"]]}
+    manifest = {**data, "init": "p_init", "runs": {"trial": row | {"latency_pair": proof}}}
+    point = {
+        "run": "trial",
+        "seconds": row["checkpoint_s"],
+        "count": BONES.clips,
+        "latency_samples": study_row["trials"][0]["samples"],
+    }
+    for profile, prefix in (("nominal", ""), ("delay20", "delay20_"), ("dr", "dr_")):
+        point[prefix + "failed"] = row["profiles"][profile]["failed"]
+    point["failed"] = row["nominal_trace"][-1]["failure_floor"]
+    ranked = {(data["scope"], *(row[k] for k in key)): (manifest, point)}
+    dev_groups([dev], [times], ranked=ranked)
+    proof["p99_ms"][1] += 0.1
+    with pytest.raises(ValueError, match="latency"):
+        dev_groups([dev], [times], ranked=ranked)
+
+
 def trial(run, core, seconds):
     path = run / "eval/ckpt_002000.pt"
     path.mkdir(parents=True)
@@ -150,6 +177,67 @@ def test_both_distributions_are_preserved_and_no_speed_is_ranked(tmp_path, pair)
     assert a["p95_ms"] == a["p50_ms"] == 1
     assert row["both_below_limit"] is False
     assert all(s not in json.dumps(result) for s in ("private", "secret", "ckpt_", "affinity", "siblings"))
+
+
+def test_release_uses_first_guarded_trial_even_when_it_is_slower(tmp_path, pair):
+    first, second = pair
+    root = tmp_path / "full"
+    shutil.copytree(first, root)
+    # The private replay directory may predate implementation hashes.
+    original = root / "eval/ckpt_002000.pt/latency"
+    summary = read(original / "summary.json")
+    summary.pop("implementation")
+    save(original / "summary.json", summary)
+    (original / "isolation.json").unlink()
+    sources = study.release_sources([root], [(second, first)], tmp_path)
+    measured = sources[root]
+    assert measured.folder == second / "eval/ckpt_002000.pt"
+    assert measured.latency["p99_ms"] == 20 and measured.latency["affinity"] == [2]
+    assert measured.proof["trial"] == "first"
+    assert measured.proof["p99_ms"] == [20, 1]
+    assert measured.proof["trace_sha256"] == [
+        sha(p / "eval/ckpt_002000.pt/latency/latency_ms.npy") for p in (second, first)
+    ]
+    assert "private" not in json.dumps(measured.proof)
+    assert read(original / "summary.json") == summary
+
+
+@pytest.mark.parametrize("bad", ["missing", "extra", "run", "ledger", "export", "rows", "digest"])
+def test_release_rejects_mismatched_latency_campaigns(tmp_path, pair, bad):
+    root = tmp_path / "full"
+    shutil.copytree(pair[0], root)
+    folder = root / "eval/ckpt_002000.pt"
+    roots = [root]
+    if bad == "missing":
+        roots.append(pair[1])
+    elif bad == "extra":
+        roots.clear()
+    elif bad == "run":
+        save(root / "run.json", read(root / "run.json") | {"started_utc": "different"})
+    elif bad == "ledger":
+        save(root / "checkpoints.json", [read(root / "checkpoints.json")[0] | {"seconds": 1718.1}])
+    elif bad == "export":
+        (folder / "policy.onnx").write_bytes(b"different")
+    elif bad == "rows":
+        (folder / "latency/clips.jsonl").write_text("{}\n")
+    else:
+        (root / "weights/ckpt_002000.pt").write_bytes(b"changed")
+    with pytest.raises(ValueError):
+        study.release_sources(roots, [pair], tmp_path)
+
+
+def test_release_reports_require_complete_private_pairs(tmp_path, monkeypatch):
+    from mimicplayground import cli
+
+    for extra in (
+        ["--latency-store", "store"],
+        ["--latency-pair", "a", "b"],
+        ["--smoke", "--latency-store", "store", "--latency-pair", "a", "b"],
+    ):
+        command = ["mplay", "report", "a", "--out", str(tmp_path / "release"), *extra]
+        monkeypatch.setattr(sys, "argv", command)
+        with pytest.raises(ValueError, match="latency"):
+            cli.main()
 
 
 def test_cli_accepts_ordered_pairs_and_does_not_overwrite_audit(tmp_path, pair, monkeypatch):

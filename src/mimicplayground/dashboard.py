@@ -180,6 +180,40 @@ def _verify_earlier(manifest, fixed, front):
             previous = r["seconds"]
 
 
+def _verify_latency_pairs(manifest, fixed, front):
+    """A release using a second core retains the first measurement across the whole cohort."""
+    from .nominations import valid_digest
+
+    runs = manifest["runs"]
+    if not any("latency_pair" in row for row in runs.values()):
+        return
+    keys = {"schema", "trial", "p99_ms", "trace_sha256", "guard_sha256"}
+    for name, final in fixed.items():
+        proof = runs[name].get("latency_pair")
+        if (
+            not isinstance(proof, dict)
+            or set(proof) != keys
+            or proof["schema"] != "guarded-latency-pair-v1"
+            or proof["trial"] != "first"
+            or any(not isinstance(proof[k], list) or len(proof[k]) != 2 for k in keys - {"schema", "trial"})
+            or any(type(x) not in (int, float) or not 0 < x < math.inf for x in proof["p99_ms"])
+            or proof["p99_ms"][0] != final.get("p99_ms")
+            or type(final.get("latency_samples")) is not int
+            or final["latency_samples"] <= 0
+            or any(
+                not all(map(valid_digest, proof[k])) or proof[k][0] == proof[k][1]
+                for k in ("trace_sha256", "guard_sha256")
+            )
+        ):
+            raise ValueError("Invalid guarded latency pair in the release")
+    for row in front:
+        final = fixed[row["run"]]
+        if row["seconds"] == final["seconds"] and any(
+            row.get(k) != final[k] for k in ("p99_ms", "latency_samples")
+        ):
+            raise ValueError("Inconsistent final policy latency on the frontier")
+
+
 def group(data, manifest=None, pairs=None):
     """Separate protocol, recipe and calibration from comparison runs."""
     spec = for_scope(data["scope"])
@@ -220,6 +254,7 @@ def group(data, manifest=None, pairs=None):
         raise ValueError("Manifest does not match public aggregates")
     if manifest:
         _verify_earlier(manifest, by_run, front)
+        _verify_latency_pairs(manifest, by_run, front)
     return {
         "scope": spec.scope,
         "protocol": spec.protocol,
@@ -438,7 +473,7 @@ def _nominal_evidence(row, spec):
     return result
 
 
-def _matched_full(ranked, data, row):
+def _matched_full(ranked, data, row, latency_trials=None):
     """Link independent measurements only for the very same save and evaluator."""
     key = data["scope"], row["method"], row["recipe"], row["seed"]
     if not ranked or key not in ranked:
@@ -454,6 +489,15 @@ def _matched_full(ranked, data, row):
         or any(not row.get(k) or row[k] != source.get(k) for k in hashes)
     ):
         return {}
+    if (
+        latency_trials
+        and "latency_pair" in source
+        and (
+            [trial["p99_ms"] for trial in latency_trials] != source["latency_pair"]["p99_ms"]
+            or latency_trials[0]["samples"] != point["latency_samples"]
+        )
+    ):
+        raise ValueError("Public latency study differs from the paired release")
     full = {"count": point["count"]}
     for profile, prefix in (("nominal", ""), ("delay20", "delay20_"), ("dr", "dr_")):
         failed = point[prefix + "failed"]
@@ -525,6 +569,7 @@ def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=()):
             shifts = {}
             if "relative_to_nominal" in row:
                 shifts["relative_to_nominal"] = checked_dev(row["relative_to_nominal"], profiles, n)
+            timing = latency_view.take(trials, data, row)
             rows.append(
                 {
                     "method": key[0],
@@ -532,10 +577,10 @@ def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=()):
                     "seed": key[2],
                     "profiles": profiles,
                     **shifts,
-                    **latency_view.take(trials, data, row),
+                    **timing,
                     **_sampled_device(row),
                     **_nominal_evidence(row, spec),
-                    **_matched_full(ranked, data, row),
+                    **_matched_full(ranked, data, row, **timing),
                     **_numbers(
                         row,
                         (

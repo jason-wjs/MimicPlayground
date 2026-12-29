@@ -345,6 +345,33 @@ An older release that predates the embedded data needs its original report
 JSON. Use fresh output paths. Pass one development file per dataset after
 `--diagnostics`. Omit any optional panels without data.
 
+### Use one timing core across a cohort
+
+When individual runs used different CPU cores, choose one primary
+physical core and one repeat core for the whole cohort **before** the
+timing run. Follow the [guarded repeat procedure](queue.md#check-whether-latency-holds-on-a-second-core)
+for each final export. Use separate private directories if the original
+run already has a latency measurement. Keep each original training
+directory for the complete replay and the speedrun history.
+
+```bash
+.venv/bin/mplay report "$RUN_A" "$RUN_B" --paired-conditions \
+  --latency-store "$STORE" \
+  --latency-pair "$PRIMARY_A" "$REPEAT_A" \
+  --latency-pair "$PRIMARY_B" "$REPEAT_B" \
+  --out runs/reports/aligned > runs/reports/aligned.json
+```
+
+Supply exactly one pair for every final policy. The command binds both
+trials to the original training ledger, export and quick-split trajectories.
+It checks the CPU isolation guards, separate physical cores and raw timing
+arrays. The first core supplies the P99 and sample count, even when the
+repeat is faster. The second measurement never changes eligibility.
+The manifest records both P99 values and the digests of both timing
+arrays and guards. Include the matching `--latency-studies` aggregates
+in the explorer to check both measurements against their distributions.
+Any timed earlier save must use the primary core as well.
+
 ### Trace earlier Pareto checkpoints
 
 An earlier save can reach full coverage and trade some accuracy for

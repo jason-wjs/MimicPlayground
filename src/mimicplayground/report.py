@@ -110,7 +110,7 @@ def _earlier_frontier(root, last, frontier, device):
     return records
 
 
-def release(out, roots, result, baseline, *, paired_conditions=False):
+def release(out, roots, result, baseline, *, paired_conditions=False, timing_sources=None):
     if result["scope"] == "smoke" or out.exists():
         raise ValueError("Use a fresh release directory and real runs")
     dataset = for_scope(result["scope"])
@@ -124,12 +124,16 @@ def release(out, roots, result, baseline, *, paired_conditions=False):
         folder = root / "eval" / row["file"]
         paths[row["run"]] = folder / "final"
         policy = read(folder / "export.json")
-        latency = read(folder / "latency/summary.json")["latency"]
+        timing = timing_sources[root] if timing_sources else None
+        latency = timing.latency if timing else read(folder / "latency/summary.json")["latency"]
+        if timing:
+            timing.verify(row)
         gpu, memory, _ = info["gpu"].split(",")
         driver = read(root / "environment.json")["driver"]
         machines.add((gpu, int(memory), driver, latency["cpu"], tuple(latency["affinity"])))
         provenance[row["run"]] = {
             "upstream": info["commit"],
+            **({"latency_pair": timing.proof} if timing else {}),
             "adapter_sha256": info["adapter_sha256"],
             "party_loader_sha256": info["party_loader_sha256"],
             **{
