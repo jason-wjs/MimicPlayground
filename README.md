@@ -4,7 +4,7 @@
 
 MimicPlayground is an open benchmark and research platform for large-scale humanoid motion tracking. Inspired by [SuperMimic](https://github.com/HybridRobotics/supermimic) and [its growing ecosystem](https://github.com/miao-org/awesome-supermimic), it measures how training time, data and robot design affect controller quality.
 
-[Interactive leaderboard](benchmarks/index.html) · [Full-library results](benchmarks/official_g1_v1/) · [Motion scaling](benchmarks/scaling_g1_v1/) · [Add a tracker](docs/adapters.md) · [Run experiments](docs/running.md)
+[Interactive leaderboard](benchmarks/index.html) · [Results by question](benchmarks/README.md) · [Full-library results](benchmarks/official_g1_v1/) · [Motion scaling](benchmarks/scaling_g1_v1/) · [Add a tracker](docs/adapters.md) · [Run experiments](docs/running.md)
 
 Open the leaderboard locally in a browser. It includes the aggregate results and works offline. Select a training protocol and seed cohort, compare checkpoints and inspect the Pareto frontier. The held-out panels compare trackers on motions all selected policies completed. The [development results](docs/results.md) show how new checkpoints perform on fixed 512-clip samples while full replays run. Use [training studies](benchmarks/g1_studies_v1/) to see how many motions a longer run recovers or loses and how errors change on shared successes.
 

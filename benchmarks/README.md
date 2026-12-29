@@ -1,0 +1,38 @@
+# Read the benchmark
+
+Open [the explorer](index.html) in a local browser to filter results.
+For the numbers behind a chart, start with the question below. Each
+report links to its aggregates and explains how the motions were selected.
+
+## Choose a controller
+
+| Question | Report | Motions counted |
+| --- | --- | --- |
+| How soon did a saved policy finish every motion? | [Official recipes](official_g1_v1/) · [Speedrun CSV](official_g1_v1/comparison/speedrun.csv) | All 129,514 BONES motions for a pass. One counterexample rules out a perfect score. |
+| Which final policies meet my time, error and failure limits? | [Budget30](budget30_g1_v1/) · [Fixed-budget CSV](budget30_g1_v1/comparison/fixed_budget.csv) | All 129,514 motions per condition, using the last eligible save by 1,800 seconds |
+| Did training longer recover the same motions it lost? | [Official and Budget30 pairs](g1_recipe_pairs_v1/) | One method and seed at a time. Errors use motions both policies finish. |
+| Does a larger training set help on unseen recordings? | [Motion scaling](scaling_g1_v1/) · [Explorer](index.html#scaling) | The same 296 held-out motions across training sets |
+| How does the robot change the outcome? | [G1, H2 and A3](../docs/paired304k.md) · [Explorer](index.html#morph) | 296 matched intervals at each robot’s retargeted duration and at G1 duration |
+
+Use seed 0 for calibration. Compare methods on matched seeds 1–3 under
+one protocol. A blank first-pass time can mean earlier saves still need
+testing. Check the status and the observed pass separately. The
+[ranking rules](../docs/protocol.md#ranking-and-recommendation) explain
+how a checkpoint can reach the frontier without establishing a method
+recommendation.
+
+## Diagnose an experiment
+
+| Question | Start here |
+| --- | --- |
+| Where are failures already known? | [Development replays](g1_dev_v1/) · [Coverage by checkpoint](index.html#dev) |
+| When did tracking change during training? | [Checkpoint history](g1_curves_v1/) · [Explorer](index.html#history) |
+| What changed with more updates, smaller motion buffers or a new reward? | [Training studies](g1_studies_v1/) · [XMimic experiments](g1_research_v1/) · [Explorer](index.html#studies) |
+| Are low starts harder for the same recording? | [Start-height study](../docs/start-height.md) · [Official](g1_starts_v1/official.json) · [Budget30](g1_starts_v1/budget30.json) |
+| What did training cost and which weights were retained? | [Compute and archives](compute_v1/) · [Explorer](index.html#compute) |
+| What limits replay throughput and controller latency? | [CPU measurements](cpu_replay_v1/) · [Queue guide](../docs/queue.md) |
+
+Each training set has its own 512-motion development sample. Use the
+held-out set for comparisons across libraries. For a new tracker, start
+with the [adapter tutorial](../docs/adapters.md), then [run the protocol](../docs/running.md)
+and [verify the published files](../docs/results.md#verify-a-release-offline).
