@@ -207,15 +207,17 @@ Full-323K produced lower MPJPE at every cut for both trackers and seeds in all t
 
 ## Independent NablaMimic working-set study
 
-The [interim report](nabla_fast.json) contains one completed pair, seed 1, on the four-shard schedule. The 1,800-second budget produced 3,840 updates on BONES-SEED and 3,520 on Full-323K. The first saves after every shard became available occurred at 626.14 and 1,397.52 seconds. Availability does not establish that the trainer sampled every motion. This research recipe has a shorter replay window than the benchmark recipes.
+The [four-shard study](nabla_fast.json) compares seeds 1–3 under the same 1,800-second budget. BONES-SEED reached 3,840 updates in all three runs. Full-323K reached 3,520, 3,712 and 3,520. The first saves after every shard became available occurred at 622.86–628.69 seconds on BONES-SEED and 1,343.36–1,422.65 seconds on Full-323K. Availability does not establish that the trainer sampled every motion. This research recipe has a shorter replay window than the benchmark recipes and is excluded from the rankings.
 
-| Seed 1 | Shared clips | Recovered | Lost | Failures, BONES → Full | Shared MPJPE, mm |
-|---|---:|---:|---:|---:|---:|
-| Nominal | 281 | 7 | 3 | 12 → 8 | 26.311 → 24.335 |
-| 20 ms delay | 266 | 20 | 5 | 25 → 10 | 26.409 → 24.915 |
-| DR | 272 | 15 | 4 | 20 → 9 | 26.399 → 25.113 |
+The error columns use the common successes of all six policies in each condition. Coverage counts use every attempt in the three seed pairs, or 888 per training set.
 
-Failures count all 296 attempts per policy and condition. The error columns use each pair's common successes. A single seed cannot establish consistency across training runs, so the three-seed aggregate is empty.
+| Profile | Shared clips | Recovered | Lost | Failures, BONES → Full | MPJPE, mm | Root XY, cm |
+|---|---:|---:|---:|---:|---:|---:|
+| Nominal | 266 | 28 | 11 | 37 → 20 | 25.400 → 23.047 | 39.40 → 35.09 |
+| 20 ms delay | 250 | 53 | 15 | 68 → 30 | 25.518 → 23.276 | 40.14 → 41.35 |
+| DR | 259 | 42 | 10 | 57 → 25 | 25.348 → 23.683 | 39.47 → 38.71 |
+
+In each seed and condition, Full-323K had fewer failures across all 296 attempts and lower pose error on that pair's common successes. Global tracking varied. With the 20 ms delay, mean root XY error rose by 1.21 cm on the six-policy intersection. Across all six independent held-out probes, ONNX and JAX agreed to within 0.0000023 on both action and residual.
 
 ## Reading the [summary](summary.json)
 
