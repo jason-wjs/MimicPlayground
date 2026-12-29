@@ -195,3 +195,18 @@ The private JSON manifest contains one object per policy. Give each object a `ru
 The report keeps the simulator versions, training and evaluation fingerprints, per-seed outcomes and paired success counts. Each row reports the number of shards and clips available to the last saved actor. A null `first_all_shards_save_s` means no observed save followed a full rotation. A shard being available does not prove the trainer sampled every clip in it.
 
 A snapshot containing one or two complete pairs has `complete=false` and an empty `matched` array. Only seeds 1–3 together produce six-policy means and sample standard deviations. The flag describes the completeness of the experiment, independently of shard availability or rollout success. These diagnostics stay separate from the coverage leaderboard and the standard three- and four-tracker comparisons.
+
+### One-hour training on matched hardware
+
+The [one-hour study builder](long3600.py) compares BONES-SEED and Full-323K at a 3,600-second external training budget. Both sides use the same loader for each tracker. MimicNow uses `--layout stream` and PartyMimic uses `--layout stream-fp32`. Train with `--recipe study --duration 3600 --sample-gpu 3` and retain the last checkpoint saved within the observer budget. Each training run must start from its own copy of the same [compiler cache](../../src/mimicplayground/study_cache.py) as its partner on the same physical H100. Keep the initial `cache-start.json` with the training files before archiving them.
+
+Use the private manifest format from the paired report. Each entry points to a training archive with the final verified ONNX export and one or more replay directories covering the nominal, 20 ms delay and randomized profiles on all 296 references.
+
+```bash
+.venv/bin/python benchmarks/scaling_g1_v1/long3600.py "$LONG_MANIFEST" \
+  --store "$HELD" --out "$OUT"
+```
+
+The builder checks the actual command, resolved trainer settings, streamed frame count, library fingerprints, GPU samples, timed terminal weight, export and replay records. It compares physical device IDs and initial cache fingerprints privately. Only the decisions `same_gpu` and `same_cache_start` enter the report. The checkpoint clock includes startup, compilation and durable saving. Equal budgets can produce different update counts.
+
+A snapshot can include completed pairs for one tracker while the other is still running. Each tracker needs seeds 1–3 before it contributes a six-policy mean. The `complete` flag becomes true after both trackers finish all three pairs. These unranked results stay separate from the official and 30-minute comparisons.
