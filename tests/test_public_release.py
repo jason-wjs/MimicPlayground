@@ -105,6 +105,22 @@ def test_official_xmimic_screening_costs_cover_each_save_once_without_certifying
     assert sum(v["replay_s"] for v in trials) == pytest.approx(619.19, abs=0.01)
 
 
+def test_official_full_library_has_a_counterexample_for_every_formal_save():
+    data = json.loads((COHORTS.parents[1] / "g1_dev_v1/full323k.json").read_bytes())
+    rows = {(r["method"], r["seed"]): r for r in data["runs"] if r["recipe"] == "official" and r["seed"]}
+    assert len(rows) == 9 and sum(r["saved"] for r in rows.values()) == 258
+    for method, count in (("xmimic", 23), ("mimicnow", 8), ("partymimic", 55)):
+        for seed in range(1, 4):
+            row = rows[method, seed]
+            assert len(row["nominal_trace"]) == row["saved"] == count
+            assert all(p["failure_floor"] > 0 for p in row["nominal_trace"])
+    for seed, candidates, previous in ((1, 15, 1), (2, 2, 2), (3, 3, 4)):
+        witness = rows["partymimic", seed]["subset_costs"]["witness"]
+        assert witness["saves"] == 54
+        assert witness["replays"] == 54 + candidates
+        assert witness["clip_replays"] == 54 * previous + 16 * candidates
+
+
 def test_budget30_first_witness_round_leaves_unverified_saves_unranked():
     path = COHORTS.parents[1] / "cpu_replay_v1/screening"
     data = [json.loads(p.read_bytes()) for p in sorted(path.glob("full-xm-budget30-s[1-3].json"))]

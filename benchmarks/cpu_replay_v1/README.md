@@ -122,6 +122,25 @@ the evidence available before the full replays completed. A subsequent
 audit can credit fewer exclusions to witnesses once complete results
 supersede the subsets.
 
+### Did any of the 258 official saves achieve perfect coverage?
+
+Every saved policy across the nine official runs at seeds 1–3 has at
+least one observed nominal failure. This covers 69 XMimic, 24 MimicNow
+and 165 PartyMimic saves. The [checkpoint histories](../g1_dev_v1/full323k.json)
+record a lower bound on failures for each save. The counts cannot
+establish a ranking or rule out 99.99% coverage for all saves.
+
+PartyMimic had 20 saves left after development and the first checks.
+The 16 motions from XMimic were disjoint from the motions already tested
+on each of those saves. We replayed them on all 20 policies. The 320
+additional rollouts found at least one failure on every remaining save.
+
+| PartyMimic seed | Saves still to check | Newly ruled out | Additional control steps | Single-worker replay seconds |
+|---|---:|---:|---:|---:|
+| 1 | 15 | 15 | 195,211 | 280.21 |
+| 2 | 2 | 2 | 33,452 | 29.96 |
+| 3 | 3 | 3 | 40,681 | 38.64 |
+
 ### Do failures from the official recipe transfer to longer runs?
 
 We kept the same 16 motions from the official XMimic runs and replayed
