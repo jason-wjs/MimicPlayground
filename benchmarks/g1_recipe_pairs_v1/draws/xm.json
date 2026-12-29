@@ -1,0 +1,170 @@
+{
+  "schema": "g1-recipe-draws-v1",
+  "scope": "bones129k",
+  "method": "xmimic",
+  "policies_sha256": "9b2ed2b97b6306300eb9cc830dc63af36f86d4903f30aed38be42edaec53f4d7",
+  "sample": {
+    "common": 129455,
+    "pairs_sha256": "9550516c8c78b396b65e8a08e2fa81d3597de6bec7acccd45c2d914650217648",
+    "steps_per_policy": 720434,
+    "pairs": 1075,
+    "steps": {
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "height_mm": {
+      "median": 0.027835369110107422,
+      "p95": 3.700625896453853,
+      "max": 348.4255522489548
+    }
+  },
+  "runtime": {
+    "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+    "mujoco": "3.7.0",
+    "ort": "1.32.0",
+    "numpy": "2.5.5",
+    "implementation": {
+      "g1.py": "ba5d749b6f80e97eb2595ab46ed2b64f350ecde99da2d7ed28d40fdc7c607e32",
+      "sim.py": "b5264b5354d937ee0644ac87c00501473475353811528faed3cd66f61565969e",
+      "evaluate.py": "773d0b5e61b695040ce25c0e6c0df09e5063f05bde7ab973d3ea5c239d324e75",
+      "shards.py": "c2350b0bdc7bcb02709956cf007f9761e75b28328a55d6b7406820438bf43030",
+      "nabla.py": "8ca5c7044565b8d032cb333be8205d0d18f998e625161e6e47658fb61ac68e32",
+      "recipe_draw_replay.py": "63b1eedcddf0890e0c6340a59074a76a60811d3c4901a006d07413cb335e900d"
+    }
+  },
+  "repeat": {
+    "classifications": [
+      [
+        1075,
+        0,
+        0
+      ],
+      [
+        0,
+        1075,
+        0
+      ]
+    ],
+    "failures": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "exact": 12841,
+    "max_abs_mm": 0.00418795109982284,
+    "p95_abs_mm": 0.0
+  },
+  "failures": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1,
+      1,
+      1,
+      0
+    ],
+    [
+      1,
+      0,
+      1,
+      1,
+      1,
+      1
+    ]
+  ],
+  "cases": {
+    "certain": 60,
+    "possible": 60,
+    "complete": 1073,
+    "per_draw": [
+      {
+        "Y": 110,
+        "N": 965,
+        "U": 0
+      },
+      {
+        "Y": 112,
+        "N": 962,
+        "U": 1
+      },
+      {
+        "Y": 99,
+        "N": 975,
+        "U": 1
+      }
+    ],
+    "patterns": {
+      "NNN": 830,
+      "NNU": 1,
+      "NNY": 51,
+      "NUN": 1,
+      "NYN": 65,
+      "NYY": 17,
+      "YNN": 67,
+      "YNY": 13,
+      "YYN": 12,
+      "YYY": 18
+    }
+  },
+  "controls": {
+    "certain": 29,
+    "possible": 29,
+    "complete": 1075,
+    "per_draw": [
+      {
+        "Y": 63,
+        "N": 1012,
+        "U": 0
+      },
+      {
+        "Y": 54,
+        "N": 1021,
+        "U": 0
+      },
+      {
+        "Y": 54,
+        "N": 1021,
+        "U": 0
+      }
+    ],
+    "patterns": {
+      "NNN": 938,
+      "NNY": 35,
+      "NYN": 33,
+      "NYY": 6,
+      "YNN": 40,
+      "YNY": 8,
+      "YYN": 10,
+      "YYY": 5
+    }
+  },
+  "paired": [
+    [
+      7,
+      53,
+      0
+    ],
+    [
+      22,
+      993,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ]
+  ]
+}

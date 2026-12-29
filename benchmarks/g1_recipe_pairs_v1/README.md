@@ -131,9 +131,19 @@ longest band has only four low starts with six successes.
 
 The two height columns give increases over shared successes for that
 height alone. Most motions start at 0.75–0.85 m. That range still
-accounts for 793 of the 1,075 repeated increases. A follow-up study
-should include both common and low starts. Motion type, contact and
-initial speed may all vary with height and duration.
+accounts for 793 of the 1,075 repeated increases. Motion type, contact
+and initial speed may all vary with height and duration.
+
+### Do the increases persist under new dynamics?
+
+The [matched follow-up](../../docs/recipe-dynamics.md#results) repeated
+the original draw and tried three new perturbations on each motion.
+All 2,150 original classifications reproduced. On at least two new
+draws, **60 of 1,075 cases (5.58%)** again had an increase of at least
+5 mm at all three seeds. Among equal-duration controls matched by
+starting height, **29 of 1,075 (2.70%)** did. The difference can change
+sign if any 54 pairs are removed. See the [counts](draws/xm.json) or
+select randomized dynamics in the explorer for the paired results.
 
 ## MimicNow on BONES-129K
 

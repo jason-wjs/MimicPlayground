@@ -77,6 +77,47 @@ outcome and each undecided control the most favorable one. Remove the
 both choices for the upper bound. This deterministic check addresses
 the influence of a small number of pairs. It gives no sampling interval.
 
+## Results
+
+The [aggregate](../benchmarks/g1_recipe_pairs_v1/draws/xm.json) covers
+51,600 CPU MuJoCo rollouts. **60 of 1,075 cases (5.58%)** and **29 of
+1,075 controls (2.70%)** crossed the 5 mm threshold at all three training
+seeds in at least two new draws. Only 18 cases and five controls did so
+in all three draws. A regression that recurred across training seeds on
+the original draw rarely persisted across new perturbations.
+
+| Draw | Cases Y / N / U | Controls Y / N / U |
+|---|---:|---:|
+| Original, repeated | 1,075 / 0 / 0 | 0 / 1,075 / 0 |
+| New 1 | 110 / 965 / 0 | 63 / 1,012 / 0 |
+| New 2 | 112 / 962 / 1 | 54 / 1,021 / 0 |
+| New 3 | 99 / 975 / 1 | 54 / 1,021 / 0 |
+| At least two of three new draws | 60 / 1,015 / 0 | 29 / 1,046 / 0 |
+
+All 18 new rollouts finished for 1,073 cases and all 1,075 controls.
+Each of the two remaining cases had two definite negatives, so neither
+could reach the threshold. The lower and upper bounds coincide. Here
+are the matched pairs for the primary outcome.
+
+| Case ＼ control | Yes | No | Undecided |
+|---|---:|---:|---:|
+| Yes | 7 | 53 | 0 |
+| No | 22 | 993 | 0 |
+| Undecided | 0 | 0 | 0 |
+
+The difference is **+2.88 percentage points**, from 53 case-only and 22
+control-only pairs. All pairs have equal durations. Absolute starting
+height gaps have median 0.028 mm, P95 3.701 mm and maximum 348.426 mm.
+Removing any 54 pairs permits differences from **−2.15 to +5.19 points**.
+That worst-case range includes zero. It does not tell us which pairs
+had large height gaps or what would happen if we removed just those pairs.
+
+On the original draw all 12,900 rollouts finished. Of these, 12,841
+reproduced the original local MPJPE exactly. The P95 absolute change was
+zero and the maximum was 0.00419 mm. All 2,150 classifications agreed.
+For follow-up experiments, use fresh dynamics draws before treating
+these motions as persistent training failures.
+
 ## Reproduce the study
 
 First [build the original consistency report](results.md#check-whether-the-same-motions-improve-across-seeds).

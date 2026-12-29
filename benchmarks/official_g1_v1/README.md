@@ -18,25 +18,25 @@ certified pass from an observed pass with earlier checkpoints still unresolved.
 The [frontier](comparison/pareto.json) requires complete nominal coverage.
 PartyMimic is the reference for the paired improvement checks. Each pair
 uses the motions completed by both policies for its error comparison.
-Seeds 1, 2 and 3 have complete evidence for all nine final policies.
+This comparison includes **10 final policies** from the formal seeds.
 
 ## Three-seed results
 
-Each row summarizes the same three seed IDs. Save time, local joint
+Each row requires all three formal seeds. Save time, local joint
 position error and horizontal root drift are medians. The failure counts
-are shown individually. Errors use the same 128,533 motions completed
-by all nine final policies in all three conditions. Failure counts use
-all 129,514 motions.
+are shown individually. Errors use the same **123,361 motions** completed
+by every policy in the comparison in all three conditions. Failure
+counts use all 129,514 motions.
 
 | Method | Final save, s | Nominal failures, seeds 1 / 2 / 3 | Local MPJPE, mm | Root drift, cm |
 |---|---:|---:|---:|---:|
-| XMimic | 62.50 | 0 / 1 / 1 | 15.59 | 5.27 |
-| MimicNow | 893.19 | 3 / 0 / 1 | 21.27 | 6.66 |
-| PartyMimic | 1,506.93 | 131 / 267 / 171 | 12.64 | 15.29 |
+| XMimic | 62.50 | 0 / 1 / 1 | 15.26 | 5.02 |
+| MimicNow | 893.19 | 3 / 0 / 1 | 20.96 | 6.35 |
+| PartyMimic | 1,506.93 | 131 / 267 / 171 | 12.21 | 14.41 |
 
 XMimic reached full nominal coverage fastest. PartyMimic had the
 smallest local joint position errors on shared successes. Against
-PartyMimic, both other methods reduced failures in every paired seed
+PartyMimic, XMimic and MimicNow reduced failures in every paired seed
 and exceeded the regression limits for mean and P95 MPJPE in every
 paired seed. Neither qualifies as a general replacement under the
 [published decision rules](../../configs/protocols/boneseed_g1_h100_v1.yaml).
@@ -62,10 +62,30 @@ In seed 3, XMimic completed every motion at 51.23 s. Its final save at
 checkpoint. A later save can lose that coverage. XMimic seed 1 and
 MimicNow seed 2 are the two final saves with full nominal coverage.
 
+## NablaMimic
+
+The seed 1 actor reached 3,000 updates at 1,779.20 s. The training
+schedule made 16 of 65 shards (32,000 motions) available before this
+save. We evaluated it on all 129,514 motions. The comparison includes
+that policy in the common set above. A three-seed result still needs
+the other two complete replays.
+
+The full-library mean includes the executed part of each failed motion.
+
+| Condition | Failures | Full-library local MPJPE, mm | On the common set, mm |
+|---|---:|---:|---:|
+| Nominal | 1,819 | 28.82 | 27.14 |
+| 20 ms delay | 3,781 | 31.79 | 29.61 |
+| Randomized | 3,169 | 30.86 | 28.83 |
+
+The [shard study](../../docs/nabla-access.md) compares exposure within
+each recipe. Different upstream revisions and exchange schedules make
+the two NablaMimic recipes unsuitable for isolating the effect of time.
+
 ## Earlier passes on the frontier
 
 The [frontier](comparison/pareto.json) contains four non-dominated
-policies from 11 complete three-condition replays across nine trainings.
+policies from 12 complete three-condition replays across ten trainings.
 Each of the following policies finished all 129,514 nominal motions.
 All four have their own single-core latency traces. The fixed-budget
 table and paired recommendations use only the final eligible save.
@@ -120,6 +140,13 @@ conditions. In seed 1, both saves failed exactly 23 motions under
 randomization. Eleven failures persisted only at the earlier save
 and eleven appeared only at the later one.
 
+For seed 1, nominal local MPJPE fell on 100,134 motions and rose on
+29,380. The median change was −0.48 mm and the P95 change was +0.79 mm.
+For seed 3, the corresponding counts were 98,745 and 30,768 on shared
+successes, with a median of −0.58 mm and P95 of +1.00 mm. The
+[per-run comparison](comparison/conditions.json) counts the lost
+motion separately.
+
 ## What changed under delay?
 
 The [paired conditions](comparison/conditions.json) report links each
@@ -133,8 +160,8 @@ that delay helps on every motion.
 For PartyMimic seed 3, delay changed the outcome on 211 motions, with
 106 losses and 105 recoveries. The net failure count rose by just one.
 The **Robustness** panel compares error on the shared set above.
-For XMimic seed 1, mean local MPJPE on this set rose from 15.27 to
-17.59 mm under delay. The membership of this set can change when more
+For XMimic seed 1, mean local MPJPE on this set rose from 14.93 to
+17.17 mm under delay. The membership of this set can change when more
 policies are included. The full-library table retains every motion.
 
 ## When do pose and root accuracy disagree?

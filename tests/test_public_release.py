@@ -156,6 +156,28 @@ def test_official_start_probe_keeps_the_matched_sample_and_one_repeated_failure(
         assert row["consistent"]["25"]["low_only"] == int(name == "xmimic")
 
 
+def test_official_table_uses_all_current_policies_for_common_errors_and_only_complete_seed_trios():
+    root = COHORTS.parents[1] / "official_g1_v1"
+    group = dashboard.load_group(root / "comparison.json")
+    data = group["conditions"]
+    doc = (root / "README.md").read_text()
+    assert f"**{data['common']:,} motions**" in doc
+    assert f"**{len(group['fixed'])} final policies**" in doc
+    rows = doc.split("| Root drift, cm |\n", 1)[1].split("\n\n", 1)[0].lower().splitlines()[1:]
+    expected = []
+    for method in {r["method"] for r in group["fixed"]}:
+        runs = sorted((r for r in group["fixed"] if r["method"] == method), key=lambda r: r["seed"])
+        if [r["seed"] for r in runs] != [1, 2, 3]:
+            continue
+        cells = [data["runs"][r["run"]]["nominal"] for r in runs]
+        failures = " / ".join(f"{r['failed']:,}" for r in runs)
+        expected.append(
+            f"| {method} | {median(r['seconds'] for r in runs):,.2f} | {failures} | "
+            f"{median(c['mpjpe_mm'] for c in cells):.2f} | {median(c['root_xy_cm'] for c in cells):.2f} |"
+        )
+    assert sorted(rows) == sorted(expected)
+
+
 def test_official_robustness_uses_joint_completions_and_counts_switches():
     group = dashboard.load_group(COHORTS.parents[1] / "official_g1_v1/comparison.json")
     data = group["conditions"]
@@ -553,7 +575,9 @@ def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_al
     assert root / "g1_recipe_pairs_v1/consistency/mn.json" in studies
     assert root / "g1_recipe_pairs_v1/consistency/party.json" in studies
     out = tmp_path / "recipes.html"
-    dashboard.build(reports, out, recipe_pairs=pairs, recipe_consistency=studies)
+    draws = sources["recipe_draws"]
+    assert root / "g1_recipe_pairs_v1/draws/xm.json" in draws
+    dashboard.build(reports, out, recipe_pairs=pairs, recipe_consistency=studies, recipe_draws=draws)
     data = json.loads(out.read_text().split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
     for group in data["groups"]:
         matched = [r for r in group["fixed"] if "recipe_pair" in r]
@@ -568,6 +592,13 @@ def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_al
         assert repeat["dr"]["groups"]["duration"][0] == [50865, 50842, 706, 461]
         assert repeat["dr"]["groups"]["height"][0] == [5788, 5787, 851, 159]
         assert repeat["dr"]["groups"]["height"][2] == [116770, 116719, 1595, 793]
+        study = repeat["dr"]["draws"]
+        assert study["paired"] == [[7, 53, 0], [22, 993, 0], [0, 0, 0]]
+        assert study["bounds"] == pytest.approx([31 / 1075] * 2)
+        assert study["remove"] == 54
+        assert study["sensitivity"] == pytest.approx([-22 / 1021, 53 / 1021])
+        assert study["repeat"]["classifications"] == [[1075, 0, 0], [0, 1075, 0]]
+        assert [study[k]["complete"] for k in ("cases", "controls")] == [1073, 1075]
         assert repeat["delay20"]["lost_any"] == 26 and repeat["delay20"]["reversed"] == 4
         assert all(r["recipe_pair"]["consistency"] == repeat for r in matched if r["method"] == "xmimic")
         mn = [r["recipe_pair"] for r in matched if r["method"] == "mimicnow"]

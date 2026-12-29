@@ -90,6 +90,7 @@ def one_full_policy(release):
         "runs": {label: original["runs"]["partymimic-official-s1"]},
     }
     manifest.pop("frontier_schema", None)
+    manifest.pop("first_passes", None)
     row = next(
         r for r in read(release.with_suffix(".json"))["fixed_budget"] if r["run"] == "partymimic-official-s1"
     )
@@ -129,26 +130,32 @@ def test_rejects_a_full_result_with_a_bones_motion_binding_even_after_rebuild(on
         release_check.verify(root)
 
 
-@pytest.mark.parametrize("key", ["fixture_sha256", "states", "revision", "init", "xml_sha256"])
-def test_release_checks_bones_identity_without_a_secondary_digest(release, key):
+@pytest.fixture
+def unpaired_manifest(release):
+    """Model a report built without --paired-conditions, including its manifest."""
     path = release / "dataset_manifest.json"
     manifest = read(path)
+    manifest.pop("first_passes", None)
+    (release / "conditions.json").unlink()
+    return path, manifest
+
+
+@pytest.mark.parametrize("key", ["fixture_sha256", "states", "revision", "init", "xml_sha256"])
+def test_release_checks_bones_identity_without_a_secondary_digest(release, unpaired_manifest, key):
+    path, manifest = unpaired_manifest
     assert manifest["protocol"] == BONES.protocol
     manifest[key] = "short" if key == "xml_sha256" else "e" * 64
     save(path, manifest)
-    (release / "conditions.json").unlink()
     root = release.parents[1]
     _refresh(root)
     with pytest.raises(ValueError, match="dataset_manifest"):
         release_check.verify(root)
 
 
-def test_public_bones_revision_keeps_its_own_state_and_fixture_digests(release):
-    path = release / "dataset_manifest.json"
-    manifest = read(path)
+def test_public_bones_revision_keeps_its_own_state_and_fixture_digests(release, unpaired_manifest):
+    path, manifest = unpaired_manifest
     manifest.update(revision=BONES.revision, states="d" * 64, fixture_sha256="e" * 64)
     save(path, manifest)
-    (release / "conditions.json").unlink()
     root = release.parents[1]
     _refresh(root)
     assert release_check.verify(root)["groups"] == 1
