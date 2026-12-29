@@ -1,5 +1,7 @@
 """Changing conditions can hide motion failures behind equal totals."""
 
+from copy import deepcopy
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -67,6 +69,78 @@ def test_transitions_pair_motion_ids_and_keep_the_joint_success_set(monkeypatch)
     assert result["runs"]["b"]["dr"]["lost"] == 0
     assert conditions.checked(result, manifest, points) == result
     assert "id" not in a
+
+
+@pytest.fixture
+def earlier(monkeypatch):
+    raw, _, manifest, points = sample()
+    for r in points.values():
+        r["seconds"] = 10.0
+    early, rows = deepcopy(raw["b"])
+    early["policy_sha256"] = "e" * 64
+    for i, record in rows.items():
+        record["nominal"]["failed"] = False
+        record["nominal"]["mpjpe_mm"] += 5
+        record["dr"]["failed"] = i != 0
+    paths = {k: Path(k) / "private-last" / "final" for k in raw}
+    originals = {paths[k]: v for k, v in raw.items()}
+    originals[Path("a/private-early/final")] = (early, rows)
+    monkeypatch.setattr(conditions, "replay", originals.__getitem__)
+    monkeypatch.setattr(conditions, "for_scope", lambda _: SimpleNamespace(clips=4, protocol="test"))
+    manifest["runs"]["a"]["earlier_frontier"] = [
+        {"seconds": 7.5, "policy_sha256": "e" * 64, "checkpoint_sha256": "d" * 64}
+    ]
+    front = [points["b"] | {"run": "b"}]
+    front.append(
+        {
+            "run": "a",
+            "file": "private-early",
+            "seconds": 7.5,
+            "failed": 0,
+            "delay20_failed": 1,
+            "dr_failed": 3,
+        }
+    )
+    return paths, manifest, points, front
+
+
+def test_paired_earlier_save_comparison_keeps_same_run_and_profile(earlier):
+    paths, manifest, points, front = earlier
+    d = conditions.collect(paths, manifest, points, frontier=front)
+    assert "private" not in str(d)
+    assert d["common"] == 1
+    (change,) = d["earlier"]
+    assert change["run"] == "a" and change["seconds"] == 7.5
+    nominal, delay, dr = [change["profiles"][k] for k in PROFILES]
+    assert nominal["lost"] == 1 and nominal["recovered"] == 0 and nominal["common"] == 3
+    assert nominal["mpjpe_mm"] == [25, 20]
+    assert nominal["root_xy_cm"] == [4, 4]
+    assert delay["lost"] == delay["recovered"] == 1 and delay["common"] == 2
+    assert dr["lost"] == 1 and dr["recovered"] == 3 and dr["common"] == 0
+    assert dr["mpjpe_mm"] == [None, None] and dr["root_xy_cm"] == [None, None]
+    assert conditions.checked(d, manifest, points, frontier=front) == d
+    for key, val in (("lost", 2), ("recovered", True), ("common", -1), ("mpjpe_mm", [1, None]), ("ids", [])):
+        bad = deepcopy(d)
+        bad["earlier"][0]["profiles"]["delay20"][key] = val
+        with pytest.raises(ValueError):
+            conditions.checked(bad, manifest, points, frontier=front)
+    with pytest.raises(ValueError):
+        conditions.checked(d, manifest, points, frontier=front[:-1])
+    with pytest.raises(ValueError):
+        conditions.checked(d, manifest, points, frontier=front + front)
+
+
+@pytest.mark.parametrize("bad", ["timestamp", "policy", "profile"])
+def test_earlier_replay_cannot_be_relabelled(earlier, bad):
+    paths, manifest, points, front = earlier
+    if bad == "profile":
+        front[1]["dr_failed"] -= 1
+    elif bad == "timestamp":
+        front[1]["seconds"] += 0.01
+    else:
+        manifest["runs"]["a"]["earlier_frontier"][0]["policy_sha256"] = "3" * 64
+    with pytest.raises(ValueError):
+        conditions.collect(paths, manifest, points, frontier=front)
 
 
 def test_all_failures_have_counts_but_no_comparable_error(monkeypatch):

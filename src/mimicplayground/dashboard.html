@@ -79,6 +79,9 @@ dl{display:grid;grid-template-columns:1fr auto;row-gap:7px;font-size:13px}
 dt{color:var(--muted)}
 dd{margin:0;font-weight:660}
 #inspect p{font-size:13px}
+#saveCondition{display:block;width:100%;margin-top:6px}
+#saveChange{margin:10px 0 0;font-size:13px;line-height:1.55}
+#saveChange strong,#saveChange small{display:block}
 #note{font-size:13px;line-height:1.5;max-width:85ch}
 .axis{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
 .axis label{flex:1}
@@ -948,6 +951,32 @@ function reset(){
   text("footer",g.protocol+" · "+recipeName(g.recipe)+" · Only aggregate metrics are embedded.");
   setView("trade");
 }
+function compareSaves(box,r,last){
+  const item=current().conditions?.earlier?.find(p=>keyOf(p)===keyOf(r));
+  if(!item){
+    node("p",box,"Earlier checkpoint. Method comparisons use the last eligible save.");
+    return;
+  }
+  node("h3",box,"After "+fmt(last.seconds-r.seconds,2)+" more seconds");
+  const picker=node("select",box);picker.id="saveCondition";
+  picker.setAttribute("aria-label","Compare this checkpoint with the last save under one condition");
+  options("saveCondition",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized dynamics"]],"nominal");
+  const info=node("div",box);info.id="saveChange";
+  function compare(){
+    const profile=picker.value, data=item.profiles[profile];
+    const k=profile==="nominal"?"failed":profile+"_failed";
+    info.replaceChildren();
+    node("small",info,value(r,"seconds")+" → "+value(last,"seconds")+" (last save)");
+    node("strong",info,fmt(r[k])+" → "+fmt(last[k])+" failures");
+    node("div",info,fmt(data.lost)+" lost · "+fmt(data.recovered)+" recovered");
+    node("small",info,fmt(data.common)+" shared successes");
+    if(data.common){
+      node("div",info,"MPJPE "+data.mpjpe_mm.map(m=>fmt(m,2)).join(" → ")+" mm");
+      node("div",info,"Drift "+data.root_xy_cm.map(m=>fmt(m,2)).join(" → ")+" cm");
+    }
+  }
+  picker.onchange=compare;compare();
+}
 function inspect(r){
   const box=get("inspect");box.replaceChildren();
   if(!r){node("h3",box,"No matching rows");node("p",box,"Adjust the filters or choose a different experiment.");return}
@@ -971,9 +1000,10 @@ function inspect(r){
     return;
   }
   const g=current(), last=g.fixed.find(v=>v.run===r.run);
-  if(Number.isFinite(r.shards_loaded)&&keyOf(last)===keyOf(r))node("p",box,sampler(r)+" Actual sampling can cover fewer motions.");
+  if(keyOf(last)!==keyOf(r)){compareSaves(box,r,last);return}
+  if(Number.isFinite(r.shards_loaded))node("p",box,sampler(r)+" Actual sampling can cover fewer motions.");
   const pair=g.comparisons[r.method]?.seeds[String(r.seed)];
-  if(pair && keyOf(last)===keyOf(r)){
+  if(pair){
     node("h3",box,"vs "+display(g.baseline));
     node("p",box,fmt(pair.common_success)+" common successes · "+fmt(pair.recovered)+" recovered · "+fmt(pair.lost)+" lost");
     if(pair.baseline.mpjpe_mm!==undefined){
@@ -984,7 +1014,6 @@ function inspect(r){
       node("p",box,"Regression checks flagged "+pair.regressions.map(explain).join(", ")+".");
     }
   } else if(g.baseline===r.method)node("p",box,"This method is the reference for paired comparisons in this experiment.");
-  else if(keyOf(last)!==keyOf(r))node("p",box,"Earlier checkpoint. Latency and paired tests apply to the last eligible save.");
 }
 function selectRow(row){
   state.main=keyOf(row);inspect(row);

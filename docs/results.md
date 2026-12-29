@@ -388,6 +388,21 @@ records its exact save time, weight and ONNX digests, replay duration
 and any independently verified timing measurements. The fixed-budget
 table and paired recommendations always use the final eligible policy.
 
+When using `--paired-conditions`, select an earlier **Pareto frontier**
+row and choose the replay condition under **After … more seconds**.
+The inspector follows the same training run to the last eligible save,
+even if it lost nominal coverage and dropped off the frontier. Lost
+motions passed at the earlier save and failed at the last save.
+Recoveries went the other way. The error comparison uses only motions
+completed at both saves under the selected condition. Each pair has its
+own denominator. The two failure totals still include every motion.
+
+These comparisons appear under `earlier` in version 2 of
+`conditions.json`. The builder checks the run and saved time against
+the manifest and validates both sets of failure counts. Earlier releases
+without this section still load. The **Robustness** panel continues to
+use the intersection across the final policies and all conditions.
+
 ### Compare each tracker across control conditions
 
 Add `--paired-conditions` with `--out` to generate `conditions.json`.

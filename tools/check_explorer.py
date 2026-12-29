@@ -76,6 +76,24 @@ def check(page, source, width):
             )
             layout()
             control.fill("")
+        if detail and detail.get("earlier"):
+            view("pareto")
+            assert rows.count() == len(group["pareto"])
+            for change in detail["earlier"]:
+                pos = next(
+                    i
+                    for i, r in enumerate(group["pareto"])
+                    if (r["run"], r["seconds"]) == (change["run"], change["seconds"])
+                )
+                rows.nth(pos).locator("button").click()
+                for name, item in change["profiles"].items():
+                    page.locator("#saveCondition").select_option(name)
+                    info = page.locator("#saveChange").inner_text()
+                    assert f"{item['lost']:,} lost" in info and f"{item['recovered']:,} recovered" in info
+                    assert f"{item['common']:,} shared" in info
+                    layout()
+            view("trade")
+            assert page.locator("#saveChange").count() == 0
         latency = page.locator('[data-limit="p99_ms"]')
         latency.fill("1000")
         view("pareto")

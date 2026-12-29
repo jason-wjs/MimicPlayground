@@ -198,7 +198,9 @@ def release(out, roots, result, baseline, *, paired_conditions=False, timing_sou
         if paired_conditions:
             from .conditions import collect
 
-            panel["conditions"] = collect(paths, manifest, {r["run"]: r for r in fixed})
+            panel["conditions"] = collect(
+                paths, manifest, {r["run"]: r for r in fixed}, frontier=result["pareto"]
+            )
             save(dest / "conditions.json", panel["conditions"])
         (dest / "report.html").write_text(render([panel], release=True))
         dest.rename(out)

@@ -84,6 +84,26 @@ failures to 66 but failed one nominal motion and left the frontier.
 The [manifest](comparison/dataset_manifest.json) links each early
 pass to its own weight and policy hashes.
 
+Select either earlier save in **Pareto frontier** and change the
+condition in the inspector. The [paired changes](comparison/conditions.json)
+compare that save with the final policy from the same run. A loss is a
+motion the earlier save completed and the final one failed. The last
+column measures local error on the motions both completed.
+
+| XMimic seed | Condition | Lost | Recovered | Shared | Earlier → final MPJPE, mm |
+|---|---|---:|---:|---:|---:|
+| 1 | Nominal | 0 | 0 | 129,514 | 16.02 → 15.49 |
+| 1 | 20 ms delay | 47 | 19 | 129,439 | 18.17 → 17.82 |
+| 1 | Randomized | 11 | 11 | 129,480 | 17.59 → 17.16 |
+| 3 | Nominal | 1 | 0 | 129,513 | 16.38 → 15.81 |
+| 3 | 20 ms delay | 43 | 62 | 129,386 | 18.65 → 18.45 |
+| 3 | Randomized | 19 | 15 | 129,474 | 17.81 → 17.33 |
+
+Both later policies improved accuracy on shared successes in all three
+conditions. In seed 1, both saves failed exactly 23 motions under
+randomization. Eleven failures persisted only at the earlier save
+and eleven appeared only at the later one.
+
 ## What changed under delay?
 
 The [paired conditions](comparison/conditions.json) report links each

@@ -11,6 +11,7 @@ from .compare import IDENTITY, replay
 from .sim import PROFILES
 
 SCHEMA = "g1-paired-conditions-v1"
+WITH_EARLIER = "g1-paired-conditions-v2"
 ERRORS = ("mpjpe_mm", "root_xy_cm")
 SHIFTS = PROFILES[1:]
 
@@ -65,19 +66,19 @@ def _stamp(manifest):
     return hashlib.sha256(json.dumps(manifest, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def _measure(path, name, manifest, common):
+def _measure(path, policy, manifest, common):
     summary, rows = replay(path)
     n = len(common)
     if (
         any(summary[k] != manifest[k] for k in IDENTITY)
         or summary["scope"] != manifest["scope"]
         or summary.get("split") != "full"
-        or summary["policy_sha256"] != manifest["runs"][name]["policy_sha256"]
+        or summary["policy_sha256"] != policy
         or summary["count"] != n
         or set(summary["profiles"]) != set(PROFILES)
         or rows.keys() != set(range(n))
     ):
-        raise ValueError("Different final policy, motion library or replay runtime")
+        raise ValueError("Different policy, motion library or replay runtime")
 
     # Retain only dense metric arrays between policies. Rollout order can differ.
     failed, values = {}, {}
@@ -96,7 +97,7 @@ def _measure(path, name, manifest, common):
             "lost": int(np.count_nonzero(failed[profile] & ~failed["nominal"])),
             "recovered": int(np.count_nonzero(~failed[profile] & failed["nominal"])),
         }
-    return transitions, values, {p: int(f.sum()) for p, f in failed.items()}
+    return transitions, values, failed
 
 
 def _errors(target, values, common):
@@ -117,7 +118,41 @@ def _failure_key(profile):
     return "failed" if profile == "nominal" else f"{profile}_failed"
 
 
-def collect(paths, manifest, points):
+def _earlier(manifest, points, frontier):
+    """Resolve each earlier point by run and observer time. Never use row order."""
+    records = {
+        (name, item["seconds"]): item
+        for name, source in manifest["runs"].items()
+        for item in source.get("earlier_frontier", [])
+    }
+    for point in frontier:
+        name, seconds = point["run"], point["seconds"]
+        if seconds == points[name]["seconds"]:
+            continue
+        source = records.pop((name, seconds), None)
+        if source is None or not 0 < seconds < points[name]["seconds"] or point["failed"] != 0:
+            raise ValueError("Earlier save differs from frontier provenance")
+        yield point, source["policy_sha256"]
+    if records:
+        raise ValueError("Missing earlier frontier saves")
+
+
+def _changes(before, after, left, right):
+    """Compare one pair of checkpoints within one condition."""
+    mask = ~(before | after)
+    common = int(mask.sum())
+    means = [
+        values[mask].mean(axis=0).tolist() if common else [None] * len(ERRORS) for values in (left, right)
+    ]
+    return {
+        "lost": int(np.count_nonzero(~before & after)),
+        "recovered": int(np.count_nonzero(before & ~after)),
+        "common": common,
+        **{key: [a, b] for key, a, b in zip(ERRORS, *means, strict=True)},
+    }
+
+
+def collect(paths, manifest, points, *, frontier=()):
     spec = for_scope(manifest["scope"])
     if (
         not paths
@@ -128,22 +163,34 @@ def collect(paths, manifest, points):
     ):
         raise ValueError("Require a complete release for paired conditions")
     common = np.ones(spec.clips, dtype=bool)
-    runs, values = {}, {}
+    runs, values, failed = {}, {}, {}
     for name, path in sorted(paths.items()):
-        runs[name], values[name], failed = _measure(path, name, manifest, common)
-        if any(points[name][_failure_key(p)] != failed[p] for p in PROFILES):
+        policy = manifest["runs"][name]["policy_sha256"]
+        runs[name], values[name], failed[name] = _measure(path, policy, manifest, common)
+        if any(points[name][_failure_key(p)] != failed[name][p].sum() for p in PROFILES):
             raise ValueError("Failure counts differ from the fixed-budget report")
     for name, target in runs.items():
         _errors(target, values[name], common)
+    earlier = []
+    for row, policy in _earlier(manifest, points, frontier):
+        name = row["run"]
+        path = paths[name].parent.parent / row["file"] / "final"
+        _, left, before = _measure(path, policy, manifest, np.ones_like(common))
+        if any(row[_failure_key(p)] != before[p].sum() for p in PROFILES):
+            raise ValueError("Failure counts differ from the earlier frontier entry")
+        profiles = {p: _changes(before[p], failed[name][p], left[p], values[name][p]) for p in PROFILES}
+        earlier.append({"run": name, "seconds": row["seconds"], "profiles": profiles})
     return checked(
         {
-            "schema": SCHEMA,
+            "schema": WITH_EARLIER if earlier else SCHEMA,
+            **({"earlier": earlier} if earlier else {}),
             "manifest_sha256": _stamp(manifest),
             "common": int(common.sum()),
             "runs": runs,
         },
         manifest,
         points,
+        frontier=frontier,
     )
 
 
@@ -155,17 +202,66 @@ def _count(v, upper):
     return type(v) is int and 0 <= v <= upper
 
 
-def checked(data, manifest, points):
+def _check_changes(records, manifest, points, frontier):
+    n = manifest["clips"]
+    expected = {(row["run"], row["seconds"]): row for row, _ in _earlier(manifest, points, frontier)}
+    if not expected or not isinstance(records, list) or len(records) != len(expected):
+        raise ValueError("Expected one change record per earlier checkpoint")
+    for record in records:
+        if (
+            not isinstance(record, dict)
+            or set(record) != {"run", "seconds", "profiles"}
+            or not isinstance(record["run"], str)
+            or not _finite(record["seconds"])
+            or not isinstance(record["profiles"], dict)
+            or set(record["profiles"]) != set(PROFILES)
+        ):
+            raise ValueError("Invalid earlier checkpoint comparison")
+        name = record["run"]
+        early = expected.pop((name, record["seconds"]), None)
+        if early is None:
+            raise ValueError("Unknown or duplicate earlier checkpoint")
+        for profile, change in record["profiles"].items():
+            if not isinstance(change, dict) or set(change) != {"lost", "recovered", "common", *ERRORS}:
+                raise ValueError("Unexpected earlier checkpoint metrics")
+            key = _failure_key(profile)
+            start = early[key]
+            common, lost, recovered = change["common"], change["lost"], change["recovered"]
+            if (
+                not _count(lost, n - start)
+                or not _count(recovered, start)
+                or not _count(common, n)
+                or common != n - start - lost
+                or points[name][key] != start + lost - recovered
+            ):
+                raise ValueError("Checkpoint transitions disagree with the full replay")
+            for key in ERRORS:
+                pair = change[key]
+                if (
+                    not isinstance(pair, list)
+                    or len(pair) != 2
+                    or any((not _finite(v) or v < 0) if common else v is not None for v in pair)
+                ):
+                    raise ValueError("Invalid checkpoint errors on shared motions")
+
+
+def checked(data, manifest, points, *, frontier=()):
     """Allow only bounded aggregate fields consistent with the ranked condition totals."""
+    has_earlier = data.get("schema") == WITH_EARLIER
+    fields = {"schema", "manifest_sha256", "common", "runs"}
+    if has_earlier:
+        fields.add("earlier")
     if (
         not manifest
-        or set(data) != {"schema", "manifest_sha256", "common", "runs"}
-        or data["schema"] != SCHEMA
+        or set(data) != fields
+        or data["schema"] not in (SCHEMA, WITH_EARLIER)
         or data["manifest_sha256"] != _stamp(manifest)
         or data["runs"].keys() != points.keys()
         or data["runs"].keys() != manifest["runs"].keys()
     ):
         raise ValueError("Paired conditions do not match this release")
+    if has_earlier:
+        _check_changes(data["earlier"], manifest, points, frontier)
     n, common = manifest["clips"], data["common"]
     if not _count(common, n):
         raise ValueError("Invalid common completion count")
