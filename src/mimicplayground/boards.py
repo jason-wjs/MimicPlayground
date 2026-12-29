@@ -9,7 +9,29 @@ from .data import sha
 from .evaluate import SIZES
 from .nominations import valid_digest
 from .score import STAGES, WITNESS_SPLITS, selection_digest, verified_digest
-from .train import training_metrics
+from .train import CKPT, training_metrics
+
+
+def checkpoint_ledger(root, budget):
+    """Validate filenames, observer order and digests before opening any weight."""
+    saves, seen = read(root / "checkpoints.json"), set()
+    previous = 0
+    for ck in saves:
+        file = ck["file"]
+        if (
+            not isinstance(file, str)
+            or file in seen
+            or not CKPT.fullmatch(file)
+            or type(ck["seconds"]) not in (float, int)
+            or not previous < ck["seconds"] <= budget
+            or not valid_digest(ck["sha256"])
+        ):
+            raise ValueError("Invalid checkpoint ledger")
+        previous = ck["seconds"]
+        seen.add(file)
+    if not saves:
+        raise ValueError("Expected at least one timed checkpoint")
+    return saves
 
 
 def evidence(folder, stage, ck, info, *, expected_ids=None):
@@ -87,6 +109,23 @@ def _submissions(folder, stages):
                 yield stage, path.parent.name
 
 
+def _timing(folder, ck, info, final, row, device):
+    """Bind the timed control calls to this exact save and the run's pinned CPU."""
+    summary = evidence(folder, "latency", ck, info)
+    latency = summary["latency"]
+    current = (latency["cpu"], tuple(latency["affinity"]))
+    if (
+        any(final.get(k) != summary.get(k) for k in (*IDENTITY, "policy_sha256"))
+        or len(current[1]) != 1
+        or (device is not None and device != current)
+        or summary["batch"] != 1
+        or summary["workers"] != 1
+    ):
+        raise ValueError("Latency requires the same policy, protocol and a single pinned CPU")
+    row.update(p99_ms=latency["p99_ms"], latency_samples=latency["samples"])
+    return current
+
+
 def _load(roots, smoke, *, require_final, reference=None, costs=False):
     identity = None
     implementations = {}
@@ -116,9 +155,8 @@ def _load(roots, smoke, *, require_final, reference=None, costs=False):
             raise ValueError("Duplicate method and seed")
         seen.add((method, seed))
         rows = []
-        for ck in read(root / "checkpoints.json"):
-            if not 0 < ck["seconds"] <= info["budget_s"] or rows and ck["seconds"] <= rows[-1]["seconds"]:
-                raise ValueError("Inconsistent checkpoint times")
+        device = None
+        for ck in checkpoint_ledger(root, info["budget_s"]):
             if sha(root / "weights" / ck["file"]) != ck["sha256"]:
                 raise ValueError("Checkpoint digest changed")
             row = {
@@ -191,26 +229,18 @@ def _load(roots, smoke, *, require_final, reference=None, costs=False):
                         foot_slide_cm_s=n["foot_slide_cm_s"],
                         contact_clips=n["contact_clips"],
                     )
+                    if require_final and not smoke and (folder / "latency/summary.json").is_file():
+                        device = _timing(folder, ck, info, d, row, device)
                 break
-        if not rows:
-            raise ValueError("Expected at least one timed checkpoint")
         if not require_final:
             yield rows
             continue
         if not rows[-1]["complete"]:
             raise ValueError("Last eligible checkpoint needs a full three-profile replay")
         if not smoke:
+            if "p99_ms" not in rows[-1]:
+                raise ValueError("Last eligible checkpoint needs an isolated latency replay")
             rows[-1].update(training_metrics(root, method))
-            latency = evidence(folder, "latency", ck, info)
-            if (
-                any(d.get(k) != latency.get(k) for k in IDENTITY)
-                or len(latency["latency"]["affinity"]) != 1
-                or latency["batch"] != 1
-                or latency["workers"] != 1
-            ):
-                raise ValueError("Latency requires the same protocol and a single pinned CPU")
-            rows[-1]["p99_ms"] = latency["latency"]["p99_ms"]
-            rows[-1]["latency_samples"] = latency["latency"]["samples"]
         yield rows
 
 

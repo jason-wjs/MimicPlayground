@@ -383,6 +383,17 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     </div>
     <p id="devNote"></p>
     <p id="shardNote"></p>
+    <details id="devPairs" open hidden>
+      <summary>Which outcomes changed from nominal control?</summary>
+      <p id="devPairedNote"></p>
+      <div class="grid" role="region" aria-label="Paired changes from nominal control on the dev sample" tabindex="0">
+        <table>
+          <thead><tr><th>Policy</th><th>Lost</th><th>Recovered</th><th>Failed both</th><th>Passed both</th><th>Nominal mm</th><th id="devImpactLabel">Perturbed mm</th><th>Δ MPJPE mm</th></tr></thead>
+          <tbody id="devPairRows"></tbody>
+        </table>
+      </div>
+      <p>Lost motions passed under nominal control and failed in this condition. Recovered motions did the reverse. The two MPJPE columns use only motions that passed both tests for that policy. Their sample can vary by row.</p>
+    </details>
     <details id="starts" hidden>
       <summary id="startTitle">Paired starts</summary>
       <p>Each Motion Decode recording contributes two nonoverlapping segments with similar starting speeds. We compare terminations from low and reference pelvis heights. These extra nominal replays use a separate selection from the 512 development motions.</p>
@@ -850,7 +861,7 @@ function table(rows){
   const configs={
     trade:["Fixed budget","Last eligible checkpoint per run. Rank by failures, then MPJPE. Lower is better.",
       ["seconds","failed","mpjpe_mm","joint_deg","root_xy_cm","delay20_failed","dr_failed","p99_ms"]],
-    pareto:["Fully covered checkpoints","The frontier is computed before display filters. Missing latency applies to earlier saves.",
+    pareto:["Fully covered checkpoints","The frontier is computed before display filters. A dash means this checkpoint lacks its own timing measurement.",
       ["seconds","mpjpe_mm","joint_deg","dr_failed","dr_mpjpe_mm","saturation","rate","p99_ms"]],
     robust:["Robustness","Failure counts cover the entire library per profile. Errors include prefixes of unsuccessful motions.",
       ["failed","delay20_failed","dr_failed","mpjpe_mm","delay20_mpjpe_mm","dr_mpjpe_mm","p99_ms"]],
@@ -1191,6 +1202,25 @@ if(dev.length){
     }
     picker.onchange=()=>checks(true);level.onchange=()=>checks(false);checks(true);
   }
+  function devChanges(rows,profile){
+    const pairs=rows.filter(r=>r.relative_to_nominal?.[profile]);
+    const body=get("devPairRows");body.replaceChildren();
+    get("devPairs").hidden=!pairs.length;
+    if(!pairs.length)return;
+    text("devImpactLabel",profile==="delay20"?"20 ms delay mm":"Randomized mm");
+    let swapped=0;
+    for(const r of pairs){
+      const q=r.relative_to_nominal[profile], both=r.failed-q.lost;
+      const tr=node("tr",body);node("th",tr,title(r));
+      if(q.lost===q.recovered&&q.lost>0)swapped++;
+      for(const v of [q.lost,q.recovered,both,q.common_success])node("td",tr,fmt(v));
+      for(const v of [q.nominal_mpjpe_mm,q.mpjpe_mm])node("td",tr,fmt(v,2));
+      const change=q.common_success?q.mpjpe_mm-q.nominal_mpjpe_mm:null;
+      node("td",tr,(change>0?"+":"")+fmt(change,2),change<0?"good":change>0?"warn":"");
+    }
+    text("devPairedNote","Paired results for "+pairs.length+" of "+rows.length+" selected policies. "+
+      (swapped?swapped+(swapped===1?" policy kept its":" policies kept their")+" failure count but failed on different motions.":""));
+  }
   function devView(){
     const metric=get("devMetric").value,profile=get("devProfile").value,seed=get("devSeed").value;
     const rows=recipe().filter(r=>seed==="comparison"?r.seed>=1&&r.seed<=3:String(r.seed)===seed)
@@ -1231,6 +1261,7 @@ if(dev.length){
     }
     const sharded=rows.filter(r=>Number.isFinite(r.shards_loaded));
     text("shardNote",sharded.length?sharded.map(sampler).join(" ")+" Actual sampling can cover fewer motions.":"");
+    devChanges(rows,profile);
     startView(seed,profile);
     timingView(rows);
     auditView(rows);

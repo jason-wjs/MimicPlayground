@@ -133,6 +133,8 @@ def test_dev_and_full_rows_link_only_with_identical_policies_and_runtime(tmp_pat
     row["checkpoint_s"] -= 0.01
     assert link("different-time") is None
     row["checkpoint_s"] = report["seconds"]
+    # Isolate the full vs. development check from the separate paired-condition check.
+    row.pop("relative_to_nominal", None)
     row["profiles"]["nominal"]["failed"] = 1
     with pytest.raises(ValueError, match="contradict"):
         link("impossible")

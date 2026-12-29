@@ -70,6 +70,46 @@ def paired_results(baseline, fixed, speeds, paths):
     return {method: decisions(rows) for method, rows in pairs.items()}
 
 
+def _earlier_frontier(root, last, frontier, device):
+    """A run can contribute several non-dominated policies at different save times."""
+    earlier = [r for r in frontier if r["run"] == last["run"] and r["seconds"] < last["seconds"]]
+    if not earlier:
+        return []
+    ledger = {ck["file"]: ck for ck in read(root / "checkpoints.json")}
+    records = []
+    for row in sorted(earlier, key=lambda r: r["seconds"]):
+        ck = ledger[row["file"]]
+        folder = root / "eval" / ck["file"]
+        export = read(folder / "export.json")
+        replay = read(folder / "final/summary.json")
+        if (
+            any(ck[k] != export[k] for k in ("file", "seconds", "sha256"))
+            or ck["seconds"] != row["seconds"]
+            or replay["policy_sha256"] != export["policy_sha256"]
+            or replay["profiles"]["nominal"]["failed"]
+        ):
+            raise ValueError("Earlier frontier save differs from its training ledger or replay")
+        record = {
+            "seconds": ck["seconds"],
+            "checkpoint_sha256": ck["sha256"],
+            "policy_sha256": export["policy_sha256"],
+            "replay_s": replay["replay_s"],
+        }
+        if "p99_ms" in row:
+            timed = read(folder / "latency/summary.json")
+            latency = timed["latency"]
+            if (
+                any(latency[k] != device[k] for k in ("cpu", "affinity"))
+                or timed["policy_sha256"] != record["policy_sha256"]
+                or latency["p99_ms"] != row["p99_ms"]
+                or latency["samples"] != row["latency_samples"]
+            ):
+                raise ValueError("Latency evidence differs from the earlier frontier entry")
+            record.update(p99_ms=row["p99_ms"], latency_samples=row["latency_samples"])
+        records.append(record)
+    return records
+
+
 def release(out, roots, result, baseline, *, paired_conditions=False):
     if result["scope"] == "smoke" or out.exists():
         raise ValueError("Use a fresh release directory and real runs")
@@ -109,6 +149,9 @@ def release(out, roots, result, baseline, *, paired_conditions=False):
             "policy_sha256": policy["policy_sha256"],
             "replay_s": read(folder / "final/summary.json")["replay_s"],
         }
+        earlier = _earlier_frontier(root, row, result["pareto"], latency)
+        if earlier:
+            provenance[row["run"]]["earlier_frontier"] = earlier
     if len(machines) != 1:
         raise ValueError("Different hardware, latency affinity or drivers")
     gpu, memory, driver, cpu, affinity = machines.pop()
@@ -136,6 +179,8 @@ def release(out, roots, result, baseline, *, paired_conditions=False):
         "quality_gates": result["gates"],
         "runs": dict(sorted(provenance.items())),
     }
+    if any("earlier_frontier" in r for r in provenance.values()):
+        manifest["frontier_schema"] = "earlier-saves-v1"
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as tmp:
         dest = Path(tmp) / "report"

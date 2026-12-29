@@ -28,6 +28,20 @@ development check failed at least one full-library motion. These counts
 describe the observed policies and the fixed 512-clip selection. They
 do not estimate a failure rate for unseen policies.
 
+## When the number of failures stays the same
+
+Choose a **20 ms delay** or **Randomized** condition in the development
+panel. The paired table compares the same motion twice under the same
+policy. A lost motion passes under nominal control and fails with the
+perturbation. A recovery goes in the opposite direction. Both counts
+can be positive even when the total number of failures stays the same.
+
+Each row reports MPJPE over motions that pass both conditions for that
+policy. This denominator can vary from row to row. A dash indicates
+that the common set is empty. These comparisons use the development
+sample. See the [checkpoint histories](../g1_curves_v1/) to study changes
+between saves.
+
 ## What the numbers mean
 
 - `saved` counts durable checkpoints, and `checkpoint_s` is the observer

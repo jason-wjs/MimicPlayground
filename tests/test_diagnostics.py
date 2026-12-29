@@ -59,7 +59,14 @@ def fixture(tmp_path, monkeypatch):
             for k in ["nominal", "delay20", "dr"]
         },
     )
-    monkeypatch.setattr(diag, "evidence", lambda *args, **kwargs: summary)
+    rows = {
+        i: {
+            p: {"failed": i in failed, "mpjpe_mm": (90 if i in failed else value), "path": "/private/path"}
+            for p, failed, value in [("nominal", (0, 1), 14), ("delay20", (1, 2), 16), ("dr", (0, 1), 20)]
+        }
+        for i in range(512)
+    }
+    monkeypatch.setattr(diag, "replay_evidence", lambda *args, **kwargs: (summary, rows))
     monkeypatch.setattr(diag, "selection", lambda *args: (identity, [(i, 0, 2, None) for i in range(512)]))
     return run, info, summary
 
@@ -150,3 +157,49 @@ def test_rejects_changed_checkpoint_or_selection(tmp_path, monkeypatch):
     (run / "weights/ckpt_000003.pt").write_bytes(b"tampered")
     with pytest.raises(ValueError):
         diag.collect([run], tmp_path)
+
+
+def test_dev_condition_overlap_survives_equal_failure_counts(tmp_path, monkeypatch):
+    from mimicplayground.dashboard import dev_groups
+
+    run, _, _ = fixture(tmp_path, monkeypatch)
+    data = diag.collect([run], tmp_path)
+    pairs = data["runs"][0]["relative_to_nominal"]
+    assert pairs["delay20"] == {
+        "lost": 1,
+        "recovered": 1,
+        "common_success": 509,
+        "nominal_mpjpe_mm": 14,
+        "mpjpe_mm": 16,
+    }
+    assert pairs["dr"]["common_success"] == 510
+    assert pairs["dr"]["lost"] == pairs["dr"]["recovered"] == 0
+    file = tmp_path / "report.json"
+    save(file, data)
+    assert dev_groups([file])[0]["runs"][0]["relative_to_nominal"] == pairs
+    for key, value in (
+        ("lost", 0),
+        ("recovered", 3),
+        ("lost", True),
+        ("common_success", 510),
+        ("mpjpe_mm", -1),
+        ("nominal_mpjpe_mm", None),
+        ("ids", [1000, 2000]),
+    ):
+        data["runs"][0]["relative_to_nominal"] = pairs | {"delay20": pairs["delay20"] | {key: value}}
+        save(file, data)
+        with pytest.raises(ValueError):
+            dev_groups([file])
+
+
+def test_dev_condition_no_common_motion():
+    from mimicplayground.conditions import dev_changes
+
+    rows = {
+        i: {k: {"failed": k == "nominal", "mpjpe_mm": 4} for k in ("nominal", "delay20", "dr")}
+        for i in (24, 50)
+    }
+    result = dev_changes(rows)
+    assert result["delay20"]["common_success"] == 0
+    assert result["delay20"]["recovered"] == 2
+    assert result["dr"]["mpjpe_mm"] is result["dr"]["nominal_mpjpe_mm"] is None

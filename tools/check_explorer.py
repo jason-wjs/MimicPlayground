@@ -236,6 +236,18 @@ def check(page, source, width):
                 page.locator("#starts summary").click()
             linked = [r for r in selected_rows if r.get("matched_full")]
             assert bool(linked) == page.locator("#devCrossCheck").is_visible()
+            for condition in ("delay20", "dr", "nominal"):
+                page.locator("#devProfile").select_option(condition)
+                pairs = [
+                    r["relative_to_nominal"][condition]
+                    for r in selected_rows
+                    if condition in r.get("relative_to_nominal", {})
+                ]
+                assert bool(pairs) == page.locator("#devPairs").is_visible()
+                if pairs:
+                    totals = page.locator("#devPairRows tr td:nth-child(2)").all_text_contents()
+                    assert sorted(totals) == sorted(f"{pair['lost']:,}" for pair in pairs)
+                    layout()
             if linked:
                 for profile in ("dr", "delay20", "nominal"):
                     page.locator("#devProfile").select_option(profile)

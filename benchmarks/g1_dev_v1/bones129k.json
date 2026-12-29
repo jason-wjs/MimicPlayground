@@ -327,6 +327,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 20.39569255954748,
+          "mpjpe_mm": 22.238615350828645
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 20.39569255954748,
+          "mpjpe_mm": 21.6681345725964
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -570,17 +586,17 @@
         },
         {
           "seconds": 1141.782248120755,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
           "seconds": 1171.8436944931746,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
           "seconds": 1201.7555919773877,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -625,7 +641,7 @@
         },
         {
           "seconds": 1471.754852488637,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -684,6 +700,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 20.7870461918733,
+          "mpjpe_mm": 23.030158757849613
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 20.7870461918733,
+          "mpjpe_mm": 21.929649124919777
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -1041,6 +1073,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 20.124934702830778,
+          "mpjpe_mm": 22.040408937509817
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 20.124934702830778,
+          "mpjpe_mm": 21.46466676801898
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -1398,6 +1446,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 20.06119995604599,
+          "mpjpe_mm": 21.80723008877384
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 20.06119995604599,
+          "mpjpe_mm": 21.319053675069433
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -1714,6 +1778,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 5,
+          "recovered": 3,
+          "common_success": 499,
+          "nominal_mpjpe_mm": 27.069696187812145,
+          "mpjpe_mm": 29.18146348581593
+        },
+        "dr": {
+          "lost": 4,
+          "recovered": 2,
+          "common_success": 500,
+          "nominal_mpjpe_mm": 26.801958795817043,
+          "mpjpe_mm": 28.55446121594734
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 8,
@@ -2000,6 +2080,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 8,
+          "recovered": 2,
+          "common_success": 501,
+          "nominal_mpjpe_mm": 25.12527459380777,
+          "mpjpe_mm": 27.376748618079002
+        },
+        "dr": {
+          "lost": 3,
+          "recovered": 2,
+          "common_success": 506,
+          "nominal_mpjpe_mm": 25.253160230916674,
+          "mpjpe_mm": 27.007500409230495
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 3,
@@ -2286,6 +2382,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 8,
+          "recovered": 2,
+          "common_success": 498,
+          "nominal_mpjpe_mm": 26.57067210549029,
+          "mpjpe_mm": 28.818141808591655
+        },
+        "dr": {
+          "lost": 4,
+          "recovered": 2,
+          "common_success": 502,
+          "nominal_mpjpe_mm": 26.525273366317446,
+          "mpjpe_mm": 28.382517924092337
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 6,
@@ -2567,6 +2679,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 9,
+          "recovered": 3,
+          "common_success": 494,
+          "nominal_mpjpe_mm": 25.43086641213228,
+          "mpjpe_mm": 28.0275031646454
+        },
+        "dr": {
+          "lost": 9,
+          "recovered": 2,
+          "common_success": 494,
+          "nominal_mpjpe_mm": 25.021455508101305,
+          "mpjpe_mm": 27.390688175306334
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 9,
@@ -2949,6 +3077,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 1,
+          "recovered": 0,
+          "common_success": 511,
+          "nominal_mpjpe_mm": 12.24578174254258,
+          "mpjpe_mm": 12.564096686987883
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.25709519019933,
+          "mpjpe_mm": 12.425132712628894
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -3331,6 +3475,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 2,
+          "recovered": 3,
+          "common_success": 507,
+          "nominal_mpjpe_mm": 12.138746713365856,
+          "mpjpe_mm": 12.192357563106109
+        },
+        "dr": {
+          "lost": 1,
+          "recovered": 3,
+          "common_success": 508,
+          "nominal_mpjpe_mm": 12.159088450743127,
+          "mpjpe_mm": 12.16309327887773
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 3,
@@ -3713,6 +3873,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.227966384360638,
+          "mpjpe_mm": 12.720452270705218
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.227966384360638,
+          "mpjpe_mm": 12.410674747602972
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -4090,6 +4266,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.484220417699442,
+          "mpjpe_mm": 12.868814930823195
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.484220417699442,
+          "mpjpe_mm": 12.69945270531305
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -4474,6 +4666,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.862712140626448,
+          "mpjpe_mm": 15.595381736829484
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.862712140626448,
+          "mpjpe_mm": 16.1729985633943
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -4881,6 +5089,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.649991459922617,
+          "mpjpe_mm": 15.235683429933694
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.649991459922617,
+          "mpjpe_mm": 16.101642193549022
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -5288,6 +5512,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.681552947699316,
+          "mpjpe_mm": 15.539746536035214
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.681552947699316,
+          "mpjpe_mm": 16.18113464146052
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -5685,6 +5925,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.658615223898867,
+          "mpjpe_mm": 15.472723787297788
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.658615223898867,
+          "mpjpe_mm": 15.887100312390203
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -5774,6 +6030,22 @@
           "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 22.083796711955383,
+          "mpjpe_mm": 23.92692009080121
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 22.083796711955383,
+          "mpjpe_mm": 23.249455439304732
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -5863,6 +6135,22 @@
           "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 23.10790947986125,
+          "mpjpe_mm": 24.93417371042824
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 23.10790947986125,
+          "mpjpe_mm": 24.165857245441998
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -5952,6 +6240,22 @@
           "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 20.98341634082105,
+          "mpjpe_mm": 22.846337675389037
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 20.98341634082105,
+          "mpjpe_mm": 21.88987311241556
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -6038,9 +6342,25 @@
         {
           "seconds": 893.1918367706239,
           "failure_floor": 1,
-          "full_nominal": false
+          "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 21.824333190057487,
+          "mpjpe_mm": 23.41792283974728
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 21.824333190057487,
+          "mpjpe_mm": 22.7976821489115
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -6345,6 +6665,22 @@
           "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 1,
+          "recovered": 0,
+          "common_success": 511,
+          "nominal_mpjpe_mm": 12.329704815322236,
+          "mpjpe_mm": 12.928115538141267
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.407126905658266,
+          "mpjpe_mm": 12.456541248248026
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -6664,6 +7000,22 @@
           "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 13.125276910111468,
+          "mpjpe_mm": 13.228103412560099
+        },
+        "dr": {
+          "lost": 2,
+          "recovered": 0,
+          "common_success": 510,
+          "nominal_mpjpe_mm": 13.098016788314117,
+          "mpjpe_mm": 13.17212186401737
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -6983,6 +7335,22 @@
           "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 1,
+          "recovered": 0,
+          "common_success": 510,
+          "nominal_mpjpe_mm": 12.329837531772197,
+          "mpjpe_mm": 12.513482060029153
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 511,
+          "nominal_mpjpe_mm": 12.431839842549682,
+          "mpjpe_mm": 12.463305394665571
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 1,
@@ -7302,6 +7670,22 @@
           "full_nominal": false
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.865575099143935,
+          "mpjpe_mm": 13.039639989462888
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 12.865575099143935,
+          "mpjpe_mm": 12.81862744601122
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -7466,6 +7850,22 @@
           "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 15.702407548034053,
+          "mpjpe_mm": 19.40735793877491
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 15.702407548034053,
+          "mpjpe_mm": 17.223856230662015
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -7630,6 +8030,22 @@
           "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 15.789058368633285,
+          "mpjpe_mm": 19.10332513918754
+        },
+        "dr": {
+          "lost": 1,
+          "recovered": 0,
+          "common_success": 511,
+          "nominal_mpjpe_mm": 15.77434561452723,
+          "mpjpe_mm": 17.360191909891057
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -7794,6 +8210,22 @@
           "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 15.952621271173122,
+          "mpjpe_mm": 19.386403952232598
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 15.952621271173122,
+          "mpjpe_mm": 17.41778364601842
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,
@@ -7958,6 +8390,22 @@
           "full_nominal": true
         }
       ],
+      "relative_to_nominal": {
+        "delay20": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 15.953444351803185,
+          "mpjpe_mm": 20.206593505577388
+        },
+        "dr": {
+          "lost": 0,
+          "recovered": 0,
+          "common_success": 512,
+          "nominal_mpjpe_mm": 15.953444351803185,
+          "mpjpe_mm": 17.374733098803947
+        }
+      },
       "profiles": {
         "nominal": {
           "failed": 0,

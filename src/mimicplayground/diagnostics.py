@@ -3,14 +3,15 @@
 import re
 
 from .adapter import identify
-from .boards import evidence, nominal_trace
+from .boards import checkpoint_ledger, nominal_trace, replay_evidence
 from .catalog import for_scope
 from .compare import RULES, read
+from .conditions import checked_dev, dev_changes
 from .data import sha
 from .evaluate import SIZES, selection
 from .gpu_window import training_samples
 from .sim import PROFILES
-from .train import CKPT, training_metrics
+from .train import training_metrics
 
 MEASURES = (
     "failed",
@@ -26,20 +27,8 @@ MEASURES = (
 
 def ledger(run, budget):
     """Validate the save order, the observer budget and the final weight digest."""
-    saves, seen = read(run / "checkpoints.json"), set()
-    previous = 0
-    for ck in saves:
-        file = ck["file"]
-        if (
-            file in seen
-            or not CKPT.fullmatch(file)
-            or not previous < ck["seconds"] <= budget
-            or not re.fullmatch("[a-f0-9]{64}", ck["sha256"])
-        ):
-            raise ValueError("Invalid checkpoint ledger")
-        previous = ck["seconds"]
-        seen.add(file)
-    if not saves or sha(run / "weights" / saves[-1]["file"]) != saves[-1]["sha256"]:
+    saves = checkpoint_ledger(run, budget)
+    if sha(run / "weights" / saves[-1]["file"]) != saves[-1]["sha256"]:
         raise ValueError("Missing or changed final checkpoint")
     return saves
 
@@ -128,7 +117,7 @@ def collect(runs, store, *, gpu_log=None, period=15, coverage_from=None):
         seen.add((method, recipe, seed))
         saves = ledger(run, info["budget_s"])
         ck, n = saves[-1], len(saves)
-        d = evidence(run / "eval" / ck["file"], "dev", ck, info, expected_ids=ids)
+        d, clips = replay_evidence(run / "eval" / ck["file"], "dev", ck, info, expected_ids=ids)
         actual = {k: d[k] for k in ("mujoco", "ort", "xml_sha256")}
         if any(d.get(k) != v for k, v in identity.items()) or (runtime and runtime != actual):
             raise ValueError("Different replay selections or solver versions")
@@ -156,6 +145,7 @@ def collect(runs, store, *, gpu_log=None, period=15, coverage_from=None):
                 **metrics,
                 **({"gpu_samples": gpu} if gpu else {}),
                 **({"nominal_trace": _coverage(source, info, saves, d)} if source else {}),
+                "relative_to_nominal": checked_dev(dev_changes(clips), d["profiles"], len(ids)),
                 "profiles": {p: {k: d["profiles"][p][k] for k in MEASURES} for p in PROFILES},
             }
         )

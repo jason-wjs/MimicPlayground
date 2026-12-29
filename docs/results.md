@@ -224,6 +224,7 @@ mkdir -p runs/reports
   --diagnostics benchmarks/g1_dev_v1/{bones129k,full323k}.json \
   --latency-studies benchmarks/cpu_replay_v1/latency-*.json \
   --studies benchmarks/g1_studies_v1/*.json \
+  --curves benchmarks/g1_curves_v1/*.json \
   --paired benchmarks/paired304k_v1/data.json benchmarks/paired304k_v1/standing_pd.json \
   --out runs/tracker-results.html
 ```
@@ -234,6 +235,22 @@ explorer, supply multiple report JSON files or current release directories.
 An older release that predates the embedded data needs its original report
 JSON. Use fresh output paths. Pass one development file per dataset after
 `--diagnostics`. Omit any optional panels without data.
+
+### Trace earlier Pareto checkpoints
+
+An earlier save can reach full coverage and trade some accuracy for
+training time. Run a complete three-condition replay for that save
+before including it on the frontier. To attach its own P99, also run
+`score-run --stage latency --select "$CHECKPOINT"` using the same
+pinned CPU as the final policy. Use the same run, store, interpreter
+and model paths as the final latency check. Earlier saves without a
+latency measurement retain a blank value in filters and tables.
+
+The run entry in `dataset_manifest.json` describes the final policy.
+If an earlier policy also appears on the frontier, `earlier_frontier`
+records its exact save time, weight and ONNX digests, replay duration
+and any independently verified timing measurements. The fixed-budget
+table and paired recommendations always use the final eligible policy.
 
 ### Compare each tracker across control conditions
 

@@ -15,6 +15,51 @@ ERRORS = ("mpjpe_mm", "root_xy_cm")
 SHIFTS = PROFILES[1:]
 
 
+def dev_changes(rows):
+    """Pair one dev policy at a time, including successful motions in both conditions."""
+    failures = {p: {i for i, r in rows.items() if r[p]["failed"]} for p in PROFILES}
+    baseline = failures["nominal"]
+    changes = {}
+    for p in SHIFTS:
+        other = failures[p]
+        ids = sorted(rows.keys() - baseline - other)
+        values = {
+            k: float(np.mean([rows[i][k]["mpjpe_mm"] for i in ids])) if ids else None for k in ("nominal", p)
+        }
+        changes[p] = {
+            "lost": len(other - baseline),
+            "recovered": len(baseline - other),
+            "common_success": len(ids),
+            "nominal_mpjpe_mm": values["nominal"],
+            "mpjpe_mm": values[p],
+        }
+    return changes
+
+
+def checked_dev(changes, profiles, n):
+    """Validate both separate nominal comparisons before showing their aggregates."""
+    if not isinstance(changes, dict) or set(changes) != set(SHIFTS):
+        raise ValueError("Expected both dev conditions")
+    nominal = profiles["nominal"]["failed"]
+    for p, change in changes.items():
+        if set(change) != {"common_success", "lost", "recovered", "nominal_mpjpe_mm", "mpjpe_mm"}:
+            raise ValueError("Unexpected paired fields")
+        lost, recovered, common = change["lost"], change["recovered"], change["common_success"]
+        if (
+            not _count(lost, n - nominal)
+            or not _count(recovered, nominal)
+            or not _count(common, n)
+            or profiles[p]["failed"] != nominal + lost - recovered
+            or common != n - nominal - lost
+        ):
+            raise ValueError("Dev transitions disagree with observed failures")
+        for key in ("nominal_mpjpe_mm", "mpjpe_mm"):
+            value = change[key]
+            if (common and (not _finite(value) or value < 0)) or (not common and value is not None):
+                raise ValueError("Invalid error on paired dev motions")
+    return changes
+
+
 def _stamp(manifest):
     # Bind every run, weight, policy, simulator and data digest to one release.
     return hashlib.sha256(json.dumps(manifest, sort_keys=True, allow_nan=False).encode()).hexdigest()

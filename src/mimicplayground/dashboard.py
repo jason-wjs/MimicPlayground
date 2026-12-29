@@ -137,6 +137,49 @@ def _pair(data):
     return {"eligible": data.get("eligible"), "seeds": result}
 
 
+def _verify_earlier(manifest, fixed, front):
+    from .nominations import valid_digest
+
+    # Older release manifests described only the final policy in each run.
+    if "frontier_schema" not in manifest and not any(
+        "earlier_frontier" in d for d in manifest["runs"].values()
+    ):
+        return
+    if manifest.get("frontier_schema") != "earlier-saves-v1":
+        raise ValueError("Unknown frontier provenance format")
+    for name, final in fixed.items():
+        points = sorted(
+            (p for p in front if p["run"] == name and p["seconds"] < final["seconds"]),
+            key=lambda p: p["seconds"],
+        )
+        records = manifest["runs"][name].get("earlier_frontier", [])
+        if len(records) != len(points):
+            raise ValueError("Missing earlier frontier provenance")
+        previous = 0
+        for r, p in zip(records, points, strict=True):
+            keys = {"seconds", "checkpoint_sha256", "policy_sha256", "replay_s"}
+            if "p99_ms" in p:
+                keys.update(("p99_ms", "latency_samples"))
+            if (
+                set(r) != keys
+                or not previous < r["seconds"] == p["seconds"]
+                or any(not valid_digest(r[k]) for k in ("checkpoint_sha256", "policy_sha256"))
+                or type(r["replay_s"]) not in (int, float)
+                or not math.isfinite(r["replay_s"])
+                or r["replay_s"] <= 0
+                or any(r.get(k) != p.get(k) for k in ("p99_ms", "latency_samples"))
+                or "p99_ms" in r
+                and (
+                    type(r["p99_ms"]) not in (int, float)
+                    or not 0 < r["p99_ms"] < math.inf
+                    or type(r["latency_samples"]) is not int
+                    or r["latency_samples"] <= 0
+                )
+            ):
+                raise ValueError("Inconsistent earlier frontier provenance")
+            previous = r["seconds"]
+
+
 def group(data, manifest=None, pairs=None):
     """Separate protocol, recipe and calibration from comparison runs."""
     spec = for_scope(data["scope"])
@@ -175,6 +218,8 @@ def group(data, manifest=None, pairs=None):
         or set(manifest["runs"]) != set(by_run)
     ):
         raise ValueError("Manifest does not match public aggregates")
+    if manifest:
+        _verify_earlier(manifest, by_run, front)
     return {
         "scope": spec.scope,
         "protocol": spec.protocol,
@@ -481,6 +526,7 @@ def _matched_full(ranked, data, row):
 def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=()):
     """Subset observations stay outside all leaderboard filters and frontier calculations."""
     from . import latency_view, start_view
+    from .conditions import checked_dev
     from .diagnostics import MEASURES
     from .evaluate import SIZES
     from .sim import PROFILES
@@ -532,12 +578,16 @@ def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=()):
                 ):
                     raise ValueError("Invalid dev profile")
                 profiles[p] = fields
+            shifts = {}
+            if "relative_to_nominal" in row:
+                shifts["relative_to_nominal"] = checked_dev(row["relative_to_nominal"], profiles, n)
             rows.append(
                 {
                     "method": key[0],
                     "recipe": key[1],
                     "seed": key[2],
                     "profiles": profiles,
+                    **shifts,
                     **latency_view.take(trials, data, row),
                     **_sampled_device(row),
                     **_nominal_evidence(row, spec),
