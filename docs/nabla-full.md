@@ -92,3 +92,19 @@ Both seed 0 probes used the same H100 80 GB. Each started with empty compiler di
 | BONES | 2 | 634.891 | 171.523 | 8.4 | 20.05 | 50.60 | 74,779 |
 
 The observer starts at process launch. The trainer clock starts after initialization and records its timestamp before writing the actor. The BONES probe shared two cores with the following Full data check. These probes test memory and working-set changes under different CPU loads. Use the paired 1,800-second runs for throughput. Device memory was sampled every two seconds and includes the reserved BFC pool. Exchange times sum the rounded entries in `train.log`. The [offline resource checker](nabla.md#recompute-resource-and-timing-summaries) recomputes these summaries.
+
+## Paired 1,800-second runs
+
+Each pair ran sequentially on one H100 80 GB with two CPU cores. Both members started from fresh weights and separate copies of their own library's warmed cache. File digests, sizes and modification times matched the probe cache before each launch. The copies had independent inodes. The first-save gap is observer time minus trainer time at the first durable save. Loop rates use logged updates through the last training log entry and include working-set exchanges.
+
+| Seed | Library | First-save gap (s) | Loop updates/s | Last save | First save after all shards (s) | Exchanges | Exchange time (s) | Prefetch wait (s) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | Full-323K | 296.0 | 2.371 | 3,520 | 1,397.517 | 55 | 99.9 | 8.828 |
+| 1 | BONES | 164.2 | 2.375 | 3,840 | 626.138 | 60 | 67.4 | 0.333 |
+
+| Seed | Library | Peak process RSS (GiB) | Peak JAX live (GiB) | Sampled device peak (MiB) | Mean device utilization (%) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | Full-323K | 32.11 | 56.97 | 75,481 | 74.6 |
+| 1 | BONES | 20.03 | 51.13 | 74,777 | 84.1 |
+
+For seed 1, the loop rates were close but the first-save gap differed by 132 seconds. The Full launch added one 1.43 GB initialization probe to its JAX cache and the control added one 0.78 GB probe. The measured gaps include all startup and save costs. The Full run also spent 8.41 seconds waiting for a single handoff at update 2,816 while CPU validation of the next job and archival I/O overlapped. This comparison leaves dataset size, trajectory mix, startup costs and host contention coupled.

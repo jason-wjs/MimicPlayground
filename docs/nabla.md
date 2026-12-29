@@ -69,12 +69,13 @@ The training audit checks the seed-specific working-set order, per-shard clip co
 
 ### Six-hour research run
 
-The native wrapper keeps the upstream six-hour budget, starting after initialization. Its outer observer measures elapsed seconds from process launch and stops the job after 22,800 seconds if necessary. Allow extra time for the store and cache verification before launch. Use the same environment variables as for the timed runs. The optional [GPU reservation and telemetry arguments](execution.md) work here too.
+The native wrapper keeps the upstream six-hour budget, starting after initialization. Its outer observer measures elapsed seconds from process launch and stops the job after 22,800 seconds if necessary. Allow extra time for the store and cache verification before launch. Keep the same store and upstream configuration as the timed runs. The example uses a preallocated BFC pool on a dedicated H100 80 GB and a warm compiler cache. The optional [GPU reservation and telemetry arguments](execution.md) work here too.
 
 ```bash
 NATIVE=$PWD/runs/nabla-native6h-s1
+XLA_PYTHON_CLIENT_ALLOCATOR=bfc XLA_PYTHON_CLIENT_PREALLOCATE=true XLA_CLIENT_MEM_FRACTION=0.90 \
 .venv/bin/python tools/nabla_native.py --repo "$REPO" --store "$STORE" --cache "$CACHE" \
-  --python "$NB" --seed 1 --out "$NATIVE"
+  --python "$NB" --seed 1 --out "$NATIVE" --sample-gpu 2
 CUDA_VISIBLE_DEVICES="" .venv/bin/mplay score-run "$NATIVE" --store "$STORE" \
   --python "$MN" --stage quick --workers 2
 ```
@@ -82,6 +83,15 @@ CUDA_VISIBLE_DEVICES="" .venv/bin/mplay score-run "$NATIVE" --store "$STORE" \
 The wrapper verifies the upstream configuration, the `DONE` iteration, the final checkpoint digest and the numerical training audit before publishing a completed run. A timeout without the final save fails validation. The research manifest sets `timing_eligible=false` to exclude these runs from the fixed-budget leaderboard. Follow the [evaluation protocol](protocol.md) for the required full replays and independent seeds. Quick replays are for debugging.
 
 `native_timeline.json` pairs each observer record with its matching row in `weights/checkpoint_clocks.jsonl`. The observer measures from process launch through the durable actor save. The trainer samples its elapsed time after initialization and before writing that checkpoint. The difference includes startup and save overhead. For each clock, `last_at_or_before` selects the most recent save at or before 1,800, 10,800 and 21,600 seconds. `final` names the completed actor, which usually lands just past six hours on the trainer clock. Use `mplay score-run --select` with the resulting filenames to compare these research checkpoints. Only the common observer determines eligibility in fixed-budget training.
+
+The table gives update numbers from two six-hour runs. The three cutoff columns show observer / trainer selections. At three hours the trainer selected a later save for both seeds. At six hours seed 1 finished nine updates short of its next scheduled save. Its final snapshot passed the trainer cutoff by 0.210 seconds, so both clocks selected the previous actor.
+
+| Seed | 30 min | 3 h | 6 h | Final update | Final observer (s) | Final trainer (s) |
+| ---: | --- | --- | --- | ---: | ---: | ---: |
+| 0 | 4,250 / 4,250 | 26,500 / 26,750 | 53,750 / 54,000 | 54,125 | 21,678.520 | 21,600.243 |
+| 1 | 4,250 / 4,250 | 26,500 / 26,750 | 53,750 / 53,750 | 53,991 | 21,681.692 | 21,600.210 |
+
+On the same H100 with four CPU cores, the first save after all shards became available was update 16,250 at 6,605.046 and 6,612.046 observer seconds respectively. The training loops averaged 2.506 and 2.500 updates per second, including 50.4 and 48.6 seconds of exchanges. Mean whole-device utilization including startup was 96.52% and 96.54%. Both runs sampled a device peak of 75,635 MiB. Across the two runs the largest logged JAX live allocation was 58.33 GiB and the largest individual process RSS was 33.64 GiB. The warm compiler cache and BFC allocation differ from the timed 30-minute runs.
 
 To begin CPU replay while native training continues, freeze the observer's 1,800-second snapshot after a later save has closed the window. Use a fresh private output directory. The tool verifies the source actor and exported policy, then atomically publishes a copy of the checkpoint, `policy.onnx`, `policy.check.npz`, `export.json`, both clocks and the source manifest. Existing JAX parity records are included. The source manifest keeps its actual training status. The snapshot is excluded from fixed-budget comparisons.
 
