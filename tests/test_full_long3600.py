@@ -84,7 +84,10 @@ def training(root, method, dataset):
     weights.mkdir(parents=True)
     store = f"/private-{dataset.scope}"
     (run / "gpu.csv").write_text("92,71000,500\n" * 1201)
+    first = (method == "mimicnow") == (dataset is FULL)
     info = build.TRAINING[dataset.scope] | {
+        "started_utc": "2026-01-15T10:00:00Z" if first else "2026-01-15T11:00:00Z",
+        "finished_utc": "2026-01-15T11:00:00Z" if first else "2026-01-15T12:00:00Z",
         "method": method,
         "seed": 1,
         "scope": dataset.scope,
@@ -213,6 +216,7 @@ def test_rechecks_the_command_loader_ledger_and_terminal_export(tmp_path, method
         {"timing_eligible": True},
         {"states": "0" * 64},
         {"gpu_sample_interval_s": 30},
+        {"finished_utc": "2026-01-15T10:30:00Z"},
         {"commit": "0" * 40},
         {"training_reference": "compact-qd"},
         {"command": info["command"] + ["--seed", "1"]},
@@ -313,3 +317,42 @@ def test_generate_binds_replays_without_publishing_private_identifiers(tmp_path,
     modify(tmp_path / BONES.scope, "replay/summary.json", policy_sha256="0" * 64)
     with pytest.raises(ValueError, match="Incompatible policies"):
         long3600.generate(manifest, tmp_path)
+
+
+@pytest.mark.parametrize("method", ["mimicnow", "partymimic"])
+def test_predeclared_crossover_order_and_distinct_device_reservations(tmp_path, method):
+    runs = [training(tmp_path, method, dataset) for dataset in (BONES, FULL)]
+    _, second = runs if method == "partymimic" else runs[::-1]
+
+    def check():
+        private = {}
+        for run in runs:
+            long3600.checkpoint(run, private)
+        return long3600.paired(private)
+
+    assert check() == {(method, 1)}
+    modify(second, "run.json", started_utc="2026-01-15T10:59:59Z")
+    with pytest.raises(ValueError, match="order"):
+        check()
+    modify(second, "run.json", started_utc="2026-01-15T09:00:00Z", finished_utc="2026-01-15T10:00:00Z")
+    with pytest.raises(ValueError, match="order"):
+        check()
+
+
+def test_crossovers_allow_both_sides_to_arrive_first_across_seeds(tmp_path, monkeypatch):
+    monkeypatch.setattr(long3600.study_cache, "check_pair", lambda a, b, method: a != b)
+    private = {}
+    for method in ("mimicnow", "partymimic"):
+        for seed in build.SEEDS:
+            bones_first = (method == "mimicnow") == (seed == 3)
+            for dataset in (BONES, FULL):
+                earlier = bones_first == (dataset is BONES)
+                start = seed * 10000 + (0 if earlier else 3600)
+                private[method, seed, dataset.scope] = long3600._Control(
+                    tmp_path / f"{method}-{seed}-{dataset.scope}",
+                    f"private-{seed}",
+                    ({"method": method}, {}),
+                    start,
+                    start + 3600,
+                )
+    assert len(long3600.paired(private)) == 6

@@ -254,6 +254,6 @@ Use the private manifest format from the paired report. Each entry points to a t
   --store "$HELD" --out "$OUT"
 ```
 
-The builder checks the actual command, resolved trainer settings, streamed frame count, library fingerprints, GPU samples, timed terminal weight, export and replay records. It compares physical device IDs and initial cache fingerprints privately. Only the decisions `same_gpu` and `same_cache_start` enter the report. The checkpoint clock includes startup, compilation and durable saving. Equal budgets can produce different update counts.
+The builder checks the actual command, resolved trainer settings, streamed frame count, library fingerprints, GPU samples, timed terminal weight, export and replay records. Each matched pair must follow the [predeclared training order](../../docs/execution.md#one-hour-g1-studies) with no overlap between its two reservations. It compares physical device IDs and initial cache fingerprints privately. Only the decisions `same_gpu` and `same_cache_start` enter the report. The checkpoint clock includes startup, compilation and durable saving. Equal budgets can produce different update counts.
 
 A snapshot can include completed pairs for one tracker while the other is still running. Each tracker needs seeds 1–3 before it contributes a six-policy mean. The `complete` flag becomes true after both trackers finish all three pairs. These unranked results stay separate from the official and 30-minute comparisons.

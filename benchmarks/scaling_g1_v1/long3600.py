@@ -4,14 +4,15 @@ import argparse
 import json
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from benchmarks.scaling_g1_v1 import build
-from mimicplayground import compare, data, diagnostics, study, study_cache
-from mimicplayground.catalog import for_scope
+from mimicplayground import compare, data, diagnostics, execution, study, study_cache
+from mimicplayground.catalog import BONES, FULL, for_scope
 from mimicplayground.evaluate import save
 from mimicplayground.score import verified_digest
 
@@ -22,6 +23,22 @@ UPSTREAM = {
     "mimicnow": "5b88138e0ceebb16f29b692da0d216090c216c86",
     "partymimic": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
 }
+
+
+# The crossover order is fixed before evaluating either method (docs/execution.md).
+FIRST = {
+    "mimicnow": (FULL.scope, FULL.scope, BONES.scope),
+    "partymimic": (BONES.scope, BONES.scope, FULL.scope),
+}
+
+
+@dataclass(frozen=True)
+class _Control:
+    run: Path
+    uuid: str
+    setup: tuple[dict, dict]
+    started: float
+    finished: float
 
 
 def report(motions, trials, identity, checked):
@@ -204,6 +221,11 @@ def checkpoint(run, private):
         raise ValueError("Incomplete one-hour GPU sampling")
     last = diagnostics.ledger(run, BUDGET)[-1]
     _archive(run, method, last)
+    started = execution.timestamp(info["started_utc"])
+    finished = execution.timestamp(info["finished_utc"])
+    # UTC timestamps have whole-second precision. The observer uses a monotonic clock.
+    if finished <= started or finished - started + 1 < last["seconds"]:
+        raise ValueError("Last checkpoint falls outside the recorded training interval")
     args = compare.read(run / "weights/args.json")
     if type(args["seed"]) is not int or args["seed"] != seed:
         raise ValueError("The resolved training seed differs from the command")
@@ -214,7 +236,7 @@ def checkpoint(run, private):
     # all remaining resolved trainer settings across seeds and both libraries.
     independent = {"log_dir", "seed", "motion_dir", "adaptive_actor_taxonomy"}
     settings = {k: v for k, v in args.items() if k not in independent}
-    private[method, seed, scope] = (run, gpu[2], version, settings)
+    private[method, seed, scope] = _Control(run, gpu[2], (version, settings), started, finished)
     return (
         (method, "study", seed, scope),
         info["commit"],
@@ -231,11 +253,14 @@ def paired(private):
         if not all((method, seed, scope) in private for scope in build.SCOPES):
             raise ValueError("Missing one side of the training pair")
         left, right = (private[method, seed, scope] for scope in build.SCOPES)
-        if left[1] != right[1]:
+        if left.uuid != right.uuid:
             raise ValueError("Training pair used different physical GPUs")
-        if left[2:] != right[2:] or methods.setdefault(method, left[2:]) != left[2:]:
+        first, second = (left, right) if FIRST[method][seed - 1] == BONES.scope else (right, left)
+        if first.finished > second.started:
+            raise ValueError("Training intervals conflict with the predeclared crossover order")
+        if left.setup != right.setup or methods.setdefault(method, left.setup) != left.setup:
             raise ValueError("Training implementation or recipe changed")
-        if study_cache.check_pair(left[0], right[0], method) is not True:
+        if study_cache.check_pair(left.run, right.run, method) is not True:
             raise ValueError("Mismatched initial cache")
         verified.add((method, seed))
     return verified
