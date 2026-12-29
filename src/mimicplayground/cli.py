@@ -145,6 +145,7 @@ def main():
     for name, label in (
         ("recipe-pair", "Pair full official and Budget30 replays for one method and seed"),
         ("recipe-consistency", "Check whether the same motions improve across all three seeds"),
+        ("recipe-draws", "Retest six-policy BONES regressions and matched controls with fresh dynamics"),
     ):
         c = sub.add_parser(name, help=label)
         single = name == "recipe-pair"
@@ -160,6 +161,13 @@ def main():
         c.add_argument("--method", required=True)
         if single:
             c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
+        elif name == "recipe-draws":
+            c.add_argument("--store", type=Path, required=True)
+            c.add_argument("--xml", type=Path, required=True)
+            c.add_argument("--consistency", type=Path, required=True, help="Original recipe-consistency JSON")
+            c.add_argument("--private", type=Path, required=True, help="Resumable private replay directory")
+            c.add_argument("--max-anon-shmem-slab-mib", type=int)
+            c.add_argument("--pause-on-full-psi", action="store_true")
         else:
             c.add_argument("--store", type=Path, help="Group 5 mm changes by duration and starting height")
         c.add_argument("--out", type=Path, required=True)
@@ -289,7 +297,7 @@ def main():
             if not isinstance(expected, dict) or expected.get("schema") != "training-inventory-v1":
                 raise ValueError("Expected an existing training inventory")
         result = audit(a.runs, expected=expected)
-    elif a.cmd in ("recipe-pair", "recipe-consistency"):
+    elif a.cmd in ("recipe-pair", "recipe-consistency", "recipe-draws"):
         from .recipe_pairs import publish
 
         result = publish(a)

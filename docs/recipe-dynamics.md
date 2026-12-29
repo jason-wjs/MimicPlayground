@@ -63,3 +63,53 @@ Matching on duration and height does not balance all aspects of motion
 difficulty. The study cannot estimate the population prevalence of
 regressions, identify a causal training mechanism or establish hardware
 performance.
+
+### Sensitivity to height mismatch
+
+We added this check after matching, during draw 0 and before observing
+new outcomes. Every pair has equal duration. The 95th percentile height
+gap is 3.70 mm but the maximum is 348.43 mm. Report how far the primary
+rate difference (cases minus controls) can move if we remove **any 54
+pairs**, rounding 5% up. This covers excluding every pair with a height
+gap above 5 mm. First give each undecided case the least favorable
+outcome and each undecided control the most favorable one. Remove the
+54 largest case-minus-control differences to get a lower bound. Reverse
+both choices for the upper bound. This deterministic check addresses
+the influence of a small number of pairs. It gives no sampling interval.
+
+## Reproduce the study
+
+First [build the original consistency report](results.md#check-whether-the-same-motions-improve-across-seeds).
+Each private `final` directory must have the exported `policy.onnx` and
+`policy.check.npz` alongside it. On a shared Linux host using cgroup v2
+we used a single CPU worker with these memory limits.
+
+```bash
+.venv/bin/mplay recipe-draws "$O1" "$B1" "$O2" "$B2" "$O3" "$B3" \
+  --method xmimic --store "$BONES" --xml "$G1_XML" \
+  --official benchmarks/official_g1_v1/comparison.json \
+  --budget30 benchmarks/budget30_g1_v1/comparison.json \
+  --consistency benchmarks/g1_recipe_pairs_v1/consistency/xm.json \
+  --max-anon-shmem-slab-mib 358400 --pause-on-full-psi \
+  --private runs/draws/xm --out runs/xm-draws.json
+```
+
+The two cgroup flags are optional. The command checks the available
+memory before dispatch, verifies the input policies and rebuilds results
+from all six original replay directories. Repeat the command after an
+interruption to resume. Keep the entire `--private` directory private.
+It includes a frozen sample description, sealed batches and completed
+per-policy errors. Only `--out` holds the shareable aggregate.
+
+The original XMimic summaries include the ONNX and XML hashes, MuJoCo
+and ONNX Runtime versions. They lack the parity fixture digest, NumPy
+version and evaluator file hashes. We check parity when loading each
+policy and record the current environment for the follow-up. The
+draw 0 replication measures agreement on the selected sample.
+
+Outcome letters and the row and column order of `paired` are `Y`, `N`,
+`U` for positive, negative and unknown. Rows represent cases and columns
+represent their controls. The `repeat.classifications` rows instead
+represent the original cases and controls. Each row has the same three
+outcome columns. Failure vectors follow the six policies in command
+order. A motion counted by `possible` may already be in `certain`.

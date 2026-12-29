@@ -243,6 +243,10 @@ In **Do changes repeat across seeds?** switch between **5 mm by
 starting height** and **5 mm by motion length** to see rates within
 each group. The JSON preserves their joint counts.
 
+To test whether those changes persist under different perturbations,
+see the [matched dynamics experiment](recipe-dynamics.md). It compares
+three new random draws and keeps the original benchmark scores intact.
+
 ## Compare BONES and Full after one hour
 
 Choose **One-hour scaling**, a training method, a replay condition and

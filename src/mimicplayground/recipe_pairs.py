@@ -91,7 +91,13 @@ def publish(args):
     panels = [load_group(path, ranked=ranked) for path in (args.official, args.budget30)]
     if tuple(p["recipe"] for p in panels) != RECIPES or panels[0]["scope"] != panels[1]["scope"]:
         raise ValueError("Supply official and Budget30 reports for one library")
-    if args.cmd == "recipe-consistency":
+    if args.cmd == "recipe-draws":
+        from . import recipe_draw_replay
+
+        if args.out.exists():
+            raise FileExistsError(args.out)
+        result = recipe_draw_replay.collect(args, ranked)
+    elif args.cmd == "recipe-consistency":
         from . import recipe_consistency
 
         result = recipe_consistency.collect(

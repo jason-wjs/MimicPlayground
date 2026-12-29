@@ -17,7 +17,7 @@ def assign(steps, z):
     return duration * len(HEIGHT) + height
 
 
-def groups(store, manifest):
+def references(store, manifest):
     """Use the same ordered input arrays as all six CPU replays."""
     info, bounds = selection(store, "full", False)
     if (
@@ -32,6 +32,11 @@ def groups(store, manifest):
     states = np.load(store / "states.npy", mmap_mode="r", allow_pickle=False)
     z = states[[b[1] for b in bounds], 2]
     steps = np.asarray([end - start - 1 for _, start, end, _ in bounds])
+    return bounds, steps, z
+
+
+def groups(store, manifest):
+    _, steps, z = references(store, manifest)
     return assign(steps, z)
 
 
