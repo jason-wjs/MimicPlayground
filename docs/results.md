@@ -145,6 +145,17 @@ checkpoint checks. It leaves a save unresolved when a private replay
 has no corresponding public measurements. The next nominal check in
 the coverage history can differ from the first pending quality check.
 
+### What changed after the first pass?
+
+In **Speedrun**, select the 100% threshold and a run that achieved it
+before its last save. **After full coverage** shows additional training
+time and any motions lost by the final policy. A lower mean error can
+hide deterioration on individual motions. Read the lower and higher
+counts and the 95th percentile change on the same shared successes.
+The [measurement protocol](after-coverage.md) explains why a
+nominal-only first pass can support this comparison. The panel is
+absent for incomplete certificates and reports without paired evidence.
+
 ### Inspect a Pareto decision
 
 Select a point in **Trade-offs**, **Pareto frontier** or **Robustness**

@@ -263,6 +263,9 @@ def group(data, manifest=None, pairs=None):
     ):
         raise ValueError("Manifest does not match public aggregates")
     if manifest:
+        from . import after_coverage
+
+        after_coverage.verify(manifest, by_run, {r["run"]: r for r in speeds})
         _verify_earlier(manifest, by_run, front)
         _verify_latency_pairs(manifest, by_run, front)
     return {
@@ -305,6 +308,8 @@ def load_group(path, *, ranked=None):
     comparisons = read(pairs) if pairs.is_file() else {}
     panel = group(data, source, comparisons)
     conditions = folder / "conditions.json"
+    if source and "first_passes" in source and not conditions.is_file():
+        raise ValueError("Missing paired evidence for the first-pass comparison")
     if conditions.is_file():
         from . import pair_decisions
         from .conditions import checked

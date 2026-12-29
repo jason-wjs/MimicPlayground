@@ -92,7 +92,7 @@ def resolve(ranked, keys):
     return pair, digest, [s["setup"] for s in stamps]
 
 
-def _motion_deltas(delta):
+def motion_deltas(delta):
     return {
         "better": int(np.count_nonzero(delta < 0)),
         "worse": int(np.count_nonzero(delta > 0)),
@@ -139,30 +139,35 @@ def changes(trials):
         a, b = left[p], right[p][:n]
         shared = ~(old | new)
         delta = b[shared, 0] - a[shared, 0]
-        profiles[p] = conditions.changes(old, new, a, b) | _motion_deltas(delta)
+        profiles[p] = conditions.changes(old, new, a, b) | motion_deltas(delta)
     return profiles
 
 
 def validate(profiles, left, right):
     if not isinstance(profiles, dict) or set(profiles) != set(PROFILES):
         raise ValueError("Expected all three conditions")
-    for p, change in profiles.items():
-        if not isinstance(change, dict) or not EXTRA <= change.keys():
-            raise ValueError("Missing per-motion change metrics")
-        conditions.check_change(
-            p, {k: v for k, v in change.items() if k not in EXTRA}, left, right, left["count"]
+    for profile, change in profiles.items():
+        validate_change(profile, change, left, right)
+
+
+def validate_change(profile, change, left, right):
+    """Validate paired metrics and the distribution of signed MPJPE changes."""
+    if not isinstance(change, dict) or not EXTRA <= change.keys():
+        raise ValueError("Missing per-motion change metrics")
+    conditions.check_change(
+        profile, {k: v for k, v in change.items() if k not in EXTRA}, left, right, left["count"]
+    )
+    n = change["common"]
+    better, worse = change["better"], change["worse"]
+    median, p95 = change["median_delta_mm"], change["p95_delta_mm"]
+    if (
+        any(type(v) is not int or not 0 <= v <= n for v in (better, worse))
+        or better + worse > n
+        or any(
+            (type(v) not in (float, int) or not math.isfinite(v)) if n else v is not None
+            for v in (median, p95)
         )
-        n = change["common"]
-        better, worse = change["better"], change["worse"]
-        median, p95 = change["median_delta_mm"], change["p95_delta_mm"]
-        if (
-            any(type(v) is not int or not 0 <= v <= n for v in (better, worse))
-            or better + worse > n
-            or any(
-                (type(v) not in (float, int) or not math.isfinite(v)) if n else v is not None
-                for v in (median, p95)
-            )
-            or n
-            and (median > p95 or (2 * better > n and median >= 0) or (2 * worse > n and median <= 0))
-        ):
-            raise ValueError("Invalid distribution of paired motion errors")
+        or n
+        and (median > p95 or (2 * better > n and median >= 0) or (2 * worse > n and median <= 0))
+    ):
+        raise ValueError("Invalid distribution of paired motion errors")

@@ -83,6 +83,55 @@ def build(root):
     return boards.boards(boards.load_runs([root], False)) | {"scope": BONES.scope}
 
 
+@pytest.mark.parametrize("stage", ["nominal", "final"])
+def test_pair_first_pass_with_last_even_if_it_lacks_a_latency_trace(completed, tmp_path, monkeypatch, stage):
+    from dataclasses import replace
+
+    from mimicplayground import catalog, conditions
+    from mimicplayground.nominations import selection_digest
+
+    root, early, last = completed
+    monkeypatch.setattr(catalog, "DATASETS", (replace(BONES, clips=4, frames=104),))
+    private = {}
+    if stage == "nominal":
+        (early / "final").rename(early / "nominal")
+    for folder, source in ((early, stage), (last, "final")):
+        path = folder / source
+        summary = read(path / "summary.json")
+        summary.update(count=4, split="full", scope=BONES.scope, ids_sha256=selection_digest(range(4)))
+        if source == "nominal":
+            summary["profiles"] = {"nominal": summary["profiles"]["nominal"]}
+        save(path / "summary.json", summary)
+        private[path] = (
+            summary,
+            {
+                i: {p: m | {"failed": False, "steps": 25} for p, m in summary["profiles"].items()}
+                for i in range(4)
+            },
+        )
+    monkeypatch.setattr(boards, "replay_evidence", lambda folder, s, ck, info: private[folder / s])
+    monkeypatch.setattr(conditions, "replay", private.__getitem__)
+    out = tmp_path / "public"
+    result = build(root)
+    report.release(out, [root], result, None, paired_conditions=True)
+    name = result["fixed_budget"][0]["run"]
+    assert any(r["seconds"] == 10 for r in result["pareto"]) == (stage == "final")
+    assert read(out / "dataset_manifest.json")["first_passes"][name]["stage"] == stage
+    panel = dashboard.load_group(out)
+    record = panel["conditions"]["after_coverage"][name]
+    assert record["mpjpe_mm"] == [19, 18] and record["better"] == 4
+    assert record["p95_delta_mm"] == -1 and record["lost"] == 0
+    assert "secret-trial" not in (out / "report.html").read_text()
+    data = read(out / "conditions.json")
+    data["after_coverage"][name]["mpjpe_mm"][1] = 16
+    save(out / "conditions.json", data)
+    with pytest.raises(ValueError, match="differ|disagree"):
+        dashboard.load_group(out)
+    (out / "conditions.json").unlink()
+    with pytest.raises(ValueError, match="Missing paired"):
+        dashboard.load_group(out)
+
+
 def test_release_binds_primary_latency_and_preserves_the_original(completed, tmp_path):
     from mimicplayground.latency_study import ReleaseTiming
 

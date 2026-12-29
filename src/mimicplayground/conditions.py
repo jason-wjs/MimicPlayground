@@ -70,7 +70,7 @@ def _stamp(manifest):
     return hashlib.sha256(json.dumps(manifest, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def measure(path, policy, manifest, common, *, sample=None):
+def measure(path, policy, manifest, common, *, sample=None, first=None):
     summary, rows = replay(path)
     n = len(common)
     if (
@@ -85,6 +85,10 @@ def measure(path, policy, manifest, common, *, sample=None):
         raise ValueError("Different policy, motion library or replay runtime")
 
     # Retain only dense metric arrays between policies. Rollout order can differ.
+    if first is not None:
+        from .after_coverage import match
+
+        match(first, summary, rows)
     if sample is not None:
         sample.update(pair_decisions.sample(rows))
     failed, values = {}, {}
@@ -224,7 +228,7 @@ def _check_repeats(data, points, n, common):
                 raise ValueError("MPJPE range requires shared successes")
 
 
-def collect(paths, manifest, points, *, frontier=(), include_decisions=False):
+def collect(paths, manifest, points, *, frontier=(), include_decisions=False, first_passes=None):
     spec = for_scope(manifest["scope"])
     if (
         not paths
@@ -239,10 +243,19 @@ def collect(paths, manifest, points, *, frontier=(), include_decisions=False):
     groups = _seed_groups(points)
     need_samples = include_decisions and len(groups) >= 2
     samples = {name: {} for names in groups.values() for name in names} if need_samples else {}
+    after = {}
     for name, path in sorted(paths.items()):
         policy = manifest["runs"][name]["policy_sha256"]
         options = {"sample": samples[name]} if name in samples else {}
+        if first_passes and name in first_passes:
+            options["first"] = first_passes[name]
         runs[name], values[name], failed[name], _ = measure(path, policy, manifest, common, **options)
+        if "first" in options:
+            from . import after_coverage
+
+            after[name] = after_coverage.changes(
+                options["first"], failed[name]["nominal"], values[name]["nominal"]
+            )
         if any(points[name][_failure_key(p)] != failed[name][p].sum() for p in PROFILES):
             raise ValueError("Failure counts differ from the fixed-budget report")
     for name, target in runs.items():
@@ -271,6 +284,7 @@ def collect(paths, manifest, points, *, frontier=(), include_decisions=False):
     return checked(
         {
             "schema": schema,
+            **({"after_coverage": after} if after else {}),
             **({"decision_inputs": inputs} if inputs else {}),
             **({"method_pairs": pairs} if pairs else {}),
             **({"repeatability": repeats} if repeats else {}),
@@ -350,6 +364,8 @@ def checked(data, manifest, points, *, frontier=()):
         has_repeats and manifest and any(v.get("earlier_frontier") for v in manifest["runs"].values())
     )
     fields = {"schema", "manifest_sha256", "common", "runs"}
+    if manifest and "first_passes" in manifest:
+        fields.add("after_coverage")
     if has_decisions:
         fields.add("decision_inputs")
     if has_pairs:
@@ -369,6 +385,10 @@ def checked(data, manifest, points, *, frontier=()):
         raise ValueError("Paired conditions do not match this release")
     if has_earlier:
         _check_changes(data["earlier"], manifest, points, frontier)
+    if "after_coverage" in fields:
+        from .after_coverage import check_changes
+
+        check_changes(data, manifest, points)
     n, common = manifest["clips"], data["common"]
     if not _count(common, n):
         raise ValueError("Invalid common completion count")

@@ -192,6 +192,11 @@ def release(out, roots, result, baseline, *, paired_conditions=False, timing_sou
     }
     if any("earlier_frontier" in r for r in provenance.values()):
         manifest["frontier_schema"] = "earlier-saves-v1"
+    if paired_conditions:
+        from . import after_coverage
+
+        points = {r["run"]: r for r in fixed}
+        first = after_coverage.prepare(paths, manifest, points, speeds)
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as tmp:
         dest = Path(tmp) / "report"
@@ -209,9 +214,10 @@ def release(out, roots, result, baseline, *, paired_conditions=False, timing_sou
             panel["conditions"] = collect(
                 paths,
                 manifest,
-                {r["run"]: r for r in fixed},
+                points,
                 frontier=result["pareto"],
                 include_decisions=True,
+                first_passes=first,
             )
             pair_decisions.attach(panel, pairs)
             save(dest / "conditions.json", panel["conditions"])

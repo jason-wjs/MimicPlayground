@@ -86,10 +86,10 @@ dt{color:var(--muted)}
 dd{margin:0;font-weight:660}
 #inspect p{font-size:13px}
 #saveCondition,#recipeCondition,#libraryCondition{display:block;width:100%;margin-top:6px}
-#saveChange,#recipeChange,#libraryChange{margin:10px 0 0;font-size:13px;line-height:1.55}
-:is(#saveChange,#recipeChange,#libraryChange) :is(strong,small){display:block}
+:is(#saveChange,#recipeChange,#libraryChange,#afterCoverage){margin:10px 0 0;font-size:13px;line-height:1.55}
+:is(#saveChange,#recipeChange,#libraryChange,#afterCoverage) :is(strong,small){display:block}
 #libraryChange .source{padding:5px 0;border-bottom:1px solid var(--rule)}
-#recipeConsistency .strip{display:flex;height:9px;overflow:hidden;border-radius:3px;margin:8px 0}
+#recipeConsistency .strip,#afterCoverage .strip{display:flex;height:9px;overflow:hidden;border-radius:3px;margin:8px 0}
 #recipeConsistency .dot{height:8px;width:8px}
 #recipeGroup,#drawSelect{display:block;width:100%;margin-top:8px}
 #recipeGroupRows .groupMetric{padding:6px 0;border-bottom:1px solid var(--rule);line-height:1.45}
@@ -1468,6 +1468,36 @@ function libraryCohort(info,row){
   node("small",area,fmt(split)+" favored different libraries for pose and root. "+
     fmt(row.common-left-right-split)+" had a tie or changed direction.");
 }
+function sharedErrors(info,data){
+  node("small",info,fmt(data.common)+" shared successes");
+  if(data.common){
+    node("div",info,"MPJPE "+data.mpjpe_mm.map(m=>fmt(m,2)).join(" → ")+" mm");
+    node("div",info,"Drift "+data.root_xy_cm.map(m=>fmt(m,2)).join(" → ")+" cm");
+    if("better" in data){
+      const signed=v=>(v>0?"+":"")+fmt(v,2);
+      const same=data.common-data.better-data.worse;
+      node("small",info,"Local error per shared motion");
+      node("div",info,fmt(data.better)+" lower · "+fmt(data.worse)+" higher"+(same?" · "+fmt(same)+" unchanged":""));
+      node("div",info,"Median change "+signed(data.median_delta_mm)+" mm · P95 "+signed(data.p95_delta_mm)+" mm");
+    }
+  }
+}
+function afterCoverage(box,r){
+  const data=current().conditions?.after_coverage?.[r.run];
+  if(level()!=="100"||!r.certified||!data)return;
+  const area=node("section",box);area.id="afterCoverage";
+  node("h3",area,"After full coverage");
+  node("strong",area,fmt(r.certified,2)+" → "+fmt(r.seconds,2)+" s");
+  node("div",area,fmt(r.seconds-r.certified,2)+" more seconds of training");
+  node("p",area,"The first pass completed every motion. The last save lost "+fmt(data.lost)+" under nominal control.");
+  sharedErrors(area,data);
+  if(!data.common)return;
+  const bar=node("div",area,undefined,"strip");bar.setAttribute("aria-hidden","true");
+  for(const [count,color] of [[data.better,"--c1"],[data.worse,"--c3"],[data.common-data.better-data.worse,"--muted"]]){
+    const piece=node("i",bar);piece.style.width=100*count/data.common+"%";piece.style.background="var("+color+")";
+  }
+  node("small",area,"Lower in "+fmt(100*data.better/data.common,1)+"% of shared motions. Changes subtract first from last.");
+}
 function compareMotionChanges(box,item,kind,stamp){
   const picker=node("select",box);picker.id=kind+"Condition";
   const descriptions={save:"Compare this checkpoint with the last save",recipe:"Compare official and Budget30 final policies",
@@ -1484,18 +1514,7 @@ function compareMotionChanges(box,item,kind,stamp){
     node("small",info,stamp);
     node("strong",info,fmt(excluded-data.lost)+" → "+fmt(excluded-data.recovered)+" failures");
     node("div",info,fmt(data.lost)+" lost · "+fmt(data.recovered)+" recovered");
-    node("small",info,fmt(data.common)+" shared successes");
-    if(data.common){
-      node("div",info,"MPJPE "+data.mpjpe_mm.map(m=>fmt(m,2)).join(" → ")+" mm");
-      node("div",info,"Drift "+data.root_xy_cm.map(m=>fmt(m,2)).join(" → ")+" cm");
-      if("better" in data){
-        const signed=v=>(v>0?"+":"")+fmt(v,2);
-        const same=data.common-data.better-data.worse;
-        node("small",info,"Local error per shared motion");
-        node("div",info,fmt(data.better)+" lower · "+fmt(data.worse)+" higher"+(same?" · "+fmt(same)+" unchanged":""));
-        node("div",info,"Median change "+signed(data.median_delta_mm)+" mm · P95 "+signed(data.p95_delta_mm)+" mm");
-      }
-    }
+    sharedErrors(info,data);
     if(item.consistency)compareAcrossSeeds(info,item.consistency[profile],opened,group);
     if(kind==="library"){
       const cohort=item.cohort?.[profile];
@@ -1637,6 +1656,7 @@ function inspect(r){
       r.certificate==="not_reached"?"Every eligible save has enough observed failures to rule out this threshold.":
       "The earliest passing checkpoint is unknown.");
     coverageLink(box,r);
+    afterCoverage(box,r);
     return;
   }
   const g=current(), last=g.fixed.find(v=>v.run===r.run);

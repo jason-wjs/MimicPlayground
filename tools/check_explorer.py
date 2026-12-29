@@ -223,11 +223,23 @@ def check(page, source, width):
                     mark and ranked and all(mark[k] == ranked[k] for k in ("status", "seconds", "observed_s"))
                 )
                 state = (level, mark["status"] if match else None)
-                if state in visits:
+                change = group.get("conditions", {}).get("after_coverage", {}).get(row["run"])
+                if state in visits and not change:
                     continue
                 visits.add(state)
                 rows.nth(i).locator("button").click()
                 assert link.is_visible() == bool(match), (row["run"], state)
+                area = page.locator("#afterCoverage")
+                assert area.is_visible() == bool(change and level == "100")
+                if area.is_visible():
+                    content = area.inner_text()
+                    assert f"{change['common']:,} shared successes" in content
+                    assert f"{change['lost']:,} under nominal control" in content
+                    if change["common"]:
+                        assert f"{change['better']:,} lower" in content
+                        assert f"{change['worse']:,} higher" in content
+                        assert area.locator(".strip i").count() == 3
+                    layout()
                 if not match:
                     continue
                 focus = mark["next_save_s"] or mark["seconds"] or row["seconds"]

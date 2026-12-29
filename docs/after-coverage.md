@@ -50,3 +50,30 @@ motions together. The first-pass selection depends on performance,
 and many aspects of training evolve with time. These observations
 cannot isolate a cause. A nominal comparison alone grants neither
 a robustness score nor a place on the Pareto frontier.
+
+## Reproduce from the original run
+
+Keep the original checkpoint ledger, weights, exports and CPU evidence
+for the first pass, earlier exclusions and final save. Build a report
+in a fresh directory. The same command accepts several runs belonging
+to the same benchmark cohort.
+
+```bash
+mkdir -p runs/reports
+.venv/bin/mplay report "$RUN" --paired-conditions \
+  --out runs/reports/coverage > runs/reports/coverage.json
+```
+
+The report records each earlier certified policy, save time, nominal
+means and replay stage in `dataset_manifest.json` under `first_passes`.
+The matching `after_coverage` entries in `conditions.json` use the
+run name as the key. The two fields are absent when no run qualifies.
+Reports from earlier versions can lack both fields.
+
+The first-pass replay supplies each motion's planned number of steps.
+The last replay must agree on that duration, including progress at any
+early termination. The public comparison includes no per-motion IDs.
+The loader checks that each first-pass time agrees with the speedrun.
+When the same policy also appears on the frontier it cross-checks the
+policy and checkpoint digests and the separately calculated paired
+errors and counts.
