@@ -10,23 +10,56 @@ from mimicplayground import dashboard, research_view
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
 
 
-def test_full_xmimic_nominal_failure_timing_matches_recorded_exposure():
+@pytest.mark.parametrize(
+    "seed,failed,steps,bones_two,decode_one,decode_two,hour_ratio,clip_ratio",
+    [
+        (1, 55, 216_153_497, 2, 30, 32, 2.33032124, 5.561795),
+        (2, 75, 216_142_874, 0, 33, 44, 10.41622511, 24.85781819),
+    ],
+)
+def test_full_xmimic_nominal_failure_timing_matches_recorded_exposure(
+    seed, failed, steps, bones_two, decode_one, decode_two, hour_ratio, clip_ratio
+):
     root = COHORTS.parents[1]
     (dev,) = dashboard.dev_groups(
         [root / "g1_dev_v1/full323k.json"],
         failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
     )
-    row = next(r for r in dev["runs"] if (r["method"], r["recipe"], r["seed"]) == ("xmimic", "official", 1))
+    row = next(
+        r for r in dev["runs"] if (r["method"], r["recipe"], r["seed"]) == ("xmimic", "official", seed)
+    )
     data = row["failure_timing"]["nominal"]
     assert row["nominal_trace"][-1]["full_nominal"]
-    assert row["nominal_trace"][-1]["failure_floor"] == sum(b["failed"] for b in data.values()) == 55
-    assert sum(b["steps"] for b in data.values()) == 216_153_497
+    assert row["nominal_trace"][-1]["failure_floor"] == sum(b["failed"] for b in data.values()) == failed
+    assert sum(b["steps"] for b in data.values()) == steps
     bones, decode = data["bones_seed"], data["motion_decode"]
-    assert bones["windows"][:2] == [[129482, 0], [127923, 2]]
-    assert decode["windows"][:2] == [[190172, 30], [190165, 32]]
+    assert bones["windows"][:2] == [[129482, 0], [127923, bones_two]]
+    assert decode["windows"][:2] == [[190172, decode_one], [190165, decode_two]]
     assert decode["windows"][-1] == data["100style"]["windows"][-1] == [0, 0]
-    assert decode["failed_per_hour"] / bones["failed_per_hour"] == pytest.approx(2.33032124)
-    assert decode["failed"] * bones["clips"] / bones["failed"] / decode["clips"] == pytest.approx(5.561795)
+    assert decode["failed_per_hour"] / bones["failed_per_hour"] == pytest.approx(hour_ratio)
+    assert decode["failed"] * bones["clips"] / bones["failed"] / decode["clips"] == pytest.approx(clip_ratio)
+
+
+def test_full_xmimic_start_population_reconciles_each_seed_with_its_paired_prefixes():
+    root = COHORTS.parents[1]
+    starts = root / "g1_starts_v1"
+    (dev,) = dashboard.dev_groups(
+        [root / "g1_dev_v1/full323k.json"],
+        failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
+        start_studies=[starts / "official.json", *sorted((starts / "population").glob("*.json"))],
+    )
+    rows = {
+        r["seed"]: r["windows"] for r in dev["starts"]["official"]["population"] if r["method"] == "xmimic"
+    }
+    for seed, low, ref_first, ref_two, total in [(1, 12, 0, 0, 15), (2, 13, 1, 14, 28)]:
+        windows = rows[seed]
+        for horizon in ("25", "50", "100"):
+            view = windows[horizon]
+            assert (view["eligible"], view["low"], view["reference"]) == (190050, 4044, 111273)
+            assert (view["low_failed"], view["paired_low_failed"], view["disagreements"]) == (low, 1, 0)
+        assert windows["25"]["reference_failed"] == ref_first
+        assert windows["100"]["reference_failed"] == ref_two
+        assert windows["100"]["failed"] == total
 
 
 def test_early_delay_contrasts_share_the_same_trained_middle_arm_and_final_motions():
@@ -253,8 +286,8 @@ def test_full_xmimic_earlier_saves_rule_out_9999_but_leave_999_open(seed, minimu
     )
     trace = row["nominal_trace"]
     assert len(trace) == 23
-    if seed == 1:
-        assert trace[-1]["full_nominal"] and trace[-1]["failure_floor"] == 55
+    if seed in (1, 2):
+        assert trace[-1]["full_nominal"] and trace[-1]["failure_floor"] == {1: 55, 2: 75}[seed]
     assert all(not p["full_nominal"] and minimum <= p["failure_floor"] <= 323 for p in trace[:-1])
     witness = row["subset_costs"]["witness"]
     assert witness["clip_replays"] >= 20 * 16 + 22 * 81

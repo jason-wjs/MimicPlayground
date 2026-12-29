@@ -148,6 +148,26 @@ selection changed which failures were visible, even though the measured
 outcomes for the shared starts agreed. In the [explorer](../benchmarks/index.html#dev),
 open **Paired starts** under Full-323K, Official and nominal control.
 
+### Does the low-start pattern repeat?
+
+The [second XMimic policy](../benchmarks/g1_starts_v1/population/xm-official-s2.json)
+failed on 44 Motion Decode clips by two seconds. Excluding the same 14
+discovery recordings removed 16 of these failures. Among the remaining
+190,050 starts, the slow, low group accounted for **13 of 28 failures
+(46%)**. All 13 occurred within half a second, across 11 recordings.
+The paired sample included only one of the 13. The short and full
+replays still agreed at every horizon on all 1,466 paired motions.
+
+| Seed | Slow, low by 0.5 s | Slow, low by 2 s | Slow, reference by 0.5 s | Slow, reference by 2 s | All eligible by 2 s |
+|---|---:|---:|---:|---:|---:|
+| 1 | 12 | 12 | 0 | 0 | 15 |
+| 2 | 13 | 13 | 1 | 14 | 28 |
+
+The slow, low count changed by one. The larger difference came from
+the 111,273 slow starts at reference height, where the second policy
+failed on 14 clips from six recordings by two seconds. A search that
+only checks the 4,044 slow, low starts would miss every one of them.
+
 ## Use low starts to check a saved policy
 
 The first complete policy suggests a way to test the remaining Full

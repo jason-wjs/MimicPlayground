@@ -167,9 +167,9 @@ save and the cost of these additional rollouts.
 | 2 | 40–80 | 1,782 | 562,814 | 1,892.65 |
 | 3 | 34–80 | 1,782 | 630,089 | 1,962.07 |
 
-The last save of seed 1 also missed the target, with
-[55 full replay failures](../g1_failure_timing_v1/). The other two
-last saves still need a full nominal result. Open
+The last saves of seeds 1 and 2 also missed the target, with
+[55 and 75 full replay failures](../g1_failure_timing_v1/) respectively.
+The last save of seed 3 still needs a full nominal result. Open
 [the full audit](../g1_dev_v1/full323k.json) for the lower bound at
 each save. The first pass at 99.9% remains unresolved.
 
