@@ -12,6 +12,7 @@ report links to its aggregates and explains how the motions were selected.
 | Which final policies meet my time, error and failure limits? | [Budget30](budget30_g1_v1/) · [Fixed-budget CSV](budget30_g1_v1/comparison/fixed_budget.csv) | All 129,514 motions per condition, using the last eligible save by 1,800 seconds |
 | Did training longer recover the same motions it lost? | [Official and Budget30 pairs](g1_recipe_pairs_v1/) | One method and seed at a time. Errors use motions both policies finish. |
 | Which changes repeat across seeds? | [Six-policy comparison](g1_recipe_pairs_v1/#do-the-same-motions-improve-each-time) | Motions completed by both recipes in all three seeds, with separate counts for lost and recovered motions |
+| Does the same method track both pose and root more closely? | [Official](official_g1_v1/#when-do-pose-and-root-accuracy-disagree) · [Budget30](budget30_g1_v1/#two-methods-at-the-same-budget) | The same motions completed by both methods at all three seeds, for one replay condition at a time |
 | Does a larger training set help on unseen recordings? | [Motion scaling](scaling_g1_v1/) · [Explorer](index.html#scaling) | The same 296 held-out motions across training sets |
 | How does the robot change the outcome? | [G1, H2 and A3](../docs/paired304k.md) · [Explorer](index.html#morph) | 296 matched intervals at each robot’s retargeted duration and at G1 duration |
 

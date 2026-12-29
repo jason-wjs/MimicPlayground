@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 
+from . import method_pairs
 from .catalog import for_scope
 from .compare import IDENTITY, RULES, replay
 from .sim import PROFILES
@@ -13,7 +14,8 @@ from .sim import PROFILES
 SCHEMA = "g1-paired-conditions-v1"
 WITH_EARLIER = "g1-paired-conditions-v2"
 WITH_REPEATS = "g1-paired-conditions-v3"
-ERRORS = ("mpjpe_mm", "root_xy_cm")
+WITH_PAIRS = "g1-paired-conditions-v4"
+ERRORS = method_pairs.ERRORS
 SHIFTS = PROFILES[1:]
 
 
@@ -172,7 +174,7 @@ def _seed_groups(points):
 
 def _repeat_profile(names, profile, failed, values):
     # In bin k, bit i is set if the i-th policy failed. Keep only the counts.
-    pattern = sum(failed[name][profile].astype(np.uint8) << i for i, name in enumerate(names))
+    pattern = method_pairs.failure_pattern(names, profile, failed)
     bins = np.bincount(pattern, minlength=2 ** len(names)).tolist()
     median = p95 = None
     if bins[0]:
@@ -254,10 +256,12 @@ def collect(paths, manifest, points, *, frontier=()):
         }
         for method, names in _seed_groups(points).items()
     }
-    schema = WITH_EARLIER if earlier else SCHEMA
+    pairs = method_pairs.collect(repeats, failed, values)
+    schema = WITH_REPEATS if repeats else WITH_EARLIER if earlier else SCHEMA
     return checked(
         {
-            "schema": WITH_REPEATS if repeats else schema,
+            "schema": WITH_PAIRS if pairs else schema,
+            **({"method_pairs": pairs} if pairs else {}),
             **({"repeatability": repeats} if repeats else {}),
             **({"earlier": earlier} if earlier else {}),
             "manifest_sha256": _stamp(manifest),
@@ -328,11 +332,14 @@ def check_change(profile, change, early, last, n):
 
 def checked(data, manifest, points, *, frontier=()):
     """Allow only bounded aggregate fields consistent with the ranked condition totals."""
-    has_repeats = data.get("schema") == WITH_REPEATS
+    has_pairs = data.get("schema") == WITH_PAIRS
+    has_repeats = has_pairs or data.get("schema") == WITH_REPEATS
     has_earlier = data.get("schema") == WITH_EARLIER or (
         has_repeats and manifest and any(v.get("earlier_frontier") for v in manifest["runs"].values())
     )
     fields = {"schema", "manifest_sha256", "common", "runs"}
+    if has_pairs:
+        fields.add("method_pairs")
     if has_repeats:
         fields.add("repeatability")
     if has_earlier:
@@ -340,7 +347,7 @@ def checked(data, manifest, points, *, frontier=()):
     if (
         not manifest
         or set(data) != fields
-        or data["schema"] not in (SCHEMA, WITH_EARLIER, WITH_REPEATS)
+        or data["schema"] not in (SCHEMA, WITH_EARLIER, WITH_REPEATS, WITH_PAIRS)
         or data["manifest_sha256"] != _stamp(manifest)
         or data["runs"].keys() != points.keys()
         or data["runs"].keys() != manifest["runs"].keys()
@@ -353,6 +360,8 @@ def checked(data, manifest, points, *, frontier=()):
         raise ValueError("Invalid common completion count")
     if has_repeats:
         _check_repeats(data["repeatability"], points, n, common)
+    if has_pairs:
+        method_pairs.check(data["method_pairs"], data["repeatability"], n, common)
     max_excluded = 0
     for name, metrics in data["runs"].items():
         if set(metrics) != set(PROFILES):

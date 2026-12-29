@@ -126,6 +126,44 @@ def test_budget30_xmimic_final_success_does_not_require_a_frontier_entry():
         assert (sum(failures[1:]), failures[-1]) == expected
 
 
+@pytest.mark.parametrize(
+    "recipe,methods,common,left_only,right_only,both,grid",
+    [
+        (
+            "official",
+            ["partymimic", "xmimic"],
+            129071,
+            441,
+            2,
+            0,
+            [[19922, 28122, 58469], [973, 4775, 11208], [129, 1110, 4363]],
+        ),
+        (
+            "budget30",
+            ["mimicnow", "xmimic"],
+            129511,
+            3,
+            0,
+            0,
+            [[887, 907, 672], [542, 1685, 1533], [2598, 41844, 78843]],
+        ),
+    ],
+)
+def test_matched_method_comparisons_keep_their_own_population(
+    recipe, methods, common, left_only, right_only, both, grid
+):
+    group = dashboard.load_group(COHORTS.parents[1] / f"{recipe}_g1_v1/comparison.json")
+    pairs = group["conditions"]["method_pairs"]
+    (pair,) = [item for item in pairs if item["methods"] == methods]
+    nominal = pair["profiles"]["nominal"]
+    bins = nominal["failures"]
+    assert bins[0][0] == common > group["conditions"]["common"]
+    assert sum(row[0] for row in bins[1:]) == left_only
+    assert sum(bins[0][1:]) == right_only
+    assert sum(sum(row[1:]) for row in bins[1:]) == both
+    assert nominal["directions"] == grid
+
+
 def test_official_repeated_failures_are_final_policy_results_only():
     group = dashboard.load_group(COHORTS.parents[1] / "official_g1_v1/comparison.json")
     outcomes = group["conditions"]["repeatability"]

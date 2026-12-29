@@ -104,6 +104,23 @@ The [official-to-Budget30 comparison](../g1_recipe_pairs_v1/) counts
 which successes were lost and recovered, and how often tracking error
 increased even when the mean fell.
 
+### Two methods at the same budget
+
+The [MimicNow and XMimic pair](comparison/conditions.json) shares
+129,511 nominal successes across both methods and all three seeds.
+XMimic had lower local MPJPE and lower horizontal root error on 78,843
+of them (60.9%) in every seed. Both errors favored MimicNow on 887.
+Other motions include trade-offs, ties and changes of direction between
+seeds. Small differences count. On the same sample, the median of the
+three nominal mean errors was 12.81 mm and 3.30 cm for XMimic, compared
+with 19.77 mm and 5.43 cm for MimicNow.
+
+Under a 20 ms delay, 129,437 motions passed all six policies. Of the
+other 77 motions, 44 failed at least once for MimicNow alone, 25 for
+XMimic alone and eight for both. Use the
+[method comparison](../../docs/results.md#compare-two-methods-on-six-final-policies)
+to inspect the trade-offs under each condition.
+
 ## NablaMimic calibration
 
 The [manifest](calibration/dataset_manifest.json) identifies the upstream

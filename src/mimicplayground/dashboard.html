@@ -264,6 +264,19 @@ tbody tr[data-selected=true]{background:var(--wash)}
 :is(#startBars,#conditionBars) .timingTrack::after{display:none}
 #conditionBars .timingTrack i:first-child{background:var(--c3)}
 #conditionBars .timingTrack i+i{background:var(--c1)}
+#methodPairBlock{border-top:1px solid var(--rule);margin-top:24px;padding-top:6px}
+#methodPairBlock .grid{margin:12px 0}
+#pairDirections small{display:block;font-size:12px;color:var(--muted)}
+#methodPairBlock :is(th,td){white-space:normal;overflow-wrap:anywhere}
+#methodPairBlock table{table-layout:fixed;width:100%}
+#methodPairBlock th:first-child{position:static;box-shadow:none}
+@media(max-width:620px){
+  #methodPairBlock :is(th,td){padding:8px 4px;font-size:clamp(10px,3.3vw,13px)}
+  #methodPairBlock .stacked{width:100%}
+  #methodPairBlock select{width:100%;min-width:0}
+  #pairDirections small{font-size:11px}
+  #methodPairBlock .pairMeansTable th:first-child{width:14%}
+}
 #starts .legend{gap:7px 15px}
 #timingBars .devBar{grid-template-columns:145px minmax(40px,1fr) 113px}
 .timingTrack{position:relative;background:var(--fog);border-radius:4px}
@@ -498,6 +511,31 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </table>
       </div>
       <p>For each motion completed by all three seeds, subtract the smallest local MPJPE from the largest. The last two columns summarize these ranges. Each method has its own set of shared successes.</p>
+    </div>
+    <div id="methodPairBlock" hidden>
+      <h3>Does the same method track both pose and root more closely?</h3>
+      <p>Compare the two methods on the motions their six final policies all completed. The selectors use all three paired seeds, even when one seed is on display. Other methods cannot change the sample.</p>
+      <div class="axis">
+        <label class="stacked">Methods<select id="methodPair"></select></label>
+        <label class="stacked">Replay condition<select id="pairProfile">
+          <option value="nominal">Nominal</option>
+          <option value="delay20">20 ms command delay</option>
+          <option value="dr">Randomized dynamics</option>
+        </select></label>
+      </div>
+      <p id="pairCohort" aria-live="polite"></p>
+      <div class="grid" role="region" tabindex="0" aria-label="Motion counts by pose and root error">
+        <table>
+          <thead><tr id="pairAxes"></tr></thead><tbody id="pairDirections"></tbody>
+        </table>
+      </div>
+      <p>Rows show lower local MPJPE and columns show lower horizontal root drift. A method must have a strictly smaller error at every paired seed. “Mixed or tied” includes any tie. Even small differences count.</p>
+      <div class="grid" role="region" tabindex="0" aria-label="Mean errors on the same six-policy successes">
+        <table class="pairMeansTable">
+          <thead><tr id="pairMeanAxes"></tr></thead><tbody id="pairMeans"></tbody>
+        </table>
+      </div>
+      <small>Means use the shared successes above. This diagnostic does not change the frontier or recommendation.</small>
     </div>
   </section>
   <details id="medians"><summary>Method medians and paired checks</summary><div id="summary"></div></details>
@@ -1740,6 +1778,44 @@ function seedRepeats(list,studies={}){
   }
   get("seedRepeat").hidden=!body.rows.length;
 }
+function methodPairTable(list,pairs=[]){
+  const visible=new Set(list.map(r=>r.method));
+  const shown=pairs.filter(p=>p.methods.every(m=>visible.has(m)));
+  get("methodPairBlock").hidden=!shown.length;
+  if(!shown.length)return;
+  const previous=get("methodPair").value;
+  const entries=shown.map(p=>[p.methods.join("|"),p.methods.map(display).join(" / ")]);
+  options("methodPair",entries,entries.some(([id])=>id===previous)?previous:entries[0][0]);
+  const pair=shown[get("methodPair").selectedIndex], [a,b]=pair.methods.map(display);
+  const result=pair.profiles[get("pairProfile").value], failures=result.failures;
+  const common=failures[0][0], left=failures.slice(1).reduce((n,row)=>n+row[0],0);
+  const right=failures[0].slice(1).reduce((n,v)=>n+v,0), both=current().clips-common-left-right;
+  text("pairCohort",fmt(common)+" motions passed all six policies. At least one seed failed for "+
+    a+" alone on "+fmt(left)+", for "+b+" alone on "+fmt(right)+" and for both methods on "+fmt(both)+".");
+  const axis=get("pairAxes"),table=get("pairDirections"),head=get("pairMeanAxes"),body=get("pairMeans");
+  for(const box of [axis,table,head,body])box.replaceChildren();
+  const labels=[a,"Mixed or tied",b];
+  node("th",axis,"Pose ↓ / Root →").scope="col";
+  for(const label of labels)node("th",axis,label).scope="col";
+  for(const [i,row] of result.directions.entries()){
+    const tr=node("tr",table);
+    node("th",tr,labels[i]).scope="row";
+    for(const count of row){
+      const td=node("td",tr);
+      node("strong",td,fmt(count));
+      node("small",td,common?fmt(100*count/common,1)+"%":"—");
+      if(count)td.style.background="color-mix(in srgb, var(--c1) "+(30*Math.sqrt(count/common))+"%, var(--surface))";
+    }
+  }
+  for(const label of ["Seed",a+" mm",b+" mm",a+" cm",b+" cm"])node("th",head,label).scope="col";
+  for(const [i,seed] of formalSeeds.entries()){
+    const tr=node("tr",body);
+    node("th",tr,seed).scope="row";
+    for(const values of [result.mpjpe_mm,result.root_xy_cm]){
+      for(const side of [0,1])node("td",tr,fmt(values?.[side][i]??null,2));
+    }
+  }
+}
 function conditionTable(list){
   const g=current(),d=g.conditions,section=get("conditions");
   const bars=get("conditionBars"),body=get("conditionRows");
@@ -1747,6 +1823,7 @@ function conditionTable(list){
   bars.replaceChildren();body.replaceChildren();
   if(section.hidden)return;
   seedRepeats(list,d.repeatability);
+  methodPairTable(list,d.method_pairs);
   const profile=get("condition").value;
   const max=Math.max(1,...g.fixed.flatMap(r=>{
     const p=d.runs[r.run][profile];
@@ -1773,6 +1850,7 @@ function conditionTable(list){
 }
 get("condition").onchange=()=>table(source());
 get("repeatProfile").onchange=()=>table(source());
+get("methodPair").onchange=get("pairProfile").onchange=()=>table(source());
 function summary(){
   const box=get("summary");box.replaceChildren();
   const g=current();

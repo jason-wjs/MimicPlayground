@@ -720,6 +720,41 @@ The builder checks every seed's failure total against the fixed-budget
 table and verifies the full motion count. Versions 1 and 2 still load
 without this panel.
 
+### Compare two methods on six final policies
+
+In **Robustness**, choose a method pair and a replay condition under
+**Does the same method track both pose and root more closely?** Both
+methods need full final results for seeds 1, 2 and 3 under the same
+recipe. A method hidden by the filters leaves the selector. Choosing a
+single seed leaves the comparison on all three paired seeds.
+
+The first count is the number of motions all six policies completed
+under the selected condition. This set stays fixed for the pair when a
+third method joins the report. It can change with the condition. The
+remaining counts split every excluded motion according to which method
+had at least one failed seed. Both methods can fail on the same motion
+at different seeds.
+
+Read the grid by row for local MPJPE and by column for mean horizontal
+root position error. The upper right counts motions with lower MPJPE
+for the first method and lower root error for the second method in all
+three paired seeds. A tie in even one seed or a change in direction puts
+that metric in the middle category. Counts ignore the size of a difference.
+Use the means below the grid to see the scale. All six means per metric
+give equal weight to the same successful motions.
+
+Run `mplay report` with `--paired-conditions` to produce version 4 of
+`conditions.json` when at least two methods qualify. Each entry in
+`method_pairs` gives the method names in row and column order for the
+8 × 8 failure table. The row and column sums must reproduce both
+methods' independent seed patterns. The top-left count must equal the
+number of motions in the 3 × 3 direction grid. The two mean arrays
+use method order first, then seed order. A zero intersection leaves
+the means null. The comparison reuses the verified replays already read
+for the report. It has no effect on recommendations or frontier membership.
+
+### Other views
+
 The main explorer displays fixed-budget points, robustness, screened learning
 curves and the [seven-objective frontier](protocol.md). The speedrun panel
 distinguishes a full pass from a certified earliest pass. Unresolved earlier

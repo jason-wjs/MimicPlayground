@@ -421,6 +421,39 @@ def check(page, source, width):
                         assert cells[:4] == [f"{x:,}" for x in counts]
                         assert (cells[4] == "—") == (not bins[0])
                     layout()
+            methods = {r["method"] for r in keep}
+            pairs = [q for q in detail.get("method_pairs", []) if set(q["methods"]) <= methods]
+            assert page.locator("#methodPairBlock").is_visible() == bool(pairs)
+            budget.fill("")
+            pairs = detail.get("method_pairs", [])
+            assert page.locator("#methodPairBlock").is_visible() == bool(pairs)
+            if pairs:
+                select = page.locator("#methodPair")
+                assert select.locator("option").count() == len(pairs)
+                for i, pair in enumerate(pairs):
+                    select.select_option(index=i)
+                    for profile in ("dr", "delay20", "nominal"):
+                        page.locator("#pairProfile").select_option(profile)
+                        row = pair["profiles"][profile]
+                        count = row["failures"][0][0]
+                        assert f"{count:,}" in page.locator("#pairCohort").inner_text()
+                        grid = page.locator("#pairDirections td strong").all_text_contents()
+                        assert grid == [f"{v:,}" for line in row["directions"] for v in line]
+                        means = page.locator("#pairMeans td").all_inner_texts()
+                        expected = [
+                            row[key][side][s] if count else None
+                            for s in range(3)
+                            for key in ("mpjpe_mm", "root_xy_cm")
+                            for side in (0, 1)
+                        ]
+                        assert len(means) == 12
+                        for value, shown_value in zip(expected, means, strict=True):
+                            if value is None:
+                                assert shown_value == "—"
+                            else:
+                                assert abs(value - float(shown_value.replace(",", ""))) <= 0.00501
+                        layout()
+            budget.fill(str(cutoff))
         cap_dr = page.locator('[data-limit="dr_failed"]')
         cap_dr.fill("0.5")
         assert page.locator("#limitError").is_visible() and rows.count() == 0

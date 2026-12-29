@@ -137,6 +137,27 @@ For XMimic seed 1, mean local MPJPE on this set rose from 15.27 to
 17.59 mm under delay. The membership of this set can change when more
 policies are included. The full-library table retains every motion.
 
+## When do pose and root accuracy disagree?
+
+Under nominal control, all three PartyMimic and all three XMimic
+policies finished the same 129,071 motions. At least one PartyMimic
+seed failed on 441 other motions. An XMimic seed failed on two.
+None of these failures overlapped between methods.
+
+For each shared success, compare the errors within the same seed.
+In **58,469 motions (45.3%)** PartyMimic had lower local MPJPE while
+XMimic had lower horizontal root error at all three seeds. The reverse
+occurred on 129 motions. Both measurements favored PartyMimic on
+19,922 motions and XMimic on 4,363. On the rest, at least one metric
+changed direction or tied. The [pair table](comparison/conditions.json)
+also covers delay and randomized dynamics.
+
+On those same nominal successes, the median of the three mean local
+errors was 12.75 mm for PartyMimic and 15.66 mm for XMimic. The root
+errors were 15.41 cm and 5.31 cm. Each pair has its own sample, so
+these values differ from the all-method table. See the
+[reading guide](../../docs/results.md#compare-two-methods-on-six-final-policies).
+
 ## Do failures repeat across seeds?
 
 Each row counts distinct motions out of 129,514 under one condition.
