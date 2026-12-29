@@ -27,10 +27,26 @@ def check(page, source, width):
         page.locator("#group").select_option(index=index)
         policies = group["fixed"]
         assert rows.count() == len(policies)
+        pair = next(((i, r["recipe_pair"]) for i, r in enumerate(policies) if "recipe_pair" in r), None)
+        if pair:
+            pos, comparison = pair
+            rows.nth(pos).locator("button").click()
+            for name, change in comparison["profiles"].items():
+                page.locator("#recipeCondition").select_option(name)
+                info = page.locator("#recipeChange").inner_text()
+                assert f"{change['lost']:,} lost" in info and f"{change['recovered']:,} recovered" in info
+                assert f"{change['common']:,} shared" in info
+                if change["common"]:
+                    assert f"{change['better']:,} lower" in info and f"{change['worse']:,} higher" in info
+                    assert "P95" in info
+                layout()
+        else:
+            assert page.locator("#recipeChange").count() == 0
         page.locator("#limits summary").click()
         budget = page.locator('[data-limit="seconds"]')
         budget.fill("0")
         assert rows.count() == 0 and "No matching" in page.locator("#inspect").inner_text()
+        assert page.locator("#recipeChange").count() == 0
         cutoff = min(p["seconds"] for p in policies)
         budget.fill(str(cutoff))
         keep = [p for p in policies if p["seconds"] <= cutoff]

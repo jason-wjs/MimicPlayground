@@ -160,6 +160,24 @@ def test_budget30_release_uses_the_first_guarded_trial_on_the_exact_policy():
         assert policy["matched_full"]["nominal"]["failed"] == row["failed"]
 
 
+def test_recipe_comparisons_bind_both_ranked_saves_and_leave_earlier_policies_alone(tmp_path):
+    root = COHORTS.parents[1]
+    reports = [root / f"{r}_g1_v1/comparison.json" for r in ("official", "budget30")]
+    pairs = dashboard.release_inputs(root)["recipe_pairs"]
+    out = tmp_path / "recipes.html"
+    dashboard.build(reports, out, recipe_pairs=pairs)
+    data = json.loads(out.read_text().split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
+    for group in data["groups"]:
+        matched = [r for r in group["fixed"] if "recipe_pair" in r]
+        assert len(matched) == len(pairs)
+        row = next(r for r in matched if (r["method"], r["seed"]) == ("xmimic", 1))
+        change = row["recipe_pair"]["profiles"]["delay20"]
+        assert (change["lost"], change["recovered"], change["common"]) == (16, 54, 129442)
+        assert all("recipe_pair" not in p for p in group["pareto"])
+    with pytest.raises(ValueError, match="Missing a full"):
+        dashboard.build(reports[:1], tmp_path / "incomplete.html", recipe_pairs=pairs)
+
+
 def test_history_links_verified_final_and_earlier_frontier_policies(tmp_path):
     root = COHORTS.parents[1]
     report = root / "official_g1_v1/comparison.json"

@@ -125,6 +125,13 @@ def main():
     c.add_argument("baseline", type=Path)
     c.add_argument("candidate", type=Path)
     c.add_argument("--out", type=Path, required=True)
+    c = sub.add_parser("recipe-pair", help="Pair full official and Budget30 replays for one method and seed")
+    c.add_argument("replays", nargs=2, type=Path, help="Final replay directories, official then Budget30")
+    c.add_argument("--official", type=Path, required=True, help="Official comparison report")
+    c.add_argument("--budget30", type=Path, required=True, help="Budget30 comparison report")
+    c.add_argument("--method", required=True)
+    c.add_argument("--seed", type=int, choices=RULES["formal_seeds"], required=True)
+    c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("dashboard", help="Combine public reports in a standalone offline explorer")
     c.add_argument("reports", type=Path, nargs="*", help="Release directories or aggregate report JSON files")
     c.add_argument("--benchmarks", type=Path, help="Rebuild all published panels from a benchmarks directory")
@@ -140,6 +147,7 @@ def main():
     c.add_argument("--cpu-profiles", type=Path, nargs="+", help="CPU breakdowns for matching dev policies")
     c.add_argument("--reservation", type=Path, help="Anonymous gpu-window-v1 report with training ledger")
     c.add_argument("--latency-studies", type=Path, nargs="+", help="Two guarded replays for dev policies")
+    c.add_argument("--recipe-pairs", type=Path, nargs="+", help="Matched official and Budget30 replays")
     c.add_argument("--start-studies", type=Path, nargs="+", help="Source-paired Full-323K start conditions")
     c.add_argument("--studies", type=Path, nargs="+", help="Training duration or velocity precision studies")
     c.add_argument(
@@ -218,6 +226,10 @@ def main():
         from .archive import publish, verify
 
         result = publish(a.run, a.to) if a.to else verify(a.run)
+    elif a.cmd == "recipe-pair":
+        from .recipe_pairs import publish
+
+        result = publish(a)
     elif a.cmd == "dashboard":
         from .dashboard import build, release_inputs
 
@@ -237,6 +249,7 @@ def main():
             "research",
             "paired",
             "latency_studies",
+            "recipe_pairs",
             "start_studies",
         )
         inputs = {"paths": a.reports, **{k: getattr(a, k) for k in panels}}

@@ -79,9 +79,9 @@ dl{display:grid;grid-template-columns:1fr auto;row-gap:7px;font-size:13px}
 dt{color:var(--muted)}
 dd{margin:0;font-weight:660}
 #inspect p{font-size:13px}
-#saveCondition{display:block;width:100%;margin-top:6px}
-#saveChange{margin:10px 0 0;font-size:13px;line-height:1.55}
-#saveChange strong,#saveChange small{display:block}
+#saveCondition,#recipeCondition{display:block;width:100%;margin-top:6px}
+#saveChange,#recipeChange{margin:10px 0 0;font-size:13px;line-height:1.55}
+:is(#saveChange,#recipeChange) :is(strong,small){display:block}
 #note{font-size:13px;line-height:1.5;max-width:85ch}
 .axis{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
 .axis label{flex:1}
@@ -962,21 +962,32 @@ function compareSaves(box,r,last){
     return;
   }
   node("h3",box,"After "+fmt(last.seconds-r.seconds,2)+" more seconds");
-  const picker=node("select",box);picker.id="saveCondition";
-  picker.setAttribute("aria-label","Compare this checkpoint with the last save under one condition");
-  options("saveCondition",[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized dynamics"]],"nominal");
-  const info=node("div",box);info.id="saveChange";
+  compareMotionChanges(box,item,"save",value(r,"seconds")+" → "+value(last,"seconds")+" (last save)");
+}
+function compareMotionChanges(box,item,kind,stamp){
+  const recipes=kind==="recipe", picker=node("select",box);picker.id=kind+"Condition";
+  picker.setAttribute("aria-label",recipes?"Compare official and Budget30 final policies under one condition":
+    "Compare this checkpoint with the last save under one condition");
+  options(picker.id,[["nominal","Nominal"],["delay20","20 ms delay"],["dr","Randomized dynamics"]],"nominal");
+  const info=node("div",box);info.id=kind+"Change";info.setAttribute("aria-live","polite");
   function compare(){
     const profile=picker.value, data=item.profiles[profile];
-    const k=profile==="nominal"?"failed":profile+"_failed";
+    const excluded=current().clips-data.common;
     info.replaceChildren();
-    node("small",info,value(r,"seconds")+" → "+value(last,"seconds")+" (last save)");
-    node("strong",info,fmt(r[k])+" → "+fmt(last[k])+" failures");
+    node("small",info,stamp);
+    node("strong",info,fmt(excluded-data.lost)+" → "+fmt(excluded-data.recovered)+" failures");
     node("div",info,fmt(data.lost)+" lost · "+fmt(data.recovered)+" recovered");
     node("small",info,fmt(data.common)+" shared successes");
     if(data.common){
       node("div",info,"MPJPE "+data.mpjpe_mm.map(m=>fmt(m,2)).join(" → ")+" mm");
       node("div",info,"Drift "+data.root_xy_cm.map(m=>fmt(m,2)).join(" → ")+" cm");
+      if(recipes){
+        const signed=v=>(v>0?"+":"")+fmt(v,2);
+        const same=data.common-data.better-data.worse;
+        node("small",info,"Local error per shared motion");
+        node("div",info,fmt(data.better)+" lower · "+fmt(data.worse)+" higher"+(same?" · "+fmt(same)+" unchanged":""));
+        node("div",info,"Median change "+signed(data.median_delta_mm)+" mm · P95 "+signed(data.p95_delta_mm)+" mm");
+      }
     }
   }
   picker.onchange=compare;compare();
@@ -994,7 +1005,7 @@ function historyLink(box,row){
   const best=matches.sort((a,b)=>b.shared-a.shared)[0];
   const link=node("button",box,"See this save in checkpoint history ↓");
   link.id="inspectHistory";
-  link.onclick=()=>openHistory(best,get("saveCondition")?.value||"nominal");
+  link.onclick=()=>openHistory(best,get("saveCondition")?.value||get("recipeCondition")?.value||"nominal");
 }
 function inspect(r){
   const box=get("inspect");box.replaceChildren();
@@ -1021,6 +1032,11 @@ function inspect(r){
   const g=current(), last=g.fixed.find(v=>v.run===r.run);
   historyLink(box,r);
   if(keyOf(last)!==keyOf(r)){compareSaves(box,r,last);return}
+  if(last.recipe_pair){
+    node("h3",box,"Official → Budget30");
+    node("small",box,"Same seed, independent training runs");
+    compareMotionChanges(box,last.recipe_pair,"recipe",last.recipe_pair.seconds.map(s=>fmt(s,2)+" s").join(" → "));
+  }
   if(Number.isFinite(r.shards_loaded))node("p",box,sampler(r)+" Actual sampling can cover fewer motions.");
   const pair=g.comparisons[r.method]?.seeds[String(r.seed)];
   if(pair){

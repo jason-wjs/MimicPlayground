@@ -83,6 +83,34 @@ The trace panel follows the selected seed. It aligns the plots when
 the horizontal axis shows training updates. No CPU score is inferred
 between saved policies.
 
+## Pair the two recipes on the full library
+
+Use two completed three-condition replays for the last eligible saves
+of one method and formal seed. Pass the private `final` directories in
+the same order as the reports, official first. For example, after
+generating both releases, set `OFFICIAL_FINAL` and `BUDGET30_FINAL` to
+the corresponding directories beneath `eval/<checkpoint>/`.
+
+```bash
+.venv/bin/mplay recipe-pair "$OFFICIAL_FINAL" "$BUDGET30_FINAL" \
+  --official benchmarks/official_g1_v1/comparison.json \
+  --budget30 benchmarks/budget30_g1_v1/comparison.json \
+  --method xmimic --seed 1 --out runs/xm-s1.json
+```
+
+The command recomputes both summaries, aligns full-library IDs and
+checks the simulator, data, training implementation, hardware class and
+ONNX policies against the two reports. The digest in each aggregate
+binds both sets of weights, policies and save times. Adding a seed or
+changing frontier membership leaves existing comparisons usable.
+
+Place the [aggregate](../benchmarks/g1_recipe_pairs_v1/) in
+`benchmarks/g1_recipe_pairs_v1/` for automatic inclusion, or give
+`dashboard` both reports and `--recipe-pairs runs/xm-s1.json`. Select
+a final save in either group and switch conditions in **Official →
+Budget30**. The comparison always uses that direction. An earlier
+frontier save instead shows changes within its own training run.
+
 ## Compare BONES and Full after one hour
 
 Choose **One-hour scaling**, a training method, a replay condition and

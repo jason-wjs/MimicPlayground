@@ -32,6 +32,10 @@ The controller P99 uses trial A of the [two-core study](../cpu_replay_v1/#repeat
 for every policy. The manifest preserves both trials, even when the
 second one is slower.
 
+The [official-to-Budget30 comparison](../g1_recipe_pairs_v1/) counts
+which successes were lost and recovered, and how often tracking error
+increased even when the mean fell.
+
 ## NablaMimic calibration
 
 The [manifest](calibration/dataset_manifest.json) identifies the upstream

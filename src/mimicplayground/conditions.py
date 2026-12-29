@@ -66,7 +66,7 @@ def _stamp(manifest):
     return hashlib.sha256(json.dumps(manifest, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def _measure(path, policy, manifest, common):
+def measure(path, policy, manifest, common):
     summary, rows = replay(path)
     n = len(common)
     if (
@@ -97,7 +97,7 @@ def _measure(path, policy, manifest, common):
             "lost": int(np.count_nonzero(failed[profile] & ~failed["nominal"])),
             "recovered": int(np.count_nonzero(~failed[profile] & failed["nominal"])),
         }
-    return transitions, values, failed
+    return transitions, values, failed, summary
 
 
 def _errors(target, values, common):
@@ -137,7 +137,7 @@ def _earlier(manifest, points, frontier):
         raise ValueError("Missing earlier frontier saves")
 
 
-def _changes(before, after, left, right):
+def changes(before, after, left, right):
     """Compare one pair of checkpoints within one condition."""
     mask = ~(before | after)
     common = int(mask.sum())
@@ -166,7 +166,7 @@ def collect(paths, manifest, points, *, frontier=()):
     runs, values, failed = {}, {}, {}
     for name, path in sorted(paths.items()):
         policy = manifest["runs"][name]["policy_sha256"]
-        runs[name], values[name], failed[name] = _measure(path, policy, manifest, common)
+        runs[name], values[name], failed[name], _ = measure(path, policy, manifest, common)
         if any(points[name][_failure_key(p)] != failed[name][p].sum() for p in PROFILES):
             raise ValueError("Failure counts differ from the fixed-budget report")
     for name, target in runs.items():
@@ -175,10 +175,10 @@ def collect(paths, manifest, points, *, frontier=()):
     for row, policy in _earlier(manifest, points, frontier):
         name = row["run"]
         path = paths[name].parent.parent / row["file"] / "final"
-        _, left, before = _measure(path, policy, manifest, np.ones_like(common))
+        _, left, before, _ = measure(path, policy, manifest, np.ones_like(common))
         if any(row[_failure_key(p)] != before[p].sum() for p in PROFILES):
             raise ValueError("Failure counts differ from the earlier frontier entry")
-        profiles = {p: _changes(before[p], failed[name][p], left[p], values[name][p]) for p in PROFILES}
+        profiles = {p: changes(before[p], failed[name][p], left[p], values[name][p]) for p in PROFILES}
         earlier.append({"run": name, "seconds": row["seconds"], "profiles": profiles})
     return checked(
         {
@@ -222,27 +222,32 @@ def _check_changes(records, manifest, points, frontier):
         if early is None:
             raise ValueError("Unknown or duplicate earlier checkpoint")
         for profile, change in record["profiles"].items():
-            if not isinstance(change, dict) or set(change) != {"lost", "recovered", "common", *ERRORS}:
-                raise ValueError("Unexpected earlier checkpoint metrics")
-            key = _failure_key(profile)
-            start = early[key]
-            common, lost, recovered = change["common"], change["lost"], change["recovered"]
-            if (
-                not _count(lost, n - start)
-                or not _count(recovered, start)
-                or not _count(common, n)
-                or common != n - start - lost
-                or points[name][key] != start + lost - recovered
-            ):
-                raise ValueError("Checkpoint transitions disagree with the full replay")
-            for key in ERRORS:
-                pair = change[key]
-                if (
-                    not isinstance(pair, list)
-                    or len(pair) != 2
-                    or any((not _finite(v) or v < 0) if common else v is not None for v in pair)
-                ):
-                    raise ValueError("Invalid checkpoint errors on shared motions")
+            check_change(profile, change, early, points[name], n)
+
+
+def check_change(profile, change, early, last, n):
+    """Validate switches and shared-success errors against two full replays."""
+    if not isinstance(change, dict) or set(change) != {"lost", "recovered", "common", *ERRORS}:
+        raise ValueError("Unexpected checkpoint metrics")
+    key = _failure_key(profile)
+    start = early[key]
+    common, lost, recovered = change["common"], change["lost"], change["recovered"]
+    if (
+        not _count(lost, n - start)
+        or not _count(recovered, start)
+        or not _count(common, n)
+        or common != n - start - lost
+        or last[key] != start + lost - recovered
+    ):
+        raise ValueError("Checkpoint transitions disagree with the full replay")
+    for key in ERRORS:
+        pair = change[key]
+        if (
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or any((not _finite(v) or v < 0) if common else v is not None for v in pair)
+        ):
+            raise ValueError("Invalid checkpoint errors on shared motions")
 
 
 def checked(data, manifest, points, *, frontier=()):
