@@ -432,6 +432,26 @@ def check(page, source, width):
                 assert select.locator("option").count() == len(pairs)
                 for i, pair in enumerate(pairs):
                     select.select_option(index=i)
+                    checks = group.get("pair_checks", [])
+                    assert page.locator("#pairChecks").is_visible() == bool(checks)
+                    if checks:
+                        menu = page.locator("#pairCandidate")
+                        for direction, outcome in enumerate(checks[i]):
+                            menu.select_option(str(direction))
+                            verdict = page.locator("#pairVerdict")
+                            assert verdict.get_attribute("data-eligible") == str(outcome["eligible"]).lower()
+                            expected_seed_failures = [f"{s['failed']:,}" for s in outcome["seeds"]]
+                            assert (
+                                page.locator("#pairTrials .failures").all_text_contents()
+                                == expected_seed_failures
+                            )
+                            for s, iteration in enumerate(outcome["seeds"]):
+                                trial = page.locator("#pairTrials tr").nth(s)
+                                for key in ("improved", "regressions"):
+                                    assert trial.locator("." + key).get_attribute("data-items") == ",".join(
+                                        iteration[key]
+                                    )
+                            layout()
                     for profile in ("dr", "delay20", "nominal"):
                         page.locator("#pairProfile").select_option(profile)
                         row = pair["profiles"][profile]

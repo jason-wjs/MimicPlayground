@@ -183,6 +183,24 @@ def test_matched_method_comparisons_keep_their_own_population(
     assert nominal["directions"] == grid
 
 
+@pytest.mark.parametrize("recipe", ["official", "budget30"])
+def test_xmimic_vs_mimicnow_uses_both_directions_and_common_contacts(recipe):
+    group = dashboard.load_group(COHORTS.parents[1] / f"{recipe}_g1_v1/comparison.json")
+    records = group["conditions"]["decision_inputs"]
+    index = next(i for i, s in enumerate(records) if s["methods"] == ["mimicnow", "xmimic"])
+    forward, reverse = group["pair_checks"][index]
+    assert forward["majority_improvements"] == ["foot_slide_cm_s", "mpjpe_mm"]
+    assert reverse["majority_improvements"] == ["delay20", "dr"]
+    assert forward["eligible"] is (recipe == "budget30")
+    assert reverse["eligible"] is False
+    if recipe == "budget30":
+        assert [s["common_success"] for s in records[index]["seeds"]] == [129514, 129514, 129511]
+        assert [s["contact_clips"] for s in records[index]["seeds"]] == [128733, 128638, 128759]
+        assert all(not r["failed"] and not r["regressions"] for r in forward["seeds"])
+    else:
+        assert all(not d["eligible"] for both in group["pair_checks"] for d in both)
+
+
 def test_official_repeated_failures_are_final_policy_results_only():
     group = dashboard.load_group(COHORTS.parents[1] / "official_g1_v1/comparison.json")
     outcomes = group["conditions"]["repeatability"]
@@ -344,7 +362,7 @@ def test_bones_cross_condition_witnesses_account_for_unsuccessful_screening():
         assert not any(witness["unique_exclusions"].values())
 
 
-def test_full_candidates_share_at_least_76_motion_checks_without_certifying_them():
+def test_full_candidates_share_at_least_81_motion_checks_without_certifying_them():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
     formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
@@ -353,9 +371,9 @@ def test_full_candidates_share_at_least_76_motion_checks_without_certifying_them
     assert sum(p["failure_floor"] > 0 for p in points) >= 555
     for method, label, seed, added, remaining in (
         ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5 + 3 * 9, 0),
-        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + 7, 1),
-        ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 7, 5),
-        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * 7, 7),
+        ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + 7 + 5, 1),
+        ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 12, 5),
+        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * 12, 7),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"

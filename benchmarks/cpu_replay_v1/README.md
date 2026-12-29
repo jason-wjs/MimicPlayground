@@ -249,7 +249,13 @@ worker across 240 rollouts.
 
 At 5,455 sealed batches, all 13 remaining saves passed seven more
 motions. These 91 rollouts added 26,039 control steps and 92.32
-seconds on one worker. The common screen now covers 76 motions.
+seconds on one worker. The common screen reached 76 motions.
+
+After the first XMimic official nominal replay completed, we used it
+alongside 2,649 sealed batches from the other two seeds and the same
+16 development policies. All 13 remaining saves passed the five new
+motions. The 65 rollouts used 41,444 control steps and 178.59 seconds
+on one worker. This brings the common screen to 81 motions.
 
 The [development audit](../g1_dev_v1/full323k.json) records the
 accumulated costs. Of 568 Budget30 saves across seeds 1–3, 555 have

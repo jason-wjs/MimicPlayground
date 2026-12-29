@@ -121,6 +121,30 @@ XMimic alone and eight for both. Use the
 [method comparison](../../docs/results.md#compare-two-methods-on-six-final-policies)
 to inspect the trade-offs under each condition.
 
+### Does XMimic qualify against MimicNow?
+
+**Yes, under the BONES Budget30 protocol.** XMimic finished every nominal
+motion in each seed and cleared every latency and regression check.
+Its MPJPE fell by 34.5–36.3% and its foot slide by 16.0–17.9% in the
+three same-seed comparisons. Both changes exceed the required improvement
+in each seed. The table uses the two policies' shared successes within
+each seed. For foot slide we further require contact in both replays.
+
+| Seed | Both passed | Both with contact | MimicNow MPJPE mm | XMimic MPJPE mm | MimicNow slide cm/s | XMimic slide cm/s |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 129,514 | 128,733 | 20.12 | 12.81 | 1.891 | 1.559 |
+| 2 | 129,514 | 128,638 | 19.77 | 12.68 | 1.839 | 1.545 |
+| 3 | 129,511 | 128,759 | 19.62 | 12.85 | 1.905 | 1.564 |
+
+MimicNow had lower P99 on all three seeds and fewer failures under
+each perturbation on seeds 1 and 3. XMimic's largest increase was
+eight failures on 129,514 motions, within the protocol's 0.5 percentage
+point margin. The reverse comparison fails the zero-failure requirement
+because MimicNow missed three nominal motions on seed 3. This result
+does not determine which controller is best for a tighter latency
+or perturbation budget. Inspect [both directions](../../docs/results.md#check-a-recommendation-in-either-direction)
+and the [timing measurements](../cpu_replay_v1/).
+
 ## NablaMimic calibration
 
 The [manifest](calibration/dataset_manifest.json) identifies the upstream

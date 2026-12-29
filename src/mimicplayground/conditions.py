@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from . import method_pairs
+from . import method_pairs, pair_decisions
 from .catalog import for_scope
 from .compare import IDENTITY, RULES, replay
 from .sim import PROFILES
@@ -15,6 +15,7 @@ SCHEMA = "g1-paired-conditions-v1"
 WITH_EARLIER = "g1-paired-conditions-v2"
 WITH_REPEATS = "g1-paired-conditions-v3"
 WITH_PAIRS = "g1-paired-conditions-v4"
+WITH_DECISIONS = "g1-paired-conditions-v5"
 ERRORS = method_pairs.ERRORS
 SHIFTS = PROFILES[1:]
 
@@ -69,7 +70,7 @@ def _stamp(manifest):
     return hashlib.sha256(json.dumps(manifest, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def measure(path, policy, manifest, common):
+def measure(path, policy, manifest, common, *, sample=None):
     summary, rows = replay(path)
     n = len(common)
     if (
@@ -84,6 +85,8 @@ def measure(path, policy, manifest, common):
         raise ValueError("Different policy, motion library or replay runtime")
 
     # Retain only dense metric arrays between policies. Rollout order can differ.
+    if sample is not None:
+        sample.update(pair_decisions.sample(rows))
     failed, values = {}, {}
     for profile in PROFILES:
         failed[profile] = np.empty(n, dtype=bool)
@@ -221,7 +224,7 @@ def _check_repeats(data, points, n, common):
                 raise ValueError("MPJPE range requires shared successes")
 
 
-def collect(paths, manifest, points, *, frontier=()):
+def collect(paths, manifest, points, *, frontier=(), include_decisions=False):
     spec = for_scope(manifest["scope"])
     if (
         not paths
@@ -233,9 +236,13 @@ def collect(paths, manifest, points, *, frontier=()):
         raise ValueError("Require a complete release for paired conditions")
     common = np.ones(spec.clips, dtype=bool)
     runs, values, failed = {}, {}, {}
+    groups = _seed_groups(points)
+    need_samples = include_decisions and len(groups) >= 2
+    samples = {name: {} for names in groups.values() for name in names} if need_samples else {}
     for name, path in sorted(paths.items()):
         policy = manifest["runs"][name]["policy_sha256"]
-        runs[name], values[name], failed[name], _ = measure(path, policy, manifest, common)
+        options = {"sample": samples[name]} if name in samples else {}
+        runs[name], values[name], failed[name], _ = measure(path, policy, manifest, common, **options)
         if any(points[name][_failure_key(p)] != failed[name][p].sum() for p in PROFILES):
             raise ValueError("Failure counts differ from the fixed-budget report")
     for name, target in runs.items():
@@ -254,13 +261,17 @@ def collect(paths, manifest, points, *, frontier=()):
             "runs": names,
             "profiles": {p: _repeat_profile(names, p, failed, values) for p in PROFILES},
         }
-        for method, names in _seed_groups(points).items()
+        for method, names in groups.items()
     }
     pairs = method_pairs.collect(repeats, failed, values)
     schema = WITH_REPEATS if repeats else WITH_EARLIER if earlier else SCHEMA
+    if pairs:
+        schema = WITH_DECISIONS if samples else WITH_PAIRS
+    inputs = pair_decisions.collect(pairs, repeats, failed, samples) if samples else []
     return checked(
         {
-            "schema": WITH_PAIRS if pairs else schema,
+            "schema": schema,
+            **({"decision_inputs": inputs} if inputs else {}),
             **({"method_pairs": pairs} if pairs else {}),
             **({"repeatability": repeats} if repeats else {}),
             **({"earlier": earlier} if earlier else {}),
@@ -332,12 +343,15 @@ def check_change(profile, change, early, last, n):
 
 def checked(data, manifest, points, *, frontier=()):
     """Allow only bounded aggregate fields consistent with the ranked condition totals."""
-    has_pairs = data.get("schema") == WITH_PAIRS
+    has_decisions = data.get("schema") == WITH_DECISIONS
+    has_pairs = has_decisions or data.get("schema") == WITH_PAIRS
     has_repeats = has_pairs or data.get("schema") == WITH_REPEATS
     has_earlier = data.get("schema") == WITH_EARLIER or (
         has_repeats and manifest and any(v.get("earlier_frontier") for v in manifest["runs"].values())
     )
     fields = {"schema", "manifest_sha256", "common", "runs"}
+    if has_decisions:
+        fields.add("decision_inputs")
     if has_pairs:
         fields.add("method_pairs")
     if has_repeats:
@@ -347,7 +361,7 @@ def checked(data, manifest, points, *, frontier=()):
     if (
         not manifest
         or set(data) != fields
-        or data["schema"] not in (SCHEMA, WITH_EARLIER, WITH_REPEATS, WITH_PAIRS)
+        or data["schema"] not in (SCHEMA, WITH_EARLIER, WITH_REPEATS, WITH_PAIRS, WITH_DECISIONS)
         or data["manifest_sha256"] != _stamp(manifest)
         or data["runs"].keys() != points.keys()
         or data["runs"].keys() != manifest["runs"].keys()
@@ -362,6 +376,8 @@ def checked(data, manifest, points, *, frontier=()):
         _check_repeats(data["repeatability"], points, n, common)
     if has_pairs:
         method_pairs.check(data["method_pairs"], data["repeatability"], n, common)
+    if has_decisions:
+        pair_decisions.check(data["decision_inputs"], data["method_pairs"], points)
     max_excluded = 0
     for name, metrics in data["runs"].items():
         if set(metrics) != set(PROFILES):

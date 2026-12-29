@@ -1,5 +1,247 @@
 {
-  "schema": "g1-paired-conditions-v4",
+  "schema": "g1-paired-conditions-v5",
+  "decision_inputs": [
+    {
+      "methods": [
+        "mimicnow",
+        "partymimic"
+      ],
+      "seeds": [
+        {
+          "seed": 1,
+          "common_success": 129382,
+          "contact_clips": 128551,
+          "steps": 47153691,
+          "paired": [
+            {
+              "mpjpe_mm": 22.24267019666688,
+              "root_xy_cm": 6.749525924046828,
+              "target_rate_rad_s": 1.8992837641835867,
+              "saturation": 0.0004357660207502181,
+              "p95_mpjpe_mm": 34.370328466521265,
+              "foot_slide_cm_s": 1.7795308199908075
+            },
+            {
+              "mpjpe_mm": 12.987284198710922,
+              "root_xy_cm": 15.49316849245179,
+              "target_rate_rad_s": 2.233564142335263,
+              "saturation": 0.0004496575967825463,
+              "p95_mpjpe_mm": 25.422387692548575,
+              "foot_slide_cm_s": 1.8342505560689644
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "common_success": 129247,
+          "contact_clips": 128397,
+          "steps": 47100627,
+          "paired": [
+            {
+              "mpjpe_mm": 20.703452172110417,
+              "root_xy_cm": 6.752271912187038,
+              "target_rate_rad_s": 1.9087841093879343,
+              "saturation": 0.0004287710796515245,
+              "p95_mpjpe_mm": 31.75930835186667,
+              "foot_slide_cm_s": 1.7747824118752495
+            },
+            {
+              "mpjpe_mm": 12.624219804188382,
+              "root_xy_cm": 15.477394871945341,
+              "target_rate_rad_s": 2.2334249763810328,
+              "saturation": 0.00044974208654048256,
+              "p95_mpjpe_mm": 24.791943107519643,
+              "foot_slide_cm_s": 1.8105051129185563
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "common_success": 129342,
+          "contact_clips": 128462,
+          "steps": 47134670,
+          "paired": [
+            {
+              "mpjpe_mm": 21.41924192951249,
+              "root_xy_cm": 6.586887965364183,
+              "target_rate_rad_s": 1.9015242894373978,
+              "saturation": 0.00047278517648848104,
+              "p95_mpjpe_mm": 33.007124842204405,
+              "foot_slide_cm_s": 1.8729308469381467
+            },
+            {
+              "mpjpe_mm": 12.88894823461308,
+              "root_xy_cm": 15.65640769484163,
+              "target_rate_rad_s": 2.2329076661212093,
+              "saturation": 0.0005178368471453916,
+              "p95_mpjpe_mm": 25.118688346592027,
+              "foot_slide_cm_s": 1.888676928788961
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "methods": [
+        "mimicnow",
+        "xmimic"
+      ],
+      "seeds": [
+        {
+          "seed": 1,
+          "common_success": 129511,
+          "contact_clips": 128908,
+          "steps": 47203188,
+          "paired": [
+            {
+              "mpjpe_mm": 22.283638679191174,
+              "root_xy_cm": 6.762781563769571,
+              "target_rate_rad_s": 1.900324293197608,
+              "saturation": 0.0004363136125259379,
+              "p95_mpjpe_mm": 34.588215198632625,
+              "foot_slide_cm_s": 1.798394852940357
+            },
+            {
+              "mpjpe_mm": 15.491568938380366,
+              "root_xy_cm": 5.193153959584743,
+              "target_rate_rad_s": 1.8318007884601102,
+              "saturation": 0.00044563362752988447,
+              "p95_mpjpe_mm": 31.00234732045646,
+              "foot_slide_cm_s": 1.588357551373555
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "common_success": 129513,
+          "contact_clips": 128965,
+          "steps": 47203699,
+          "paired": [
+            {
+              "mpjpe_mm": 20.80141261458311,
+              "root_xy_cm": 6.786323425214256,
+              "target_rate_rad_s": 1.910132311258703,
+              "saturation": 0.00042985569383099904,
+              "p95_mpjpe_mm": 32.24037787859532,
+              "foot_slide_cm_s": 1.809731926820819
+            },
+            {
+              "mpjpe_mm": 15.823645915725685,
+              "root_xy_cm": 5.364782758871863,
+              "target_rate_rad_s": 1.822509821188305,
+              "saturation": 0.0004240265029649226,
+              "p95_mpjpe_mm": 31.308458721470746,
+              "foot_slide_cm_s": 1.6070547359331466
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "common_success": 129512,
+          "contact_clips": 128757,
+          "steps": 47201348,
+          "paired": [
+            {
+              "mpjpe_mm": 21.47279425984916,
+              "root_xy_cm": 6.604440137579175,
+              "target_rate_rad_s": 1.902573841419827,
+              "saturation": 0.0004736796547982594,
+              "p95_mpjpe_mm": 33.31651862171014,
+              "foot_slide_cm_s": 1.8891359901306966
+            },
+            {
+              "mpjpe_mm": 15.809944729263426,
+              "root_xy_cm": 5.425686597735277,
+              "target_rate_rad_s": 1.8445985886519964,
+              "saturation": 0.00043023283586490914,
+              "p95_mpjpe_mm": 31.094222524354894,
+              "foot_slide_cm_s": 1.5623713811492865
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "methods": [
+        "partymimic",
+        "xmimic"
+      ],
+      "seeds": [
+        {
+          "seed": 1,
+          "common_success": 129383,
+          "contact_clips": 128451,
+          "steps": 47154126,
+          "paired": [
+            {
+              "mpjpe_mm": 12.98922757583434,
+              "root_xy_cm": 15.493674597814474,
+              "target_rate_rad_s": 2.233598999758833,
+              "saturation": 0.00044969731550464307,
+              "p95_mpjpe_mm": 25.42382974683019,
+              "foot_slide_cm_s": 1.826395207660455
+            },
+            {
+              "mpjpe_mm": 15.45705749540413,
+              "root_xy_cm": 5.1859279880590465,
+              "target_rate_rad_s": 1.8308999542599493,
+              "saturation": 0.0004452148216580939,
+              "p95_mpjpe_mm": 30.82277436231981,
+              "foot_slide_cm_s": 1.5604964422206309
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "common_success": 129246,
+          "contact_clips": 128357,
+          "steps": 47100310,
+          "paired": [
+            {
+              "mpjpe_mm": 12.624141671378771,
+              "root_xy_cm": 15.477401459476383,
+              "target_rate_rad_s": 2.2334075361420576,
+              "saturation": 0.0004497295751446766,
+              "p95_mpjpe_mm": 24.792103653701034,
+              "foot_slide_cm_s": 1.809172157467707
+            },
+            {
+              "mpjpe_mm": 15.728618660770845,
+              "root_xy_cm": 5.331347131105391,
+              "target_rate_rad_s": 1.8211911068094289,
+              "saturation": 0.00042298893546649795,
+              "p95_mpjpe_mm": 30.76351096821551,
+              "foot_slide_cm_s": 1.5603273401866753
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "common_success": 129342,
+          "contact_clips": 128394,
+          "steps": 47136874,
+          "paired": [
+            {
+              "mpjpe_mm": 12.888912028957169,
+              "root_xy_cm": 15.657569739118271,
+              "target_rate_rad_s": 2.232904827243726,
+              "saturation": 0.0005178290630629765,
+              "p95_mpjpe_mm": 25.118688346592027,
+              "foot_slide_cm_s": 1.8827707584831188
+            },
+            {
+              "mpjpe_mm": 15.753133116238526,
+              "root_xy_cm": 5.402705598336089,
+              "target_rate_rad_s": 1.84374788978953,
+              "saturation": 0.0004294705466097251,
+              "p95_mpjpe_mm": 30.80936976074531,
+              "foot_slide_cm_s": 1.5437245061267528
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "method_pairs": [
     {
       "methods": [

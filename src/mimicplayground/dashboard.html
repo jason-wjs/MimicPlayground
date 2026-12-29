@@ -273,6 +273,10 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #methodPairBlock :is(th,td){white-space:normal;overflow-wrap:anywhere}
 #methodPairBlock table{table-layout:fixed;width:100%}
 #methodPairBlock th:first-child{position:static;box-shadow:none}
+#methodPairBlock .trials th:first-child{width:12%}
+#methodPairBlock .trials th:nth-child(2){width:20%}
+#pairVerdict{font-weight:650}
+#pairVerdict[data-eligible=true]{color:var(--accent)}
 @media(max-width:620px){
   #methodPairBlock :is(th,td){padding:8px 4px;font-size:clamp(10px,3.3vw,13px)}
   #methodPairBlock .stacked{width:100%}
@@ -539,6 +543,22 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </table>
       </div>
       <small>Means use the shared successes above. This diagnostic does not change the frontier or recommendation.</small>
+      <div id="pairChecks" hidden>
+        <h3>Would the candidate qualify against the other method?</h3>
+        <div class="axis">
+          <label class="stacked">Candidate<select id="pairCandidate"></select></label>
+          <span id="pairVerdict" aria-live="polite"></span>
+        </div>
+        <p id="pairWins"></p>
+        <div class="grid" role="region" tabindex="0" aria-label="Protocol checks by matched training seed">
+          <table class="trials">
+            <thead><tr><th>Seed</th><th>Nominal failures</th><th>Material gains</th><th>Regression flags</th></tr></thead>
+            <tbody id="pairTrials"></tbody>
+          </table>
+        </div>
+        <p>These checks use all three conditions. The candidate needs zero nominal failures, P99 below 20 ms and no regression on every seed. At least two seeds must improve the same objective by the required margin.</p>
+        <small id="pairSample"></small>
+      </div>
     </div>
   </section>
   <details id="medians"><summary>Method medians and paired checks</summary><div id="summary"></div></details>
@@ -1805,6 +1825,45 @@ function seedRepeats(list,studies={}){
   }
   get("seedRepeat").hidden=!body.rows.length;
 }
+function pairChecks(pair,index){
+  const g=current(),tests=g.pair_checks?.[index];
+  get("pairChecks").hidden=!tests;
+  if(!tests)return;
+  const names=pair.methods.map(display),picker=get("pairCandidate");
+  const fields={
+    lost_full_coverage:"Lost coverage",no_common_success:"No shared successes",coverage:"Full coverage",
+    fewer_failures:"Fewer failures",speed:"Time to full coverage",p99_ms:"P99 latency",
+    dr:"Randomized tracking",delay20:"Delayed tracking",dr_failure_rate:"Randomized failures",
+    delay20_failure_rate:"Delayed failures",mpjpe_mm:"MPJPE",p95_mpjpe_mm:"P95 MPJPE",
+    root_xy_cm:"Root drift",saturation:"Saturation",target_rate_rad_s:"Target rate",foot_slide_cm_s:"Foot slide"
+  };
+  const labels=list=>list.map(k=>fields[k]||k.replaceAll("_"," ")).join(", ");
+  const previous=picker.selectedOptions[0]?.text;
+  options("pairCandidate",[[0,names[1]],[1,names[0]]],previous===names[0]?"1":"0");
+  function show(){
+    const direction=Number(picker.value),check=tests[direction];
+    const trial=get("pairTrials"),verdict=get("pairVerdict");
+    trial.replaceChildren();
+    verdict.dataset.eligible=String(check.eligible);
+    verdict.textContent=names[1-direction]+(check.eligible?" qualifies against ":" does not qualify against ")+names[direction];
+    text("pairWins",check.majority_improvements.length?
+      "Material gains on at least two seeds include "+labels(check.majority_improvements)+".":
+      "No objective improved by the required margin on two seeds.");
+    for(const s of check.seeds){
+      const tr=node("tr",trial);
+      node("th",tr,s.seed).scope="row";
+      node("td",tr,fmt(s.failed),"failures"+(s.failed?" warn":""));
+      for(const k of ["improved","regressions"]){
+        const cell=node("td",tr,labels(s[k])||"None",k);
+        cell.dataset.items=s[k].join(",");
+      }
+    }
+  }
+  const sizes=g.conditions.decision_inputs[index].seeds;
+  text("pairSample","Each seed uses its own shared nominal successes for error, and motions with contact in both replays for foot slide. Shared motions / shared contacts by seed are "+
+    sizes.map(s=>"s"+s.seed+" · "+fmt(s.common_success)+" / "+fmt(s.contact_clips)).join(", ")+".");
+  picker.onchange=show;show();
+}
 function methodPairTable(list,pairs=[]){
   const visible=new Set(list.map(r=>r.method));
   const shown=pairs.filter(p=>p.methods.every(m=>visible.has(m)));
@@ -1814,6 +1873,7 @@ function methodPairTable(list,pairs=[]){
   const entries=shown.map(p=>[p.methods.join("|"),p.methods.map(display).join(" / ")]);
   options("methodPair",entries,entries.some(([id])=>id===previous)?previous:entries[0][0]);
   const pair=shown[get("methodPair").selectedIndex], [a,b]=pair.methods.map(display);
+  pairChecks(pair,pairs.indexOf(pair));
   const result=pair.profiles[get("pairProfile").value], failures=result.failures;
   const common=failures[0][0], left=failures.slice(1).reduce((n,row)=>n+row[0],0);
   const right=failures[0].slice(1).reduce((n,v)=>n+v,0), both=current().clips-common-left-right;

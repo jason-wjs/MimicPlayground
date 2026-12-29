@@ -1,5 +1,87 @@
 {
-  "schema": "g1-paired-conditions-v4",
+  "schema": "g1-paired-conditions-v5",
+  "decision_inputs": [
+    {
+      "methods": [
+        "mimicnow",
+        "xmimic"
+      ],
+      "seeds": [
+        {
+          "seed": 1,
+          "common_success": 129514,
+          "contact_clips": 128733,
+          "steps": 47204016,
+          "paired": [
+            {
+              "mpjpe_mm": 20.115423633682994,
+              "root_xy_cm": 5.657337977319667,
+              "target_rate_rad_s": 1.904390921230583,
+              "saturation": 0.00046864799911502985,
+              "p95_mpjpe_mm": 31.73715655431725,
+              "foot_slide_cm_s": 1.8905507872578482
+            },
+            {
+              "mpjpe_mm": 12.808401772777644,
+              "root_xy_cm": 3.301580772841088,
+              "target_rate_rad_s": 1.7529107977671137,
+              "saturation": 0.0003689724939782315,
+              "p95_mpjpe_mm": 27.985172067168147,
+              "foot_slide_cm_s": 1.5593235035635615
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "common_success": 129514,
+          "contact_clips": 128638,
+          "steps": 47204016,
+          "paired": [
+            {
+              "mpjpe_mm": 19.767992621936724,
+              "root_xy_cm": 5.423993778439429,
+              "target_rate_rad_s": 1.9031056738403846,
+              "saturation": 0.0004998517062466786,
+              "p95_mpjpe_mm": 31.843076429409987,
+              "foot_slide_cm_s": 1.8391797453358067
+            },
+            {
+              "mpjpe_mm": 12.683586144271848,
+              "root_xy_cm": 3.3333324493587027,
+              "target_rate_rad_s": 1.754422378273021,
+              "saturation": 0.0004242016990133423,
+              "p95_mpjpe_mm": 27.955765234340667,
+              "foot_slide_cm_s": 1.5445974846402761
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "common_success": 129511,
+          "contact_clips": 128759,
+          "steps": 47203391,
+          "paired": [
+            {
+              "mpjpe_mm": 19.618188124547476,
+              "root_xy_cm": 5.434553565634122,
+              "target_rate_rad_s": 1.8953957060213784,
+              "saturation": 0.0004201484113600742,
+              "p95_mpjpe_mm": 31.01588758202756,
+              "foot_slide_cm_s": 1.904851834448865
+            },
+            {
+              "mpjpe_mm": 12.850486350183662,
+              "root_xy_cm": 3.3012438420109875,
+              "target_rate_rad_s": 1.7566785163068181,
+              "saturation": 0.0003855510907777916,
+              "p95_mpjpe_mm": 28.050648106055867,
+              "foot_slide_cm_s": 1.5639034093623112
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "method_pairs": [
     {
       "methods": [

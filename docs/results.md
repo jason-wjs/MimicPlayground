@@ -602,8 +602,10 @@ mkdir -p runs/reports
   --out runs/tracker-results.html
 ```
 
-Omit `--baseline` to skip pairing different methods. A paired report needs the selected
-baseline for every presented seed. To compare separate protocols in the
+Omit `--baseline` to skip the independent comparisons in `paired.json`.
+A named baseline needs a result for every presented seed. The
+`--paired-conditions` option can still compare any two methods with all
+three formal seeds. To compare separate protocols in the
 explorer, supply multiple report JSON files or current release directories.
 An older release that predates the embedded data needs its original report
 JSON. Use fresh output paths. Pass one development file per dataset after
@@ -743,7 +745,7 @@ that metric in the middle category. Counts ignore the size of a difference.
 Use the means below the grid to see the scale. All six means per metric
 give equal weight to the same successful motions.
 
-Run `mplay report` with `--paired-conditions` to produce version 4 of
+Run `mplay report` with `--paired-conditions` to produce version 5 of
 `conditions.json` when at least two methods qualify. Each entry in
 `method_pairs` gives the method names in row and column order for the
 8 × 8 failure table. The row and column sums must reproduce both
@@ -751,7 +753,35 @@ methods' independent seed patterns. The top-left count must equal the
 number of motions in the 3 × 3 direction grid. The two mean arrays
 use method order first, then seed order. A zero intersection leaves
 the means null. The comparison reuses the verified replays already read
-for the report. It has no effect on recommendations or frontier membership.
+for the report. The direction grid has no effect on recommendations or
+frontier membership. Reports using version 4 retain the six-policy grid.
+
+### Check a recommendation in either direction
+
+Under **Robustness**, select the methods and choose a **Candidate**.
+The other method becomes the reference. The panel evaluates the
+[protocol checks](protocol.md#ranking-and-recommendation) on all three
+formal seeds, even if the chart shows just one. A candidate must have
+zero nominal failures in all three runs. Every seed must pass the latency
+and regression checks. At least two seeds must show a material improvement
+on the same objective. A speed win needs certified first-pass times,
+at least a 10% reduction and a gain larger than both save intervals.
+
+For each seed, the protocol measures nominal error on motions both
+policies completed at that seed. Foot slide requires contact measurements
+in both replays. Each failure rate uses the entire library. Changing the
+replay condition above the six-policy grid leaves these checks unchanged.
+Relative thresholds use the reference value, so reversing the comparison
+requires recomputing the tests.
+
+The version 5 `decision_inputs` array stores paired nominal means, P95
+MPJPE, sample sizes and steps. Its method order matches `method_pairs`.
+Failure counts come from the same eight-by-eight tables as the grid.
+The explorer builder computes both decisions from those aggregates,
+the fixed costs and the certified timing evidence. With a named baseline,
+the paired observations and decisions must agree with `paired.json`.
+These checks neither replace a release’s chosen baseline nor change
+the Pareto frontier. See the [Budget30 example](../benchmarks/budget30_g1_v1/#does-xmimic-qualify-against-mimicnow).
 
 ### Other views
 

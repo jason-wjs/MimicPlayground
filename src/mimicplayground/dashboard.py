@@ -302,14 +302,17 @@ def load_group(path, *, ranked=None):
     manifest = folder / "dataset_manifest.json"
     pairs = folder / "paired.json"
     source = read(manifest) if manifest.is_file() else None
-    panel = group(data, source, read(pairs) if pairs.is_file() else None)
+    comparisons = read(pairs) if pairs.is_file() else {}
+    panel = group(data, source, comparisons)
     conditions = folder / "conditions.json"
     if conditions.is_file():
+        from . import pair_decisions
         from .conditions import checked
 
         panel["conditions"] = checked(
             read(conditions), source, {r["run"]: r for r in panel["fixed"]}, frontier=panel["pareto"]
         )
+        pair_decisions.attach(panel, comparisons)
     if ranked is not None and source:
         for point in panel["fixed"]:
             key = panel["scope"], point["method"], point["recipe"], point["seed"]

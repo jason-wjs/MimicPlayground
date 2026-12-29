@@ -203,11 +203,17 @@ def release(out, roots, result, baseline, *, paired_conditions=False, timing_sou
         save(dest / "paired.json", pairs)
         panel = group(result, manifest, pairs)
         if paired_conditions:
+            from . import pair_decisions
             from .conditions import collect
 
             panel["conditions"] = collect(
-                paths, manifest, {r["run"]: r for r in fixed}, frontier=result["pareto"]
+                paths,
+                manifest,
+                {r["run"]: r for r in fixed},
+                frontier=result["pareto"],
+                include_decisions=True,
             )
+            pair_decisions.attach(panel, pairs)
             save(dest / "conditions.json", panel["conditions"])
         (dest / "report.html").write_text(render([panel], release=True))
         dest.rename(out)

@@ -86,6 +86,10 @@ The [adapter tutorial](docs/adapters.md) exercises training, export, replay and 
 
 One from-scratch run can earn a checkpoint result after complete replay and latency checks. Seed 0 is calibration. Formal method comparisons pair seeds 1, 2 and 3. Keep official stopping rules, the extended `budget30` recipes and exploratory studies separate. Subsets and incomplete jobs cannot certify full coverage.
 
+Under **Robustness**, [choose either method as the candidate](docs/results.md#check-a-recommendation-in-either-direction)
+to see which gains repeat and which checks fail. The [BONES Budget30 comparison](benchmarks/budget30_g1_v1/#does-xmimic-qualify-against-mimicnow)
+shows why a recommendation can coexist with a latency trade-off.
+
 To find a method that consistently fits your time and error limits,
 open **Checkpoint limits** in the [leaderboard](benchmarks/index.html)
 and select **Require all three seeds to meet the limits**. The
