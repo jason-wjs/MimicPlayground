@@ -1,4 +1,5 @@
 import json
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -53,6 +54,42 @@ def test_remaining_work_uses_control_lengths_and_credits_early_termination(tmp_p
     assert obs["steps_per_s"] == 2
     assert obs["projected_remaining_s"] == 4.5
     assert {p: p.stat().st_mtime_ns for p in path.iterdir()} == before
+
+
+def test_parallel_progress_reads_the_same_sealed_parts_without_writing(tmp_path, monkeypatch):
+    path = pending(tmp_path, monkeypatch, ("nominal", "delay20", "dr"), True)
+    before = {p: p.read_bytes() for p in path.iterdir()}
+    args = SimpleNamespace(directory=tmp_path, operation="progress")
+    serial = queue(args)["jobs"][0]["partial"][0]
+    both = threading.Barrier(2)
+    read = progress.read_part
+
+    def overlap(file, token):
+        both.wait(timeout=5)
+        return read(file, token)
+
+    monkeypatch.setattr(progress, "read_part", overlap)
+    args.readers = 2
+    parallel = queue(args)["jobs"][0]["partial"][0]
+    assert parallel.pop("last_write_age_s") >= serial.pop("last_write_age_s")
+    assert parallel == serial
+    assert {p: p.read_bytes() for p in path.iterdir()} == before
+
+
+def test_parallel_scan_still_checks_cross_part_identity_and_checksums(tmp_path, monkeypatch):
+    path = pending(tmp_path, monkeypatch)
+    data = json.loads((path / "progress.json").read_bytes())
+    journal = Journal(path, json.loads((path / "inputs.json").read_text())["inputs"], 1, 1)
+    journal.seal(1, [{"id": 0, "nominal": {"steps": 2, "progress": 1}}])
+    save(path / "progress.json", data)
+    with pytest.raises(ValueError, match="selection"):
+        progress.inspect(path, readers=3)
+    (path / "00000001.part").write_bytes(b"truncated")
+    with pytest.raises(ValueError, match="checksum"):
+        progress.inspect(path, readers=2)
+    for readers in (0, -1, True):
+        with pytest.raises(ValueError, match="readers"):
+            queue(SimpleNamespace(directory=tmp_path, operation="progress", readers=readers))
 
 
 def test_work_excludes_already_scored_profiles(tmp_path, monkeypatch):
@@ -151,6 +188,38 @@ def test_since_uses_only_measured_work_within_one_restart(tmp_path, monkeypatch)
     assert queue(args)["jobs"][0]["partial"][0]["projected_remaining_s"] is None
 
 
+def test_fleet_progress_matches_intervals_by_queue_name_and_skips_new_jobs(tmp_path, monkeypatch):
+    q1 = tmp_path / "first"
+    q2 = tmp_path / "second"
+    q3 = tmp_path / "third"
+    args, _, _ = _resumed_pair(q1, monkeypatch)
+    pending(q2, monkeypatch)
+    pending(q3, monkeypatch)
+    prior = tmp_path / "before.json"
+    save(prior, {"queues": {"first": json.loads(args.since.read_bytes())}})
+    args.directory, args.additional, args.since, args.readers = q2, [q1, q3], prior, 2
+    result = queue(args)
+    assert str(tmp_path) not in json.dumps(result)
+    assert result["counts"] == {"running": 3}
+    assert list(result["queues"]) == ["second", "first", "third"]
+    for k, obj in result["queues"].items():
+        (job,) = obj["jobs"]
+        (snapshot,) = job["partial"]
+        assert snapshot["projected_remaining_s"] == (1.5 if k == "first" else None)
+    args.additional = [q2]
+    with pytest.raises(ValueError, match="distinct"):
+        queue(args)
+    args.additional = [tmp_path / "unknown"]
+    with pytest.raises(ValueError, match="exist"):
+        queue(args)
+    args.additional = []
+    with pytest.raises(ValueError, match="single-queue"):
+        queue(args)
+    args.additional, args.since = [q1], q1 / "baseline-snapshot.json"
+    with pytest.raises(ValueError, match="multi-queue"):
+        queue(args)
+
+
 @pytest.mark.parametrize(
     "change", ["attempt", "resumed_clips", "workers", "dispatcher", "clock", "stale", "input"]
 )
@@ -171,7 +240,8 @@ def test_no_interval_estimate_across_discontinuous_work(tmp_path, monkeypatch, c
     assert obs["projected_remaining_s"] is None and "steps_per_s" not in obs
 
 
-def test_sealing_another_part_during_checksum_scan_preserves_the_snapshot(tmp_path, monkeypatch):
+@pytest.mark.parametrize("readers", [1, 3])
+def test_sealing_another_part_during_checksum_scan_preserves_the_snapshot(tmp_path, monkeypatch, readers):
     path = pending(tmp_path, monkeypatch)
     completed = progress._completed
     data = json.loads((path / "progress.json").read_text())
@@ -184,8 +254,8 @@ def test_sealing_another_part_during_checksum_scan_preserves_the_snapshot(tmp_pa
         return completed(*args)
 
     monkeypatch.setattr(progress, "_completed", concurrent_seal)
-    obs = progress.inspect(path)
+    obs = progress.inspect(path, readers=readers)
     assert obs["completed_clips"] == 2
     assert obs["active_s"] == 70 and obs["executed_steps"] == 140
     monkeypatch.setattr(progress, "_completed", completed)
-    assert progress.inspect(path)["completed_clips"] == 3
+    assert progress.inspect(path, readers=readers)["completed_clips"] == 3

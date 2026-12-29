@@ -410,7 +410,35 @@ def configure(sub, default_xml):
     c.add_argument("directory", type=Path)
     c = commands.add_parser("progress", help="Estimate remaining full-library work from private batches")
     c.add_argument("directory", type=Path)
+    c.add_argument("additional", metavar="QUEUE", type=Path, nargs="*", help="Other queues on this host")
     c.add_argument("--since", type=Path, help="Measure only work completed since a previous progress JSON")
+    c.add_argument("--readers", type=int, default=1, help="Concurrent readers for sealed replay batches")
+
+
+def _progress(args):
+    from .replay_progress import brief
+
+    previous = read(args.since) if getattr(args, "since", None) else None
+    readers = getattr(args, "readers", 1)
+    if not getattr(args, "additional", None):
+        if previous is not None and "jobs" not in previous:
+            raise ValueError("Expected a single-queue progress snapshot")
+        return brief(status(args.directory), previous, readers=readers)
+
+    paths = [p.resolve() for p in (args.directory, *args.additional)]
+    if not all(p.is_dir() for p in paths):
+        raise ValueError("Queue directory does not exist")
+    if len({p.name for p in paths}) != len(paths):
+        raise ValueError("Multiple queues need distinct directory names")
+    if previous is not None and "queues" not in previous:
+        raise ValueError("Expected a multi-queue progress snapshot")
+    totals, queues = Counter(), {}
+    for path in paths:
+        prior = previous["queues"].get(path.name, {"jobs": []}) if previous is not None else None
+        snapshot = brief(status(path), prior, readers=readers)
+        totals.update(snapshot["counts"])
+        queues[path.name] = snapshot
+    return {"counts": dict(totals), "queues": queues}
 
 
 def queue(args):
@@ -419,7 +447,5 @@ def queue(args):
     if not args.directory.is_dir():
         raise ValueError("Queue directory does not exist")
     if args.operation == "progress":
-        from .replay_progress import brief
-
-        return brief(status(args.directory), read(args.since) if getattr(args, "since", None) else None)
+        return _progress(args)
     return status(args.directory) if args.operation == "status" else drain(args)

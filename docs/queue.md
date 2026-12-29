@@ -411,6 +411,33 @@ If a batch cannot be verified or publication races a scan, the affected
 snapshot is unavailable. Recheck the queue and its logs. Only the complete
 replay is evidence of coverage.
 
+### Inspect several queues on one host
+
+Pass multiple queue directories to check them in a single process.
+The top-level `counts` sums queue entries by state. Each entry under
+`queues` follows the single-queue format. Use distinct directory names
+and keep the snapshots private. The labels are the final directory names
+and run names. A queue entry can cover several saves, and independent
+queues can overlap in time. Adding their projected times would give a
+misleading wall-clock estimate.
+
+```sh
+.venv/bin/mplay queue progress "$DEV" "$BONES" "$FULL" --readers 4 > before.json
+# After several new batches
+.venv/bin/mplay queue progress "$FULL" "$BONES" "$DEV" --readers 4 --since before.json
+```
+
+The order can change between snapshots. A new queue or job starts
+without an interval estimate. Use a multi-queue baseline for multi-queue
+queries, even when the second query includes only some earlier queues.
+For one queue, start with its own snapshot.
+
+By default one thread reads completed batches. On a network filesystem,
+`--readers 4` can overlap file reads. The scan keeps one pending batch
+per reader and verifies every checksum and motion ID. It never starts
+simulation workers or writes to the journal. Reader count affects query
+cost only. Try a single reader first when batches are already in memory.
+
 On hosts with large memory-mapped stores, use `--memory-wait-seconds 45` to
 allow a brief cache reclamation stall to clear. Each check pauses new submissions
 for at most the specified time. The same reserve applies throughout. If headroom

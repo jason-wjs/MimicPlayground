@@ -4,6 +4,9 @@ import hashlib
 import json
 import math
 import time
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 from pathlib import Path
 
 from .catalog import for_evidence
@@ -19,15 +22,30 @@ def read_part(file, token):
     return index, json.loads(raw), tag
 
 
-def _completed(files, token, profiles, count):
+def _batches(files, token, readers):
+    """Overlap remote reads, retaining at most one pending batch per reader."""
+    if readers == 1:
+        for path in files:
+            yield read_part(path, token)
+        return
+    paths = iter(files)
+    with ThreadPoolExecutor(max_workers=readers) as pool:
+        pending = deque(pool.submit(read_part, p, token) for p in islice(paths, readers))
+        while pending:
+            batch = pending.popleft().result()
+            if (path := next(paths, None)) is not None:
+                pending.append(pool.submit(read_part, path, token))
+            yield batch
+
+
+def _completed(files, token, profiles, count, readers=1):
     """Read the frozen journal format. Credit a failed clip's full scheduled length once."""
     seen = set()
     scheduled = executed = 0
-    for file in files:
-        _, rows, _ = read_part(file, token)
+    for _, rows, _ in _batches(files, token, readers):
         for row in rows:
             i = row["id"]
-            if i in seen or not 0 <= i < count or set(row) != {"id", *profiles}:
+            if type(i) is not int or i in seen or not 0 <= i < count or set(row) != {"id", *profiles}:
                 raise ValueError("Invalid replay batch selection")
             seen.add(i)
             n = None
@@ -45,7 +63,7 @@ def _completed(files, token, profiles, count):
     return len(seen), scheduled, executed
 
 
-def inspect(path, *, dispatcher=None):
+def inspect(path, *, dispatcher=None, readers=1):
     """Use committed parts only. A single reading can project only a coherent first attempt."""
     manifest = (path / "inputs.json").read_bytes()
     inputs = json.loads(manifest)["inputs"]
@@ -77,7 +95,9 @@ def inspect(path, *, dispatcher=None):
         return info
     if not profiles or inputs["clips"] != dataset.clips or not math.isfinite(active):
         raise ValueError("Invalid full replay")
-    count, scheduled, executed = _completed(files, hashlib.sha256(manifest).digest(), profiles, dataset.clips)
+    count, scheduled, executed = _completed(
+        files, hashlib.sha256(manifest).digest(), profiles, dataset.clips, readers
+    )
     total = (dataset.frames - dataset.clips) * len(profiles)
     if count != clips or scheduled > total or read(progress)["attempt"] != state["attempt"]:
         raise ValueError("Journal coverage mismatch")
@@ -115,8 +135,10 @@ def _interval(obs, previous):
     )
 
 
-def brief(data, previous=None):
+def brief(data, previous=None, *, readers=1):
     """Expose short local names, leaving motion IDs, directories and commands private."""
+    if type(readers) is not int or readers < 1:
+        raise ValueError("Expected a positive number of readers")
     jobs = []
     snapshots = {
         p["window_sha256"]: p
@@ -148,7 +170,9 @@ def brief(data, previous=None):
                         continue
                 if selected == ["all"] or path.parent.name in selected:
                     attempt = item.get("attempts", 1)
-                    obs = inspect(path, dispatcher=(item["id"], attempt, item.get("started")))
+                    obs = inspect(
+                        path, dispatcher=(item["id"], attempt, item.get("started")), readers=readers
+                    )
                     if previous is not None or item["state"] != "running" or attempt != 1:
                         obs.pop("steps_per_s", None)
                         obs.pop("rate_basis", None)
