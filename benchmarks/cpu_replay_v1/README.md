@@ -83,6 +83,17 @@ taskset -c "$CPU_PAIR" nice -n 10 bash benchmarks/cpu_replay_v1/queue_pair.sh \
   "$WORK" "$BONES_STORE" "$XML" "$NABLA_BUDGET30_S1" "$NABLA_BUDGET30_S2"
 ```
 
+## Finding counterexamples on BONES-129K
+
+The final official NablaMimic policies missed 10, 13 and 8 motions on
+the 512-motion development set. We replayed each seed's missed motions
+on every earlier save of that seed. All 31 earlier saves failed at
+least one, ruling out perfect coverage for every saved policy across
+the three runs. The [development audit](../g1_dev_v1/bones129k.json)
+records 320 single-worker rollouts, 83,189 control steps and 146.79
+seconds of replay. These checks alone cannot settle the 99.99% target,
+which allows 12 failures on BONES.
+
 ## Finding counterexamples on Full-323K
 
 Did any official XMimic save track every motion? We checked 23 saves per
@@ -179,9 +190,16 @@ After the three nominal journals reached 2,005 sealed batches, the same
 19 sources supplied five new motions. Each of the 39 remaining policies
 passed all five. The additional 195 rollouts used 195,312 control steps
 and 338.34 seconds on one worker. They bring the common screen to
-32 motions. For all 39 saves the time to perfect coverage remains
-unresolved. The [development audit](../g1_dev_v1/full323k.json) includes
-these costs. No subset success enters the full-library leaderboard.
+32 motions.
+
+At 2,372 sealed batches, six new motions brought the common screen to 38.
+Replaying all six on each of the 39 candidates ruled out eight more saves.
+Four were from MimicNow seed 2, two from MimicNow seed 3 and two from
+XMimic seed 3. These 234 rollouts used 206,299 control steps and 356.45
+seconds on one worker. The [development audit](../g1_dev_v1/full323k.json)
+records the accumulated costs. Of 568 Budget30 saves, 537 have at least
+one failure and 31 still need further checks. No subset success enters
+the full-library leaderboard.
 
 ## Repeat a 50 Hz controller on two physical cores
 
