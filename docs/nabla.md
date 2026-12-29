@@ -96,6 +96,14 @@ Select `--window 10800` or `--window 21600` for the later boundaries. Use `--clo
 
 For a matched update across seeds, replace `--window 1800 --clock observer_s` with an exact update such as `--update 43000`. This option requires the requested checkpoint and its paired clock record to have been saved. It rejects missing updates. Label these comparisons by update count and report the elapsed times separately.
 
+For the late-training diagnostic, freeze updates 43,000, 43,500, 43,750, 44,000 and 44,500 in directories named `update-43000` through `update-44500` under `WINDOWS`. The tool below verifies each export, aligns both clocks and emits a numerical trace every ten updates. Its exchange time is approximate because the process start timestamp has one-second resolution.
+
+```bash
+.venv/bin/python tools/nabla_transition.py --run "$NATIVE" --windows "$WINDOWS" > "$WINDOWS/transition.json"
+```
+
+The trainer saves after an exchange and before the next update. For a save numbered `n`, the two adjacent log rows are `n-10` and `n`. The latter follows one additional update. The training reward term `rew/action_rate` is −0.02 times the mean summed squared change in unclipped setpoints, scaled by each joint's action scale before squaring. The [upstream reward implementation](https://github.com/sailab-ai/NablaMimic/blob/bfbb2a6773b4776c17402a34a93ec7589d9c7c18/src/nablamimic/env.py#L332-L354) uses the neutral joint pose as the previous target at resets. CPU MuJoCo measures target rates in radians per second and saturation on independent rollouts. Keep each measure in its own units.
+
 Replay the frozen policy on the 512 development motions while training continues. Once training has completed and the source export is archived, point `NATIVE` to the completed run and attach the result.
 
 ```bash
