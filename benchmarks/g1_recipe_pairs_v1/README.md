@@ -26,5 +26,19 @@ Under randomization, mean error fell by 1.13 mm, yet error rose on
 31.6% of shared successes. The two aggregate failure counts also hide
 five new failures. One seed cannot establish a repeatable gain.
 
+## MimicNow on BONES-129K
+
+For [seed 1](mn-s1.json), the official save took 892.70 s and the
+Budget30 save took 1,793.84 s. The longer recipe recovered all three
+nominal failures. With delay it recovered 35 motions and lost 12.
+Of the 37 motions that failed with delay under the official recipe,
+two still failed under Budget30.
+
+| Condition | Lost | Recovered | Shared successes | Mean local MPJPE, mm | Lower / higher error | Median change, mm | P95 change, mm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nominal | 0 | 3 | 129,511 | 22.28 → 20.11 | 97,597 / 31,914 | −1.78 | +2.72 |
+| 20 ms delay | 12 | 35 | 129,465 | 23.92 → 21.98 | 95,860 / 33,605 | −1.63 | +3.08 |
+| Randomized dynamics | 3 | 31 | 129,480 | 23.37 → 21.36 | 96,310 / 33,170 | −1.68 | +2.93 |
+
 Use the [publication instructions](../../docs/results.md#pair-the-two-recipes-on-the-full-library)
 to repeat this analysis. The public files contain no motion IDs.

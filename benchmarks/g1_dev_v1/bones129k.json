@@ -727,7 +727,7 @@
         {
           "seconds": 1793.840721745044,
           "failure_floor": 0,
-          "full_nominal": false
+          "full_nominal": true
         }
       ],
       "subset_costs": {
@@ -760,11 +760,11 @@
           }
         },
         "screen": {
-          "saves": 3,
-          "clip_replays": 12288,
-          "steps": 4453470,
-          "replay_s": 563.7408998683095,
-          "min_workers": 8,
+          "saves": 7,
+          "clip_replays": 28672,
+          "steps": 10391534,
+          "replay_s": 1435.1016431227326,
+          "min_workers": 6,
           "max_workers": 8,
           "unique_exclusions": {
             "99": 0,

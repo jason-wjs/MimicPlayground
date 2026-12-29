@@ -17,13 +17,20 @@ and [replay manifest](comparison/dataset_manifest.json).
 | Method | Seed | Save, s | Nominal failures | 20 ms failures | Randomized failures | Nominal MPJPE, mm |
 |---|---:|---:|---:|---:|---:|---:|
 | XMimic | 1 | 1,793.75 | 0 | 18 | 7 | 12.81 |
+| MimicNow | 1 | 1,793.84 | 0 | 14 | 3 | 20.12 |
 
 XMimic seed 1 completed the library at update 42,000. One motion failed
 under both perturbations, leaving 129,490 motions that passed all three
 conditions for this policy. On those motions, mean local error rose from
 12.81 mm to 15.34 mm with delay and 16.03 mm with randomized dynamics.
-The [matched table](comparison/conditions.json) uses the intersection
-across every policy in the current report, which can shrink as runs arrive.
+
+In seed 1, MimicNow had four fewer failures in each stress test.
+XMimic had lower local MPJPE in all three conditions.
+Both policies completed the same 129,474 motions under all conditions.
+On that intersection their mean delayed errors were 21.98 mm for MimicNow
+and 15.34 mm for XMimic. The [matched table](comparison/conditions.json)
+uses the intersection across every policy in the current report, which
+can shrink as runs arrive.
 
 The [frontier](comparison/pareto.json) can include a verified final save
 even when its [first passing time](comparison/speedrun.csv) is unresolved.

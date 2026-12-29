@@ -1,28 +1,50 @@
 {
   "schema": "g1-paired-conditions-v1",
-  "manifest_sha256": "46079bdd27a2406f7586ba02fb2c888d882116dcf7ce43246c8305556e13ff91",
-  "common": 129490,
+  "manifest_sha256": "c708f18148e042e64686103fdcdb5c54028f214e1e3f2698627787bc44b96052",
+  "common": 129474,
   "runs": {
+    "mimicnow-budget30-s1": {
+      "nominal": {
+        "mpjpe_mm": 20.11230761689254,
+        "root_xy_cm": 5.655859099345337
+      },
+      "delay20": {
+        "lost": 14,
+        "recovered": 0,
+        "mpjpe_mm": 21.98241314868671,
+        "root_xy_cm": 8.916040965558919,
+        "worse": 93580,
+        "p95_delta_mm": 7.5161756556971655
+      },
+      "dr": {
+        "lost": 3,
+        "recovered": 0,
+        "mpjpe_mm": 21.355859312304357,
+        "root_xy_cm": 7.60045081982608,
+        "worse": 94755,
+        "p95_delta_mm": 5.068286578955679
+      }
+    },
     "xmimic-budget30-s1": {
       "nominal": {
-        "mpjpe_mm": 12.806466568119484,
-        "root_xy_cm": 3.300823595697871
+        "mpjpe_mm": 12.804423298565833,
+        "root_xy_cm": 3.300426817055404
       },
       "delay20": {
         "lost": 18,
         "recovered": 0,
-        "mpjpe_mm": 15.342586646310204,
-        "root_xy_cm": 5.602639106067159,
-        "worse": 122411,
-        "p95_delta_mm": 7.383416514395032
+        "mpjpe_mm": 15.338226974888334,
+        "root_xy_cm": 5.600379734806304,
+        "worse": 122396,
+        "p95_delta_mm": 7.378954599356042
       },
       "dr": {
         "lost": 7,
         "recovered": 0,
-        "mpjpe_mm": 16.028865824242935,
-        "root_xy_cm": 6.029080018475759,
-        "worse": 122169,
-        "p95_delta_mm": 7.957474662567311
+        "mpjpe_mm": 16.02629349151793,
+        "root_xy_cm": 6.028333766673515,
+        "worse": 122153,
+        "p95_delta_mm": 7.956960153920499
       }
     }
   }

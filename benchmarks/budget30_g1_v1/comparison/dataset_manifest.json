@@ -31,6 +31,30 @@
   "baseline": null,
   "quality_gates": null,
   "runs": {
+    "mimicnow-budget30-s1": {
+      "upstream": "5b88138e0ceebb16f29b692da0d216090c216c86",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          2.383050679999999,
+          3.002530919999997
+        ],
+        "trace_sha256": [
+          "93ec24ba009b1900676b65eccdb881c1322f8fd1654b37665dec492d2c12ec26",
+          "00bfe580f158bd0a931a3a02c6bb316ad76cd52bad620d8f711f56eaf0a353c1"
+        ],
+        "guard_sha256": [
+          "9e44c27f8900fe7be35658a51f0d5098a5c43f9c667d938828b07f6089b32ab5",
+          "ac7d940fba417c54862fab3af67836e78b04299d74bd7636cab5f44a5e624909"
+        ]
+      },
+      "adapter_sha256": "584a70703bf0cf56a352c6bf5061fb95fb3107e588ce1c7c31602d9b86e7b8bc",
+      "party_loader_sha256": null,
+      "checkpoint_sha256": "d7d36b0e557972ef7a2b53d1e917ed72c849cab7f7cecaa3f631041de33c5aae",
+      "policy_sha256": "735a8bf4bd8d590a166faa6e931dafc12a1b17fc8a990bc5617d02549e92568f",
+      "replay_s": 4441.523647166789
+    },
     "xmimic-budget30-s1": {
       "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
       "latency_pair": {
