@@ -166,21 +166,25 @@ def test_official_nabla_candidates_have_replayed_counterexamples_on_bones():
         assert witness["min_workers"] == witness["max_workers"] == 1
 
 
-def test_full_candidates_share_at_least_38_motion_checks_without_certifying_them():
+def test_full_candidates_share_at_least_40_motion_checks_without_certifying_them():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
-    for method, label, seed, extra, pending, remaining in (
-        ("mimicnow", "mn", 1, 16, 4, 4),
-        ("mimicnow", "mn", 2, 16, 8, 4),
-        ("mimicnow", "mn", 3, 16, 8, 6),
-        ("xmimic", "xm", 3, 15, 19, 17),
+    formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
+    points = [p for r in formal for p in r["nominal_trace"]]
+    assert len(points) == 568
+    assert sum(p["failure_floor"] > 0 for p in points) >= 539
+    for method, label, seed, extra, pending, next_round, remaining in (
+        ("mimicnow", "mn", 1, 16, 4, 4, 4),
+        ("mimicnow", "mn", 2, 16, 8, 4, 2),
+        ("mimicnow", "mn", 3, 16, 8, 6, 6),
+        ("xmimic", "xm", 3, 15, 19, 17, 17),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"
         initial = json.loads(path.read_bytes())["subset_costs"]["witness"]
         row = next(r for r in rows if (r["method"], r["seed"], r["recipe"]) == (method, seed, "budget30"))
         latest = row["subset_costs"]["witness"]
-        assert latest["clip_replays"] >= initial["clip_replays"] + pending * extra
+        assert latest["clip_replays"] >= initial["clip_replays"] + pending * extra + next_round * 2
         unresolved = sum(not p["failure_floor"] and not p["full_nominal"] for p in row["nominal_trace"])
         assert unresolved <= remaining
 

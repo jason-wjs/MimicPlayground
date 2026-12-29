@@ -755,10 +755,10 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 76,
-          "clip_replays": 1384,
-          "steps": 825667,
-          "replay_s": 972.7083996236324,
+          "replays": 80,
+          "clip_replays": 1392,
+          "steps": 832943,
+          "replay_s": 986.9815814942122,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
@@ -1118,7 +1118,7 @@
         },
         {
           "seconds": 1680.3467300236225,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -1133,7 +1133,7 @@
         },
         {
           "seconds": 1770.3437422551215,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -1159,17 +1159,17 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 92,
-          "clip_replays": 1448,
-          "steps": 863574,
-          "replay_s": 1063.227418269962,
+          "replays": 96,
+          "clip_replays": 1456,
+          "steps": 868964,
+          "replay_s": 1074.6329635605216,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 56
+            "100": 58
           }
         }
       },
@@ -1563,10 +1563,10 @@
         },
         "witness": {
           "saves": 60,
-          "replays": 92,
-          "clip_replays": 1448,
-          "steps": 956151,
-          "replay_s": 1134.8488084450364,
+          "replays": 98,
+          "clip_replays": 1460,
+          "steps": 967065,
+          "replay_s": 1158.1281390488148,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
@@ -5053,10 +5053,10 @@
         },
         "witness": {
           "saves": 66,
-          "replays": 142,
-          "clip_replays": 1474,
-          "steps": 1365096,
-          "replay_s": 1957.950109358877,
+          "replays": 159,
+          "clip_replays": 1508,
+          "steps": 1396019,
+          "replay_s": 2062.0219585187733,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
