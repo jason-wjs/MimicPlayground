@@ -400,10 +400,32 @@ def test_budget30_nabla_uses_each_policy_on_both_sides_of_the_shard_comparison()
 
 
 def test_official_repeated_failures_are_final_policy_results_only():
-    group = dashboard.load_group(COHORTS.parents[1] / "official_g1_v1/comparison.json")
+    root = COHORTS.parents[1] / "official_g1_v1"
+    group = dashboard.load_group(root / "comparison.json")
     outcomes = group["conditions"]["repeatability"]
-    for method in ("partymimic", "xmimic", "mimicnow"):
-        assert outcomes[method]["runs"] == [f"{method}-official-s{i}" for i in (1, 2, 3)]
+    trios = {
+        name
+        for name in {r["method"] for r in group["fixed"]}
+        if {r["seed"] for r in group["fixed"] if r["method"] == name} == {1, 2, 3}
+    }
+    assert outcomes.keys() == trios
+    labels = {"nominal": "Nominal", "delay20": "20 ms delay", "dr": "Randomized"}
+    text = (root / "README.md").read_text()
+    table = text.split("| Median / P95 range, mm |\n", 1)[1].split("\n\n", 1)[0]
+    actual = table.lower().splitlines()[1:]
+    expected = []
+    for method, repeat in outcomes.items():
+        assert repeat["runs"] == [f"{method}-official-s{i}" for i in (1, 2, 3)]
+        for profile, label in labels.items():
+            data = repeat["profiles"][profile]
+            bins = data["failure_patterns"]
+            by_count = [sum(n for mask, n in enumerate(bins) if mask.bit_count() == k) for k in (1, 2, 3, 0)]
+            counts = " | ".join(f"{n:,}" for n in by_count)
+            expected.append(
+                f"| {method} | {label.lower()} | {counts} | "
+                f"{data['median_span_mm']:.2f} / {data['p95_span_mm']:.2f} |"
+            )
+    assert sorted(actual) == sorted(expected)
     bins = outcomes["partymimic"]["profiles"]["nominal"]["failure_patterns"]
     assert [sum(x for k, x in enumerate(bins) if k.bit_count() == n) for n in range(4)] == [
         129073,
