@@ -144,6 +144,43 @@ and 3. Even with the same starting cache in seed 1, compiling the
 joint variant took 452.9 seconds against 0.1 for delay alone. Compare
 quality at matched updates. These timings cannot establish a speed advantage.
 
+## Repeat the same training on a second H100
+
+We repeated each 3,000-update control and delay run on a different
+physical H100 80 GB. Each repeat used the same seed, trainer, software
+environment and initial compiler cache as its original. We compared the
+1,000, 2,000 and 3,000 update saves. The table shows the largest absolute
+difference between the two trainers' saved actions on the same four
+input histories and goals at each save.
+
+| Run | 1,000 updates | 2,000 updates | 3,000 updates |
+|---|---:|---:|---:|
+| [Control, seed 1](repeats/delay-control-s1.json) | 0.012866 | 0.019660 | 0.009888 |
+| [Control, seed 2](repeats/delay-control-s2.json) | 0.000012 | 0 | 0.013668 |
+| [Control, seed 3](repeats/delay-control-s3.json) | 0 | 0.001372 | 0 |
+| [Delay, seed 1](repeats/delay-s1.json) | 0 | 0 | 0.014419 |
+| [Delay, seed 2](repeats/delay-s2.json) | 0 | 0.024024 | 0.005262 |
+| [Delay, seed 3](repeats/delay-s3.json) | 0 | 0.006391 | 0 |
+
+Ten of the 18 saved training fixtures differed. The archive hashes
+also differed in every pair. Each archive includes run metadata and
+the action fixture. Comparing the deployed arrays directly gave a
+different result. All 468 parameter and normalization arrays matched
+byte for byte. The ONNX files matched in all 18 pairs. Running both
+FP32 exports on the same fixture inputs gave identical actions.
+
+On CPU MuJoCo, all 27,648 pairs of motion records matched, including
+failed attempts. This counts 18 saves × 512 development motions ×
+three conditions. The result covers the recorded metrics on this
+sample. It cannot establish that every simulated state matched or that
+another seed, GPU model or training setup would reproduce the result.
+The joint-reward arm had no second-card repeat. A delay policy that
+appears in two contrasts counts once here.
+
+Open **Second H100** under **Training studies** in the
+[explorer](../index.html#studies). The [reproduction guide](../../docs/research.md#repeat-a-seed-on-a-second-h100)
+explains how to check the two policies and their action fixtures.
+
 ## Read a report
 
 Each JSON file records one contrast. Each entry in `pairs` holds one training

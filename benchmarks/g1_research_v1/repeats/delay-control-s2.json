@@ -1,0 +1,238 @@
+{
+  "schema": "g1-research-repeat-v1",
+  "diagnostic_only": true,
+  "method": "xmimic",
+  "scope": "bones129k",
+  "protocol": "boneseed-g1-h100-v1",
+  "training_protocol": "research-fixed-updates-v1",
+  "split": "dev",
+  "clips": 512,
+  "init": "p_init",
+  "seed": 2,
+  "variant": "delay-control",
+  "gpu_model": "NVIDIA H100 80GB HBM3",
+  "memory_mib": 81559,
+  "cache_sha256": "d3331e19047479fab236d1e3f6369f8a90d3c7162a520c079d8a5612f70842ca",
+  "states_sha256": "088d5caaa935ca1fad9c6f09d0145fad12af1a97f2d5437b592a95cd5a5098ce",
+  "ids_sha256": "e34d06db336c5153513ed111a97338698888e53d98659b70f03f4786e04bba84",
+  "fixture_sha256": "1499ee5644dd5ef9854a6175ed4df85b56b3389f27df34b14a38d910814230b2",
+  "commit": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
+  "monitor_sha256": "6cd6f03b5a753b2917af7b216f14dbca87fd1a1c207c76da108c280d01212daf",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "revision": "local-v003",
+  "ort": "1.32.0",
+  "mujoco": "3.7.0",
+  "runtime_sha256": "6cea8028e9c5833c08fcdc530a2db1e2bb916beb35cc6b8c4322659eb2829b81",
+  "checkpoints": [
+    {
+      "update": 1000,
+      "points": [
+        {
+          "cache_sha256": "d3331e19047479fab236d1e3f6369f8a90d3c7162a520c079d8a5612f70842ca",
+          "variant": "delay-control",
+          "update": 1000,
+          "configuration_sha256": "44c560702de18877d78c886889dbb750ec13c21147088e538af32ff1062a9bb3",
+          "adapter_sha256": "c1cf1d6e61d283c4ce602723dc5fd4493329fe6dded2c5d7655a2a20ab7783f7",
+          "checkpoint_sha256": "6cf30dbb9e557541033dad35fdb8947f82b64b79df86195bf2cae805657811d2",
+          "checkpoint_s": 66.18178853020072,
+          "compile_s": 0.10125374794006348,
+          "policy_sha256": "78de7bde7febfe32c45934646be08d2ab1f37f3bc4c53cf518602bc5d539336a",
+          "check_sha256": "6bdf0151945a5a81efd08adf854fa655fe3c3778919a98e8f9de06d94b3329cb",
+          "onnx_max_abs_error": 2.384185791015625e-06
+        },
+        {
+          "cache_sha256": "d3331e19047479fab236d1e3f6369f8a90d3c7162a520c079d8a5612f70842ca",
+          "variant": "delay-control",
+          "update": 1000,
+          "configuration_sha256": "44c560702de18877d78c886889dbb750ec13c21147088e538af32ff1062a9bb3",
+          "adapter_sha256": "c1cf1d6e61d283c4ce602723dc5fd4493329fe6dded2c5d7655a2a20ab7783f7",
+          "checkpoint_sha256": "89280b539b8cc22e5323f0d330a23fb8d2b8a54bd9283bb56d1d04ed67247c12",
+          "checkpoint_s": 60.68985412269831,
+          "compile_s": 0.10057902336120605,
+          "policy_sha256": "78de7bde7febfe32c45934646be08d2ab1f37f3bc4c53cf518602bc5d539336a",
+          "check_sha256": "6bdf0151945a5a81efd08adf854fa655fe3c3778919a98e8f9de06d94b3329cb",
+          "onnx_max_abs_error": 2.384185791015625e-06
+        }
+      ],
+      "same_weights": false,
+      "same_policy": true,
+      "actor": {
+        "tensor_count": 26,
+        "changed_tensors": 0,
+        "fixture_rows": 4,
+        "native_max_abs_delta": 1.239776611328125e-05,
+        "onnx_max_abs_delta": 0.0,
+        "native_onnx_relative_peak": [
+          0.0042214536022206475,
+          0.004220457177351125
+        ]
+      },
+      "profiles": {
+        "nominal": {
+          "shared": 512,
+          "lost": 0,
+          "recovered": 0,
+          "changed_rows": 0,
+          "mean_abs_delta_mm": 0.0,
+          "max_abs_delta_mm": 0.0
+        },
+        "delay20": {
+          "shared": 512,
+          "lost": 0,
+          "recovered": 0,
+          "changed_rows": 0,
+          "mean_abs_delta_mm": 0.0,
+          "max_abs_delta_mm": 0.0
+        },
+        "dr": {
+          "shared": 512,
+          "lost": 0,
+          "recovered": 0,
+          "changed_rows": 0,
+          "mean_abs_delta_mm": 0.0,
+          "max_abs_delta_mm": 0.0
+        }
+      }
+    },
+    {
+      "update": 2000,
+      "points": [
+        {
+          "cache_sha256": "d3331e19047479fab236d1e3f6369f8a90d3c7162a520c079d8a5612f70842ca",
+          "variant": "delay-control",
+          "update": 2000,
+          "configuration_sha256": "44c560702de18877d78c886889dbb750ec13c21147088e538af32ff1062a9bb3",
+          "adapter_sha256": "c1cf1d6e61d283c4ce602723dc5fd4493329fe6dded2c5d7655a2a20ab7783f7",
+          "checkpoint_sha256": "55fa9ed017a1fe243c5546bb1efd8ec9011372355996e5f6a804b0fe41400a93",
+          "checkpoint_s": 116.88253841176629,
+          "compile_s": 0.10125374794006348,
+          "policy_sha256": "27709cdd5c03fd13f3fae31def7dbe9972b5447c6e5b4ada252f96324f50c1e0",
+          "check_sha256": "425b44088cdd3de2af21f20660ec344c4e0abe6d9e4543bc080854832238b9dd",
+          "onnx_max_abs_error": 2.6226043701171875e-06
+        },
+        {
+          "cache_sha256": "d3331e19047479fab236d1e3f6369f8a90d3c7162a520c079d8a5612f70842ca",
+          "variant": "delay-control",
+          "update": 2000,
+          "configuration_sha256": "44c560702de18877d78c886889dbb750ec13c21147088e538af32ff1062a9bb3",
+          "adapter_sha256": "c1cf1d6e61d283c4ce602723dc5fd4493329fe6dded2c5d7655a2a20ab7783f7",
+          "checkpoint_sha256": "ad3a5af8fa4d8e6667d3a20ed41eabad5d781183a9b1472756aaac0afcdaa29a",
+          "checkpoint_s": 111.43814392387867,
+          "compile_s": 0.10057902336120605,
+          "policy_sha256": "27709cdd5c03fd13f3fae31def7dbe9972b5447c6e5b4ada252f96324f50c1e0",
+          "check_sha256": "425b44088cdd3de2af21f20660ec344c4e0abe6d9e4543bc080854832238b9dd",
+          "onnx_max_abs_error": 2.6226043701171875e-06
+        }
+      ],
+      "same_weights": false,
+      "same_policy": true,
+      "actor": {
+        "tensor_count": 26,
+        "changed_tensors": 0,
+        "fixture_rows": 4,
+        "native_max_abs_delta": 0.0,
+        "onnx_max_abs_delta": 0.0,
+        "native_onnx_relative_peak": [
+          0.003800076651181901,
+          0.003800076651181901
+        ]
+      },
+      "profiles": {
+        "nominal": {
+          "shared": 512,
+          "lost": 0,
+          "recovered": 0,
+          "changed_rows": 0,
+          "mean_abs_delta_mm": 0.0,
+          "max_abs_delta_mm": 0.0
+        },
+        "delay20": {
+          "shared": 512,
+          "lost": 0,
+          "recovered": 0,
+          "changed_rows": 0,
+          "mean_abs_delta_mm": 0.0,
+          "max_abs_delta_mm": 0.0
+        },
+        "dr": {
+          "shared": 511,
+          "lost": 0,
+          "recovered": 0,
+          "changed_rows": 0,
+          "mean_abs_delta_mm": 0.0,
+          "max_abs_delta_mm": 0.0
+        }
+      }
+    },
+    {
+      "update": 3000,
+      "points": [
+        {
+          "cache_sha256": "d3331e19047479fab236d1e3f6369f8a90d3c7162a520c079d8a5612f70842ca",
+          "variant": "delay-control",
+          "update": 3000,
+          "configuration_sha256": "44c560702de18877d78c886889dbb750ec13c21147088e538af32ff1062a9bb3",
+          "adapter_sha256": "c1cf1d6e61d283c4ce602723dc5fd4493329fe6dded2c5d7655a2a20ab7783f7",
+          "checkpoint_sha256": "318aeb71770bc85f8638f7f81f0ee4c6b2e2e70c0b6f83b1a4cd498588dc4dfd",
+          "checkpoint_s": 168.08242231607437,
+          "compile_s": 0.10125374794006348,
+          "policy_sha256": "3bca78c33c86bf004c4472edb202f6e0d79de0270591439470dd35bdc85ede6f",
+          "check_sha256": "cf44f18eec53e6bef10d13e6a6faeca0e1280d86096aaf1be0cca8f3d53f1f7c",
+          "onnx_max_abs_error": 3.337860107421875e-06
+        },
+        {
+          "cache_sha256": "d3331e19047479fab236d1e3f6369f8a90d3c7162a520c079d8a5612f70842ca",
+          "variant": "delay-control",
+          "update": 3000,
+          "configuration_sha256": "44c560702de18877d78c886889dbb750ec13c21147088e538af32ff1062a9bb3",
+          "adapter_sha256": "c1cf1d6e61d283c4ce602723dc5fd4493329fe6dded2c5d7655a2a20ab7783f7",
+          "checkpoint_sha256": "1e9583041517def9e711a2eaac1594c842b65067c8a064833bb306824b26ce3b",
+          "checkpoint_s": 162.54446429759264,
+          "compile_s": 0.10057902336120605,
+          "policy_sha256": "3bca78c33c86bf004c4472edb202f6e0d79de0270591439470dd35bdc85ede6f",
+          "check_sha256": "cf44f18eec53e6bef10d13e6a6faeca0e1280d86096aaf1be0cca8f3d53f1f7c",
+          "onnx_max_abs_error": 3.337860107421875e-06
+        }
+      ],
+      "same_weights": false,
+      "same_policy": true,
+      "actor": {
+        "tensor_count": 26,
+        "changed_tensors": 0,
+        "fixture_rows": 4,
+        "native_max_abs_delta": 0.013667583465576172,
+        "onnx_max_abs_delta": 0.0,
+        "native_onnx_relative_peak": [
+          0.0023524940096483664,
+          0.002030784376621044
+        ]
+      },
+      "profiles": {
+        "nominal": {
+          "shared": 512,
+          "lost": 0,
+          "recovered": 0,
+          "changed_rows": 0,
+          "mean_abs_delta_mm": 0.0,
+          "max_abs_delta_mm": 0.0
+        },
+        "delay20": {
+          "shared": 512,
+          "lost": 0,
+          "recovered": 0,
+          "changed_rows": 0,
+          "mean_abs_delta_mm": 0.0,
+          "max_abs_delta_mm": 0.0
+        },
+        "dr": {
+          "shared": 512,
+          "lost": 0,
+          "recovered": 0,
+          "changed_rows": 0,
+          "mean_abs_delta_mm": 0.0,
+          "max_abs_delta_mm": 0.0
+        }
+      }
+    }
+  ]
+}

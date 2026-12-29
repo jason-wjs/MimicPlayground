@@ -43,6 +43,35 @@ def test_early_delay_contrasts_share_the_same_trained_middle_arm_and_final_motio
         assert median(d["root_xy_cm"] for d in deltas.values()) == pytest.approx(drift, abs=0.00005)
 
 
+def test_second_h100_evidence_counts_each_saved_policy_once_across_shared_arms():
+    root = COHORTS.parents[1] / "g1_research_v1"
+    repeats = sorted((root / "repeats").glob("*.json"))
+    reports = research_view.series(sorted(root.glob("early-*.json")), repeats)
+    seen = {}
+    for row in reports:
+        for point in row["points"]:
+            if point["variant"] == "delay-joint":
+                assert "reproduction" not in point
+                continue
+            key = point["variant"], row["seed"], point["update"]
+            item = point["reproduction"]
+            assert seen.setdefault(key, item) == item
+    assert len(repeats) == 6
+    assert seen.keys() == {
+        (name, seed, update)
+        for name in ("delay-control", "delay")
+        for seed in (1, 2, 3)
+        for update in (1000, 2000, 3000)
+    }
+    for case in seen.values():
+        assert case["same_policy"] and not case["same_archive"]
+        assert case["tensor_count"] == 26 and case["changed_tensors"] == 0
+        assert case["export_max_abs_delta"] == 0
+        assert all(row["changed_rows"] == 0 for row in case["profiles"].values())
+    assert sum(item["native_max_abs_delta"] > 0 for item in seen.values()) == 10
+    assert max(item["native_max_abs_delta"] for item in seen.values()) == pytest.approx(0.02402377)
+
+
 def test_training_inventory_separates_archived_runs_from_the_reservation():
     root = COHORTS.parents[1] / "compute_v1"
     data = json.loads((root / "training.json").read_bytes())
