@@ -94,6 +94,30 @@ def check(page, source, width):
         assert not page.locator("#limits").evaluate("el => el.open")
         layout()
 
+    reservation = payload.get("reservation")
+    assert page.locator("#reservation").is_visible() == bool(reservation)
+    if reservation:
+        assert page.locator("#computeJump").is_visible()
+        assert page.locator("#hostNote").is_visible() == ("host" in reservation)
+        assert page.locator("#deviceRows tr").count() == 1 + reservation["devices"]
+        slots = page.locator("#deviceSlot")
+        assert page.locator("#deviceSlot option").count() == 1 + reservation["devices"]
+        for i, row in enumerate(reservation["overall"]["training"]["slots"]):
+            slots.select_option(str(i))
+            summary = page.locator("#deviceSummary").inner_text()
+            assert f"{row['covered_pct']:.1f}%" in summary
+            assert page.locator("#deviceRows [data-selected=true] button").inner_text() == f"Slot {i + 1}"
+        page.locator("#deviceRows button").first.click()
+        assert slots.input_value() == "all"
+        for metric in ("busy_pct", "resident_pct", "utilization_pct"):
+            page.locator("#deviceMetric").select_option(metric)
+            assert page.locator("#deviceChart path").get_attribute("d")
+            for key, w in [("Home", reservation["windows"][0]), ("End", reservation["windows"][-1])]:
+                page.locator("#deviceProbe").press(key)
+                value = page.locator("#deviceValue").inner_text()
+                assert f"{w['start_s'] / 3600:.2f}–{w['end_s'] / 3600:.2f} h" in value
+                assert f"{w['fleet']['missing_s']:,} missing" in value
+            layout()
     cpu = payload.get("cpu_profiles", [])
     assert page.locator("#cpuProfile").is_visible() == bool(cpu)
     if cpu:

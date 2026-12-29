@@ -92,6 +92,24 @@ CPU usage in equivalent cores, sampled peak anonymous bytes and increases
 in OOM counters over that span. A counter reset invalidates the report.
 This reservation log has a distinct format from each trainer's `gpu.csv`.
 
+### Inspect the reservation alongside the scores
+
+For a report with `--runs`, add `--reservation runs/reservation-summary.json`
+to a dashboard build with individual inputs. The standard
+`mplay dashboard --benchmarks benchmarks` build picks up
+`benchmarks/compute_v1/reservation.json` when present. The builder checks
+the field list, contiguous time ranges, per-slot totals, time-weighted
+means and feasible counts. An internally consistent aggregate still
+requires the private logs to audit which experiments contributed.
+
+Open **Compute**, then choose a device slot or the entire fleet. The time
+axis shows elapsed hours. Drag the slider or use the arrow keys to inspect
+each interval. The table covers the whole reservation. The board energy
+estimate in kWh is the time-weighted power in watts multiplied by observed
+device seconds and divided by 3,600,000. It includes other activity on
+those devices, excludes sampling gaps and does not estimate host, cooling
+or per-method energy.
+
 ## Isolated training studies
 
 Use `--recipe study --duration 3600` for a one-hour wall clock limit. The study variant uses the extended recipe with a chosen observer duration. The final checkpoint may precede the limit. Use `--layout stream` with MimicNow, or `--layout stream-fp32` and `--layout compact-qd` with PartyMimic for memory ablations. Each invocation uses the complete selected store. Hold the training set, seed, hardware, cache state, budget and CPU replay selection constant. Duration and layout overrides are exclusive to this research recipe. All such records carry `timing_eligible=false`, including studies lasting exactly 1,800 seconds.

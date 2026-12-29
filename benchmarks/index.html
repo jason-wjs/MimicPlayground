@@ -186,6 +186,14 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #cpuBars strong{grid-column:2;grid-row:1}
 #compute h3{margin-top:16px}
 #compute .axis{margin:14px 0}
+#deviceChart{display:block;width:100%;height:164px;cursor:crosshair}
+#deviceProbe{width:100%;margin:6px 0}
+#deviceValue{display:block;font-size:14px;font-weight:600}
+#reservation .legend{gap:8px 16px}
+#reservation .axis{max-width:540px}
+#reservation .axis label:nth-child(2){flex-basis:min(100%,190px)}
+#reservation .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;background:var(--c2)}
+#reservation .legend span:first-child i{background:var(--c1);height:9px}
 #cpuKey{margin-top:11px;font-size:13px}
 #heldBars.combined{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 #heldBars>div{display:grid;gap:11px;align-content:start}
@@ -702,6 +710,32 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
   <section id="compute" hidden>
     <span class="pill warn">Unranked · Resource measurements</span>
     <h2>Compute</h2>
+    <div id="reservation" hidden>
+      <h3>How much reserved GPU time led to saved policies?</h3>
+      <p id="deviceSummary"></p>
+      <div class="axis">
+        <label class="stacked">GPU selection<select id="deviceSlot"></select></label>
+        <label class="stacked">Compare with<select id="deviceMetric">
+          <option value="utilization_pct">Mean GPU utilization</option>
+          <option value="busy_pct">Time at ≥80% utilization</option>
+          <option value="resident_pct">Time using ≥1 GiB</option>
+        </select></label>
+      </div>
+      <div class="legend">
+        <span><i></i>Through the last save</span><span><i></i><span id="deviceKey"></span></span>
+      </div>
+      <svg id="deviceChart" role="img" aria-label="Reserved time covered by training and GPU activity over elapsed hours"></svg>
+      <input type="range" min="0" id="deviceProbe" aria-label="Inspect a time interval" aria-describedby="deviceValue">
+      <output id="deviceValue" for="deviceProbe"></output>
+      <div class="grid" role="region" aria-label="Full reservation by GPU slot" tabindex="0">
+        <table>
+          <thead><tr><th>GPU slot</th><th>Training</th><th>Training GPU·h</th><th>Utilization</th><th>At ≥80%</th><th>Using ≥1 GiB</th><th>Peak GiB</th><th>Mean W</th><th>Board kWh</th><th>Missing s</th></tr></thead>
+          <tbody id="deviceRows"></tbody>
+        </table>
+      </div>
+      <p id="deviceNote"></p>
+      <p id="hostNote" hidden></p>
+    </div>
     <div id="cpuProfile" hidden>
       <h3>Where does CPU replay spend its time?</h3>
       <p>Each bar divides one thread’s CPU time across a 512-motion development replay. Choose a faster component to estimate the change in overall throughput. The model holds all other costs fixed.</p>
@@ -741,7 +775,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
 "use strict";
 const get = id => document.getElementById(id);
 const {groups,scaling,dev=[],cohorts=[],studies=[],curves=[],paired,fast_study:rotation,long_study:longStudy,
-  cpu_profiles:cpuProfiles=[]} = JSON.parse(get("mplay-data").textContent);
+  cpu_profiles:cpuProfiles=[],reservation} = JSON.parse(get("mplay-data").textContent);
 const names = {xmimic:"XMimic",mimicnow:"MimicNow",partymimic:"PartyMimic",nablamimic:"NablaMimic"};
 const display = id => Object.hasOwn(names,id) ? names[id] : id;
 const colors = Array.from(new Set([...groups.flatMap(g=>g.fixed.map(r=>r.method)),...dev.flatMap(g=>g.runs.map(r=>r.method)),
@@ -2000,6 +2034,93 @@ if(paired){
   get("morphGroup").onchange=morphChoices;
   get("morphMetric").onchange=morphView;
   morphChoices();
+}
+if(reservation){
+  get("compute").hidden=get("computeJump").hidden=get("reservation").hidden=false;
+  const {devices,duration_s:duration,period_s:period,overall,windows,host}=reservation;
+  const chart=get("deviceChart"),probe=get("deviceProbe");
+  const matrix=[["all","All GPUs"],...overall.slots.map((_,i)=>[String(i),"Slot "+(i+1)])];
+  options("deviceSlot",matrix,"all");
+  const selected=(row,i)=>i==="all"?row.fleet:row.slots[i];
+  const pct=n=>n===null?"—":fmt(n,1)+"%";
+  const hours=t=>fmt(t/3600,2);
+  const saved=d=>d.completed_s+d.ongoing_s;
+  const key=()=>get("deviceMetric").value;
+  const slot=()=>get("deviceSlot").value;
+  for(const [i,label] of matrix){
+    const tr=node("tr",get("deviceRows")),s=selected(overall,i),d=selected(overall.training,i);
+    const pick=node("button",node("th",tr),label);
+    pick.onclick=()=>{get("deviceSlot").value=i;plotReservation()};
+    for(const value of [pct(d.covered_pct),hours(saved(d)),pct(s.utilization_pct),pct(s.busy_pct),
+      pct(s.resident_pct),s.observed_s?fmt(s.peak_sampled_mib/1024,2):"—",fmt(s.power_w),
+      s.observed_s?fmt(s.power_w*s.observed_s/3600000,3):"—",fmt(s.missing_s)])node("td",tr,value);
+  }
+  text("deviceNote","Training counts launch through the last durable save, including setup. It uses the entire reservation. Unaccounted time may contain other work. Activity and power use observed seconds only, sampled every "+period+" s. Empty intervals break the line. Board energy excludes the host and missing samples.");
+  if(host){
+    get("hostNote").hidden=false;
+    text("hostNote","Across "+hours(host.span_s)+" h the shared cgroup averaged "+fmt(host.cpu_cores,1)+
+      " CPU cores and reached "+fmt(host.peak_anon_bytes/2**30,1)+" GiB of anonymous memory. OOM events "+
+      fmt(host.oom)+", kills "+fmt(host.oom_kill)+".");
+  }
+  probe.max=windows.length-1;
+  probe.value=probe.max;
+  function inspectReservation(){
+    const w=windows[Number(probe.value)],d=selected(w.training,slot()),s=selected(w,slot());
+    text("deviceValue",hours(w.start_s)+"–"+hours(w.end_s)+" h · Training "+pct(d.covered_pct)+
+      " · "+get("deviceKey").textContent+" "+pct(s[key()])+" · "+fmt(s.missing_s)+" missing GPU seconds");
+    probe.setAttribute("aria-valuetext",get("deviceValue").textContent);
+    const cursor=get("deviceCursor");
+    cursor.setAttribute("x",chartX(w.start_s));
+    cursor.setAttribute("width",Math.max(1,chartX(w.end_s)-chartX(w.start_s)));
+  }
+  const chartX=s=>42+(chart.clientWidth-53)*s/duration;
+  function plotReservation(){
+    const width=chart.clientWidth;
+    if(width<90)return;
+    const d=selected(overall.training,slot()),n=slot()==="all"?devices:1;
+    text("deviceSummary",pct(d.covered_pct)+" of "+hours(n*duration)+" reserved GPU hours led to durable saves. "+
+      fmt(d.completed_runs)+" completed runs account for "+hours(d.completed_s)+" h and "+fmt(d.ongoing_runs)+
+      " runs in progress account for "+hours(d.ongoing_s)+" h.");
+    text("deviceKey",get("deviceMetric").selectedOptions[0].textContent);
+    for(const [j,tr] of Array.from(get("deviceRows").rows).entries()){
+      tr.dataset.selected=String(matrix[j][0]===slot());
+      tr.querySelector("button").setAttribute("aria-pressed",tr.dataset.selected);
+    }
+    chart.replaceChildren();
+    const y=p=>134-p*1.16,piece=(tag,attrs,s)=>svg(tag,attrs,s,chart);
+    for(const p of [0,50,100]){
+      piece("line",{x1:42,x2:chartX(duration),y1:y(p),y2:y(p),stroke:"var(--rule)"});
+      piece("text",{x:0,y:y(p)+4,fill:"var(--muted)","font-size":11},p+"%");
+    }
+    const ticks=Math.max(2,Math.min(10,Math.floor((width-45)/77)));
+    for(let j=0;j<=ticks;j++){
+      const t=j*duration/ticks;
+      piece("text",{x:chartX(t),y:155,"text-anchor":j===ticks?"end":j?"middle":"start",
+        fill:"var(--muted)","font-size":11},hours(t)+" h");
+    }
+    let path="",connected=false;
+    for(const w of windows){
+      const x=chartX(w.start_s),end=chartX(w.end_s),p=selected(w.training,slot()).covered_pct;
+      piece("rect",{x,y:y(p),width:Math.max(0.25,end-x-1),height:Math.max(0,y(0)-y(p)),fill:"var(--c1)",opacity:.45});
+      const activity=selected(w,slot())[key()];
+      if(activity!==null)path+=(connected?"L":"M")+x+" "+y(activity)+"H"+end;
+      connected=activity!==null;
+    }
+    piece("path",{d:path,stroke:"var(--c2)","stroke-width":2.5,fill:"none"});
+    piece("rect",{id:"deviceCursor",y:13,height:121,fill:"var(--ink)","fill-opacity":.06,stroke:"var(--ink)"});
+    inspectReservation();
+  }
+  function pickInterval(e){
+    const x=e.clientX-chart.getBoundingClientRect().left;
+    const j=windows.findIndex(w=>chartX(w.end_s)>x);
+    probe.value=j===-1?probe.max:j;
+    inspectReservation();
+  }
+  chart.onpointermove=chart.onclick=pickInterval;
+  probe.oninput=inspectReservation;
+  get("deviceSlot").onchange=get("deviceMetric").onchange=plotReservation;
+  new ResizeObserver(plotReservation).observe(chart);
+  plotReservation();
 }
 if(cpuProfiles.length){
   get("compute").hidden=get("computeJump").hidden=get("cpuProfile").hidden=false;
