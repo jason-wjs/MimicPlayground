@@ -148,6 +148,26 @@ selection changed which failures were visible, even though the measured
 outcomes for the shared starts agreed. In the [explorer](../benchmarks/index.html#dev),
 open **Paired starts** under Full-323K, Official and nominal control.
 
+## Use low starts to check a saved policy
+
+The first complete policy suggests a way to test the remaining Full
+Budget30 saves at lower cost. We specified this check after examining
+the seed 1 results, before replaying the new list. It aims to find a
+counterexample to perfect coverage. It cannot estimate the failure rate
+of another policy, certify a pass or establish an effect of training.
+
+Use the 4,044 slow, low starts outside the original discovery recordings.
+Keep at least 110 frames as before. Remove motions already included in
+the common witness lists, including the extra candidates nominated by
+the three-condition development replays. Start with the 256 shortest
+remaining clips, in order of duration and then library ID. Use the rest
+on any saves still unresolved. If other common lists become available
+between rounds, omit their motions too. Each selected clip gets its full
+reference and a fresh nominal replay. Record the number of saves tested,
+new exclusions, motions attempted, control steps and worker time in the
+[screening audit](../benchmarks/cpu_replay_v1/#what-remains-after-screening-all-nine-full-budget30-runs).
+Full nominal replay remains necessary for any claim of perfect coverage.
+
 ## Reproduce a cohort
 
 Start with the [validated store](full323k.md), the final development
