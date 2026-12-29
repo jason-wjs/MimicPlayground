@@ -21,6 +21,12 @@ from mimicplayground.train import CKPT
 SEEDS = (1, 2, 3)
 METHODS = ("xmimic", "mimicnow", "partymimic")
 FOUR_METHODS = (*METHODS, "nablamimic")
+NABLA_REVISIONS = {
+    "adapter_sha256": "same_launcher",
+    "nabla_train_sha256": "same_training_script",
+    "nabla_adapter_sha256": "same_residual_adapter",
+    "nabla_cache_sha256": "same_motion_cache",
+}
 SCOPES = (BONES.scope, FULL.scope)
 XML_SHA = held.XML_SHA
 TRAINING = {
@@ -112,12 +118,18 @@ def checkpoint(run, *, allow_nabla=False, implementations=None):
     )
 
 
-def load_trials(manifest, store, *, allow_nabla=False):
+def load_trials(manifest, store, *, allow_nabla=False, nabla_versions=False):
     """Allow disjoint profile exports for the same policy. All trials use one simulator identity."""
     implementations = {}
 
     def read_run(run, item):
-        return checkpoint(run, allow_nabla=allow_nabla, implementations=implementations)
+        key, commit, digest, training = checkpoint(
+            run, allow_nabla=allow_nabla or nabla_versions, implementations=implementations
+        )
+        if nabla_versions:
+            info = compare.read(run / "run.json")
+            training["revisions"] = {k: info.get(k) for k in NABLA_REVISIONS}
+        return key, commit, digest, training
 
     motions, trials, _ = load_evidence(manifest, store, read_run)
     return motions, trials
@@ -329,9 +341,44 @@ def sources(motions, trials):
 
 def recipes(motions, trials):
     """Compare the two Full-323K recipes on one success set shared by all six policies."""
+    return {
+        **identity("scaling-g1-recipes-v1"),
+        **_recipe_scores(motions, trials, FULL.scope),
+    }
+
+
+def nabla_recipes(motions, trials):
+    """Describe two BONES schedules independently of the version-matched rankings."""
+    expected = {
+        ("nablamimic", recipe, seed, BONES.scope, profile)
+        for recipe in ("official", "budget30")
+        for seed in SEEDS
+        for profile in PROFILES
+    }
+    if trials.keys() != expected:
+        raise ValueError("Supply both NablaMimic BONES recipes, seeds 1–3 and all profiles")
+    versions = {}
+    for (_, recipe, _, _, _), (training, _) in trials.items():
+        revisions = training["revisions"]
+        if any(not re.fullmatch("[0-9a-f]{64}", revisions.get(k) or "") for k in NABLA_REVISIONS):
+            raise ValueError("Missing NablaMimic training revision")
+        if versions.setdefault(recipe, revisions) != revisions:
+            raise ValueError("NablaMimic revision changed within a recipe")
+    flags = {v: versions["official"][k] == versions["budget30"][k] for k, v in NABLA_REVISIONS.items()}
+    if not flags["same_residual_adapter"] or not flags["same_motion_cache"]:
+        raise ValueError("NablaMimic residual adapter or motion cache changed")
+    return {
+        **identity("scaling-g1-nabla-recipes-v1"),
+        "timing_eligible": False,
+        **flags,
+        **_recipe_scores(motions, trials, BONES.scope),
+    }
+
+
+def _recipe_scores(motions, trials, training_set):
     groups = defaultdict(dict)
     for (method, recipe, seed, scope, profile), trial in trials.items():
-        if scope == FULL.scope and seed in SEEDS:
+        if scope == training_set and seed in SEEDS:
             groups[method, profile][seed, recipe] = trial
     names = ("official", "budget30")
     expected = {(s, recipe) for s in SEEDS for recipe in names}
@@ -346,7 +393,7 @@ def recipes(motions, trials):
         ]
         tag = {
             "method": method,
-            "training_set": FULL.scope,
+            "training_set": training_set,
             "profile": profile,
             "heldout_clips": len(motions),
             "shared_clips": len(common),
@@ -377,11 +424,7 @@ def recipes(motions, trials):
             aggregate[f"sd_{k}"] = statistics.stdev(values) if common else None
         matched.append(aggregate)
         rows.extend(seed_rows)
-    return {
-        **identity("scaling-g1-recipes-v1"),
-        "rows": rows,
-        "matched": matched,
-    }
+    return {"rows": rows, "matched": matched}
 
 
 def cohort(motions, trials, *, four=False):
@@ -463,11 +506,21 @@ def main():
     views = p.add_mutually_exclusive_group()
     views.add_argument("--sources", action="store_true", help="Count source-level gains on shared successes")
     views.add_argument("--recipes", action="store_true", help="Compare official and budget30 on Full-323K")
+    views.add_argument(
+        "--nabla-recipes", action="store_true", help="Describe both NablaMimic BONES schedules"
+    )
     views.add_argument("--cohort", action="store_true", help="Compare three trackers on common successes")
     views.add_argument("--cohort-four", action="store_true", help="Include NablaMimic on BONES-SEED only")
     args = p.parse_args()
-    trials = load_trials(args.manifest, args.store, allow_nabla=args.cohort_four)
-    if args.cohort or args.cohort_four:
+    trials = load_trials(
+        args.manifest,
+        args.store,
+        allow_nabla=args.cohort_four,
+        nabla_versions=args.nabla_recipes,
+    )
+    if args.nabla_recipes:
+        result = nabla_recipes(*trials)
+    elif args.cohort or args.cohort_four:
         result = cohort(*trials, four=args.cohort_four)
     elif args.sources:
         result = sources(*trials)

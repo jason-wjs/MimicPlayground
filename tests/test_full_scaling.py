@@ -86,6 +86,51 @@ def test_full_recipe_changes_share_successes_across_all_seeds():
         build.recipes(motions, trials)
 
 
+def test_nabla_recipe_snapshot_preserves_script_differences_and_six_policy_support():
+    trials = {}
+    for seed in build.SEEDS:
+        for recipe in ("official", "budget30"):
+            for profile in build.PROFILES:
+                training, rows = make_pair(seed)["xmimic", "official", seed, "bones129k", "nominal"]
+                for i, row in rows.items():
+                    metric = row[profile] = row.pop("nominal")
+                    metric["failed"] = recipe == "official" and i == seed
+                    if recipe == "budget30":
+                        metric["mpjpe_mm"] = 7 if i == 0 else 1000
+                training["revisions"] = {
+                    "adapter_sha256": ("a" if recipe == "official" else "b") * 64,
+                    "nabla_train_sha256": ("c" if recipe == "official" else "d") * 64,
+                    "nabla_adapter_sha256": "e" * 64,
+                    "nabla_cache_sha256": "f" * 64,
+                }
+                trials["nablamimic", recipe, seed, "bones129k", profile] = training, rows
+    result = build.nabla_recipes([{}] * 4, trials)
+    assert result["diagnostic_only"] and not result["timing_eligible"]
+    assert not result["same_launcher"] and not result["same_training_script"]
+    assert result["same_motion_cache"] and result["same_residual_adapter"]
+    assert len(result["rows"]) == 9 and len(result["matched"]) == 3
+    assert all(row["training_set"] == "bones129k" and row["shared_clips"] == 1 for row in result["rows"])
+    assert all(row["pair_recovered"] == 1 and row["pair_lost"] == 0 for row in result["rows"])
+    assert result["matched"][0]["mean_official_mpjpe_mm"] == 12
+    assert result["matched"][0]["mean_budget30_mpjpe_mm"] == 7
+    assert "e" * 64 not in json.dumps(result)
+    key = ("nablamimic", "official", 1, "bones129k", "nominal")
+    for (_, recipe, *_), (training, _) in trials.items():
+        if recipe == "official":
+            training["revisions"]["nabla_cache_sha256"] = "1" * 64
+    with pytest.raises(ValueError, match="motion cache"):
+        build.nabla_recipes([{}] * 4, trials)
+    trials[key][0]["revisions"]["nabla_train_sha256"] = None
+    with pytest.raises(ValueError, match="Missing"):
+        build.nabla_recipes([{}] * 4, trials)
+    trials[key][0]["revisions"]["nabla_train_sha256"] = "a" * 64
+    with pytest.raises(ValueError, match="revision"):
+        build.nabla_recipes([{}] * 4, trials)
+    trials.pop(key)
+    with pytest.raises(ValueError, match="NablaMimic"):
+        build.nabla_recipes([{}] * 4, trials)
+
+
 def test_cohort_requires_all_methods_and_one_shared_support_per_profile():
     motions = [{"subset": "motion_decode", "source_sha256": "same", "qpos_sha256": str(i)} for i in range(4)]
     trials = {}
@@ -266,8 +311,9 @@ def test_public_artifact_is_anonymous_and_pair_counts_reconcile():
                 assert entry["clips"] <= row["paired_clips"]
 
 
-def test_recipe_report_rebuilds_seed_deltas_without_private_artifacts():
-    text = Path(build.__file__).with_name("recipes.json").read_text()
+@pytest.mark.parametrize("file", ["recipes.json", "nabla_recipes.json"])
+def test_recipe_report_rebuilds_seed_deltas_without_private_artifacts(file):
+    text = Path(build.__file__).with_name(file).read_text()
     assert not any(token in text for token in ("/", "\\", "@", "GPU-", "ckpt_", "policy_sha256"))
     result = json.loads(text)
     assert result["diagnostic_only"] and result["selection_sha256"] == build.held.SELECTION_SHA
@@ -285,6 +331,22 @@ def test_recipe_report_rebuilds_seed_deltas_without_private_artifacts():
         if item["shared_clips"]:
             assert item[f"mean_{key}"] == pytest.approx(statistics.mean(r[key] for r in rows))
             assert item[f"sd_{key}"] == pytest.approx(statistics.stdev(r[key] for r in rows))
+
+
+def test_nabla_schedule_diagnostic_matches_the_measured_policies_in_both_cohorts():
+    root = Path(build.__file__).parent
+    d = json.loads((root / "nabla_recipes.json").read_bytes())
+    assert d["same_motion_cache"] and d["same_residual_adapter"] and not d["timing_eligible"]
+    assert not d["same_launcher"] and not d["same_training_script"]
+    assert len(d["rows"]) == 9
+    for recipe in ("official", "budget30"):
+        group = json.loads((root / f"cohorts/bones129k-{recipe}-four.json").read_bytes())
+        measured = {(r["seed"], r["profile"]): r for r in group["rows"] if r["method"] == "nablamimic"}
+        for row in d["rows"]:
+            ref = measured[row["seed"], row["profile"]]
+            assert row[recipe + "_failed"] == ref["heldout_failed"]
+            assert row[recipe + "_checkpoint_s"] == ref["checkpoint_s"]
+            assert row[recipe + "_updates"] == ref["updates"]
 
 
 def test_published_cohorts_cover_the_same_policies_per_profile():

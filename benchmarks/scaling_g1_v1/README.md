@@ -163,6 +163,20 @@ PartyMimic and XMimic differed by 0.076 mm in the nominal mean. XMimic had lower
 
 For NablaMimic, all 65 working-set shards had been loaded before each measured checkpoint. The final saves captured 2,880, 2,880 and 2,816 updates. Loading a shard does not imply that every motion contributed to a gradient. On eight reserved sources per seed, the largest absolute difference between the ONNX and pinned JAX outputs was below 0.000002 for both the raw residual and normalized action.
 
+### NablaMimic on the same unseen motions
+
+The [two-schedule diagnostic](nabla_recipes.json) holds the success set fixed across six NablaMimic policies per condition. The first two error columns give mean MPJPE in millimetres on that set. Each seed difference subtracts the official value from the Budget30 value. Failures count all 888 attempts per schedule.
+
+| Profile | Shared clips | Official | Budget30 | Seed 1 Δ | Seed 2 Δ | Seed 3 Δ | Failures, official → Budget30 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nominal | 259 | 26.491 | 23.848 | −6.858 | −0.110 | −0.960 | 37 → 37 |
+| 20 ms delay | 243 | 27.310 | 24.974 | −6.528 | −0.063 | −0.417 | 53 → 63 |
+| DR | 245 | 26.636 | 24.515 | −6.119 | −0.220 | −0.026 | 52 → 53 |
+
+Seed 1 accounts for most of the decrease in mean pose error. Equal nominal failure counts hide different outcomes. Budget30 recovered 22 failed attempts and lost 22 successful ones. With delay it recovered 30 and lost 40.
+
+Both schedules used the same motion cache, upstream revision and residual adapter. The [training scripts and launchers](../g1_recipe_pairs_v1/) differed. The official runs wrote an extra trainer clock before each checkpoint. Budget30 saved more often and its [faster rotation](../../docs/nabla.md) restarted the collector and replay buffer more frequently. These observations cannot isolate the effect of loading more motions. This comparison is excluded from the ranking.
+
 ## One-hour library pairs
 
 The [one-hour report](long3600.json) covers seeds 1 and 2 for each tracker. Both sides of each pair trained on the same physical H100 with identical initial compiler cache contents and the same loader. Errors are measured on the motions completed by both policies for that seed and condition. The shared counts are in nominal, 20 ms delay and randomized order.
@@ -254,6 +268,12 @@ For the tracker cohort, supply one training set and one recipe with all three me
 ### Adding NablaMimic to the BONES-SEED cohort
 
 Use `--cohort-four` for a separate BONES-SEED comparison with NablaMimic. Supply exactly four trackers × three formal seeds × three profiles, using the last timed export for each policy. Each profile has its own twelve-policy success intersection. Recompute all method means on this set. The three-tracker cohort can have a different denominator. Neither the paired training-set comparison nor the Full-323K recipe comparison accepts NablaMimic.
+
+To reproduce the two-schedule diagnostic, supply only the six NablaMimic entries from the official and Budget30 four-tracker manifests. Each schedule needs seeds 1–3 and all three profiles. The builder checks the script revisions within each schedule and records whether they match across schedules. It rejects changes to the motion cache or residual adapter.
+
+```bash
+.venv/bin/python benchmarks/scaling_g1_v1/build.py "$NABLA_MANIFEST" --store "$HELD" --nabla-recipes --out "$OUT"
+```
 
 For each NablaMimic run, keep the terminal weight, `weights/config.json`, `weights/log.jsonl`, `weights/working_sets.jsonl`, checkpoint observations and the verified ONNX export with its synthetic `jax-parity.json`. Run the [held-out probe](../../tools/full_nabla_probe.py) on a **private copy** of the training run. Pass the pinned NablaMimic checkout and its Python interpreter. The tool writes `heldout-probe.npz` and `heldout-parity.json` beside the ONNX file. The probe contains licensed reference data and must remain private.
 
