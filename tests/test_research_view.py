@@ -101,6 +101,26 @@ def test_research_repeat_view_keeps_variants_and_update_pairs_separate(tmp_path)
     assert tags[0] == tags[1] == tags[2] != tags[3] == tags[4] == tags[5]
 
 
+def test_cache_match_is_per_pair_with_one_record_per_training_launch():
+    data = study()
+    for pair in data["pairs"]:
+        pair["baseline"]["cache_sha256"] = "1" * 64
+        pair["candidate"]["cache_sha256"] = str(pair["seed"]) * 64
+    assert [item["same_cache_start"] for item in rows(data)] == [True, False]
+    for pair in list(data["pairs"]):
+        later = {k: pair[k] | {"update": 36000} for k in ("baseline", "candidate")}
+        data["pairs"].append(pair | later)
+    assert len(rows(data)) == 4
+    data["pairs"][2]["candidate"]["cache_sha256"] = "9" * 64
+    with pytest.raises(ValueError, match="cache"):
+        rows(data)
+    data["pairs"].pop()
+    data["pairs"].pop()
+    del data["pairs"][1]["candidate"]["cache_sha256"]
+    with pytest.raises(ValueError, match="cache"):
+        rows(data)
+
+
 @pytest.mark.parametrize(
     "field,value",
     [

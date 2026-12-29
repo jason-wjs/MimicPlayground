@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import study_cache
 from .compare import read
 from .data import sha
 from .evaluate import save, selection
@@ -78,7 +79,12 @@ def _point(path, identity, common, lengths, *, device_per_seed=False):
         raise ValueError("Inconsistent timing evidence")
     seed = cfg.pop("seed")
     normalized = json.dumps(cfg, sort_keys=True, allow_nan=False).encode()
+    cache_path = run / study_cache.RECORD
+    cache = (
+        {"cache_sha256": study_cache._checked(cache_path, "xmimic")["sha256"]} if cache_path.is_file() else {}
+    )
     return seed, {
+        **cache,
         "variant": variant,
         "update": update,
         "configuration_sha256": hashlib.sha256(normalized).hexdigest(),

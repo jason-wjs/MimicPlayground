@@ -2330,7 +2330,9 @@ if(studies.length){
       duration?"Compare the last save within "+fmt(s.cut)+" seconds with the final save of the same run.":
       "Compare FP32 and half-precision joint velocities "+(s.kind==="fixed_update"?"at update "+fmt(s.points[0].update)+".":"at the last save within "+fmt(s.budget)+" seconds.");
     const matching=s.devices?" Each pair shares one H100. The study used "+fmt(s.devices)+" physical "+(s.devices===1?"device.":"devices."):"";
-    text("studyQuestion",question+matching+(s.method==="nablamimic"?" The six-hour training clock starts after initialization. Cuts and saves use elapsed time from process launch.":"")+(s.seed===0?" Seed 0 is a calibration run.":""));
+    const cache=s.same_cache_start===undefined?"":s.same_cache_start?" Initial compiler caches matched.":
+      " Initial compiler caches differed. Compare quality at fixed updates only.";
+    text("studyQuestion",question+matching+cache+(s.method==="nablamimic"?" The six-hour training clock starts after initialization. Cuts and saves use elapsed time from process launch.":"")+(s.seed===0?" Seed 0 is a calibration run.":""));
     const bars=get("studyBars"),body=get("studyRows"),counts=get("outcomes");
     bars.replaceChildren();body.replaceChildren();counts.replaceChildren();
     const rows=p.rows.map((r,i)=>({...r,...s.points[i]}));

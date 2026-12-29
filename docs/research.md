@@ -77,6 +77,15 @@ physical GPU throughout a study. The flag retains the within-pair
 identity check. The aggregate records the device model, memory and
 number of distinct GPUs and omits their identifiers.
 
+For runs with a recorded `cache-start.json`, the report preserves the
+initial compiler cache digest for each save. It checks the trainer's
+device index against the launcher and resolves the two compiler
+directories relative to the recorded cache root. The XLA tuning flag
+must name the same directory. All remaining compiler options and cache
+subdirectory names still have to agree. The explorer identifies the
+pairs with different initial cache contents. The comparison at matched
+updates measures quality only. Never use it to rank training speed.
+
 ```bash
 arms=()
 for seed in 1 2 3; do

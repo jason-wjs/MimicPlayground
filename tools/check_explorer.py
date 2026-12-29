@@ -464,6 +464,11 @@ def check(page, source, width):
                     index = int(page.locator("#studyCase").input_value())
                     if payload["studies"][index].get("devices"):
                         assert "Each pair shares one H100" in page.locator("#studyQuestion").inner_text()
+                    if "same_cache_start" in payload["studies"][index]:
+                        word = "matched" if payload["studies"][index]["same_cache_start"] else "differed"
+                        assert (
+                            f"Initial compiler caches {word}" in page.locator("#studyQuestion").inner_text()
+                        )
                     profile = page.locator("#studyProfile").input_value()
                     expected = payload["studies"][index]["profiles"][profile]["rows"]
                     changes = payload["studies"][index]["profiles"][profile].get("mpjpe_change_mm")
@@ -510,6 +515,12 @@ def check(page, source, width):
                         page.locator("#repeatRows button").last.click()
                         active = int(page.locator("#studyCase").input_value())
                         assert payload["studies"][active] == peers[-1]
+                        if "same_cache_start" in peers[-1]:
+                            word = "matched" if peers[-1]["same_cache_start"] else "differed"
+                            assert (
+                                f"Initial compiler caches {word}"
+                                in page.locator("#studyQuestion").inner_text()
+                            )
                         assert (
                             page.locator("#repeatRows tr[data-selected=true] button").inner_text() == "Seed 3"
                         )

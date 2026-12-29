@@ -3,14 +3,47 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import numpy as np
 
+from . import study_cache
 from .compare import compare, improvements, read
 from .data import CLIPS
 from .evaluate import save
 from .research import PROTOCOL
+
+
+def _cache_environment(run, env):
+    """Compare fixed-update settings across private copies of the compiler cache."""
+    study_cache._checked(run / study_cache.RECORD, "xmimic")
+    recorded = read(run / "environment.json")["variables"]
+    device = recorded["CUDA_VISIBLE_DEVICES"]
+    root = Path(recorded["XDG_CACHE_HOME"])
+    if (
+        not root.is_absolute()
+        or ".." in root.parts
+        or not isinstance(device, str)
+        or not device.isdecimal()
+        or env.get("CUDA_VISIBLE_DEVICES") != device
+    ):
+        raise ValueError("Unexpected research device or cache directory")
+    # The device UUID is checked separately within every intervention pair.
+    result = env.copy()
+    del result["CUDA_VISIBLE_DEVICES"]
+    for field in ("XLA_AUTOTUNE_CACHE_DIR", "XMIMIC_AOT_CACHE_DIR"):
+        path = Path(env[field])
+        if path.parent != root / "xmimic" or path.name == "..":
+            raise ValueError("Unrecognized compiler cache directory")
+        result[field] = path.relative_to(root).as_posix()
+    flag = "--xla_gpu_per_fusion_autotune_cache_dir="
+    flags = re.split(r"(\s+)", env["XLA_FLAGS"])
+    key = "XLA_AUTOTUNE_CACHE_DIR"
+    if [item for item in flags if item.startswith(flag)] != [flag + env[key]]:
+        raise ValueError("XLA flags disagree with the recorded tuning cache")
+    result["XLA_FLAGS"] = "".join(flag + result[key] if f.startswith(flag) else f for f in flags)
+    return result
 
 
 def evidence(path):
@@ -43,6 +76,8 @@ def evidence(path):
         raise ValueError("Checkpoint outside the training horizon")
     config.pop("log_dir")
     config.pop("bones_store")
+    if "_env" in config and (run / study_cache.RECORD).is_file():
+        config["_env"] = _cache_environment(run, config["_env"])
     return run, info, config, update
 
 

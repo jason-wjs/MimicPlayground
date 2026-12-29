@@ -6,6 +6,7 @@ import pytest
 from mimicplayground import research, research_publish
 from mimicplayground.data import sha
 from mimicplayground.evaluate import PROTOCOL, SIZES, aggregate, save
+from mimicplayground.research_pair import paired_trial
 from mimicplayground.sim import PROFILES
 
 
@@ -164,6 +165,78 @@ def _replicas(tmp_path, dev):
         save(run / "cache-start.json", cache)
         runs.append(run)
     return runs
+
+
+def _record_cache(run, device, digest="3"):
+    root = str(run / "local-copy")
+    auto = root + "/xmimic/autotune_sm90"
+    env = {
+        "XLA_AUTOTUNE_CACHE_DIR": auto,
+        "XMIMIC_AOT_CACHE_DIR": root + "/xmimic/aot_v1_sm90",
+        "XLA_FLAGS": "--xla_gpu_enable_triton_gemm=false --xla_gpu_per_fusion_autotune_cache_dir=" + auto,
+        "CUDA_VISIBLE_DEVICES": str(device),
+        "XMIMIC_FAST_OPTS": research.GENERIC_OPTS,
+    }
+    args = run / "weights/args.json"
+    save(args, json.loads(args.read_bytes()) | {"_env": env})
+    info = run / "run.json"
+    gpu = f"NVIDIA H100 80GB HBM3, 81559, GPU-{device:08d}-0000-1111-2222-0123456789ab"
+    save(info, json.loads(info.read_bytes()) | {"gpu": gpu})
+    save(
+        run / "environment.json",
+        {"variables": {"CUDA_VISIBLE_DEVICES": str(device), "XDG_CACHE_HOME": root}},
+    )
+    save(
+        run / "cache-start.json",
+        {"schema": "study-cache-v1", "method": "xmimic", "files": 2, "bytes": 13, "sha256": digest * 64},
+    )
+
+
+def test_fixed_updates_keep_each_initial_cache_digest_and_match_private_copies(tmp_path, dev):
+    runs = []
+    for seed in (1, 2):
+        pair = tuple(
+            make_run(tmp_path / f"private-{v}-{seed}", seed, v, dev) for v in ("delay", "delay-joint")
+        )
+        _record_cache(pair[0], seed)
+        _record_cache(pair[1], seed, "4" if seed == 2 else "3")
+        runs.append(pair)
+    result = research_publish.publish(tmp_path, runs, [(6000, 6000)], device_per_seed=True)
+    assert "private" not in json.dumps(result) and "GPU-" not in json.dumps(result)
+    first, second = result["pairs"]
+    assert first["baseline"]["configuration_sha256"] == second["baseline"]["configuration_sha256"]
+    assert first["candidate"]["cache_sha256"] == second["baseline"]["cache_sha256"] == "3" * 64
+    assert second["candidate"]["cache_sha256"] == "4" * 64
+    second["candidate"]["cache_sha256"] = "private-cache"
+    with pytest.raises(ValueError):
+        research_publish.rows(result)
+
+
+@pytest.mark.parametrize("change", ["device", "path", "format", "flags", "aot", "internal", "unrecorded"])
+def test_cache_copy_matching_must_preserve_runtime_choices(tmp_path, dev, change):
+    old, new = [make_run(tmp_path / v, 1, v, dev) for v in ("delay", "delay-joint")]
+    for run in (old, new):
+        _record_cache(run, 1)
+    file = new / "weights/args.json"
+    cfg = json.loads(file.read_bytes())
+    env = cfg["_env"]
+    if change == "device":
+        env["CUDA_VISIBLE_DEVICES"] = "2"
+    elif change == "path":
+        env["XMIMIC_AOT_CACHE_DIR"] += "/../other"
+    elif change == "format":
+        env["XLA_FLAGS"] = env["XLA_FLAGS"].replace("autotune_sm90", "another")
+    elif change == "flags":
+        env["XLA_FLAGS"] = env["XLA_FLAGS"].replace("false", "true")
+    elif change == "aot":
+        env["XMIMIC_AOT_CACHE_DIR"] += "_changed"
+    elif change == "internal":
+        env["XMIMIC_FAST_OPTS"] = "different"
+    else:
+        (new / "cache-start.json").unlink()
+    save(file, cfg)
+    with pytest.raises(ValueError):
+        paired_trial(old / "eval/ckpt_006000.npz/dev", new / "eval/ckpt_006000.npz/dev")
 
 
 def test_repeated_seed_across_devices_checks_motion_rows_and_preserves_privacy(tmp_path, dev):

@@ -47,6 +47,7 @@ def _point(item, stop):
         or not 0 < at <= stop
         or at % 50
         or any(not _hex(item[k], 64) for k in ARTIFACTS)
+        or ("cache_sha256" in item and not _hex(item["cache_sha256"], 64))
         or any(
             not _number(item[k]) or item[k] < 0 for k in ("checkpoint_s", "compile_s", "onnx_max_abs_error")
         )
@@ -118,6 +119,8 @@ def rows(data):
     ):
         raise ValueError("Expected an unranked BONES G1 development study")
     result, configs, cohorts, archives = [], {}, {}, {}
+    caches = {}
+    recorded = "cache_sha256" in data["pairs"][0]["baseline"]
     for pair in data["pairs"]:
         seed = pair["seed"]
         if type(seed) is not int or seed < 0 or set(pair["profiles"]) != set(PROFILES):
@@ -136,6 +139,10 @@ def rows(data):
         for side in SIDES:
             item = pair[side]
             name, digest = item["variant"], item["configuration_sha256"]
+            if recorded != ("cache_sha256" in item) or caches.setdefault(
+                (name, seed), item.get("cache_sha256")
+            ) != item.get("cache_sha256"):
+                raise ValueError("Inconsistent initial compiler cache evidence")
             key = (name, seed, item["update"])
             if configs.setdefault(name, digest) != digest or archives.setdefault(key, item) != item:
                 raise ValueError("Inconsistent configurations or checkpoints")
@@ -154,6 +161,8 @@ def rows(data):
                 "profiles": _profiles(pair["profiles"]),
             }
         )
+        if recorded:
+            result[-1]["same_cache_start"] = caches[a["variant"], seed] == caches[b["variant"], seed]
     first = next(iter(cohorts.values()))
     if len(first) < 2 or any(seeds != first for seeds in cohorts.values()):
         raise ValueError("Expected repeated comparisons on the same seeds")
