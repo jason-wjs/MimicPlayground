@@ -26,6 +26,10 @@ The [NablaMimic working-set study](nabla-full.md) has a separate input.
 Place its verified report at `scaling_g1_v1/nabla_fast.json` under the
 benchmark directory, or pass `--fast-study` with individual inputs. The
 panel only appears when complete BONES and Full pairs are available.
+Use `scaling_g1_v1/long3600.json` for [one-hour library
+pairs](../benchmarks/scaling_g1_v1/long3600.py), or pass `--long-study`
+with individual reports. This study has its own panel and stays outside
+all leaderboard calculations.
 To select specific inputs, use the individual options below in place
 of `--benchmarks`.
 
@@ -78,6 +82,23 @@ The `--benchmarks` mode finds these traces in `g1_curves_v1/traces/`.
 The trace panel follows the selected seed. It aligns the plots when
 the horizontal axis shows training updates. No CPU score is inferred
 between saved policies.
+
+## Compare BONES and Full after one hour
+
+Choose **One-hour scaling**, a training method, a replay condition and
+a seed. Each pair uses the [same physical GPU and initial compiler
+cache](execution.md) with the same streaming loader. Both clocks start
+before process initialization. The bars compare mean local MPJPE on the
+reserved motions both policies completed. Read the failure counts and
+actual update counts alongside the bars. The last save can precede the
+hour, especially with a periodic checkpoint schedule.
+
+The panel shows each method as soon as a complete seed pair is available.
+Its three-seed mean and sample standard deviation use the intersection
+of six controllers for that method and condition. Changing methods can
+change the intersection. Moving from BONES to Full changes both training
+duration in motion hours and the distribution of motions. A single
+pair cannot separate the effects of those changes.
 
 ## Compare working-set coverage with control quality
 

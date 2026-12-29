@@ -94,6 +94,29 @@ def check(page, source, width):
         assert not page.locator("#limits").evaluate("el => el.open")
         layout()
 
+    hour = payload.get("long_study")
+    assert page.locator("#longStudy").is_visible() == bool(hour)
+    assert page.locator("#longJump").is_visible() == bool(hour)
+    for method, data in (hour or {}).items():
+        page.locator("#longMethod").select_option(method)
+        assert page.locator("#longSeed option").count() == len(data["seeds"])
+        for profile, result in data["profiles"].items():
+            page.locator("#longProfile").select_option(profile)
+            assert page.locator("#longRows tr").count() == len(result["pairs"])
+            for pair in result["pairs"]:
+                seed = str(pair["seed"])
+                page.locator("#longSeed").select_option(seed)
+                summary = page.locator("#longSummary").inner_text()
+                assert f"Seed {seed}" in summary and f"{pair['common']} shared" in summary
+                assert page.locator('#longRows [aria-current="true"] th').inner_text() == "Seed " + seed
+                assert page.locator("#longBars .measure").count() == (2 if pair["common"] else 0)
+                for i, dataset in enumerate(("bones129k", "full323k")):
+                    bar = page.locator("#longBars .bar").nth(i).inner_text()
+                    assert f"{pair[dataset]['updates']:,} updates" in bar
+                    assert f"{pair[dataset]['failed']} of 296 failed" in bar
+                layout()
+            assert ("of 3 seeds" in page.locator("#longNote").inner_text()) == (len(data["seeds"]) < 3)
+
     rotation = payload.get("fast_study")
     assert page.locator("#rotation").is_visible() == bool(rotation)
     if rotation:

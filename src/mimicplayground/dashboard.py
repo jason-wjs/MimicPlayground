@@ -625,6 +625,7 @@ def render(
     paired=None,
     curves=None,
     fast_study=None,
+    long_study=None,
 ):
     """The only dynamic HTML is safe JSON plus a fixed set of relative download links."""
     if not groups:
@@ -642,6 +643,8 @@ def render(
         payload["paired"] = paired
     if fast_study:
         payload["fast_study"] = fast_study
+    if long_study:
+        payload["long_study"] = long_study
     data = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     for s in ("<", ">", "&"):
         data = data.replace(s, f"\\u{ord(s):04x}")
@@ -663,12 +666,14 @@ def release_inputs(root):
         raise ValueError("Expected a released G1 report in the benchmarks tree")
     scaling = root / "scaling_g1_v1/summary.json"
     fast_study = scaling.parent / "nabla_fast.json"
+    long_study = scaling.parent / "long3600.json"
     paired = root / "paired304k_v1"
     audit = paired / "data.json"
     return {
         "paths": reports,
         "scaling": scaling if scaling.is_file() else None,
         "fast_study": fast_study if fast_study.is_file() else None,
+        "long_study": long_study if long_study.is_file() else None,
         "cohorts": sorted((scaling.parent / "cohorts").glob("*.json")),
         "diagnostics": sorted((root / "g1_dev_v1").glob("*.json")),
         "latency_studies": sorted((root / "cpu_replay_v1").glob("latency-*.json")),
@@ -696,8 +701,9 @@ def build(
     curves=None,
     nabla_traces=None,
     fast_study=None,
+    long_study=None,
 ):
-    from . import curve_view, fast_view, paired_view, research_view, study_view
+    from . import curve_view, fast_view, long_view, paired_view, research_view, study_view
 
     ranked = {}
     groups = [load_group(path, ranked=ranked) for path in paths]
@@ -715,6 +721,7 @@ def build(
         curves=curve_view.series(curves or [], diagnostics or [], traces=nabla_traces or []),
         paired=paired_view.series(paired or []),
         fast_study=fast_view.checked(read(fast_study)) if fast_study else None,
+        long_study=long_view.checked(read(long_study)) if long_study else None,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x") as f:
