@@ -475,13 +475,23 @@ def _nominal_evidence(row, spec):
     return result
 
 
-def _matched_full(ranked, data, row, latency_trials=None):
+def _matched_full(ranked, data, row, latency_trials=None, *, frontier=None):
     """Link independent measurements only for the very same save and evaluator."""
     key = data["scope"], row["method"], row["recipe"], row["seed"]
     if not ranked or key not in ranked:
         return {}
     manifest, point = ranked[key]
     source = manifest["runs"][point["run"]]
+    earlier = row["checkpoint_s"] != point["seconds"]
+    if earlier and frontier is not None:
+        entry = frontier.get((*key, row["checkpoint_s"]))
+        proof = next(
+            (p for p in source.get("earlier_frontier", []) if p["seconds"] == row["checkpoint_s"]), None
+        )
+        if not entry or not proof:
+            return {}
+        source = source | proof
+        point = entry
     versions = ("protocol", "fixture_sha256", "xml_sha256", "mujoco", "ort")
     hashes = ("upstream", "adapter_sha256", "checkpoint_sha256", "policy_sha256")
     if (
@@ -501,6 +511,8 @@ def _matched_full(ranked, data, row, latency_trials=None):
     ):
         raise ValueError("Public latency study differs from the paired release")
     full = {"count": point["count"]}
+    if frontier is not None:
+        full["earlier"] = earlier
     for profile, prefix in (("nominal", ""), ("delay20", "delay20_"), ("dr", "dr_")):
         failed = point[prefix + "failed"]
         dev = row["profiles"][profile]["failed"]
@@ -511,6 +523,29 @@ def _matched_full(ranked, data, row, latency_trials=None):
     if trace and trace[-1]["full_nominal"] and trace[-1]["failure_floor"] != point["failed"]:
         raise ValueError("Development and full replay nominal traces contradict each other")
     return {"matched_full": full}
+
+
+def _history_matcher(ranked, groups):
+    """Resolve the policy at each exact save time, including earlier frontier entries."""
+    frontier = {
+        (g["scope"], p["method"], p["recipe"], p["seed"], p["seconds"]): p
+        for g in groups
+        for p in g["pareto"]
+    }
+
+    def match(data, seed, point):
+        implementation = data["implementation"]
+        row = dict(
+            point,
+            method=data["method"],
+            recipe=data["recipe"],
+            seed=seed,
+            upstream=implementation["commit"],
+            adapter_sha256=implementation["adapter_sha256"],
+        )
+        return _matched_full(ranked, data, row, frontier=frontier)
+
+    return match
 
 
 def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=()):
@@ -741,7 +776,9 @@ def build(
         reservation=reservation_view.checked(read(reservation)) if reservation else None,
         cohorts=cohort_series(cohorts or []),
         studies=study_view.series(studies or []) + research_view.series(research or []),
-        curves=curve_view.series(curves or [], diagnostics or [], traces=nabla_traces or []),
+        curves=curve_view.series(
+            curves or [], diagnostics or [], traces=nabla_traces or [], match=_history_matcher(ranked, groups)
+        ),
         paired=paired_view.series(paired or []),
         fast_study=fast_view.checked(read(fast_study)) if fast_study else None,
         long_study=long_view.checked(read(long_study)) if long_study else None,

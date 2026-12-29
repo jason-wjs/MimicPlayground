@@ -15,6 +15,46 @@ and target rate use the same motion IDs for every cell in one report.
 Only motions completed by all included policies in all three conditions
 qualify. The two datasets have different development selections.
 
+## XMimic official on BONES-129K
+
+The [three training runs](xm-official-s123.json) use seeds 1, 2 and 3.
+For each update, the observer time and position errors are medians over
+the seeds. Failure counts sum over 1,536 replays per condition, ordered
+as nominal, 20 ms delay and randomized dynamics. Each mean error uses
+the same 509 motions completed by all 24 policies in all three conditions,
+or 185,223 control steps per measurement. Each motion has equal weight.
+
+| Update | Save, s | Failures by condition | Nominal MPJPE, mm | Delay MPJPE, mm | Randomized MPJPE, mm |
+|---:|---:|---:|---:|---:|---:|
+| 200 | 15.44 | 3 / 4 / 3 | 25.870 | 28.251 | 26.373 |
+| 400 | 23.78 | 4 / 4 / 4 | 20.325 | 22.713 | 21.458 |
+| 600 | 32.39 | 1 / 1 / 0 | 18.732 | 21.349 | 20.074 |
+| 800 | 41.54 | 0 / 0 / 0 | 16.650 | 19.628 | 18.000 |
+| 900 | 51.23 | 0 / 0 / 0 | 16.296 | 19.351 | 17.692 |
+| 950 | 53.57 | 0 / 0 / 0 | 16.133 | 19.448 | 17.560 |
+| 1,000 | 55.83 | 0 / 0 / 0 | 15.937 | 19.179 | 17.377 |
+| 1,150 | 62.50 | 0 / 0 / 1 | 15.748 | 19.181 | 17.198 |
+
+All three seeds first completed the entire development sample in all
+conditions at the **selected** update 800. The untested saves between
+600 and 800 may have passed earlier. At 1,150, seed 1 failed one motion
+under randomization. Its nominal error continued to fall. On the full
+library, the [first certified passes](../official_g1_v1/#earlier-passes-on-the-frontier)
+were at 950 for seed 1 and 900 for seed 3. Seed 3 lost one nominal
+motion by the final save. Every selected checkpoint after update 600
+passed all nominal development motions, so the sample missed that loss.
+
+In the Pareto inspector, follow **See this save in checkpoint history**
+to inspect one of these two earlier policies. The full-library readout
+uses that policy's own evidence. Its error includes the executed portion
+of each failed trajectory. Compare the shared development errors in the
+table separately.
+
+```bash
+.venv/bin/mplay learning-curve "$XM1" "$XM2" "$XM3" --store "$STORE" \
+  --updates 200 400 600 800 900 950 1000 1150 --out runs/xm-official-history.json
+```
+
 ## NablaMimic native six-hour calibration on BONES-129K
 
 The observer starts before the trainer. A fixed budget uses the last

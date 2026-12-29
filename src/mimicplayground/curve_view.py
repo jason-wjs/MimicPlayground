@@ -83,6 +83,7 @@ def _header(raw):
         raise ValueError("Inconsistent learning curve study")
     return {
         "title": spec.title,
+        "scope": spec.scope,
         "method": method,
         "recipe": recipe,
         "budget_s": budget,
@@ -195,7 +196,7 @@ def _check_windows(windows):
                 raise ValueError("Overlapping histories reveal a skipped save before a cutoff")
 
 
-def series(paths, diagnostics=(), *, traces=()):
+def series(paths, diagnostics=(), *, traces=(), match=None):
     """Require feasible outcome transitions and exclude user-supplied labels, paths and digests."""
     pending = nabla_trace.index(traces)
     if not paths and not pending:
@@ -224,6 +225,8 @@ def series(paths, diagnostics=(), *, traces=()):
                 point, added = _point(
                     source, points[-1] if points else None, cut, prior_cut, header, raw["observer_limit_s"]
                 )
+                if match is not None:
+                    point.update(match(raw, seed, source))
                 points.append(point)
                 prior_cut = cut
                 possible_failures += added

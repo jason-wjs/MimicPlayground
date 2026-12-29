@@ -92,6 +92,24 @@ def check(page, source, width):
                     assert f"{item['lost']:,} lost" in info and f"{item['recovered']:,} recovered" in info
                     assert f"{item['common']:,} shared" in info
                     layout()
+                target = next(
+                    (
+                        p
+                        for c in payload.get("curves", [])
+                        for r in c["runs"]
+                        for p in r["points"]
+                        if p.get("matched_full", {}).get("earlier") and p["checkpoint_s"] == change["seconds"]
+                    ),
+                    None,
+                )
+                if target:
+                    page.locator("#inspectHistory").click()
+                    assert page.locator("#historyProfile").input_value() == name
+                    total = target["matched_full"]
+                    summary = page.locator("#historyFull").inner_text()
+                    assert f"{total[name]['failed']:,} / {total['count']:,}" in summary
+                    assert "Earlier" in summary
+                    layout()
             view("trade")
             assert page.locator("#saveChange").count() == 0
         latency = page.locator('[data-limit="p99_ms"]')
@@ -398,6 +416,11 @@ def check(page, source, width):
         assert graph.locator('[aria-pressed="true"]').count() == 1
         failed = points[-1]["profiles"]["dr"]["failed"]
         assert f"{failed:,} / {series['clips']:,}" in page.locator("#historyDetail").inner_text()
+        match = points[-1].get("matched_full")
+        full = page.locator("#historyFull")
+        assert full.is_visible() == bool(match)
+        if match:
+            assert f"{match['dr']['failed']:,} / {match['count']:,}" in full.inner_text()
         for name in ("mpjpe_mm", "saturation"):
             page.locator("#historyMetric").select_option(name)
             if series["common_success"]:

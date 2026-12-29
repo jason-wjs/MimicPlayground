@@ -84,6 +84,11 @@ failures to 66 but failed one nominal motion and left the frontier.
 The [manifest](comparison/dataset_manifest.json) links each early
 pass to its own weight and policy hashes.
 
+The [XMimic checkpoint history](../g1_curves_v1/#xmimic-official-on-bones-129k)
+includes both of these saves. Use **See this save in checkpoint history**
+in the explorer to keep the selected seed and condition while inspecting
+the 512-motion development sample.
+
 Select either earlier save in **Pareto frontier** and change the
 condition in the inspector. The [paired changes](comparison/conditions.json)
 compare that save with the final policy from the same run. A loss is a

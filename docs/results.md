@@ -167,6 +167,15 @@ selected checkpoint, seed and condition. Each successful replay of the
 same motion must have the same length. Error and actuator metrics give
 each common motion equal weight. When none qualify the measurements are
 null. Adding a seed can change this set and every displayed error.
+
+Select **See this save in checkpoint history** on a ranked policy to
+open the matching seed, save and condition. If more than one history
+contains that save, the link uses the largest common set. This includes
+earlier frontier points when their own checkpoint and ONNX digests
+match. The **Full library** block counts all motions and includes the
+executed part of failed motions in its error. The dev curve above uses
+shared successes. The two averages have different denominators.
+
 These aggregates are diagnostics and cannot certify a leaderboard result.
 Add them to the explorer with `--curves` or put them under
 `benchmarks/g1_curves_v1/` before the next `--benchmarks` build.

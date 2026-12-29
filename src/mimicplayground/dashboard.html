@@ -164,6 +164,9 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #historyReadout dl{gap:6px 12px}
 #historyReadout dd{text-align:right}
 #historyReadout small{display:block}
+#historyFull{margin:12px 0;padding:12px 0;border-block:1px solid var(--rule)}
+#historyFull strong{display:block;font-variant-numeric:tabular-nums}
+#inspectHistory{color:var(--accent);text-align:left;font-size:13px}
 #historyPick{max-width:min(250px,100%)}
 #history table{font-size:13px}
 #history :is(td,th){padding:12px 9px}
@@ -867,6 +870,7 @@ function sampler(r){
   return title(r)+" loaded "+fmt(r.shards_loaded)+" shards with "+fmt(r.clips_loaded)+" motions."+first;
 }
 const state = {view:"trade",hidden:new Set(),main:null,sort:null,asc:true};
+let openHistory;
 const keyOf = r => r.run+"@"+r.seconds;
 const current = () => groups[Number(get("group").value)];
 const isFront = row => current().pareto.some(p=>keyOf(p)===keyOf(row));
@@ -977,6 +981,21 @@ function compareSaves(box,r,last){
   }
   picker.onchange=compare;compare();
 }
+function historyLink(box,row){
+  const matches=[];
+  curves.forEach((c,group)=>{
+    if(c.scope!==current().scope||c.method!==row.method||c.recipe!==row.recipe)return;
+    const seed=c.runs.findIndex(r=>r.seed===row.seed);
+    if(seed<0)return;
+    const index=c.runs[seed].points.findIndex(p=>p.matched_full&&p.checkpoint_s===row.seconds);
+    if(index>=0)matches.push({group,seed,index,shared:c.common_success});
+  });
+  if(!matches.length)return;
+  const best=matches.sort((a,b)=>b.shared-a.shared)[0];
+  const link=node("button",box,"See this save in checkpoint history ↓");
+  link.id="inspectHistory";
+  link.onclick=()=>openHistory(best,get("saveCondition")?.value||"nominal");
+}
 function inspect(r){
   const box=get("inspect");box.replaceChildren();
   if(!r){node("h3",box,"No matching rows");node("p",box,"Adjust the filters or choose a different experiment.");return}
@@ -1000,6 +1019,7 @@ function inspect(r){
     return;
   }
   const g=current(), last=g.fixed.find(v=>v.run===r.run);
+  historyLink(box,r);
   if(keyOf(last)!==keyOf(r)){compareSaves(box,r,last);return}
   if(Number.isFinite(r.shards_loaded))node("p",box,sampler(r)+" Actual sampling can cover fewer motions.");
   const pair=g.comparisons[r.method]?.seeds[String(r.seed)];
@@ -1854,6 +1874,13 @@ if(curves.length){
     detailRow("Shared drift",show(p,"root_xy_cm"));
     if(byTime)detailRow(byTrainer?"Trainer cutoff":"Observer cutoff",fmt(group.targets[index])+" s");
     if(native)detailRow("Trainer time",fmt(p.trainer_s,2)+" s");
+    if(p.matched_full){
+      const full=p.matched_full,result=full[get("historyProfile").value];
+      const audit=node("div",detail);audit.id="historyFull";
+      node("small",audit,(full.earlier?"Earlier frontier save":"Final eligible save")+" · Full library");
+      node("strong",audit,fmt(result.failed)+" / "+fmt(full.count)+" failed");
+      if(Number.isFinite(result.mpjpe_mm))node("small",audit,"MPJPE across all motions · "+fmt(result.mpjpe_mm,2)+" mm. Includes executed steps of failed motions.");
+    }
     node("small",detail,index?"Changes since the save at "+fmt(points[index-1].checkpoint_s,2)+" s.":"First selected checkpoint. No earlier comparison.");
     const head=get("historyHead"),rows=get("historyRows");
     head.replaceChildren();rows.replaceChildren();
@@ -1892,6 +1919,14 @@ if(curves.length){
   get("historyCase").onchange=selectGroup;
   get("historyMetric").onchange=get("historyProfile").onchange=get("historyAxis").onchange=refresh;
   get("historyPick").onchange=()=>pick(seed,+get("historyPick").value);
+  openHistory=(target,condition)=>{
+    get("historyCase").value=target.group;
+    get("historyProfile").value=condition;
+    get("historyMetric").value="failed";
+    selectGroup();pick(target.seed,target.index);
+    get("historyPick").focus({preventScroll:true});
+    get("history").scrollIntoView({block:"start"});
+  };
   selectGroup();
   new ResizeObserver(draw).observe(graph);
 }

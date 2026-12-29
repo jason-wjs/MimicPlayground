@@ -134,6 +134,37 @@ def test_full_budget30_replays_cover_six_runs_with_a_22_motion_screen():
     assert total == 8030
 
 
+def test_history_links_verified_final_and_earlier_frontier_policies(tmp_path):
+    root = COHORTS.parents[1]
+    report = root / "official_g1_v1/comparison.json"
+    history = json.loads((root / "g1_curves_v1/xm-official-s123.json").read_bytes())
+    earlier = history["targets"].index(900)
+    last = history["runs"][-1]["points"]
+
+    def matched(tag):
+        source, dest = tmp_path / "curve.json", tmp_path / f"{tag}.html"
+        source.write_text(json.dumps(history))
+        dashboard.build([report], dest, curves=[source])
+        data = json.loads(dest.read_text().split(dashboard.PLACEHOLDER)[1].split("</script>")[0])
+        (curve,) = data["curves"]
+        assert "sha256" not in json.dumps(curve)
+        return {p["update"]: p["matched_full"] for p in curve["runs"][-1]["points"] if "matched_full" in p}
+
+    rows = matched("both")
+    assert set(rows) == {900, 1150}
+    assert rows[900]["count"] == rows[1150]["count"] == 129514
+    assert rows[900]["nominal"]["failed"] == 0 and rows[1150]["nominal"]["failed"] == 1
+    assert rows[900]["delay20"]["failed"] == 85 and rows[1150]["delay20"]["failed"] == 66
+    assert rows[900]["earlier"] and not rows[1150]["earlier"]
+    for key in ("policy_sha256", "checkpoint_sha256", "checkpoint_s"):
+        original = last[earlier][key]
+        last[earlier][key] = original + 0.001 if key == "checkpoint_s" else last[-1][key]
+        assert set(matched(key)) == {1150}
+        last[earlier][key] = original
+    history["xml_sha256"] = "b" * 64
+    assert not matched("other-xml")
+
+
 def test_dev_and_full_rows_link_only_with_identical_policies_and_runtime(tmp_path):
     root = COHORTS.parents[1]
     path = root / "official_g1_v1/comparison.json"
