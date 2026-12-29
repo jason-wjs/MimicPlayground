@@ -79,11 +79,17 @@ def _clocks(run, info, saves):
     return trainers
 
 
-def _select(saves, targets, axis, limit):
-    if axis == "before":
+def _select(saves, targets, axis, limit, clocks):
+    if axis in ("before", "trainer_before"):
+        if axis == "trainer_before" and not clocks:
+            raise ValueError("Only native runs have a verified trainer clock")
         if targets[-1] > limit:
-            raise ValueError("Observer cut exceeds the clock limit")
-        choose = [next((c for c in reversed(saves) if c["seconds"] <= t), None) for t in targets]
+            raise ValueError("Requested cut exceeds the clock limit")
+
+        def elapsed(c):
+            return clocks[c["file"]] if axis == "trainer_before" else c["seconds"]
+
+        choose = [next((c for c in reversed(saves) if elapsed(c) <= t), None) for t in targets]
     else:
         indexed = {}
         for ck in saves:
@@ -122,11 +128,13 @@ def _measure(rows, ids, profile, common, lengths, previous):
     return summary, samples, failed
 
 
-def collect(runs, store, *, updates=None, before=None):
+def collect(runs, store, *, updates=None, before=None, trainer_before=None):
     """One dataset and implementation, one fixed set of clips across *all* points, profiles and seeds."""
-    if not runs or (updates is None) == (before is None):
-        raise ValueError("Supply runs and either exact updates or observer cuts")
-    axis, targets = ("updates", updates) if updates is not None else ("before", before)
+    axes = {"updates": updates, "before": before, "trainer_before": trainer_before}
+    choices = [(axis, targets) for axis, targets in axes.items() if targets is not None]
+    if not runs or len(choices) != 1:
+        raise ValueError("Supply runs and exactly one set of updates, observer cuts or trainer cuts")
+    [(axis, targets)] = choices
     if (
         len(targets) < 2
         or any(type(v) is not int or v < 1 for v in targets)
@@ -152,7 +160,8 @@ def collect(runs, store, *, updates=None, before=None):
         saves = ledger(run, limit)
         clocks = _clocks(run, info, saves)
         previous, points = {}, []
-        for ck in _select(saves, targets, axis, limit):
+        selection_limit = info["budget_s"] if axis == "trainer_before" else limit
+        for ck in _select(saves, targets, axis, selection_limit, clocks):
             point, rows = study.point_evidence(run, ck, info, split, set(ids), runtime)
             if clocks:
                 point["trainer_s"] = clocks[ck["file"]]

@@ -173,6 +173,7 @@ def main():
     axis = c.add_mutually_exclusive_group(required=True)
     axis.add_argument("--updates", nargs="+", type=int, help="Match these exact update numbers")
     axis.add_argument("--before", nargs="+", type=int, help="Match last durable saves by observer seconds")
+    axis.add_argument("--trainer-before", nargs="+", type=int, help="Match saves by native trainer seconds")
     c = sub.add_parser("report", help="Build both leaderboards and the Pareto frontier")
     c.add_argument("runs", nargs="+", type=Path)
     c.add_argument("--smoke", action="store_true")
@@ -229,7 +230,9 @@ def main():
         elif a.cmd == "latency-study":
             summary = latency_study.collect(a.pair, a.store)
         elif a.cmd == "learning-curve":
-            summary = learning_curve.collect(a.runs, a.store, before=a.before, updates=a.updates)
+            summary = learning_curve.collect(
+                a.runs, a.store, before=a.before, updates=a.updates, trainer_before=a.trainer_before
+            )
         else:
             summary = study.collect(a.runs, a.store, before=a.before, update=a.update)
         a.out.parent.mkdir(exist_ok=True, parents=True)

@@ -90,6 +90,9 @@ parity checks, clock ledger and per-motion logs in the run directory.
 
 .venv/bin/mplay learning-curve "$RUN1" "$RUN2" --store "$BONES" \
   --before 1800 10800 21600 --out runs/by-clock.json
+
+.venv/bin/mplay learning-curve "$NATIVE_RUN" --store "$BONES" \
+  --trainer-before 1800 10800 21600 --out runs/by-trainer.json
 ```
 
 The first example selects exact updates from a long NablaMimic run.
@@ -97,6 +100,10 @@ The second compares two seeds using the last durable save at or before
 each observer time in seconds. Each cutoff must select a distinct save.
 For native six-hour runs the output also records the trainer time just
 before each save. Setup and checkpoint I/O can separate the two clocks.
+The last example uses that internal time to select the checkpoints.
+It requires a verified native timeline and may select a policy saved
+after the corresponding wall-clock cutoff. Changing the horizontal
+axis in the explorer only redraws the same selected policies.
 
 Failures, newly lost motions and recoveries use all 512 dev motions.
 Transitions refer to the previous selected checkpoint in the same seed

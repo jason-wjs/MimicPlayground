@@ -70,9 +70,10 @@ def _header(raw):
         or common > n
         or steps < common
         or bool(steps) != bool(common)
-        or axis not in ("before", "updates")
+        or axis not in ("before", "updates", "trainer_before")
         or len(targets) < 2
         or sorted(set(targets)) != targets
+        or (axis == "trainer_before" and (not native or targets[-1] > budget))
         or (axis == "before" and targets[-1] > limit)
         or not raw["runs"]
     ):
@@ -117,6 +118,8 @@ def _point(raw, previous, cut, prev_cut, header, limit):
         trainer = _value(raw["trainer_s"])
         if update is None or not (previous["trainer_s"] if previous else 0) < trainer <= t:
             raise ValueError("Invalid native clock")
+        if header["axis"] == "trainer_before" and not prev_cut < trainer <= cut:
+            raise ValueError("Inconsistent trainer cutoff")
         point["trainer_s"] = trainer
     elif "trainer_s" in raw:
         raise ValueError("Only native runs include trainer clocks")

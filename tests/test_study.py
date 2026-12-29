@@ -405,6 +405,19 @@ def test_checkpoint_curve_native_exposes_both_clocks_and_verifies_all_stamps(tri
     result = collect([root], tmp_path, before=[15600, 21600, 22800])
     assert [p["trainer_s"] for p in result["runs"][0]["points"]] == [15500, 15600, 21601]
     assert result["observer_limit_s"] == 22800 and result["budget_s"] == 21600
+    # The second save has trained for 15,600 seconds but takes 15,660 seconds to become available.
+    from mimicplayground.curve_view import series
+
+    by_trainer = collect([root], tmp_path, trainer_before=[15500, 15600])
+    assert [p["checkpoint_s"] for p in by_trainer["runs"][0]["points"]] == [15560, 15660]
+    path = tmp_path / "native.json"
+    save(path, by_trainer)
+    assert series([path])[0]["axis"] == "trainer_before"
+    save(path, by_trainer | {"targets": [15500, 15599]})
+    with pytest.raises(ValueError, match="trainer cutoff"):
+        series([path])
+    with pytest.raises(ValueError, match="clock limit"):
+        collect([root], tmp_path, trainer_before=[15500, 21601])
     clocks["checkpoints"][1]["observer_s"] += 1
     save(timeline, clocks)
     with pytest.raises(ValueError, match="timeline"):
@@ -427,6 +440,16 @@ def curve_file(trial, tmp_path):
     report["runs"][0]["points"][0]["source"] = "secret-run"
     save(path, report)
     return path
+
+
+def test_trainer_cuts_are_restricted_to_a_single_native_axis(trial, tmp_path):
+    from mimicplayground.learning_curve import collect
+
+    root = trial("stream-fp32")
+    with pytest.raises(ValueError, match="trainer clock"):
+        collect([root], tmp_path, trainer_before=[600, 1800])
+    with pytest.raises(ValueError, match="either|one"):
+        collect([root], tmp_path, updates=[2000, 4000], trainer_before=[600, 1800])
 
 
 def test_learning_curve_view_preserves_units_and_removes_private_fields(curve_file):

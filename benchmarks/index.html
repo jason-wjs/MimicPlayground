@@ -1358,7 +1358,9 @@ if(curves.length){
   const axes={update:"Training update",checkpoint_s:"Save time (s)",trainer_s:"Trainer time (s)"};
   const descriptions={study:"Training study",native6h:"Native 6 h"};
   const groupTitle=c=>[c.title,display(c.method),descriptions[c.recipe]||recipeName(c.recipe),
-    c.recipe==="study"?c.layout:null,c.axis==="updates"?fmt(c.targets[0])+"–"+fmt(c.targets.at(-1)):""].filter(Boolean).join(" · ");
+    c.recipe==="study"?c.layout:null,c.axis==="updates"?"Updates "+fmt(c.targets[0])+"–"+fmt(c.targets.at(-1)):
+      c.axis==="trainer_before"?"Trainer cutoffs":"Observer cutoffs",
+    c.runs.map(r=>"s"+r.seed).join(", ")].filter(Boolean).join(" · ");
   const dataset=()=>curves[+get("historyCase").value];
   const key=()=>get("historyMetric").value;
   const profile=p=>p.profiles[get("historyProfile").value];
@@ -1430,7 +1432,8 @@ if(curves.length){
   }
   function refresh(){
     const group=dataset(),runs=group.runs,run=runs[seed],points=run.points,p=points[index];
-    const m=key(),shared=group.common_success,byTime=group.axis==="before",native=group.recipe==="native6h";
+    const m=key(),shared=group.common_success,byTime=group.axis!=="updates",native=group.recipe==="native6h";
+    const byTrainer=group.axis==="trainer_before";
     const keys=get("historyKeys");keys.replaceChildren();
     runs.forEach((r,i)=>{
       const b=node("button",keys);
@@ -1449,6 +1452,7 @@ if(curves.length){
     detailRow("Shared MPJPE",show(p,"mpjpe_mm"));
     detailRow("P95 MPJPE",show(p,"p95_mpjpe_mm"));
     detailRow("Shared drift",show(p,"root_xy_cm"));
+    if(byTime)detailRow(byTrainer?"Trainer cutoff":"Observer cutoff",fmt(group.targets[index])+" s");
     if(native)detailRow("Trainer time",fmt(p.trainer_s,2)+" s");
     node("small",detail,index?"Changes since the save at "+fmt(points[index-1].checkpoint_s,2)+" s.":"First selected checkpoint. No earlier comparison.");
     const head=get("historyHead"),rows=get("historyRows");
@@ -1468,7 +1472,8 @@ if(curves.length){
     text("historySummary",groupTitle(group)+" · "+(runs.length===1&&run.seed===0?"Seed 0 calibration · ":"")+
       fmt(points.length)+" checkpoints per seed · "+fmt(group.clips)+" dev motions · "+
       fmt(shared)+" shared successes across all three conditions.");
-    text("historyNote",m==="failed"?(byTime?"Each cutoff selects the last save available by then.":"Each seed uses the same exact update numbers."):
+    text("historyNote",m==="failed"?(byTrainer?"Cutoffs use the trainer clock. The save can become available later.":
+      byTime?"Each cutoff selects the last save available by then.":"Each seed uses the same exact update numbers."):
       m==="lost"||m==="recovered"?"The first save has no preceding checkpoint.":shared?
       "Each of the "+fmt(shared)+" common motions has equal weight.":"No motion passed at every selected checkpoint. Failure counts remain available.");
     draw();
@@ -1478,7 +1483,7 @@ if(curves.length){
     seed=0;index=group.targets.length-1;
     const points=group.runs.flatMap(r=>r.points);
     const available=Object.entries(axes).filter(([k])=>points.every(p=>Number.isFinite(p[k])));
-    options("historyAxis",available,group.axis==="updates"?"update":"checkpoint_s");
+    options("historyAxis",available,group.axis==="updates"?"update":group.axis==="trainer_before"?"trainer_s":"checkpoint_s");
     refresh();
   }
   options("historyCase",curves.map((g,i)=>[i,groupTitle(g)]));
