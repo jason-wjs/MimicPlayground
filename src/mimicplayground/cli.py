@@ -59,6 +59,12 @@ def main():
     c.add_argument("--costs", action="store_true", help="Include measured subset work and unique exclusions")
     c.add_argument("--trace", action="store_true", help="Include nominal failure bounds for every save")
     replay_benchmark.configure(sub, xml)
+    c = sub.add_parser("check-controller", help="Check sensor inputs and targets against scalar MuJoCo")
+    c.add_argument("policy", type=Path)
+    c.add_argument("--xml", type=Path, default=xml)
+    source = c.add_mutually_exclusive_group(required=True)
+    source.add_argument("--smoke", action="store_true", help="Use four synthetic motions")
+    source.add_argument("--store", type=Path, help="Use the 32-motion quick split from a verified store")
     c = sub.add_parser("archive", help="Copy a completed training run to private storage or verify a copy")
     c.add_argument("run", type=Path)
     c.add_argument("--to", type=Path, help="Fresh destination. Omit to verify an existing archive")
@@ -223,6 +229,10 @@ def main():
         result = freeze(a.store, a.xml, a.sources, a.out, a.limit, exclude=a.exclude)
     elif a.cmd == "replay-bench":
         result = replay_benchmark.run(a)
+    elif a.cmd == "check-controller":
+        from .controller_check import report as check_controller
+
+        result = check_controller(a.policy, a.xml, a.store)
     elif a.cmd == "archive":
         from .archive import publish, verify
 

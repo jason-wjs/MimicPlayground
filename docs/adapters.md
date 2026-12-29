@@ -21,6 +21,7 @@ FILE=examples/linear_adapter.py
 RUN=runs/linear-smoke
 .venv/bin/mplay train linear --repo . --out "$RUN" --smoke --python "$PY" --adapter "$FILE"
 .venv/bin/mplay score-run "$RUN" --smoke --python "$PY" --adapter "$FILE"
+.venv/bin/mplay check-controller "$RUN/eval/ckpt_000001.npz/policy.onnx" --smoke
 .venv/bin/mplay report "$RUN" --smoke
 .venv/bin/mplay archive "$RUN" --to runs/linear-private
 ```
@@ -109,3 +110,68 @@ until earlier saves are ruled out. See [CPU queue and reuse](queue.md) and
 2 and 3 with the same upstream commit and adapter digests. Seed 0 calibrates
 the procedure separately. The public report contains aggregate measurements
 and digests. Retain training artifacts, trajectories and motion names privately.
+
+## Run a saved policy in another simulator
+
+Use a [G1Controller](../src/mimicplayground/controller.py) per simulated
+robot. Load a trusted ONNX file with its adjacent `.check.npz` fixture.
+The controller accepts one observation at a time and returns 29 joint
+position targets. It has no simulator clock or hardware transport.
+Here is a single decision on a synthetic reference.
+
+```python
+import numpy as np
+
+from mimicplayground.controller import G1Controller
+from mimicplayground.data import examples
+from mimicplayground.g1 import JOINTS, Q0
+
+tracker = G1Controller.from_onnx("runs/v2/mimicnow.onnx", joints=JOINTS)
+_, reference = next(examples())
+tracker.reset()
+target = tracker.step(
+    q=Q0,
+    dq=np.zeros(29),
+    rotation=np.eye(3),
+    omega=np.zeros(3),
+    frames=reference[:11],
+)
+```
+
+In an offline rollout, call `reset()` at each clip boundary and `step()`
+once per 20 ms. Supply the new simulated sensor values before each call.
+
+| Signal | Convention |
+|---|---|
+| `joints` | All 29 SDK joint names, ordered as in the external simulator |
+| `q`, `dq` | Positions in radians and velocities in radians per second, in that external order |
+| `rotation` | 3 × 3 root-to-world rotation matrix |
+| `omega` | Three components of angular velocity in the root frame, in radians per second |
+| `frames` | Slice `reference[t:t+11]` of one 50 Hz clip in the 76-column store format, always in SDK order |
+| Return value | Joint position targets in radians, in the external order |
+
+Stop after the transition from the penultimate frame to the last.
+Short windows at the end repeat the last frame. Keep observations in
+chronological order. The first observation fills all ten history slots.
+The controller selects the goal, pose or residual interface from the
+model. It saves the previous unscaled action or, for a residual model,
+the raw residual. Command delay and actuator dynamics belong to the
+simulator. A failed input or inference check leaves history unchanged.
+
+### Compare with the benchmark loop
+
+```bash
+.venv/bin/mplay check-controller "$POLICY" --smoke
+.venv/bin/mplay check-controller "$POLICY" --store "$STORE"
+```
+
+The [check](../src/mimicplayground/controller_check.py) runs two MuJoCo
+states from identical initial conditions. One runs the frozen scalar
+evaluator. The second reverses the joint order at the controller boundary
+and maps the returned targets back. It requires equal input tensors, ONNX
+outputs and targets at every step, then compares the whole outcome of each
+clip. The check runs all three perturbation profiles on four synthetic
+motions or the 32-motion quick selection. A fall on both paths is a
+successful consistency check and a failed motion. These checks establish
+agreement on those examples. They do not measure real-time latency, prove
+agreement with a different physics engine or validate a physical robot.

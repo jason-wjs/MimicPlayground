@@ -64,6 +64,12 @@ uv pip install --python .export/bin/python onnx numpy mujoco==3.7.0
 
 The matching `.check.npz` file provides FP32 parity inputs and expected outputs. Every evaluation verifies scalar and batched inference before the first simulation step.
 
+Use the [offline controller](docs/adapters.md#run-a-saved-policy-in-another-simulator) to connect a G1 policy to a different simulator. The command below checks its observations, actions and joint targets against the benchmark's scalar CPU MuJoCo loop.
+
+```bash
+.venv/bin/mplay check-controller runs/v2/mimicnow.onnx --smoke
+```
+
 The [adapter tutorial](docs/adapters.md) exercises training, export, replay and reporting on synthetic data with NumPy and ONNX. Use it to test a new integration before reserving a GPU.
 
 ## Reading the results
