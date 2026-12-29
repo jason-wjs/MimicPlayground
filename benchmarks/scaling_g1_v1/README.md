@@ -159,3 +159,27 @@ For each NablaMimic run, keep the terminal weight, `weights/config.json`, `weigh
 ```
 
 The probe selects four independent sources from each subset and rotates through nominal, delayed and randomized physics. An independent MuJoCo state reconstructs the first ten observations using the fixed initialization, joint gains, friction and command delays. The actor reads ten history rows and ten references from the current frame through nine frames ahead, with the last frame repeated at the boundary. History contains the previous raw residual. The applied target adds the scaled residual to the next frame's joint angles and respects the saved actuator limits. At the tenth decision, a CPU JAX run checks both outputs against the pinned upstream controller. The builder verifies the recorded errors, selection, model and private file digests alongside the training schedule and working-set logs.
+
+### Separate NablaMimic working-set study
+
+The [fast-rotation study](../../docs/nabla-full.md) uses a matched 1,800-second clock, four active shards and a new working set every 64 updates on both training sets. The recipes are `bones-fast-rotation` and `full-fast-rotation`. Both set `timing_eligible=false`. The [study builder](nabla_fast.py) excludes probes, standard leaderboard recipes, native six-hour runs and their intermediate snapshots.
+
+Prepare the complete private training archives, including all numbered weights, training logs, environment records and terminal ONNX exports. For each run, produce independent held-out parity evidence outside its training archive and replay the same 296 clips with all three profiles.
+
+```bash
+.venv/bin/python tools/full_nabla_probe.py "$RUN" --store "$HELD" \
+  --nabla-python "$NABLA_PYTHON" --nabla-root "$NABLA_ROOT" --study-out "$PROBE"
+.venv/bin/python tools/full_heldout.py evaluate "$ONNX" --store "$HELD" \
+  --out "$REPLAY" --profiles nominal delay20 dr --workers 4 --batch 24 --resume
+```
+
+The private JSON manifest contains one object per policy. Give each object a `run` directory, a separate `probe` directory and a `replays` array as in the paired report. Include both training sets for every seed, starting with seed 1.
+
+```bash
+.venv/bin/python benchmarks/scaling_g1_v1/nabla_fast.py "$FAST_MANIFEST" \
+  --store "$HELD" --out "$OUT"
+```
+
+The report keeps the simulator versions, training and evaluation fingerprints, per-seed outcomes and paired success counts. Each row reports the number of shards and clips available to the last saved actor. A null `first_all_shards_save_s` means no observed save followed a full rotation. A shard being available does not prove the trainer sampled every clip in it.
+
+A snapshot containing one or two complete pairs has `complete=false` and an empty `matched` array. Only seeds 1–3 together produce six-policy means and sample standard deviations. The flag describes the completeness of the experiment, independently of shard availability or rollout success. These diagnostics stay separate from the coverage leaderboard and the standard three- and four-tracker comparisons.

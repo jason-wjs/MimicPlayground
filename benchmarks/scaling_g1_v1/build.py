@@ -114,13 +114,21 @@ def checkpoint(run, *, allow_nabla=False, implementations=None):
 
 def load_trials(manifest, store, *, allow_nabla=False):
     """Allow disjoint profile exports for the same policy. All trials use one simulator identity."""
+    implementations = {}
+
+    def read_run(run, item):
+        return checkpoint(run, allow_nabla=allow_nabla, implementations=implementations)
+
+    motions, trials, _ = load_evidence(manifest, store, read_run)
+    return motions, trials
+
+
+def load_evidence(manifest, store, read_run):
+    """Apply the same selection, export, simulator and per-clip checks to each report."""
     policies, runs, trials, commits = set(), set(), {}, {}
     identity = None
-    implementations = {}
     for item in compare.read(manifest):
-        key, commit, policy, training = checkpoint(
-            manifest.parent / item["run"], allow_nabla=allow_nabla, implementations=implementations
-        )
+        key, commit, policy, training = read_run(manifest.parent / item["run"], item)
         if key in runs or not item["replays"]:
             raise ValueError("Supply each run once with at least one held-out replay")
         if commit != commits.setdefault(key[0], commit) or policy in policies:
@@ -133,7 +141,8 @@ def load_trials(manifest, store, *, allow_nabla=False):
             if header["protocol"] != held.PROTOCOL or header["split"] != "all296":
                 raise ValueError("This diagnostic requires the all296 held-out split")
             summary, motions, rows = fb.evidence(store, folder)
-            current = tuple(summary[k] for k in (*compare.IDENTITY, "ids_sha256", "selection_sha256"))
+            keys = (*compare.IDENTITY, "ids_sha256", "selection_sha256", "training_index_sha256")
+            current = {k: summary[k] for k in keys}
             if identity is None:
                 identity = current
             if current != identity or summary["policy_sha256"] != policy or summary["xml_sha256"] != XML_SHA:
@@ -145,7 +154,7 @@ def load_trials(manifest, store, *, allow_nabla=False):
                 trials[index] = (training, rows)
     if not trials:
         raise ValueError("Expected at least one complete pair of replays")
-    return motions, trials
+    return motions, trials, identity
 
 
 def means(motions, rows, profile, ids):

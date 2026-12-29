@@ -53,10 +53,14 @@ def check_errors(report):
 def verify(run, info, record, policy):
     """Recheck the archived weight, controller, profile coverage and private parity artefacts."""
     training(run, info, record)
-    folder = policy.parent
+    verify_probe(record, policy, policy.parent)
+
+
+def verify_probe(record, policy, folder):
+    """The study keeps reference frames in a separate private folder outside the run."""
     report = json.loads((folder / "heldout-parity.json").read_bytes())
     check_errors(report)
-    check_errors(json.loads((folder / "jax-parity.json").read_bytes()))
+    check_errors(json.loads((policy.parent / "jax-parity.json").read_bytes()))
     expected = {
         "selection_sha256": full_heldout.SELECTION_SHA,
         "xml_sha256": full_heldout.XML_SHA,

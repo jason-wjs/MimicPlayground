@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from mimicplayground import data, full_heldout, full_nabla, nabla, sim
+from mimicplayground import data, full_heldout, full_nabla, nabla, nabla_full, sim
 from mimicplayground.g1 import KD, KP, Q0, SCALE
 from mimicplayground.score import verified_policy
 
@@ -132,24 +133,43 @@ def main():
     parser.add_argument("--nabla-python", type=Path, required=True)
     parser.add_argument("--nabla-root", type=Path, required=True)
     parser.add_argument(
+        "--study-out", type=Path, help="Independent probe folder for a fast-rotation study run"
+    )
+    parser.add_argument(
         "--xml", type=Path, default=ROOT / "external/MimicNow/data/g1_description/g1_29dof.xml"
     )
     args = parser.parse_args()
     os.umask(0o077)
     info = json.loads((args.run / "run.json").read_bytes())
     record = json.loads((args.run / "checkpoints.json").read_bytes())[-1]
-    full_nabla.training(args.run, info, record)
-    folder = args.run / "eval" / record["file"]
-    policy = verified_policy(folder, record)
+    if not re.fullmatch(r"ckpt_(\d{6})\.npz", record["file"]):
+        raise ValueError("Invalid NablaMimic checkpoint name")
+    export = args.run / "eval" / record["file"]
+    if args.study_out is None:
+        full_nabla.training(args.run, info, record)
+        folder = export
+    else:
+        from mimicplayground.catalog import BONES, FULL
+
+        recipes = {BONES.scope: nabla_full.CONTROL, FULL.scope: nabla_full.RECIPE}
+        if (
+            info["method"] != "nablamimic"
+            or info.get("timing_eligible") is not False
+            or info["status"] != "completed"
+            or info["recipe"] != recipes.get(info["scope"])
+            or info["seed"] not in (1, 2, 3)
+            or args.study_out.resolve().is_relative_to(args.run.resolve())
+        ):
+            raise ValueError("Use a completed fast-rotation run and a separate private probe folder")
+        folder = args.study_out
+        folder.mkdir(parents=True, exist_ok=True)
+    policy = verified_policy(export, record)
     weight = args.run / "weights" / record["file"]
     if data.sha(weight) != record["sha256"]:
         raise ValueError("Unexpected checkpoint digest")
     if data.sha(args.xml) != full_heldout.XML_SHA:
         raise ValueError("Expected the G1 replay model")
-    git = ["git", "-C", str(args.nabla_root)]
-    if subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip() != full_nabla.REVISION:
-        raise ValueError("Use the pinned NablaMimic checkout")
-    subprocess.run([*git, "diff", "--quiet", "HEAD", "--", "src"], check=True)
+    nabla_full.scene(args.nabla_root)
     with np.load(weight, allow_pickle=False) as weights:
         samples = capture(args.store, sim.build_model(args.xml), sim.Policy(policy), weights)
     env = dict(
@@ -182,7 +202,7 @@ def main():
         evidence.write_text(json.dumps(report, indent=2, allow_nan=False))
         probe.replace(folder / probe.name)
         evidence.replace(folder / evidence.name)
-    full_nabla.verify(args.run, info, record, policy)
+    full_nabla.verify_probe(record, policy, folder)
     print(json.dumps(parity))
 
 
