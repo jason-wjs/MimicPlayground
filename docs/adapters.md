@@ -175,3 +175,5 @@ motions or the 32-motion quick selection. A fall on both paths is a
 successful consistency check and a failed motion. These checks establish
 agreement on those examples. They do not measure real-time latency, prove
 agreement with a different physics engine or validate a physical robot.
+See [the four seed 1 checks](../benchmarks/cpu_replay_v1/#does-the-offline-controller-reproduce-the-evaluator)
+for both interfaces, with policy and fixture hashes for each run.

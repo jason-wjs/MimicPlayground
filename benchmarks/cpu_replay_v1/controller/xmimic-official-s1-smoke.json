@@ -1,0 +1,37 @@
+{
+  "schema": "g1-offline-controller-v1",
+  "diagnostic_only": true,
+  "selection": {
+    "scope": "smoke",
+    "states": "synthetic-v1",
+    "init": "raw"
+  },
+  "policy_sha256": "401a5b4ec7fb5a51bed7eb47c513e78e3312c87407d4054f9da3590042fa7d56",
+  "check_sha256": "f07a3b4f3772d4ff42e301d1f781507236e7c05bcbdb251ad6908455c1b137c0",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "interface": "standard",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "profiles": {
+    "nominal": {
+      "clips": 4,
+      "steps": 400,
+      "failed": 0
+    },
+    "delay20": {
+      "clips": 4,
+      "steps": 400,
+      "failed": 0
+    },
+    "dr": {
+      "clips": 4,
+      "steps": 400,
+      "failed": 0
+    }
+  },
+  "method": "xmimic",
+  "recipe": "official",
+  "seed": 1,
+  "checkpoint_sha256": "c0f5ec0a911f30fb9bf3c7702c83293dcde1cd04a0268ac89f42c423024ff7f7",
+  "checkpoint_s": 61.63552600517869
+}

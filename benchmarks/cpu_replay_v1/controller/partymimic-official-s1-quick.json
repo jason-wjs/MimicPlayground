@@ -1,0 +1,42 @@
+{
+  "schema": "g1-offline-controller-v1",
+  "diagnostic_only": true,
+  "selection": {
+    "scope": "subset",
+    "protocol": "boneseed-g1-h100-v1",
+    "revision": "local-v003",
+    "split": "quick",
+    "ids_sha256": "7c2b092e5608feb3cf2ab23eb97ddf64561ff9b28f9bdbea3ec487efd8b0d5be",
+    "states": "088d5caaa935ca1fad9c6f09d0145fad12af1a97f2d5437b592a95cd5a5098ce",
+    "fixture_sha256": "1499ee5644dd5ef9854a6175ed4df85b56b3389f27df34b14a38d910814230b2",
+    "init": "p_init"
+  },
+  "policy_sha256": "bba5cf93f0d4fabd41fe302be179133a63c1c6240abdeecb6894c7240d14aed6",
+  "check_sha256": "67b85266b66fcf7bff16508d89ee799628b01d0d3d8d1d47a4826da43f66c405",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "interface": "standard",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "profiles": {
+    "nominal": {
+      "clips": 32,
+      "steps": 9413,
+      "failed": 0
+    },
+    "delay20": {
+      "clips": 32,
+      "steps": 9413,
+      "failed": 0
+    },
+    "dr": {
+      "clips": 32,
+      "steps": 9413,
+      "failed": 0
+    }
+  },
+  "method": "partymimic",
+  "recipe": "official",
+  "seed": 1,
+  "checkpoint_sha256": "987ac76cbb456635f8ad10de04fcbba1c92004b1dd5d4c98c9589857cdd6ae33",
+  "checkpoint_s": 1500.0367549583316
+}

@@ -18,6 +18,27 @@ Durations use the recorded elapsed seconds for each replay. They exclude
 training and policy export. Parallel replays can overlap, so adding the
 numbers across policies gives neither reservation wall time nor CPU hours.
 
+## Does the offline controller reproduce the evaluator?
+
+We checked the same four seed 1 exports used in the development report
+above. We stepped two MuJoCo states side by side, reversing the order of
+all 29 joints at the controller interface and restoring it at the output.
+The [controller checks](../../docs/adapters.md) compared every input,
+policy output and joint target, then all clip metrics and terminations.
+
+| Method | Recipe | Synthetic steps | BONES quick steps | Quick failures, nominal / delay / randomized |
+|---|---|---:|---:|---:|
+| XMimic | Official | [1,200](controller/xmimic-official-s1-smoke.json) | [28,239](controller/xmimic-official-s1-quick.json) | 0 / 0 / 0 |
+| MimicNow | Official | [1,200](controller/mimicnow-official-s1-smoke.json) | [28,239](controller/mimicnow-official-s1-quick.json) | 0 / 0 / 0 |
+| PartyMimic | Official | [1,200](controller/partymimic-official-s1-smoke.json) | [28,239](controller/partymimic-official-s1-quick.json) | 0 / 0 / 0 |
+| NablaMimic | Budget30 | [1,200](controller/nablamimic-budget30-s1-smoke.json) | [28,071](controller/nablamimic-budget30-s1-quick.json) | 0 / 1 / 1 |
+
+Both paths agreed on all 117,588 steps, including the two interrupted
+replays. Each path saw four synthetic and 32 BONES motions per policy in
+each of three conditions. These checks cover both the standard and
+residual interfaces. They do not establish real-time performance or
+physical safety.
+
 ## Should two workers split two policies?
 
 The [queue experiment](queue-pair.json) used the final NablaMimic
