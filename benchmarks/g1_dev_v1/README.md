@@ -35,8 +35,9 @@ NablaMimic's two BONES recipes both run for up to 30 minutes. In seed 1,
 the official policy saved at update 3,000 after its sampler had loaded
 16 of 65 shards containing 32,000 motions. Budget30 saved at update 2,880
 after loading all 129,514 motions. In seed 2 the last eligible official
-save came at update 2,750 with the same 16 shards loaded. Budget30
-again loaded all 65. All policies ran on the same 512 development
+save came at update 2,750 with the same 16 shards loaded. Seed 3 also
+reached 2,750 and loaded 16 shards. Budget30 loaded all 65 in each
+seed. All policies ran on the same 512 development
 motions. Errors include the executed portion of failed clips.
 
 | Seed | Recipe | Save, s | Nominal failures | 20 ms failures | Randomized failures | Nominal MPJPE, mm |
@@ -45,11 +46,17 @@ motions. Errors include the executed portion of failed clips.
 | 1 | Budget30 | 1,770.91 | 3 | 9 | 4 | 25.65 |
 | 2 | Official | 1,723.85 | 13 | 21 | 16 | 28.38 |
 | 2 | Budget30 | 1,794.17 | 6 | 12 | 8 | 27.78 |
+| 3 | Official | 1,764.72 | 8 | 12 | 8 | 28.38 |
+| 3 | Budget30 | 1,768.98 | 9 | 15 | 16 | 27.48 |
+
+The Budget30 policies have lower nominal mean errors in all three
+seeds. In seed 3 they have more failures in all three conditions.
 
 The [training audit](../../docs/nabla.md) verifies when each shard became
 available. Individual motions may never be sampled. Rotation also changes
 how often the collector restarts, and the two recipes save at different
-intervals. These pairs cannot isolate the effect of data exposure.
+intervals. The [training code revisions](../g1_recipe_pairs_v1/)
+also differ. These results cannot isolate the effect of data exposure.
 
 ## When the number of failures stays the same
 

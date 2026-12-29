@@ -1161,6 +1161,9 @@ function inspect(r){
     node("h3",box,"Official → Budget30");
     node("small",box,"Same seed, independent training runs");
     compareMotionChanges(box,last.recipe_pair,"recipe",last.recipe_pair.seconds.map(s=>fmt(s,2)+" s").join(" → "));
+  }else if(last.recipe_mismatch){
+    node("h3",box,"Official → Budget30");
+    node("p",box,"Both runs have full results. Pairing requires matching settings for "+last.recipe_mismatch.join(" and ")+". These settings differ between the runs.","recipeMismatch");
   }
   if(Number.isFinite(r.shards_loaded))node("p",box,sampler(r)+" Actual sampling can cover fewer motions.");
   const pair=g.comparisons[r.method]?.seeds[String(r.seed)];

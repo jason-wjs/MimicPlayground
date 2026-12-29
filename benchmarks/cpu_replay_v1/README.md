@@ -225,14 +225,17 @@ repeatability check.
 
 The [official audit](latency-bones-official.json) repeats each timed
 controller on a second physical core. The table covers the last eligible
-saves of three methods at seeds 1–3. Both trials reproduced the same
-motion outcomes. No call reached the 20 ms period in 169,434 observations.
+saves of four methods at seeds 1–3. Both trials reproduced the same
+motion outcomes. No call reached the 20 ms period in 225,624 observations.
 
 | Method | Seed | Calls per trial | A P99 ms | B P99 ms | Largest call across trials ms |
 |---|---:|---:|---:|---:|---:|
 | MimicNow | 1 | 9,413 | 3.149 | 2.505 | 9.941 |
 | MimicNow | 2 | 9,413 | 3.335 | 3.209 | 12.155 |
 | MimicNow | 3 | 9,413 | 2.809 | 3.442 | 10.958 |
+| NablaMimic | 1 | 9,338 | 2.476 | 2.932 | 11.268 |
+| NablaMimic | 2 | 9,344 | 3.313 | 2.565 | 12.728 |
+| NablaMimic | 3 | 9,413 | 2.410 | 6.183 | 11.663 |
 | PartyMimic | 1 | 9,413 | 2.996 | 2.340 | 7.576 |
 | PartyMimic | 2 | 9,413 | 2.803 | 3.400 | 8.127 |
 | PartyMimic | 3 | 9,413 | 3.314 | 3.866 | 11.744 |
@@ -240,7 +243,8 @@ motion outcomes. No call reached the 20 ms period in 169,434 observations.
 | XMimic | 2 | 9,413 | 6.794 | 7.582 | 11.749 |
 | XMimic | 3 | 9,413 | 7.986 | 5.256 | 13.795 |
 
-Trial B reversed the order of the nine policies. The largest shares
+Trial B reversed the order within each set of controllers, the first
+nine policies and the three NablaMimic policies. The largest shares
 of other CPU activity and time off CPU were 8.37% and 9.63%.
 Both limits were 10%. We repeated trials that exceeded either limit.
 The two [earlier frontier saves](../official_g1_v1/#earlier-passes-on-the-frontier)

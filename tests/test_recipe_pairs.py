@@ -118,6 +118,44 @@ def test_pair_depends_on_implementation_and_both_weights(evidence, key):
 
 
 @pytest.mark.parametrize(
+    "field,category",
+    [
+        ("nabla_train_sha256", "training implementation"),
+        ("adapter_sha256", "training implementation"),
+        ("nabla_cache_sha256", "training implementation"),
+        ("driver", "hardware or driver"),
+        ("xml_sha256", "library or evaluation protocol"),
+    ],
+)
+def test_incompatible_recipes_explain_the_missing_pair_without_disclosing_hashes(evidence, field, category):
+    ranked, _ = evidence
+    manifest, point = ranked["test", "m", "official", 1]
+    owner = manifest if field in recipe_pairs.ENVIRONMENT else manifest["runs"][point["run"]]
+    owner[field] = "7" * 64
+    recipe_pairs.attach([], ranked)
+    for _, row in ranked.values():
+        assert row["recipe_mismatch"] == [category]
+        assert "recipe_pair" not in row
+    with pytest.raises(ValueError, match=field):
+        collect(ranked)
+
+
+def test_absent_or_unpublished_pair_does_not_imply_incompatibility(evidence):
+    ranked, _ = evidence
+    recipe_pairs.attach([], ranked)
+    assert not any("recipe_mismatch" in row for _, row in ranked.values())
+    # Legacy summaries without provenance can still be viewed separately.
+    ranked["test", "m", "official", 1][0].pop("driver")
+    recipe_pairs.attach([], ranked)
+    assert not any("recipe_mismatch" in row for _, row in ranked.values())
+    with pytest.raises(ValueError, match="Incomplete"):
+        collect(ranked)
+    ranked.pop(("test", "m", "budget30", 1))
+    recipe_pairs.attach([], ranked)
+    assert not any("recipe_mismatch" in row for _, row in ranked.values())
+
+
+@pytest.mark.parametrize(
     "key,value",
     [
         ("common", 3),

@@ -46,6 +46,14 @@ def check(page, source, width):
                 layout()
         else:
             assert page.locator("#recipeChange").count() == 0
+        for pos, row in enumerate(policies):
+            if "recipe_mismatch" in row:
+                rows.nth(pos).locator("button").click()
+                assert page.locator("#recipeChange").count() == 0
+                reason = page.locator("#inspect .recipeMismatch").inner_text()
+                assert all(label in reason for label in row["recipe_mismatch"])
+                layout()
+                break
         page.locator("#limits summary").click()
         match_all = page.locator("#allSeeds")
         formal = group["cohort"] == "comparison"

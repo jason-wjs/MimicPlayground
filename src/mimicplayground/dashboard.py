@@ -764,6 +764,7 @@ def build(
         reservation_view,
         study_view,
     )
+    from . import recipe_pairs as pair_view
 
     if (scaling_sources or scaling_recipes) and not scaling:
         raise ValueError("Source and recipe analyses require a matching --scaling summary")
@@ -774,10 +775,7 @@ def build(
     labels = {(g["scope"], g["recipe"], g["cohort"]) for g in groups}
     if len(groups) != len(labels):
         raise ValueError("Build a single report for each dataset, recipe and cohort")
-    if recipe_pairs:
-        from .recipe_pairs import attach
-
-        attach(recipe_pairs, ranked)
+    pair_view.attach(recipe_pairs or [], ranked)
     doc = render(
         groups,
         scaling=scaling_series(scaling, sources=scaling_sources, recipes=scaling_recipes)

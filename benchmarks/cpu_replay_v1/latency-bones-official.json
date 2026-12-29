@@ -116,6 +116,102 @@
       "both_below_limit": true
     },
     {
+      "method": "nablamimic",
+      "seed": 1,
+      "recipe": "official",
+      "checkpoint_sha256": "c4720b01c0ae6b4e99a129805c44d845e8b48600d65507da45c1c225f343848a",
+      "policy_sha256": "e9cc2ed79a4aa4494fd989a0805ad09ae2d00109ac6047a04ba7533183bb0df2",
+      "trials": [
+        {
+          "samples": 9338,
+          "p50_ms": 1.5440955,
+          "p95_ms": 1.8781183999999997,
+          "p99_ms": 2.4763304699999984,
+          "p99_9_ms": 3.89051195900005,
+          "max_ms": 9.635401,
+          "at_or_above_limit": 0,
+          "other_pct": 5.264390727069651,
+          "off_cpu_pct": 9.419919899051543
+        },
+        {
+          "samples": 9338,
+          "p50_ms": 1.610519,
+          "p95_ms": 2.27003035,
+          "p99_ms": 2.9317557299999994,
+          "p99_9_ms": 4.345275360000006,
+          "max_ms": 11.267655,
+          "at_or_above_limit": 0,
+          "other_pct": 6.574981509700906,
+          "off_cpu_pct": 7.380492774919778
+        }
+      ],
+      "both_below_limit": true
+    },
+    {
+      "method": "nablamimic",
+      "seed": 2,
+      "recipe": "official",
+      "checkpoint_sha256": "ddbd97da33d5bf15cd79fa198cbcd264f4a6b958e3e92106ccc571f0e36b5cfb",
+      "policy_sha256": "de95727a15b06a123fb537a81207b9f21440c42f291b8b3459e5bb181f1ca7ad",
+      "trials": [
+        {
+          "samples": 9344,
+          "p50_ms": 2.1533094999999998,
+          "p95_ms": 3.1342633,
+          "p99_ms": 3.3126600599999994,
+          "p99_9_ms": 5.849439072000133,
+          "max_ms": 12.727556,
+          "at_or_above_limit": 0,
+          "other_pct": 4.5106843544782524,
+          "off_cpu_pct": 8.291776371991288
+        },
+        {
+          "samples": 9344,
+          "p50_ms": 1.6032099999999998,
+          "p95_ms": 1.88102005,
+          "p99_ms": 2.5645094099999994,
+          "p99_9_ms": 4.366369322000273,
+          "max_ms": 10.671706,
+          "at_or_above_limit": 0,
+          "other_pct": 6.546470938927734,
+          "off_cpu_pct": 6.207068529064086
+        }
+      ],
+      "both_below_limit": true
+    },
+    {
+      "method": "nablamimic",
+      "seed": 3,
+      "recipe": "official",
+      "checkpoint_sha256": "722094f89ac710f8165721312331a0519f25b06a2aaa52f098c480ce427daf6c",
+      "policy_sha256": "880a22b182c0fec6deb8eda2a8975677355253a3a8c4929f952ab99d9773be4a",
+      "trials": [
+        {
+          "samples": 9413,
+          "p50_ms": 1.4935399999999999,
+          "p95_ms": 1.7246096,
+          "p99_ms": 2.4097725999999917,
+          "p99_9_ms": 3.7770737800001846,
+          "max_ms": 11.662682,
+          "at_or_above_limit": 0,
+          "other_pct": 5.624391009207379,
+          "off_cpu_pct": 5.371590654160274
+        },
+        {
+          "samples": 9413,
+          "p50_ms": 1.864952,
+          "p95_ms": 2.7024129999999995,
+          "p99_ms": 6.182906599999995,
+          "p99_9_ms": 10.814609580000067,
+          "max_ms": 11.362677999999999,
+          "at_or_above_limit": 0,
+          "other_pct": 4.886196484965786,
+          "off_cpu_pct": 7.587831794345911
+        }
+      ],
+      "both_below_limit": true
+    },
+    {
       "method": "partymimic",
       "seed": 1,
       "recipe": "official",

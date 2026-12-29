@@ -131,6 +131,14 @@ a final save in either group and switch conditions in **Official →
 Budget30**. The comparison always uses that direction. An earlier
 frontier save instead shows changes within its own training run.
 
+Two final scores can both be valid and have different training code,
+hardware, data or simulation settings. When the manifests document
+such a difference, the inspector identifies the category. The
+`recipe-pair` command lists the exact fields that differ. A missing
+run or unpublished pairing alone does not imply a mismatch. Preserve
+the independent reports and repeat the experiment with matched settings
+to measure the effect of a recipe change.
+
 ## Compare BONES and Full after one hour
 
 Choose **One-hour scaling**, a training method, a replay condition and

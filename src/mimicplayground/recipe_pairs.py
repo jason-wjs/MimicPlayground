@@ -42,6 +42,21 @@ IMPLEMENTATION = (
 EXTRA = {"better", "worse", "median_delta_mm", "p95_delta_mm"}
 
 
+def _setup(manifest, row):
+    source = manifest["runs"][row["run"]]
+    if (
+        not all(k in manifest for k in ENVIRONMENT)
+        or not source.get("upstream")
+        or not valid_digest(source.get("adapter_sha256"))
+    ):
+        return None
+    return {k: manifest[k] for k in ENVIRONMENT} | {k: source.get(k) for k in IMPLEMENTATION}
+
+
+def _differences(left, right):
+    return {k for k in left if left[k] != right[k]}
+
+
 def _resolve(ranked, scope, method, seed):
     if (
         type(seed) is not int
@@ -57,18 +72,18 @@ def _resolve(ranked, scope, method, seed):
             raise ValueError("Missing a full official or Budget30 result for this seed")
         manifest, row = ranked[key]
         source = manifest["runs"][row["run"]]
-        setup = {k: manifest[k] for k in ENVIRONMENT} | {k: source.get(k) for k in IMPLEMENTATION}
+        setup = _setup(manifest, row)
+        if setup is None:
+            raise ValueError("Incomplete recipe provenance")
         if (
-            not source.get("upstream")
-            or not valid_digest(source.get("adapter_sha256"))
-            or not all(valid_digest(source.get(k)) for k in ("checkpoint_sha256", "policy_sha256"))
+            not all(valid_digest(source.get(k)) for k in ("checkpoint_sha256", "policy_sha256"))
             or (manifest["scope"], row["method"], row["recipe"], row["seed"]) != key
             or manifest["recipe"] != recipe
             or row["count"] != manifest["clips"]
-            or stamps
-            and setup != stamps[0]["setup"]
         ):
             raise ValueError("Different training implementation, library, hardware or evaluation protocol")
+        if stamps and (diff := _differences(setup, stamps[0]["setup"])):
+            raise ValueError(f"Recipe settings differ in {', '.join(sorted(diff))}")
         pair.append((manifest, row, source))
         # Do not bind unrelated seeds, timing trials or changes in frontier membership.
         stamps.append(
@@ -187,6 +202,22 @@ def attach(paths, ranked):
         view = {"profiles": data["profiles"], "seconds": [left["seconds"], right["seconds"]]}
         for row in (left, right):
             row["recipe_pair"] = view
+    hardware = {"gpu", "memory_mib", "driver"}
+    sections = {
+        "training implementation": set(IMPLEMENTATION),
+        "hardware or driver": hardware,
+        "library or evaluation protocol": set(ENVIRONMENT) - hardware,
+    }
+    for (scope, method, recipe, seed), (manifest, left) in ranked.items():
+        if recipe != "official" or seed not in RULES["formal_seeds"] or "recipe_pair" in left:
+            continue
+        other = ranked.get((scope, method, "budget30", seed))
+        if other is None:
+            continue
+        a, b = _setup(manifest, left), _setup(*other)
+        if a and b and (diff := _differences(a, b)):
+            for row in (left, other[1]):
+                row["recipe_mismatch"] = [name for name, keys in sections.items() if diff & keys]
 
 
 def publish(args):

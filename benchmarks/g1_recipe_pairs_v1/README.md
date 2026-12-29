@@ -7,6 +7,15 @@ verified full replay. Both runs start from scratch with the same method
 and seed. The official stopping rule, update schedule or data rotation
 can differ. The two policies belong to separate rankings.
 
+The pairing check requires the same trainer and observer revisions.
+For [NablaMimic](../../docs/nabla.md), the official runs recorded an
+extra trainer clock before publishing each checkpoint. Their launcher
+also changed the device reservation and audit logic. The motion cache
+and residual adapter match, but the launcher and training script hashes
+differ. Read the two recipes independently. The
+[development table](../g1_dev_v1/#how-much-of-the-library-was-available-during-training)
+records the motions available to each sampler.
+
 ## XMimic on BONES-129K
 
 For [seed 1](xm-s1.json), the official save reached disk at 61.64 s
