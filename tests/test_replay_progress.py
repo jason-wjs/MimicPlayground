@@ -214,6 +214,38 @@ def test_capacity_rejects_two_queues_for_the_same_final_save(tmp_path, monkeypat
         queue(SimpleNamespace(directory=q, additional=[other], operation="progress", steps_per_core_s=1200))
 
 
+@pytest.mark.parametrize("reuse", [True, False])
+def test_starting_full_replay_retains_the_queued_budget_without_inventing_progress(tmp_path, reuse):
+    run = tmp_path / "training"
+    run.mkdir()
+    save(run / "run.json", {"scope": "full323k", "protocol": "full323k-g1-h100-v1", "status": "completed"})
+    save(run / "checkpoints.json", [{"file": "last.pt"}])
+    key = "c" * 64
+    path = tmp_path / (key + ".json")
+    args = SimpleNamespace(directory=tmp_path, operation="progress", steps_per_core_s=1250)
+    job = {"run": str(run), "select": ["last"], "stage": "final", "reuse_nominal": reuse}
+
+    def snapshot(state, **options):
+        save(path, {"id": key, "job": job | options, "priority": 1, "submitted": 1, "state": state})
+        return queue(args)
+
+    waiting = snapshot("queued")
+    startup = snapshot("running")
+    assert waiting["work"] == startup["work"]
+    assert startup["work"]["remaining_steps"] == (3 - int(reuse)) * 216_183_443
+    assert startup["jobs"][0]["partial"] == []
+    assert startup["jobs"][0]["estimate_basis"] == "before_journal"
+    for state in ("failed", "blocked"):
+        assert snapshot(state)["work"]["omitted"] == {"unavailable": 1}
+    assert snapshot("running", unresolved="100")["work"]["omitted"] == {"selection": 1}
+    assert not (run / "eval").exists()
+    stage = run / "eval/last.pt"
+    (stage / ".final.partial").mkdir(parents=True)
+    assert snapshot("running")["work"]["omitted"] == {"unavailable": 1}
+    (stage / ".final.partial").rename(stage / "final")
+    assert snapshot("running")["work"]["omitted"] == {"unavailable": 1}
+
+
 def test_capacity_treats_waiting_training_and_pending_publication_as_unknown(tmp_path):
     run = tmp_path / "training"
     run.mkdir()

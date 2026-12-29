@@ -81,15 +81,26 @@ class WorkEstimate:
         if job.get("reuse_nominal"):
             profiles = profiles[1:]
         total = (dataset.frames - dataset.clips) * len(profiles)
-        if not profiles or (folder / stage).exists():
-            raise ValueError("Already published or invalid stage")
+        if not profiles:
+            raise ValueError("Invalid stage")
         # Advisory only. Avoid reading weights, ONNX files, the store or XML during a progress scan.
         record = ledger[names.index(name)]
         key = None
         if valid_digest(record.get("sha256")):
             fields = info, record, job.get("batch"), job.get("xml")
             key = hashlib.sha256(json.dumps(fields, sort_keys=True, allow_nan=False).encode()).digest()
-        if row["state"] == "queued" and not (folder / f".{stage}.partial").exists():
+        # Dispatch starts before export and store verification. Keep the full
+        # budget during that gap, without treating it as observed throughput.
+        waiting = (
+            row["state"] in ("queued", "running")
+            and not row["partial"]
+            and not (folder / f".{stage}.partial").exists()
+        )
+        if (folder / stage).exists():
+            raise ValueError("Already published")
+        if waiting:
+            if row["state"] == "running":
+                row["estimate_basis"] = "before_journal"
             return (folder, stage), total, key, profiles
         (obs,) = row["partial"]
         if obs["checkpoint"] != name or obs["total_steps"] != total or tuple(obs["profiles"]) != profiles:

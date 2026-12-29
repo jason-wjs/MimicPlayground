@@ -681,7 +681,11 @@ run. Use `--select last` or a single file from the checkpoint ledger.
 A queued full three-condition job contributes three times
 the library's control steps. A job with `--reuse-nominal` contributes
 only two, assuming the nominal replay will pass verification. A running
-or interrupted job gets credit for every checksummed batch, including
+job with `estimate_basis: before_journal` has been claimed but has no
+published result or replay journal yet. During export and store checks
+it still contributes its queued budget. This marker alone cannot
+confirm that the worker is alive. If it persists, inspect the dispatcher.
+A running or interrupted job gets credit for every checksummed batch, including
 the unexecuted remainder of a motion that terminated early. Two queues
 targeting the same stage and save are rejected, even if one uses
 `last` and the other uses the filename.
