@@ -183,12 +183,10 @@ def test_any_profile_gives_a_single_vote_per_source_and_binds_its_selection(fixt
     assert json.loads(result.read_bytes())["ids"] == [2, 4]
 
 
-@pytest.mark.parametrize("fault", ["missing", "live", "invalid", "duration"])
-def test_perturbation_nominations_require_verified_completed_sources(fixture, tmp_path, fault):
-    xml, _, journal, out = fixture
+@pytest.mark.parametrize("fault", ["missing", "invalid", "duration"])
+def test_bad_completed_perturbation_sources_are_rejected(fixture, tmp_path, fault):
+    xml, _, _, out = fixture
     path = completed(fixture, tmp_path, split="quick" if fault == "missing" else "dev")
-    if fault == "live":
-        path = journal("a", [2], profiles=PROFILES).path
     if fault == "duration":
         rows = [json.loads(line) for line in (path / "clips.jsonl").read_text().splitlines()]
         rows[0]["dr"]["progress"] = 0.5
@@ -200,6 +198,114 @@ def test_perturbation_nominations_require_verified_completed_sources(fixture, tm
         nominations.freeze(
             tmp_path, xml, [path], out, 2, from_profile="alien" if fault == "invalid" else "any"
         )
+    assert not out.exists()
+
+
+def stress_parts(fixture, *, reused=False, fault=None):
+    _, _, journal, _ = fixture
+    audit = {
+        "count": 5,
+        "clips_sha256": "b" * 64,
+        "summary_sha256": "c" * 64,
+        "replay_s": 2.5,
+    }
+    if fault == "digest":
+        audit["clips_sha256"] = "broken"
+    if fault == "count":
+        audit["count"] = 4
+    key = "dr" if fault == "reuse" else "nominal"
+    extra = {"reused_profiles": {key: audit}} if reused else {}
+    live = journal("a", [0], profiles=PROFILES, **extra)
+    for index in (0, 2):
+        rows = json.loads(live.file(index).read_bytes().split(b"\n")[1])
+        for row in rows:
+            if reused:
+                del row["nominal"]
+            row["delay20"]["failed"] = row["id"] == 2
+            row["dr"]["failed"] = row["id"] == 3
+        live.seal(index, rows)
+    return live
+
+
+@pytest.mark.parametrize(
+    ("profile", "expected"),
+    [("nominal", [0]), ("any", [0, 2, 3]), ("delay20", [2]), ("dr", [3]), ("stress", [2, 3])],
+)
+@pytest.mark.parametrize("reused", [False, True])
+def test_live_nominations_only_use_freshly_simulated_conditions(fixture, tmp_path, profile, expected, reused):
+    xml, _, _, out = fixture
+    live = stress_parts(fixture, reused=reused)
+    if reused and profile in ("nominal", "any"):
+        with pytest.raises(ValueError, match="fresh"):
+            nominations.freeze(tmp_path, xml, [live.path], out, 5, from_profile=profile)
+        assert not out.exists()
+        return
+    summary = nominations.freeze(tmp_path, xml, [live.path], out, 5, from_profile=profile)
+    frozen = json.loads(out.read_bytes())
+    assert summary["parts"] == 2 and frozen["ids"] == expected
+    assert frozen.get("from_profile", "nominal") == profile
+    source = frozen["sources"][0]
+    assert source["inputs_sha256"] == sha(live.path / "inputs.json")
+    assert source["parts"] == 2
+
+
+@pytest.mark.parametrize("profile", ["any", "delay20", "dr", "stress"])
+def test_nominal_batches_cannot_supply_missing_stress_outcomes(fixture, tmp_path, profile):
+    xml, _, journal, out = fixture
+    with pytest.raises(ValueError, match="fresh"):
+        nominations.freeze(tmp_path, xml, [journal("a", [2]).path], out, 5, from_profile=profile)
+    assert not out.exists()
+
+
+def test_stress_list_combines_live_and_completed_votes_and_skips_prior_ids(
+    fixture, tmp_path, capsys, monkeypatch
+):
+    xml, select, _, out = fixture
+    live = stress_parts(fixture, reused=True)
+    done = completed(fixture, tmp_path)
+    prior = tmp_path / "first.json"
+    args = [
+        "mplay",
+        "nominate-failures",
+        live.path,
+        done,
+        "--store",
+        tmp_path,
+        "--xml",
+        xml,
+        "--out",
+        prior,
+        "--from-profile",
+        "stress",
+        "--limit",
+        "1",
+    ]
+    monkeypatch.setattr(sys, "argv", list(map(str, args)))
+    cli.main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["from_profile"] == "stress" and result["policies"] == result["parts"] == 2
+    # Both sources failed 2. Two failures on 1 in the same policy still give it one vote.
+    assert json.loads(prior.read_bytes())["ids"] == [2]
+    nominations.freeze(tmp_path, xml, [live.path, done], out, 5, exclude=[prior], from_profile="stress")
+    info, chosen = score.witness_selection(tmp_path, out, xml, select, expected=sha(out))
+    assert [row[0] for row in chosen] == [1, 3, 4]
+    assert info["scope"] == "subset" and info["split"] == "witness"
+
+
+@pytest.mark.parametrize("fault", ["missing", "extra", "steps", "progress", "digest", "count", "reuse"])
+def test_live_stress_sources_need_exact_profile_rows_and_reuse_metadata(fixture, tmp_path, fault):
+    xml, _, _, out = fixture
+    live = stress_parts(fixture, reused=True, fault=fault)
+    rows = json.loads(live.file(0).read_bytes().split(b"\n")[1])
+    if fault == "missing":
+        del rows[0]["dr"]
+    if fault == "extra":
+        rows[0]["nominal"] = rows[0]["delay20"]
+    if fault in ("steps", "progress"):
+        rows[0]["dr"][fault] = 0
+    live.seal(0, rows)
+    with pytest.raises(ValueError):
+        nominations.freeze(tmp_path, xml, [live.path], out, 32, from_profile="delay20")
     assert not out.exists()
 
 

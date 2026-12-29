@@ -369,20 +369,39 @@ sealed batches from live journals. When a journal finishes, use the
 published directory for future lists. A single full baseline is also
 available directly through the `tail` stage.
 
-By default the command uses only nominal failures. On completed
-three-condition replays, `--from-profile delay20` or `--from-profile dr`
-can instead nominate motions that failed under a perturbation. Use
-`--from-profile any` to consider all three conditions. A policy casts at
-most one vote per motion, even when several conditions failed. These
-options require finished `dev` or `final` directories and record the
-selection rule in the private file. For example, to look for difficult
-motions even when a final policy has no nominal failures, run
+By default the command uses only nominal failures. Choose
+`--from-profile delay20` or `--from-profile dr` to nominate motions that
+failed under one perturbation. Use `stress` for either perturbation and
+`any` for any of the three conditions. Each policy casts at most one
+vote per motion. The private list records the selection rule and source
+checksums.
+
+For example, to look for difficult motions even when a final policy
+has no nominal failures, run
 
 ```bash
 .venv/bin/mplay nominate-failures --store "$STORE" --from-profile any \
   --limit 24 --out "$PRIVATE/three-conditions.json" \
   "$FIRST/eval/$CK1/final" "$SECOND/eval/$CK2/final"
 ```
+
+Live batches must contain every requested condition. When a final
+replay uses `--reuse-nominal`, the sealed batches contain only new
+delay and randomized outcomes. Use `stress`, `dr` or `delay20` on that
+journal. For nominal failures, use the complete `nominal` directory.
+To use `any`, wait for the combined `final` directory or use a replay
+that runs all three conditions from scratch.
+
+```bash
+.venv/bin/mplay nominate-failures --store "$STORE" --from-profile stress \
+  --exclude "$ids" --out "$PRIVATE/stress.json" --limit 128 \
+  "$FIRST/eval/$CK1/.final.partial" "$SECOND/eval/$CK2/final"
+```
+
+This checks the batch contents, selection, per-condition durations
+and control outcomes. It skips the unfinished portion of the journal.
+Long motions usually run first. Do not estimate a failure rate from the
+selected motions or from a partial journal.
 
 The command never publishes a score or updates a source. It fails if
 the requested conditions supply no failures, if a completed source

@@ -2,7 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
-from . import benchmark, execution, quality, replay_benchmark, replay_queue
+from . import benchmark, execution, nominations, quality, replay_benchmark, replay_queue
 from .boards import boards, coverage, load_runs, milestone
 from .catalog import BONES, FULL, for_scope, for_store
 from .compare import RULES, compare, read
@@ -68,9 +68,9 @@ def main():
     c.add_argument("--limit", type=int, default=32)
     c.add_argument(
         "--from-profile",
-        choices=(*PROFILES, "any"),
+        choices=tuple(nominations.PROFILE_SETS),
         default="nominal",
-        help="Select candidates from these failures. Stress conditions require completed replays.",
+        help="Use stress for delay20 or dr failures. Live batches must simulate every selected condition.",
     )
     c.add_argument(
         "--exclude", type=Path, action="append", default=[], help="Omit motions from a prior private list"
@@ -359,15 +359,11 @@ def main():
             allow_legacy=a.allow_legacy,
         )
     elif a.cmd == "nominate-failures":
-        from .nominations import freeze
-
-        result = freeze(
+        result = nominations.freeze(
             a.store, a.xml, a.sources, a.out, a.limit, exclude=a.exclude, from_profile=a.from_profile
         )
     elif a.cmd == "nominate-starts":
-        from .nominations import freeze_starts
-
-        result = freeze_starts(a.store, a.xml, a.discovery, a.out, a.limit, exclude=a.exclude)
+        result = nominations.freeze_starts(a.store, a.xml, a.discovery, a.out, a.limit, exclude=a.exclude)
     elif a.cmd == "replay-bench":
         result = replay_benchmark.run(a)
     elif a.cmd == "check-controller":

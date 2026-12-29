@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 import re
 from collections import Counter
@@ -17,6 +18,7 @@ from .replay_progress import read_part
 from .sim import PROFILES
 
 SCHEMA = "mplay-witness-candidates-v1"
+PROFILE_SETS = {p: (p,) for p in PROFILES} | {"stress": ("delay20", "dr"), "any": PROFILES}
 PUBLISHED_PROFILES = {
     "quick": ({"nominal"},),
     "screen": ({"nominal"},),
@@ -47,6 +49,15 @@ def _failure(sample, length):
     return sample["failed"]
 
 
+def _vote(row, length, profiles, wanted):
+    """Validate every outcome, even if another condition already supplied a vote."""
+    failed = False
+    for profile in profiles:
+        if _failure(row[profile], length) and profile in wanted:
+            failed = True
+    return failed
+
+
 def _completed(folder, view, xml_digest, from_profile):
     """Accept only published, re-aggregated observations on an exact standard selection."""
     manifest, clips = folder / "summary.json", folder / "clips.jsonl"
@@ -65,13 +76,11 @@ def _completed(folder, view, xml_digest, from_profile):
         raise ValueError("Different store, fixture or clip IDs in completed replay")
     if from_profile != "nominal" and set(data["profiles"]) != set(PROFILES):
         raise ValueError("Perturbation nominations require completed three-profile replays")
-    # Validate every selected duration, even after another condition supplies a vote.
     profiles = PROFILES if from_profile != "nominal" else ("nominal",)
     failed = set()
     for i, start, end, _ in bounds:
-        for profile in profiles:
-            if _failure(rows[i][profile], end - start - 1) and from_profile in ("any", profile):
-                failed.add(i)
+        if _vote(rows[i], end - start - 1, profiles, PROFILE_SETS[from_profile]):
+            failed.add(i)
     return {
         "policy_sha256": policy,
         "summary_sha256": hashes[0],
@@ -81,22 +90,48 @@ def _completed(folder, view, xml_digest, from_profile):
     }, failed
 
 
-def _source(folder, identity, ordered, xml_digest):
+def _fresh_profiles(meta):
+    """A final replay that reuses nominal stores only the two new conditions in its seals."""
+    profiles = tuple(meta["profiles"])
+    if "reused_profiles" not in meta:
+        return profiles
+    reused = meta["reused_profiles"]
+    if profiles != PROFILES or not isinstance(reused, dict) or set(reused) != {"nominal"}:
+        raise ValueError("Only a full three-condition replay can reuse nominal results")
+    audit = reused["nominal"]
+    if (
+        not isinstance(audit, dict)
+        or type(audit.get("count")) is not int
+        or audit["count"] != meta["clips"]
+        or not valid_digest(audit.get("summary_sha256"))
+        or not valid_digest(audit.get("clips_sha256"))
+        or type(audit.get("replay_s")) not in (int, float)
+        or not math.isfinite(audit["replay_s"])
+        or audit["replay_s"] <= 0
+    ):
+        raise ValueError("Invalid nominal reuse record")
+    return PROFILE_SETS["stress"]
+
+
+def _source(folder, identity, ordered, xml_digest, from_profile):
     manifest = (folder / "inputs.json").read_bytes()
     data = json.loads(manifest)
     meta, size = data["inputs"], data["size"]
-    profiles, policy = meta["profiles"], meta["policy_sha256"]
+    policy = meta["policy_sha256"]
     if (
         any(meta.get(k) != v for k, v in identity.items())
         or meta["clips"] != len(ordered)
         or meta["xml_sha256"] != xml_digest
-        or profiles not in (["nominal"], list(PROFILES))
-        or "reused_profiles" in meta
+        or meta["profiles"] not in (["nominal"], list(PROFILES))
         or not valid_digest(policy)
         or type(size) is not int
         or size < 1
     ):
-        raise ValueError("Expected a matching full replay with fresh nominal batches")
+        raise ValueError("Expected a matching full replay")
+    profiles = _fresh_profiles(meta)
+    wanted = PROFILE_SETS[from_profile]
+    if not set(wanted).issubset(profiles):
+        raise ValueError(f"Requested {from_profile} failures need fresh batches for every chosen profile")
     token = hashlib.sha256(manifest).digest()
     snapshot = hashlib.sha256()
     failed = set()
@@ -111,7 +146,7 @@ def _source(folder, identity, ordered, xml_digest):
         for row, (i, start, end, _) in zip(rows, expected, strict=True):
             if set(row) != {"id", *profiles} or type(row["id"]) is not int or row["id"] != i:
                 raise ValueError("Replay part differs from the evaluation order")
-            if _failure(row["nominal"], end - start - 1):
+            if _vote(row, end - start - 1, profiles, wanted):
                 failed.add(i)
     if not files or (folder / "inputs.json").read_bytes() != manifest:
         raise ValueError("Expected a stable journal with at least one sealed batch")
@@ -127,7 +162,7 @@ def freeze(store, xml, sources, out, limit, *, exclude=(), from_profile="nominal
     """One vote per policy. Prefer shorter clips at equal votes to bound CPU cost."""
     if not 1 <= limit <= SIZES["screen"]:
         raise ValueError("Limit must be between 1 and 4096")
-    if from_profile not in (*PROFILES, "any"):
+    if from_profile not in PROFILE_SETS:
         raise ValueError("Unknown failure nomination profile")
     provenance = {} if from_profile == "nominal" else {"from_profile": from_profile}
     identity, bounds = selection(store, "full", False)
@@ -150,9 +185,7 @@ def freeze(store, xml, sources, out, limit, *, exclude=(), from_profile="nominal
         if (source / "summary.json").is_file():
             audit, failed = _completed(source, view, xml_digest, from_profile)
         else:
-            if from_profile != "nominal":
-                raise ValueError("Perturbation nominations require completed replays")
-            audit, failed = _source(source, identity, ordered, xml_digest)
+            audit, failed = _source(source, identity, ordered, xml_digest, from_profile)
         key = audit["policy_sha256"]
         if key in policies:
             raise ValueError("Use distinct source policies")
