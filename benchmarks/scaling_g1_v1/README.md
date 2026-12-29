@@ -150,6 +150,17 @@ PartyMimic and XMimic differed by 0.076 mm in the nominal mean. XMimic had lower
 
 For NablaMimic, all 65 working-set shards had been loaded before each measured checkpoint. The final saves captured 2,880, 2,880 and 2,816 updates. Loading a shard does not imply that every motion contributed to a gradient. On eight reserved sources per seed, the largest absolute difference between the ONNX and pinned JAX outputs was below 0.000002 for both the raw residual and normalized action.
 
+## One-hour library pairs
+
+The [one-hour report](long3600.json) currently covers seed 1 for each tracker. Both sides of a pair trained on the same physical H100 with identical initial compiler cache contents and the same loader. Both Full-323K policies completed all 296 references under every condition. On BONES-SEED, each policy missed one nominal clip and MimicNow also missed one delayed clip.
+
+| Seed 1 | Updates, BONES → Full | Nominal MPJPE, mm | 20 ms MPJPE, mm | DR MPJPE, mm | Nominal root XY, cm |
+|---|---:|---:|---:|---:|---:|
+| MimicNow | 17,059 → 9,435 | 18.414 → 16.334 | 19.311 → 17.560 | 19.589 → 17.723 | 12.26 → 9.07 |
+| PartyMimic | 28,825 → 25,150 | 10.682 → 9.396 | 10.934 → 9.197 | 11.065 → 9.641 | 30.57 → 26.99 |
+
+The paired errors above use 295 common nominal successes per tracker. The delayed comparison uses 295 for MimicNow and 296 for PartyMimic, and both randomized comparisons use 296. These are single-seed observations. The [one-hour protocol](#one-hour-training-on-matched-hardware) keeps this research run separate from the 30-minute ranking.
+
 ## Independent NablaMimic working-set study
 
 The [interim report](nabla_fast.json) contains one completed pair, seed 1, on the four-shard schedule. The 1,800-second budget produced 3,840 updates on BONES-SEED and 3,520 on Full-323K. The first saves after every shard became available occurred at 626.14 and 1,397.52 seconds. Availability does not establish that the trainer sampled every motion. This research recipe has a shorter replay window than the benchmark recipes.
