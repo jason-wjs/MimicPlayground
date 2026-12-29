@@ -111,6 +111,39 @@ Save times, data composition and dataset size can all change. This
 diagnostic measures tracking on shared training motions. Each policy
 keeps its own ranking and full-library denominator.
 
+### Does a change on the original motions repeat across seeds?
+
+The [transfer study](../benchmarks/scaling_g1_v1/) found lower average
+pose error on the held-out sample with a larger training set. A separate
+question is what happens to the motions both policies trained on. We
+specified this analysis after the held-out study and the first full
+nominal XMimic run, before the three final replays were available.
+
+Pair the six official XMimic final policies by seeds 1, 2 and 3.
+Use the identical BONES block described above. The primary comparison
+is the change in nominal local MPJPE on the motions **all six** finish.
+Calculate the mean over these motions for each seed, then average the
+three paired changes with equal weights. A negative change favors
+training on Full-323K. Report every seed, both directions of the
+coverage change and horizontal root error on the same motions.
+
+Also count the motions where both errors favor training on the same
+library in every seed, where the two errors favor different libraries,
+and where ties or reversals prevent a consistent direction. Keep these
+strict comparisons separate from the size of the mean change. With
+20 ms delay or randomized dynamics, compute the intersection again
+within that condition. Keep the three groups separate.
+
+Count failures over **all** motions for each source inside Full-323K,
+including those outside the six-policy intersection. A failure on
+every seed means all three policies trained on Full-323K failed the
+same motion under the same condition. Check the per-source counts
+against the [single-seed pairs](#did-the-larger-library-change-tracking-on-bones)
+and the aggregate pattern across all three sources against the Full
+condition report. Apply the same procedure to other complete cohorts.
+The training data, compute time and sometimes implementation change
+together. This comparison cannot separate their effects.
+
 ## Separate held-out check
 
 The original hold-out manifest supplies 296 candidate G1 clips outside the training extension. There is no observed overlap with the extension by source path, normalized recording label or exact qpos. The separate [window audit](../benchmarks/scaling_g1_v1/overlap.json) searched every training clip, including the unchanged BONES-SEED prefix. It found zero exact copies of a complete held-out 50 Hz joint sequence, even inside longer clips. The audit ignores the root transform and all velocities. It can miss partial copies, time shifts from resampling, new retargets and other near duplicates. This is a small test of transfer to the reserved sources. It never certifies training coverage.
