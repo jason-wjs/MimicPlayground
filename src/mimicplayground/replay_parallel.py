@@ -76,7 +76,7 @@ def _ready(options, attempted, active, slots):
 def _budget(options):
     try:
         total = queue.capacity(
-            queue.limits(),
+            queue.admission_limits(options),
             workers=options.workers,
             reserve_cpus=options.reserve_cpus,
             reserve_mib=options.reserve_mib,

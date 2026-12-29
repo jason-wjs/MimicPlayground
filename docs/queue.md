@@ -60,6 +60,38 @@ Run the drain again once capacity returns. The checks between batches
 still protect the reserve. With `--parallel-jobs`, every simultaneous job
 needs its own minimum. Latency measurements always run alone on one CPU.
 
+### Keep headroom for other projects
+
+If several applications share a Linux cgroup v2 allocation, the file
+cache can fill most of `memory.current`. Check the kernel's pressure
+readings and leave a separate allowance for other applications.
+For example, the following settings fit a shared 503 GiB allocation
+with a local eight-core assignment and a 350 GiB ceiling on the sum of
+`anon`, `shmem` and `slab`.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  .venv/bin/mplay queue run "$FULL_Q" --workers 8 --reserve-cpus 4 \
+  --reserve-mib 16384 --worker-mib 1536 --memory-wait-seconds 420 \
+  --max-anon-shmem-slab-mib 358400 --pause-on-full-psi
+```
+
+Both extra checks are optional. They read the dispatcher's cgroup.
+The ceiling uses the three byte counters from `memory.stat`. Remaining
+room under it limits the reserve and worker estimates even when clean
+file cache is reclaimable. This sum includes reclaimable slab and can
+overestimate memory that must stay resident. A positive `full avg60`
+in `memory.pressure` means all non-idle tasks in the group experienced
+memory stalls at the same time during the measurement period.
+
+Missing or invalid readings for an enabled check block dispatch. The
+checks apply before starting a job and at batch submission boundaries.
+Running batches can still allocate memory. After the wait expires, use
+the same queue command to resume a blocked job. A shared pool can also
+bound worker requests across participating dispatchers. It cannot reserve
+resources on behalf of unrelated applications. Set CPU affinity or worker
+limits to match your share of the node.
+
 ### Run independent jobs together
 
 For a queue of short development replays, try splitting the worker

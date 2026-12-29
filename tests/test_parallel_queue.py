@@ -114,6 +114,19 @@ def test_parallel_admission_stops_on_memory_pressure(tmp_path, monkeypatch):
     assert not any(j["attempts"] for j in result["jobs"])
 
 
+def test_shared_host_limit_blocks_before_parallel_pool_creation(tmp_path, monkeypatch):
+    from mimicplayground import replay_parallel
+
+    for name in ("a", "b"):
+        submit(tmp_path, name)
+    parallel(monkeypatch, lambda args: pytest.fail("Memory limit reached"))
+    monkeypatch.setattr(replay_parallel, "_executor", lambda *a: pytest.fail("No pool while blocked"))
+    monkeypatch.setattr(queue, "_cgroups", lambda: iter([tmp_path]))
+    (tmp_path / "memory.pressure").write_text("full avg60=2.00\n")
+    result = drain(tmp_path, monkeypatch, "--parallel-jobs", 2, "--workers", 4, "--pause-on-full-psi")
+    assert result["counts"] == {"blocked": 1, "queued": 1}
+
+
 def test_parallel_admission_preserves_the_minimum_for_each_replay(tmp_path, monkeypatch):
     for i in range(5):
         submit(tmp_path, str(i), priority=i)

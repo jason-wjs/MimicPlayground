@@ -131,17 +131,55 @@ def capacity(free, *, workers, reserve_cpus, reserve_mib, worker_mib):
     return min(count, workers or count, by_memory)
 
 
-def await_memory(minimum_mib, seconds):
+def admission_limits(options):
+    """Optionally apply shared-host ceilings to the dispatcher's own cgroup v2 readings."""
+    cap = getattr(options, "max_anon_shmem_slab_mib", None)
+    pause = getattr(options, "pause_on_full_psi", False)
+    if cap is None and not pause:
+        return limits()
+    cg = next(_cgroups())
+    try:
+        free = limits()
+        if pause:
+            lines = (cg / "memory.pressure").read_text().splitlines()
+            (row,) = (line for line in lines if line.startswith("full "))
+            avg = float(dict(field.split("=") for field in row.split()[1:])["avg60"])
+            if not math.isfinite(avg) or not 0 <= avg <= 100:
+                raise ValueError("Invalid full avg60")
+            if avg:
+                raise MemoryPressure(f"Memory PSI full avg60 is {avg}%")
+        if cap is not None:
+            stats = dict(line.split() for line in (cg / "memory.stat").read_text().splitlines())
+            values = [int(stats[k]) for k in ("anon", "shmem", "slab")]
+            if min(values) < 0:
+                raise ValueError("Invalid memory.stat counters")
+            # Round usage up. Clean page cache cannot offset this separate limit.
+            remaining = ((cap << 20) - sum(values)) // (1 << 20)
+            if remaining < 1:
+                raise MemoryPressure(f"Less than one MiB below the anon + shmem + slab cap of {cap} MiB")
+            free = free | {"available_mib": min(free["available_mib"], remaining)}
+        return free
+    except (OSError, KeyError, ValueError) as e:
+        raise MemoryPressure("Missing or invalid cgroup memory readings") from e
+
+
+def await_memory(minimum_mib, seconds, *, options=None):
     """Allow short page-cache reclamation stalls to clear before blocking a job."""
     if not math.isfinite(seconds) or seconds < 0 or minimum_mib < 0:
         raise ValueError("Use nonnegative memory and a finite wait")
     until = time.monotonic() + seconds
-    while (free := limits())["available_mib"] < minimum_mib:
+    while True:
+        try:
+            free = admission_limits(options)
+            if free["available_mib"] >= minimum_mib:
+                return free
+            reason = f"Memory headroom is below {minimum_mib} MiB"
+        except MemoryPressure as e:
+            reason = str(e)
         remaining = until - time.monotonic()
         if remaining <= 0:
-            raise MemoryPressure(f"Memory headroom is below {minimum_mib} MiB")
+            raise MemoryPressure(reason)
         time.sleep(min(1, remaining))
-    return free
 
 
 @contextmanager
@@ -234,7 +272,7 @@ def _execute(item, options, path, select):
         raise ValueError("Choose one available --latency-cpu for latency measurements")
     pause = options.memory_wait_seconds
     minimum = 1 if latency else getattr(options, "min_workers", 1)
-    free = await_memory(options.reserve_mib + minimum * options.worker_mib, pause)
+    free = await_memory(options.reserve_mib + minimum * options.worker_mib, pause, options=options)
     workers = capacity(
         free,
         workers=options.workers,
@@ -249,7 +287,7 @@ def _execute(item, options, path, select):
     args.verify_cached = True
 
     def guard():
-        await_memory(options.reserve_mib, pause)
+        await_memory(options.reserve_mib, pause, options=options)
 
     args.guard = guard
     pool = getattr(options, "pool", None)
@@ -343,6 +381,9 @@ def _serial(options):
 def drain(options):
     if options.worker_mib < 1:
         raise ValueError("Use a positive --worker-mib estimate")
+    cap = getattr(options, "max_anon_shmem_slab_mib", None)
+    if cap is not None and cap < 1:
+        raise ValueError("Use a positive --max-anon-shmem-slab-mib ceiling")
     pool = getattr(options, "pool", None)
     cpus, mib = getattr(options, "pool_cpus", None), getattr(options, "pool_mib", None)
     if any(v is not None for v in (pool, cpus, mib)) and (
@@ -403,6 +444,14 @@ def configure(sub, default_xml):
     c.add_argument("--reserve-cpus", type=int, default=2)
     c.add_argument("--reserve-mib", type=int, default=4096)
     c.add_argument("--worker-mib", type=int, default=1536)
+    c.add_argument(
+        "--max-anon-shmem-slab-mib",
+        type=int,
+        help="Additional limit on the sum of cgroup anon, shmem and slab, including worker estimates",
+    )
+    c.add_argument(
+        "--pause-on-full-psi", action="store_true", help="Pause if cgroup memory PSI full avg60 is positive"
+    )
     c.add_argument("--pool", type=Path, help="Shared admission directory for queues on this host")
     c.add_argument("--pool-cpus", type=int, help="Concurrent worker limit across this pool")
     c.add_argument("--pool-mib", type=int, help="Total worker memory estimates allowed across this pool")

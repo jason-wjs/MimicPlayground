@@ -294,6 +294,84 @@ def test_clean_active_cache_has_limited_credit_only_on_unstalled_hosts(tmp_path)
     assert mib() == 3 * 1024
 
 
+def test_opt_in_memory_limits_cover_live_workers_and_preserve_the_file_cache(tmp_path, monkeypatch, capsys):
+    from mimicplayground import replay_queue as q
+
+    spool = tmp_path / "queue"
+    save(tmp_path / "run.json", {"status": "completed"})
+    mplay(monkeypatch, capsys, "add", spool, tmp_path, "--smoke", "--python", sys.executable)
+    monkeypatch.setattr(q, "_cgroups", lambda: iter([tmp_path]))
+    monkeypatch.setattr(q, "limits", lambda: {"cpus": 48, "available_mib": 64000})
+    stat = tmp_path / "memory.stat"
+    pressure = tmp_path / "memory.pressure"
+
+    def write(mib):
+        stat.write_text(f"anon {mib << 20}\nshmem {1 << 30}\nslab {2 << 30}\nfile {300 << 30}\n")
+
+    pressure.write_text("full avg10=0.00 avg60=0.00 avg300=0.00 total=1\n")
+    options = (
+        "run",
+        spool,
+        "--workers",
+        8,
+        "--reserve-mib",
+        0,
+        "--worker-mib",
+        1024,
+        "--max-anon-shmem-slab-mib",
+        10 * 1024,
+        "--pause-on-full-psi",
+    )
+    write(7 * 1024)
+    monkeypatch.setattr(q, "score_run", lambda a: pytest.fail("cannot start at the ceiling"))
+    blocked = mplay(monkeypatch, capsys, *options)["jobs"][0]
+    assert blocked["state"] == "blocked" and blocked["attempts"] == 0
+    assert "anon" in blocked["error"]
+    write(5 * 1024)
+
+    def pressure_after_admission(args):
+        assert args.workers == 2
+        pressure.write_text("some avg60=0.00\nfull avg10=0.00 avg60=0.01 avg300=0.00 total=1\n")
+        args.guard()
+        pytest.fail("full PSI should pause a running job even with zero reserve")
+
+    monkeypatch.setattr(q, "score_run", pressure_after_admission)
+    blocked = mplay(monkeypatch, capsys, *options)["jobs"][0]
+    assert blocked["state"] == "blocked" and "avg60" in blocked["error"]
+    pressure.write_text("full avg10=0.00 avg60=0.00 avg300=0.00 total=2\n")
+    monkeypatch.setattr(q, "score_run", lambda a: a.guard() or {"scored": 1})
+    assert mplay(monkeypatch, capsys, *options)["counts"] == {"done": 1}
+
+
+@pytest.mark.parametrize("invalid", ["", "some avg60=0.00", "full avg60=nan", "full avg60=-0.1"])
+def test_requested_memory_guard_requires_valid_readings(tmp_path, monkeypatch, invalid):
+    from types import SimpleNamespace
+
+    from mimicplayground import replay_queue as q
+
+    monkeypatch.setattr(q, "_cgroups", lambda: iter([tmp_path]))
+    monkeypatch.setattr(q, "limits", lambda: {"cpus": 48, "available_mib": 64000})
+    (tmp_path / "memory.pressure").write_text(invalid)
+    with pytest.raises(q.MemoryPressure):
+        q.await_memory(1, 0, options=SimpleNamespace(pause_on_full_psi=True))
+    (tmp_path / "memory.stat").write_text("anon 5\nslab 50\n")
+    with pytest.raises(q.MemoryPressure):
+        q.await_memory(1, 0, options=SimpleNamespace(max_anon_shmem_slab_mib=350 * 1024))
+
+
+def test_optional_pressure_guard_waits_for_recovery(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from mimicplayground import replay_queue as q
+
+    monkeypatch.setattr(q, "_cgroups", lambda: iter([tmp_path]))
+    monkeypatch.setattr(q, "limits", lambda: {"cpus": 48, "available_mib": 64000})
+    psi = tmp_path / "memory.pressure"
+    psi.write_text("full avg60=0.01")
+    monkeypatch.setattr(q.time, "sleep", lambda s: psi.write_text("full avg60=0.00"))
+    assert q.await_memory(100, 5, options=SimpleNamespace(pause_on_full_psi=True))["available_mib"] == 64000
+
+
 def test_memory_pressure_blocks_before_the_next_batch_and_allows_retry(tmp_path, monkeypatch, capsys):
     from mimicplayground import replay_queue as q
 
