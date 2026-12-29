@@ -302,12 +302,13 @@ A single nominal failure rules a save out of the 100% speedrun.
 | 384 | 8 | 0 | 8 | 160 | 87,552 | 98.79 |
 | 4,159 | 8 | 1 | 7 | 30,200 | 29,463,135 | 14,722.60 |
 | 4,181 | 7 | 0 | 7 | 154 | 40,943 | 89.94 |
+| 4,359 | 7 | 0 | 7 | 1,246 | 1,472,345 | 2,720.71 |
 
 Each row gives incremental cost and the resulting common set. The
 initial alignment took two passes. Each replay used one worker except
 the round ending at 4,159, which used two. Across all nine runs, the
-initial selections and these rounds together used 45,636 rollouts,
-39,135,023 steps and 27,884.31 seconds summed across replays. This
+initial selections and these rounds together used 46,882 rollouts,
+40,607,368 steps and 30,605.03 seconds summed across replays. This
 sum measures elapsed time per replay, including periods of contention.
 
 - From 32 to 76 motions, nominations used 16 development policies and
@@ -331,6 +332,11 @@ sum measures elapsed time per replay, including periods of contention.
 - At 4,181 all three XMimic Official nominal replays were complete.
   Of the 126 motions that failed at least once, 104 had already been
   screened. All seven remaining saves finished the other 22 motions.
+- At 4,359 we used 1,868 sealed batches from the three
+  ongoing Official XMimic stress replays. We found 199 motions that
+  failed under delay or randomized dynamics. Of these, 21 had already
+  been screened. The other 178 produced no nominal failures. Only the
+  fresh nominal replays count toward exclusion.
 
 The [development audit](../g1_dev_v1/full323k.json) records the
 accumulated costs. Of 568 Budget30 saves across seeds 1–3, **561**

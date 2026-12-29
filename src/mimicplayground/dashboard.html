@@ -1724,7 +1724,7 @@ function inspect(r){
     speed?"Coverage evidence":isFront(r)?"Pareto frontier":"Fixed budget");
   const name=node("h2",box);dot(name,r.method);name.append(document.createTextNode(title(r)));
   const tag=curve?fmt(r.screenFailures)+" / 4,096 failed":speed?(statusText[r.certificate]||"Unavailable"):
-    !r.failed?"Full nominal coverage":fmt(r.failed)+" nominal failures";
+    !r.failed?"Full nominal coverage":r.failed===1?"1 nominal failure":fmt(r.failed)+" nominal failures";
   node("span",box,tag,"pill"+((curve?r.screenFailures:speed?!r.certified:r.failed)?" warn":""));
   const dl=node("dl",box);
   const fields=curve?["seconds","screenError"]:speed?["certified","observed",qualityView()?"next_save_s":"resolution"]:
@@ -2722,7 +2722,8 @@ if(dev.length){
         const i=Number(step.value)-1,s=history[i];
         Array.from(strip.children).forEach((bar,j)=>bar.setAttribute("aria-current",String(j===i)));
         const outcome=s.failure_floor>max?"Ruled out":s.full_nominal?"Full pass":"Needs evidence";
-        const detail=s.full_nominal?fmt(s.failure_floor)+" failures in the full replay":s.failure_floor?"At least "+fmt(s.failure_floor)+" failures":"No verified failures on file";
+        const failures=fmt(s.failure_floor)+(s.failure_floor===1?" failure":" failures");
+        const detail=s.full_nominal?failures+" in the full replay":s.failure_floor?"At least "+failures:"No verified failures on file";
         const label="Save "+(i+1)+" of "+history.length+" · "+fmt(s.seconds,2)+" s · "+outcome+" · "+detail;
         step.setAttribute("aria-valuetext",label);text("auditCaption",label);
         get("auditLink").href="#coverage/"+[dataset().scope,run.recipe,run.method,run.seed,target,i+1]

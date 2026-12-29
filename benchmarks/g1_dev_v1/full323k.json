@@ -5053,10 +5053,10 @@
         },
         "witness": {
           "saves": 66,
-          "replays": 257,
-          "clip_replays": 30650,
-          "steps": 28360371,
-          "replay_s": 17613.36368707195,
+          "replays": 264,
+          "clip_replays": 31896,
+          "steps": 29832716,
+          "replay_s": 20334.07575467229,
           "min_workers": 1,
           "max_workers": 2,
           "unique_exclusions": {

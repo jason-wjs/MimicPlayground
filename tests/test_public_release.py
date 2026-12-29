@@ -641,7 +641,7 @@ def test_full_witness_table_accounts_for_every_round_after_alignment():
     assert counts[-1][3] == sum(not p["failure_floor"] for r in runs for p in r["nominal_trace"])
 
 
-def test_full_candidates_share_at_least_4181_motion_checks_without_certifying_them():
+def test_full_candidates_share_at_least_4359_motion_checks_without_certifying_them():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
     formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
@@ -652,7 +652,7 @@ def test_full_candidates_share_at_least_4181_motion_checks_without_certifying_th
         ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5 + 3 * 9, 0),
         ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + (4159 - 69), 0),
         ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 19, 0),
-        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (4181 - 69), 7),
+        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (4359 - 69), 7),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"
