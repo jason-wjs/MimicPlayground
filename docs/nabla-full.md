@@ -21,18 +21,26 @@ CUDA_VISIBLE_DEVICES="" .venv/bin/python "$STUDY" cache --store "$FULL_STORE" \
 
 The four largest shards together hold 5,518,713 frames. Each working set uses this padded capacity. Using eight shards would require 11,005,301 frames. The same 2,000-clip shard size on BONES needs 6,053,563 frames for eight shards. These sizes describe reference tables only. Device memory also includes the engine, model, replay buffer and allocator reservations.
 
+One four-worker build on local SSD took 2,467 seconds including source verification. The 162 shards and index occupied 219,268,670,808 bytes (204.2 GiB) for 216,506,882 frames. The largest individual worker reached 3.44 GiB RSS. Concurrent processes reached 13.1 GiB summed RSS in periodic samples, which can count shared pages more than once. A separate preflight took 77 seconds to verify the source and 119 seconds to verify the cache. These times depend on the host and file cache. To run the checks while a previous job holds the GPU lock, add `--wait-seconds` with enough time to acquire the lock once validation finishes.
+
 ## Run a probe and a fresh study
 
-Use private compiler caches because compiled constants may contain licensed reference frames. The example uses a preallocated BFC pool on a dedicated card. Set `CUDA_VISIBLE_DEVICES` to the allocated GPU and `GPU_LOCK` to its shared lock file. The [reservation options](execution.md) also support an absolute release deadline.
+Use fresh private compiler directories because compiled constants may contain licensed reference frames. The Bash example uses a preallocated BFC pool on a dedicated card and GNU `cp` to copy the warmed compiler cache. Set `CUDA_VISIBLE_DEVICES` to the allocated GPU and `GPU_LOCK` to its shared lock file. The [reservation options](execution.md) also support an absolute release deadline.
 
 ```bash
 export XLA_PYTHON_CLIENT_ALLOCATOR=bfc XLA_PYTHON_CLIENT_PREALLOCATE=true XLA_CLIENT_MEM_FRACTION=0.90
-export DK_CACHE_DIR=$PWD/runs/nabla-full-compiler/engine
-export JAX_COMPILATION_CACHE_DIR=$PWD/runs/nabla-full-compiler/jax
+function use_nabla_study_cache() {
+  export DK_CACHE_DIR="$1/engine" JAX_COMPILATION_CACHE_DIR="$1/jax" CUDA_CACHE_PATH="$1/cuda"
+  mkdir -p "$DK_CACHE_DIR" "$JAX_COMPILATION_CACHE_DIR" "$CUDA_CACHE_PATH"
+}
+WARM=$PWD/runs/nabla-full-compiler
+use_nabla_study_cache "$WARM"
 COMMON=(--repo "$REPO" --store "$FULL_STORE" --cache "$CACHE" --python "$NB" \
         --gpu-lock "$GPU_LOCK" --sample-gpu 2 --workers 4)
 .venv/bin/python "$STUDY" train "${COMMON[@]}" --seed 0 --probe --out runs/nabla-full-probe
 RUN=$PWD/runs/nabla-full-s1
+mkdir "$RUN-compiler" && cp -a --reflink=auto "$WARM/." "$RUN-compiler/" &&
+use_nabla_study_cache "$RUN-compiler" &&
 .venv/bin/python "$STUDY" train "${COMMON[@]}" --seed 1 --out "$RUN"
 CUDA_VISIBLE_DEVICES="" .venv/bin/mplay score-run "$RUN" --store "$FULL_STORE" \
   --python "$MN" --stage quick --workers 2
@@ -52,13 +60,16 @@ The capture command gathers eight ten-decision histories from the Full-323K quic
 Use `--bones-control` with the original local-v003 store and its [BONES cache](nabla.md#prepare-the-environments-and-cache). This option verifies the exact library and state digests of the BONES prefix in Full-323K. It trains the same network with the same four-shard width, 64-update exchange and save intervals, replay capacity and external clock. The manifests distinguish `bones-fast-rotation` and `full-fast-rotation` from `budget30` and `official`.
 
 ```bash
-export DK_CACHE_DIR=$PWD/runs/nabla-control-compiler/engine
-export JAX_COMPILATION_CACHE_DIR=$PWD/runs/nabla-control-compiler/jax
+WARM=$PWD/runs/nabla-control-compiler
+use_nabla_study_cache "$WARM"
 CONTROL=(--bones-control --repo "$REPO" --store "$BONES_STORE" --cache "$BONES_CACHE" \
          --python "$NB" --gpu-lock "$GPU_LOCK" --sample-gpu 2)
 CUDA_VISIBLE_DEVICES="" .venv/bin/python "$STUDY" plan --bones-control --store "$BONES_STORE"
 .venv/bin/python "$STUDY" train "${CONTROL[@]}" --seed 0 --probe --out runs/nabla-control-probe
-.venv/bin/python "$STUDY" train "${CONTROL[@]}" --seed 1 --out runs/nabla-control-s1
+RUN=$PWD/runs/nabla-control-s1
+mkdir "$RUN-compiler" && cp -a --reflink=auto "$WARM/." "$RUN-compiler/" &&
+use_nabla_study_cache "$RUN-compiler" &&
+.venv/bin/python "$STUDY" train "${CONTROL[@]}" --seed 1 --out "$RUN"
 ```
 
 Repeat the export and parity steps above with the control run and `BONES_STORE`. For multiple seeds, start each from a separate copy of its dataset's probe cache. Record the physical GPU and any remaining compilation. Compare the same seeds on the [common held-out G1 motions](full323k.md) using `tools/full_heldout.py`. In-library splits differ across stores.
