@@ -196,6 +196,37 @@ def _check_windows(windows):
                 raise ValueError("Overlapping histories reveal a skipped save before a cutoff")
 
 
+def _link_windows(groups):
+    """Dropping checkpoint constraints can only enlarge the shared set for the same seeds."""
+    by_trial = defaultdict(list)
+    for i, group in enumerate(groups):
+        key = tuple(group[k] for k in ("scope", "method", "recipe", "budget_s", "layout", "axis"))
+        seeds = tuple(run["seed"] for run in group["runs"])
+        by_trial[key, seeds].append(i)
+    for indices in by_trial.values():
+        for i in indices:
+            wider = groups[i]
+            for j in indices:
+                shorter = groups[j]
+                if not set(shorter["targets"]) < set(wider["targets"]):
+                    continue
+                added = shorter["common_success"] - wider["common_success"]
+                steps = shorter["common_steps"] - wider["common_steps"]
+                if added < 0 or steps < added or (not added and steps):
+                    raise ValueError("Inconsistent shared motion or step counts across nested windows")
+                if not added:
+                    # Equal counts imply identical membership for two nested sets.
+                    for a, b in zip(wider["runs"], shorter["runs"], strict=True):
+                        points = dict(zip(wider["targets"], a["points"], strict=True))
+                        for cut, row in zip(shorter["targets"], b["points"], strict=True):
+                            for k in PROFILES:
+                                same = points[cut]["profiles"][k]
+                                if row["profiles"][k]["shared"] != same["shared"]:
+                                    raise ValueError("Inconsistent metrics on the same shared motions")
+                wider.setdefault("other_windows", []).append(j)
+                shorter.setdefault("other_windows", []).append(i)
+
+
 def series(paths, diagnostics=(), *, traces=(), match=None):
     """Require feasible outcome transitions and exclude user-supplied labels, paths and digests."""
     pending = nabla_trace.index(traces)
@@ -246,6 +277,7 @@ def series(paths, diagnostics=(), *, traces=(), match=None):
         groups.append(header | {"runs": sorted(runs, key=lambda r: r["seed"])})
     for windows in histories.values():
         _check_windows(windows)
+    _link_windows(groups)
     if pending:
         raise ValueError("Each native training trace needs the corresponding fixed-update learning curve")
     return groups

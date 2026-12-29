@@ -55,6 +55,36 @@ table separately.
   --updates 200 400 600 800 900 950 1000 1150 --out runs/xm-official-history.json
 ```
 
+## MimicNow official on BONES-129K
+
+The [six-checkpoint history](mn-official-s123.json) covers seeds 1–3.
+At each cutoff we take the last durable save. The save column is the
+median observer time. Each failure count sums over 1,536 replays.
+The last three columns use the [four later checkpoints](mn-official-s123-late.json).
+They give the median across seeds of the mean error on 496 motions
+that passed every later checkpoint in every seed and condition.
+
+| Cutoff s | Save s | Failures, nominal / delay / randomized | Nominal mm | Delay mm | Randomized mm |
+|---:|---:|---:|---:|---:|---:|
+| 70 | 61.18 | 1,494 / 1,496 / 1,497 | — | — | — |
+| 130 | 121.21 | 1,170 / 1,331 / 1,215 | — | — | — |
+| 190 | 181.23 | 22 / 25 / 21 | 33.075 | 34.822 | 33.639 |
+| 310 | 301.22 | 3 / 8 / 7 | 24.281 | 25.892 | 25.018 |
+| 610 | 601.31 | 0 / 1 / 1 | 22.204 | 23.366 | 22.878 |
+| 900 | 893.19 | 0 / 0 / 0 | 21.503 | 22.955 | 22.409 |
+
+**Why two selections?** Only eight of 512 motions passed all 18
+policies in all three conditions. Their final nominal MPJPE was
+77.175 mm, compared with 21.503 mm on the 496 shared later motions.
+The same final policies produced both measurements. The eight early
+survivors give a poor picture of typical late performance. Switch
+between selections in the explorer to see the change in sample size.
+
+The last save passed all three development conditions in all three
+seeds. Full nominal replays nevertheless found three failures in
+seed 1, zero in seed 2 and one in seed 3. The [official comparison](../official_g1_v1/)
+uses the full replays.
+
 ## NablaMimic native six-hour calibration on BONES-129K
 
 The observer starts before the trainer. A fixed budget uses the last

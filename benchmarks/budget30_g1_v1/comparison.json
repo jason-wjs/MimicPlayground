@@ -114,6 +114,37 @@
           "mpjpe_mm": 20.28567716621595
         }
       ]
+    },
+    {
+      "run": "nablamimic-budget30-s1",
+      "method": "nablamimic",
+      "seed": 1,
+      "time_to_coverage_s": null,
+      "resolution_s": null,
+      "time_to_quality_s": null,
+      "milestones": {
+        "99": {
+          "seconds": null,
+          "observed_s": 1770.9128215871751,
+          "status": "unresolved"
+        },
+        "99.9": {
+          "seconds": null,
+          "observed_s": null,
+          "status": "unresolved"
+        },
+        "99.99": {
+          "seconds": null,
+          "observed_s": null,
+          "status": "unresolved"
+        },
+        "100": {
+          "seconds": null,
+          "observed_s": null,
+          "status": "not_reached"
+        }
+      },
+      "screen": []
     }
   ],
   "fixed_budget": [
@@ -200,6 +231,52 @@
       "last_logged_iteration": 8650,
       "logged_steps": 93696480,
       "median_iters_s": 6.58528
+    },
+    {
+      "run": "nablamimic-budget30-s1",
+      "scope": "bones129k",
+      "method": "nablamimic",
+      "seed": 1,
+      "recipe": "budget30",
+      "file": "ckpt_002880.npz",
+      "seconds": 1770.9128215871751,
+      "failed": 1292,
+      "complete": true,
+      "full": true,
+      "count": 129514,
+      "steps": 46946196,
+      "onnx_max_abs_error": 5.364418029785156e-07,
+      "mpjpe_mm": 26.0849618818401,
+      "p95_mpjpe_mm": 52.91415633013847,
+      "joint_deg": 3.275232351306171,
+      "p95_joint_deg": 5.799227273928643,
+      "root_xy_cm": 13.835112910951612,
+      "p95_root_xy_cm": 43.14300038795483,
+      "end_effector_mm": 46.35423803694888,
+      "p95_end_effector_mm": 91.84300124852065,
+      "progress": 0.9953666055708869,
+      "delay20_failed": 2632,
+      "delay20_steps": 46655009,
+      "delay20_progress": 0.9910306575703225,
+      "delay20_mpjpe_mm": 28.766750134293375,
+      "dr_failed": 2333,
+      "dr_steps": 46746098,
+      "dr_progress": 0.9918953793148877,
+      "dr_drop_pp": 0.8037741093626982,
+      "dr_mpjpe_mm": 28.216435179137854,
+      "saturation": 0.0002924052740905124,
+      "rate": 1.931357451546028,
+      "foot_slide_cm_s": 1.875006987306457,
+      "contact_clips": 129155,
+      "p99_ms": 2.2072434799999976,
+      "latency_samples": 9413,
+      "last_logged_iteration": 2930,
+      "logged_steps": 768344064,
+      "median_iters_s": 1.9885234388278226,
+      "shards_loaded": 65,
+      "clips_loaded": 129514,
+      "first_all_shards_update": 2560,
+      "first_all_shards_save_s": 1633.8768094480038
     }
   ],
   "pareto": [

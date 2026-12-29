@@ -18,6 +18,7 @@ and [replay manifest](comparison/dataset_manifest.json).
 |---|---:|---:|---:|---:|---:|---:|
 | XMimic | 1 | 1,793.75 | 0 | 18 | 7 | 12.81 |
 | MimicNow | 1 | 1,793.84 | 0 | 14 | 3 | 20.12 |
+| NablaMimic | 1 | 1,770.91 | 1,292 | 2,632 | 2,333 | 26.08 |
 
 XMimic seed 1 completed the library at update 42,000. One motion failed
 under both perturbations, leaving 129,490 motions that passed all three
@@ -31,6 +32,15 @@ On that intersection their mean delayed errors were 21.98 mm for MimicNow
 and 15.34 mm for XMimic. The [matched table](comparison/conditions.json)
 uses the intersection across every policy in the current report, which
 can shrink as runs arrive.
+
+NablaMimic seed 1 completed 128,222 nominal motions, or 99.0024%.
+The last save met the 99% target with three failures to spare. Earlier
+coverage is unresolved. It cannot enter the zero-failure frontier.
+Delay lost 1,830 nominal successes and recovered 490 nominal failures.
+Randomization lost 1,525 and recovered 484. Across all three methods
+in this seed, 125,353 motions passed every condition. On these common
+motions, nominal local MPJPE was 12.52 mm for XMimic, 19.83 mm for
+MimicNow and 24.95 mm for NablaMimic.
 
 The [frontier](comparison/pareto.json) can include a verified final save
 even when its [first passing time](comparison/speedrun.csv) is unresolved.

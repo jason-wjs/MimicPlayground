@@ -681,6 +681,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <span class="pill warn">Development sample · Unranked</span>
     <h2>Checkpoint history</h2>
     <p id="historySummary"></p>
+    <div id="historyWindows" hidden></div>
     <div class="axis">
       <label class="stacked">Experiment<select id="historyCase"></select></label>
       <label class="stacked">Condition<select id="historyProfile"></select></label>
@@ -2119,9 +2120,27 @@ if(curves.length){
       node("td",tr,fmt(q.update));
       for(const k of Object.keys(measures))node("td",tr,show(q,k,false),k===m?"good":"");
     });
+    const windows=get("historyWindows");
+    windows.replaceChildren();
+    windows.hidden=!group.other_windows?.length;
+    if(!windows.hidden){
+      node("small",windows,"The same training runs have another selection. Changing checkpoints also changes which successes qualify for error measurements.");
+      const bar=node("div",windows);bar.className="row";
+      for(const i of group.other_windows){
+        const next=curves[i], b=node("button",bar,selectionTitle(next)+" · "+fmt(next.common_success)+" shared");
+        b.type="button";
+        b.onclick=()=>{
+          const at=next.targets.indexOf(group.targets[index]),keepSeed=seed;
+          get("historyCase").value=i;
+          selectGroup();
+          pick(keepSeed,at<0?0:at);
+          get("historyCase").focus({preventScroll:true});
+        };
+      }
+    }
     text("historySummary",groupTitle(group)+" · "+(runs.length===1&&run.seed===0?"Seed 0 calibration · ":"")+
       fmt(points.length)+" checkpoints per seed · "+fmt(group.clips)+" dev motions · "+
-      fmt(shared)+" shared successes across all three conditions.");
+      fmt(shared)+" shared successes across all seeds, selected checkpoints and conditions.");
     text("historyNote",m==="failed"?(byTrainer?"Cutoffs use the trainer clock. The save can become available later.":
       byTime?"Each cutoff selects the last save available by then.":"Each seed uses the same exact update numbers."):
       m==="lost"||m==="recovered"?"The first save has no preceding checkpoint.":shared?

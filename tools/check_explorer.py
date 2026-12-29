@@ -532,6 +532,26 @@ def check(page, source, width):
                 assert page.locator("#traceGraph").is_hidden()
         page.locator("#historyAxis").select_option("checkpoint_s")
         page.locator("#historyMetric").select_option("failed")
+        windows = page.locator("#historyWindows")
+        others = series.get("other_windows", [])
+        assert windows.is_visible() == bool(others)
+        for j, other in enumerate(others):
+            page.locator("#historyMetric").select_option("mpjpe_mm")
+            dest = curves[other]
+            button = windows.locator("button").nth(j)
+            assert f"{dest['common_success']:,} shared" in button.inner_text()
+            button.click()
+            assert page.locator("#historyCase").input_value() == str(other)
+            assert page.locator("#historyMetric").input_value() == "mpjpe_mm"
+            assert page.locator("#historyProfile").input_value() == "dr"
+            assert page.locator("#historyKeys button").last.get_attribute("aria-pressed") == "true"
+            at = dest["targets"].index(stop) if stop in dest["targets"] else 0
+            assert page.locator("#historyPick").input_value() == str(at)
+            layout()
+            windows.locator("button").nth(dest["other_windows"].index(i)).click()
+            assert page.locator("#historyCase").input_value() == str(i)
+            page.locator("#historyRows button").last.click()
+            page.locator("#historyMetric").select_option("failed")
         assert not any(s in page.locator("#history").inner_text() for s in ("NaN", "undefined", "Infinity"))
         layout()
     for i, dataset in enumerate(payload.get("dev", [])):

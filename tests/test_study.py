@@ -497,6 +497,32 @@ def test_trainer_cuts_are_restricted_to_a_single_native_axis(trial, tmp_path):
         collect([root], tmp_path, updates=[2000, 4000], trainer_before=[600, 1800])
 
 
+@pytest.mark.parametrize("change", ["none", "count", "steps", "values"])
+def test_nested_histories_preserve_shared_successes(trial, tmp_path, change):
+    from mimicplayground import curve_view, learning_curve
+
+    run = trial("stream-fp32")
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    full = learning_curve.collect([run], tmp_path, updates=[2000, 4000, 5000])
+    late = learning_curve.collect([run], tmp_path, updates=[4000, 5000])
+    assert late["common_success"] == full["common_success"] > 0
+    save(a, full)
+    if change == "count":
+        late["common_success"] -= 1
+    elif change == "steps":
+        late["common_steps"] += 1
+    elif change == "values":
+        late["runs"][0]["points"][0]["profiles"]["dr"]["shared"]["mpjpe_mm"] += 1
+    save(b, late)
+    for order in ([a, b], [b, a]):
+        if change == "none":
+            rows = curve_view.series(order)
+            assert [r["other_windows"] for r in rows] == [[1], [0]]
+        else:
+            with pytest.raises(ValueError, match="shared|Shared"):
+                curve_view.series(order)
+
+
 def test_learning_curve_view_preserves_units_and_removes_private_fields(curve_file):
     from mimicplayground.curve_view import series
 
