@@ -68,6 +68,9 @@ def main():
     c = sub.add_parser("archive", help="Copy a completed training run to private storage or verify a copy")
     c.add_argument("run", type=Path)
     c.add_argument("--to", type=Path, help="Fresh destination. Omit to verify an existing archive")
+    c = sub.add_parser("audit-training", help="Read and verify completed training runs in place")
+    c.add_argument("runs", type=Path, nargs="+")
+    c.add_argument("--expect", type=Path, help="Check against an earlier aggregate training inventory")
     c = sub.add_parser(
         "robots", help="Inspect Paired-304K robot maps and optionally verify private S0 assets"
     )
@@ -239,6 +242,15 @@ def main():
         from .archive import publish, verify
 
         result = publish(a.run, a.to) if a.to else verify(a.run)
+    elif a.cmd == "audit-training":
+        from .archive import audit
+
+        expected = None
+        if a.expect:
+            expected = json.loads(a.expect.read_bytes())
+            if not isinstance(expected, dict) or expected.get("schema") != "training-inventory-v1":
+                raise ValueError("Expected an existing training inventory")
+        result = audit(a.runs, expected=expected)
     elif a.cmd == "recipe-pair":
         from .recipe_pairs import publish
 

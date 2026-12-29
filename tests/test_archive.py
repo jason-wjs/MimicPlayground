@@ -95,3 +95,55 @@ def test_copy_race_rejected(run, monkeypatch):
     with pytest.raises(ValueError):
         archive.publish(src, dst)
     assert not dst.exists()
+
+
+def test_audit_training_counts_durable_checkpoints_and_excludes_live_evaluation(run, tmp_path):
+    src, dst = run
+    archive.publish(src, dst)
+    (src / "run.json").write_text('{"budget_s":1800,"status":"completed","seed":2}')
+    report = archive.audit([src, dst])
+    assert report["runs"] == 2 and report["indexed_runs"] == 1
+    assert report["files"] == 16 and report["bytes"] > 2048
+    assert report["checkpoints"] == 2 and report["checkpoint_bytes"] == 2048
+    assert len(report["inventory_sha256"]) == 64
+    assert str(tmp_path) not in json.dumps(report) and "ckpt" not in json.dumps(report)
+    assert not (src / archive.INDEX).exists()
+    (src / "eval/new-part").write_bytes(b"scoring")
+    assert archive.audit([dst, src], expected=report) == report
+    (src / "train.log").write_text("new")
+    with pytest.raises(ValueError, match="inventory"):
+        archive.audit([src, dst], expected=report)
+
+
+def test_training_collection_rejects_copies_and_changed_indexed_logs(run):
+    src, dst = run
+    archive.publish(src, dst)
+    with pytest.raises(ValueError):
+        archive.audit([])
+    with pytest.raises(ValueError, match="Duplicate"):
+        archive.audit([src, dst])
+    (dst / "train.log").write_text("new")
+    with pytest.raises(ValueError, match="checksums"):
+        archive.audit([dst])
+
+
+def test_training_collection_checks_every_timed_save_even_without_an_archive_index(run):
+    src, _ = run
+    (src / "weights/ckpt_000150.pt").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="checkpoint"):
+        archive.audit([src])
+
+
+def test_compare_collection_requires_a_real_inventory_when_requested(run, tmp_path, monkeypatch, capsys):
+    from mimicplayground import cli
+
+    src, _ = run
+    previous = tmp_path / "expected.json"
+    monkeypatch.setattr("sys.argv", ["mplay", "audit-training", str(src), "--expect", str(previous)])
+    previous.write_text("null")
+    with pytest.raises(ValueError, match="inventory"):
+        cli.main()
+    expected = archive.audit([src])
+    previous.write_text(json.dumps(expected))
+    cli.main()
+    assert json.loads(capsys.readouterr().out) == expected

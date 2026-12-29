@@ -1,5 +1,6 @@
 """Publish a self-checking, private training snapshot without racing CPU scoring."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -66,6 +67,49 @@ def verify(root, *, expected=None):
         "bytes": sum(v["bytes"] for v in files.values()),
         "manifest_sha256": sha(index),
     }
+
+
+def audit(roots, *, expected=None):
+    """Recheck completed training trees in place, including those written directly to durable storage."""
+    digests = {}
+    report = {
+        "schema": "training-inventory-v1",
+        "indexed_runs": 0,
+        "runs_with_config": 0,
+        "files": 0,
+        "bytes": 0,
+        "checkpoints": 0,
+        "checkpoint_bytes": 0,
+    }
+    for root in roots:
+        inventory = _inventory(root)
+        files = inventory["files"]
+        index = root / INDEX
+        if index.exists():
+            if json.loads(index.read_bytes()) != inventory:
+                raise ValueError("Training archive differs from its recorded checksums")
+            report["indexed_runs"] += 1
+        identity = files["run.json"]["sha256"]
+        if identity in digests:
+            raise ValueError("Duplicate training manifest")
+        encoded = json.dumps(inventory, sort_keys=True, separators=(",", ":")).encode()
+        digests[identity] = hashlib.sha256(encoded).hexdigest()
+        ledger = (root / "checkpoints.json").read_bytes()
+        if hashlib.sha256(ledger).hexdigest() != files["checkpoints.json"]["sha256"]:
+            raise ValueError("Checkpoint list changed during verification")
+        report["files"] += len(files)
+        report["bytes"] += sum(v["bytes"] for v in files.values())
+        report["runs_with_config"] += bool({"weights/args.json", "weights/config.json"} & files.keys())
+        for row in json.loads(ledger):
+            report["checkpoints"] += 1
+            report["checkpoint_bytes"] += files["weights/" + row["file"]]["bytes"]
+    if not digests:
+        raise ValueError("Expected at least one training run")
+    report["runs"] = len(digests)
+    report["inventory_sha256"] = hashlib.sha256("".join(sorted(digests.values())).encode()).hexdigest()
+    if expected is not None and expected != report:
+        raise ValueError("Training inventory differs from the previous audit")
+    return report
 
 
 def publish(source, destination):

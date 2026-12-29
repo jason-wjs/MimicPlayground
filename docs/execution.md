@@ -307,3 +307,28 @@ ranked tables.
 ```
 
 Use a completed local training run and a private destination outside it. The first command checks the timed saves in order, inventories top-level files and the entire `weights/` subtree, copies and reads back every byte, and renames the verified staging directory into place. A repeated invocation verifies the existing destination and refuses to overwrite a mismatch. Keep the reported manifest SHA-256 with your experiment ledger. CPU replay can add `eval/` to the durable copy without changing the training inventory. The archive excludes evaluation directories, external datasets, toolchains and caches. Preserve those separately where authorized. Keep these private artifacts out of public reports.
+
+### Audit a collection without copying the weights
+
+For runs already on durable storage, supply one copy of each completed
+run. Save the report **outside** the run directories. The order of the
+arguments can change between audits.
+
+```bash
+roots=("$PERSISTENT"/full-mn-official-s{1,2,3})
+.venv/bin/mplay audit-training "${roots[@]}" > runs/inventory.json
+.venv/bin/mplay audit-training "${roots[@]}" --expect runs/inventory.json
+```
+
+The command reads the same files as `archive`, verifies every timed
+checkpoint against its training ledger, and checks the complete inventory
+against `training-archive.json` where available. It rejects a duplicate
+`run.json` fingerprint. `runs_with_config` counts runs containing
+`weights/args.json` or `weights/config.json`. Live replay files under
+`eval/` stay out of the digest.
+
+The aggregate combines the sorted fingerprints of the individual
+inventories. It contains no run paths or weights. For directly written
+runs without an earlier index, the first audit establishes the reference
+for logs and configuration files. Use `--expect` to detect subsequent
+changes, including a missing run or a changed log with the same length.
