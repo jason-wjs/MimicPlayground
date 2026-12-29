@@ -55,6 +55,22 @@ The panel matches time cuts for duration experiments and update counts
 for fixed-update experiments. Final saves in a time-limited precision
 study can have different update counts. Seed 0 stays separate.
 
+For [XMimic research runs](../benchmarks/g1_research_v1/), the
+**Per-motion changes** strip counts shared successes with lower,
+unchanged and higher local position error. The median is taken after
+subtracting the two measurements for each motion. A lower P95 can
+coexist with higher error on most motions. To check this, select
+**Difficult motions** at 72,000 updates and switch between local
+MPJPE and P95.
+
+Under delay and randomized dynamics, the panel also shows how much
+each policy's mean error changes from nominal on motions completed
+by both policies in both conditions. The last difference subtracts
+the baseline change from the candidate change. A negative value
+means the candidate added less error under the perturbation. Check
+the two absolute errors as well, since a less accurate nominal
+policy can still have a smaller increase.
+
 ## Compare working-set coverage with control quality
 
 **NablaMimic working sets** plots the time of the last saved actor.

@@ -164,6 +164,12 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #outcomes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:18px 0}
 #outcomes div{display:grid;background:var(--fog);padding:10px 14px;border-radius:9px;font-size:14px}
 #outcomes strong{font-size:21px}
+#studyMotion{padding:3px 0 16px}
+#studyMotion p{margin:6px 0}
+.motionStripe{display:flex;overflow:hidden;gap:1px;border-radius:4px;max-width:630px;height:10px;background:var(--rule)}
+.motionStripe i{display:block}
+#studyShare{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
+#studyShare span::before{display:inline-block;content:"";background:var(--swatch);width:9px;height:9px;vertical-align:1px;margin-right:5px;border-radius:2px}
 #held .axis label:first-child{flex-basis:210px}
 #devBars,#heldBars{display:grid;gap:11px;padding:12px 0}
 #heldBars.combined{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
@@ -546,6 +552,13 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <p id="studyQuestion"></p>
     <div id="studyBars" aria-live="polite"></div>
     <div id="outcomes"></div>
+    <div id="studyMotion" aria-live="polite" hidden>
+      <strong>Per-motion changes in local MPJPE</strong>
+      <p id="studyChange"></p>
+      <div class="motionStripe" id="studyDistribution" aria-hidden="true"></div>
+      <div id="studyShare"></div>
+      <p id="studyPenalty" hidden></p>
+    </div>
     <div class="grid" role="region" aria-label="Training study checkpoints" tabindex="0">
       <table>
         <thead><tr><th>Policy</th><th>Update</th><th>Save s</th><th>Failures</th><th>MPJPE mm</th><th>P95 MPJPE mm</th><th>Joint MAE °</th><th>Drift cm</th><th>Saturation</th><th>Target rad/s</th></tr></thead>
@@ -1574,12 +1587,35 @@ if(studies.length){
       "Each seed uses its own shared successes. The motion sets can differ across seeds.";
     text("repeatNote",sample+" Select a seed for the paired outcomes. The median describes these three runs only.");
   }
+  function motionView(p,labels){
+    const panel=get("studyMotion"),stripe=get("studyDistribution"),legend=get("studyShare");
+    const change=p.mpjpe_change_mm, extra=p.excess_mpjpe_mm;
+    const mm=n=>(n>0?"+":"")+fmt(n,3)+" mm";
+    stripe.replaceChildren();legend.replaceChildren();
+    panel.hidden=!change;
+    get("studyPenalty").hidden=!extra;
+    if(!change)return;
+    const tied=p.common_success-change.improved-change.worsened;
+    text("studyChange",labels[1]+" minus "+labels[0]+" on "+fmt(p.common_success)+
+      " shared successes. Median change per motion "+mm(change.median)+".");
+    for(const [name,n,color] of [["Lower",change.improved,"--c2"],["Unchanged",tied,"--muted"],["Higher",change.worsened,"--c3"]]){
+      if(n){
+        const segment=node("i",stripe);
+        segment.style.flex=String(n);segment.style.background="var("+color+")";
+      }
+      node("span",legend,name+" "+fmt(n)).style.setProperty("--swatch","var("+color+")");
+    }
+    if(extra)text("studyPenalty","Mean change from nominal on "+fmt(extra.common_success)+
+      " motions completed by both policies in both conditions. "+labels[0]+" "+mm(extra.baseline)+
+      ", "+labels[1]+" "+mm(extra.candidate)+". Difference "+mm(extra.delta)+".");
+  }
   function studyView(){
     const s=studies[Number(get("studyCase").value)], p=s.profiles[get("studyProfile").value], k=get("studyMetric").value;
     const duration=s.kind==="duration"||s.contrast==="training_duration";
     const labels=s.contrast?s.points.map(r=>duration?fmt(r.update)+" updates":variants[r.variant]):
       duration?["Earlier","Last save"]:["FP32 velocity","FP16 velocity"];
     showRepeats(s,labels,k);
+    motionView(p,labels);
     const question=s.contrast?(duration?"Compare two saves from the same "+variants[s.points[0].variant]+" run.":
       "Both policies trained for "+fmt(s.points[0].update)+" updates. The measured times can differ."):
       duration?"Compare the last save within "+fmt(s.cut)+" seconds with the final save of the same run.":

@@ -128,8 +128,20 @@ def test_motion_change_and_perturbation_statistics_require_consistent_denominato
             p["mpjpe_change_mm"] = {"median": 0, "improved": 12, "worsened": 12}
             if name != "nominal":
                 p["excess_mpjpe_mm"] = {"common_success": 512, "baseline": 0, "candidate": 0, "delta": 0}
-    assert len(rows(data)) == 2
     row = data["pairs"][0]["profiles"]["delay20"]
+    row["mpjpe_change_mm"]["private"] = "motion ids"
+    row["excess_mpjpe_mm"]["private"] = "paths"
+    report = rows(data)
+    assert len(report) == 2
+    result = report[0]["profiles"]
+    assert "excess_mpjpe_mm" not in result["nominal"]
+    assert result["delay20"]["mpjpe_change_mm"] == {"median": 0, "improved": 12, "worsened": 12}
+    assert result["delay20"]["excess_mpjpe_mm"] == {
+        "common_success": 512,
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0,
+    }
     row["mpjpe_change_mm"]["improved"] = 501
     with pytest.raises(ValueError, match="motion"):
         rows(data)

@@ -774,112 +774,112 @@
       "nominal_trace": [
         {
           "seconds": 58.65535227954388,
-          "failure_floor": 0,
+          "failure_floor": 398,
           "full_nominal": false
         },
         {
           "seconds": 60.89649860560894,
-          "failure_floor": 0,
+          "failure_floor": 398,
           "full_nominal": false
         },
         {
           "seconds": 90.74880236014724,
-          "failure_floor": 0,
+          "failure_floor": 398,
           "full_nominal": false
         },
         {
           "seconds": 120.75949934124947,
-          "failure_floor": 0,
+          "failure_floor": 398,
           "full_nominal": false
         },
         {
           "seconds": 150.7714519239962,
-          "failure_floor": 0,
+          "failure_floor": 247,
           "full_nominal": false
         },
         {
           "seconds": 180.83148780092597,
-          "failure_floor": 0,
+          "failure_floor": 234,
           "full_nominal": false
         },
         {
           "seconds": 210.85431661084294,
-          "failure_floor": 0,
+          "failure_floor": 145,
           "full_nominal": false
         },
         {
           "seconds": 240.6474906243384,
-          "failure_floor": 0,
+          "failure_floor": 93,
           "full_nominal": false
         },
         {
           "seconds": 270.8661169856787,
-          "failure_floor": 0,
+          "failure_floor": 83,
           "full_nominal": false
         },
         {
           "seconds": 300.76940574124455,
-          "failure_floor": 0,
+          "failure_floor": 71,
           "full_nominal": false
         },
         {
           "seconds": 330.8010570369661,
-          "failure_floor": 0,
+          "failure_floor": 63,
           "full_nominal": false
         },
         {
           "seconds": 360.7656207345426,
-          "failure_floor": 0,
+          "failure_floor": 59,
           "full_nominal": false
         },
         {
           "seconds": 390.77956085652113,
-          "failure_floor": 0,
+          "failure_floor": 36,
           "full_nominal": false
         },
         {
           "seconds": 420.88465594127774,
-          "failure_floor": 0,
+          "failure_floor": 23,
           "full_nominal": false
         },
         {
           "seconds": 450.8532740138471,
-          "failure_floor": 0,
+          "failure_floor": 16,
           "full_nominal": false
         },
         {
           "seconds": 480.91975611820817,
-          "failure_floor": 0,
+          "failure_floor": 13,
           "full_nominal": false
         },
         {
           "seconds": 510.8410158827901,
-          "failure_floor": 0,
+          "failure_floor": 15,
           "full_nominal": false
         },
         {
           "seconds": 540.8632498756051,
-          "failure_floor": 0,
+          "failure_floor": 17,
           "full_nominal": false
         },
         {
           "seconds": 570.8552542664111,
-          "failure_floor": 1,
+          "failure_floor": 15,
           "full_nominal": false
         },
         {
           "seconds": 619.6037662625313,
-          "failure_floor": 0,
+          "failure_floor": 5,
           "full_nominal": false
         },
         {
           "seconds": 630.8187545016408,
-          "failure_floor": 0,
+          "failure_floor": 2,
           "full_nominal": false
         },
         {
           "seconds": 660.8094436191022,
-          "failure_floor": 0,
+          "failure_floor": 1,
           "full_nominal": false
         },
         {
@@ -1147,12 +1147,12 @@
       "nominal_trace": [
         {
           "seconds": 58.58978955820203,
-          "failure_floor": 0,
+          "failure_floor": 398,
           "full_nominal": false
         },
         {
           "seconds": 60.545229718089104,
-          "failure_floor": 0,
+          "failure_floor": 398,
           "full_nominal": false
         },
         {
@@ -7666,8 +7666,8 @@
         },
         {
           "seconds": 1506.932679016143,
-          "failure_floor": 30,
-          "full_nominal": false
+          "failure_floor": 171,
+          "full_nominal": true
         }
       ],
       "relative_to_nominal": {

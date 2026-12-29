@@ -70,6 +70,8 @@ def _profiles(items):
             or changes["improved"] + changes["worsened"] > n
         ):
             raise ValueError("Inconsistent paired motion counts")
+        if changes:
+            view["mpjpe_change_mm"] = {k: changes[k] for k in ("median", "improved", "worsened")}
         penalty = items[name].get("excess_mpjpe_mm")
         if penalty is None:
             continue
@@ -94,6 +96,7 @@ def _profiles(items):
                 difference = view["rows"][i]["mpjpe_mm"] - nominal["rows"][i]["mpjpe_mm"]
                 if not math.isclose(difference, penalty[side], abs_tol=1e-9):
                     raise ValueError("Inconsistent perturbation cost")
+        view["excess_mpjpe_mm"] = {k: penalty[k] for k in ("common_success", *SIDES, "delta")}
     return result
 
 

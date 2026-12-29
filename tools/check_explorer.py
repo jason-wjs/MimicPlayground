@@ -161,6 +161,23 @@ def check(page, source, width):
                     index = int(page.locator("#studyCase").input_value())
                     profile = page.locator("#studyProfile").input_value()
                     expected = payload["studies"][index]["profiles"][profile]["rows"]
+                    changes = payload["studies"][index]["profiles"][profile].get("mpjpe_change_mm")
+                    assert page.locator("#studyMotion").is_visible() == bool(changes)
+                    if changes:
+                        legend = page.locator("#studyShare").inner_text()
+                        assert f"Lower {changes['improved']}" in legend
+                        assert f"Higher {changes['worsened']}" in legend
+                        page.locator("#studyProfile").select_option("delay20")
+                        info = payload["studies"][index]["profiles"]["delay20"]
+                        penalty = info.get("excess_mpjpe_mm") if info.get("mpjpe_change_mm") else None
+                        note = page.locator("#studyPenalty")
+                        assert note.is_visible() == bool(penalty)
+                        if penalty:
+                            assert f"{penalty['common_success']} motions" in note.inner_text()
+                            assert f"{penalty['delta']:.3f} mm" in note.inner_text()
+                        page.locator("#studyProfile").select_option(profile)
+                        if profile == "nominal":
+                            assert not note.is_visible()
                     for j, row in enumerate(expected):
                         x = row.get("p95_mpjpe_mm")
                         value = "—" if x is None else f"{x:,.2f}"
