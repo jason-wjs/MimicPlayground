@@ -77,3 +77,25 @@ The loader checks that each first-pass time agrees with the speedrun.
 When the same policy also appears on the frontier it cross-checks the
 policy and checkpoint digests and the separately calculated paired
 errors and counts.
+
+## Follow-up on the 99.99% milestone
+
+Can late failures identify additional nominal failures at early saves
+that already missed perfect coverage? This check was specified after
+the final scores became available. It is separate from the 100% analysis
+above. On BONES, 99.99% allows 12 failures.
+
+Select the four XMimic Budget30 saves whose original regression checks
+found between one and 12 failures before the first candidate for perfect
+coverage. They are update 600 at seeds 1 and 3 and updates 1,200 and
+1,800 at seed 2. Update 600 at seed 2 already had 15 known failures.
+
+Use the 18 final policies from XMimic, MimicNow and PartyMimic at all
+formal seeds under both recipes plus the two earlier XMimic Official
+frontier policies. [Nominate](queue.md#use-failures-found-during-an-ongoing-full-replay)
+up to 4,096 motions failed under any condition, one vote per policy.
+Replay this single list under nominal control at each of the four
+early saves. Report costs, failures and which saves the new list
+rules out at 99.99%. Use the largest individual count because the
+subsets can overlap. No subset can prove a pass or change a certified
+100% result in this selection.
