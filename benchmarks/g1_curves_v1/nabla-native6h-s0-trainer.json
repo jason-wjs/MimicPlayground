@@ -1,0 +1,188 @@
+{
+  "schema": "g1-learning-curve-v1",
+  "diagnostic_only": true,
+  "protocol": "boneseed-g1-h100-v1",
+  "split": "dev",
+  "ids_sha256": "e34d06db336c5153513ed111a97338698888e53d98659b70f03f4786e04bba84",
+  "fixture_sha256": "1499ee5644dd5ef9854a6175ed4df85b56b3389f27df34b14a38d910814230b2",
+  "clips": 512,
+  "method": "nablamimic",
+  "recipe": "native6h",
+  "scope": "bones129k",
+  "budget_s": 21600,
+  "implementation": {
+    "commit": "bfbb2a6773b4776c17402a34a93ec7589d9c7c18",
+    "adapter_sha256": "f39d21f1ab2592b49cebeb4c5f15aa776ee47c3abf3c6801a591482877fa69ba",
+    "execution_sha256": "b6bef0ca6cd9ca33f7f6e2ef01394cb8e54eb384dcb40331f0d124ae902d90cd",
+    "nabla_adapter_sha256": "8ca5c7044565b8d032cb333be8205d0d18f998e625161e6e47658fb61ac68e32",
+    "nabla_train_sha256": "5901a5c63646d41cd499ad8821e5171b56a68ade30e523d2d673fcd3fc3ebf6e",
+    "native_wrapper_sha256": "5e79405ec8d66d0d0a165a93dabfa923fb7f679a0bab3afcff7d7e7278f9e5ae"
+  },
+  "training_reference": null,
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "observer_limit_s": 22800,
+  "common_success": 481,
+  "common_steps": 174440,
+  "axis": "trainer_before",
+  "targets": [
+    1800,
+    10800,
+    21600
+  ],
+  "runs": [
+    {
+      "seed": 0,
+      "points": [
+        {
+          "checkpoint_s": 1779.559447787702,
+          "checkpoint_sha256": "fd7fec87c93342d584c676993df12fe35c79ee31c890cd204164a84739a242dc",
+          "policy_sha256": "4e08e72f16e532bba715592c0681353994a5b7af5eb944b6569f0b6f3c178659",
+          "onnx_max_abs_error": 1.9073486328125e-06,
+          "update": 4250,
+          "trainer_s": 1701.0843374729156,
+          "profiles": {
+            "nominal": {
+              "failed": 8,
+              "lost": null,
+              "recovered": null,
+              "shared": {
+                "mpjpe_mm": 23.539836661681537,
+                "joint_mae_deg": 3.432095177921819,
+                "root_xy_cm": 13.795881494426945,
+                "target_rate_rad_s": 1.9650351478382708,
+                "saturation": 0.0003444920062932279,
+                "p95_mpjpe_mm": 39.91113413914185
+              }
+            },
+            "delay20": {
+              "failed": 17,
+              "lost": null,
+              "recovered": null,
+              "shared": {
+                "mpjpe_mm": 26.067241815478436,
+                "joint_mae_deg": 3.663670957938057,
+                "root_xy_cm": 19.420115478660822,
+                "target_rate_rad_s": 2.288391450949686,
+                "saturation": 0.0005495274362554074,
+                "p95_mpjpe_mm": 44.89964756099567
+              }
+            },
+            "dr": {
+              "failed": 14,
+              "lost": null,
+              "recovered": null,
+              "shared": {
+                "mpjpe_mm": 25.426517977389274,
+                "joint_mae_deg": 3.5869462530852867,
+                "root_xy_cm": 17.415015081529873,
+                "target_rate_rad_s": 2.168519429511531,
+                "saturation": 0.0004961661923218854,
+                "p95_mpjpe_mm": 42.55342270364983
+              }
+            }
+          }
+        },
+        {
+          "checkpoint_s": 10804.352674648166,
+          "checkpoint_sha256": "dd3eff300eeb848165fe15a413795034012a6ab96a9440f6f860baeb3006be61",
+          "policy_sha256": "4541aca9845ad7da12afa55fd4e2e3a6fb31a7117dfcfed7bd4c3a866a79464a",
+          "onnx_max_abs_error": 2.5779008865356445e-06,
+          "update": 26750,
+          "trainer_s": 10726.06699180603,
+          "profiles": {
+            "nominal": {
+              "failed": 2,
+              "lost": 1,
+              "recovered": 7,
+              "shared": {
+                "mpjpe_mm": 17.66983322379962,
+                "joint_mae_deg": 2.665793629146533,
+                "root_xy_cm": 7.290790588064843,
+                "target_rate_rad_s": 1.9626060622277621,
+                "saturation": 0.0004415336809591843,
+                "p95_mpjpe_mm": 29.3611640886114
+              }
+            },
+            "delay20": {
+              "failed": 1,
+              "lost": 0,
+              "recovered": 16,
+              "shared": {
+                "mpjpe_mm": 20.260377334373803,
+                "joint_mae_deg": 2.9101118434966335,
+                "root_xy_cm": 10.694546950397612,
+                "target_rate_rad_s": 2.247137794170401,
+                "saturation": 0.0006373158557875998,
+                "p95_mpjpe_mm": 35.59533552247642
+              }
+            },
+            "dr": {
+              "failed": 4,
+              "lost": 1,
+              "recovered": 11,
+              "shared": {
+                "mpjpe_mm": 20.131301030320635,
+                "joint_mae_deg": 2.8645762348607033,
+                "root_xy_cm": 9.916330374744009,
+                "target_rate_rad_s": 2.163417287744633,
+                "saturation": 0.0006141023261867376,
+                "p95_mpjpe_mm": 35.4684101172072
+              }
+            }
+          }
+        },
+        {
+          "checkpoint_s": 21629.31629153341,
+          "checkpoint_sha256": "1fb126b784a13e04e5406ab1d0ddd9d68286f427e2efe9d758f2696224b0903f",
+          "policy_sha256": "1fffae92b27ba7e8efc3da3ca3a5b6bf04cfe350d1897d779c0e593836b97a43",
+          "onnx_max_abs_error": 1.6927719116210938e-05,
+          "update": 54000,
+          "trainer_s": 21551.01329255104,
+          "profiles": {
+            "nominal": {
+              "failed": 3,
+              "lost": 2,
+              "recovered": 1,
+              "shared": {
+                "mpjpe_mm": 18.463253685767835,
+                "joint_mae_deg": 3.0801601702028534,
+                "root_xy_cm": 6.884124423029173,
+                "target_rate_rad_s": 1.9921791881367952,
+                "saturation": 0.000445821667436957,
+                "p95_mpjpe_mm": 27.220555225762936
+              }
+            },
+            "delay20": {
+              "failed": 2,
+              "lost": 1,
+              "recovered": 0,
+              "shared": {
+                "mpjpe_mm": 20.172064466389333,
+                "joint_mae_deg": 3.1938620406468172,
+                "root_xy_cm": 8.236385297362583,
+                "target_rate_rad_s": 2.240725602174638,
+                "saturation": 0.0005466025937295052,
+                "p95_mpjpe_mm": 32.3227402639564
+              }
+            },
+            "dr": {
+              "failed": 4,
+              "lost": 3,
+              "recovered": 3,
+              "shared": {
+                "mpjpe_mm": 20.63950235364739,
+                "joint_mae_deg": 3.1948143521180654,
+                "root_xy_cm": 8.222691511362678,
+                "target_rate_rad_s": 2.166748421109529,
+                "saturation": 0.0005352862423353173,
+                "p95_mpjpe_mm": 31.39707481756999
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

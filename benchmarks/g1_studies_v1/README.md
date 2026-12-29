@@ -2,6 +2,33 @@
 
 These experiments use the same ONNX export checks and 512-motion CPU MuJoCo development selection as the corresponding G1 dataset. Each report keeps its own recipe, seed and budget. The comparisons are exploratory and do not count toward the [full-library leaderboard](../official_g1_v1/).
 
+## NablaMimic on BONES-129K
+
+The [native six-hour study](nabla-native6h-s0-study.json) compares three
+observer cutoffs with the last save from seed 0. The first saved policy
+after all 65 shards had been loaded at least once was update 16,000 at
+6,605.05 s. Loading a shard does not guarantee that every motion was
+sampled. The median logged training rate was 2.54 updates per second.
+Two-second GPU samples recorded a peak of 75,635 MiB and a mean
+utilization of 96.52%.
+
+| Observer cutoff | Nominal failures, cutoff → final | Lost / recovered | Common successes | Paired MPJPE in mm, cutoff → final |
+|---|---:|---:|---:|---:|
+| 30 min | 8 → 5 | 4 / 7 | 500 | 24.88 → 19.06 |
+| 3 h | 4 → 5 | 4 / 3 | 504 | 20.31 → 19.36 |
+| 6 h | 5 → 5 | 2 / 2 | 505 | 21.23 → 19.53 |
+
+Equal counts at 6 h and the final save hide four motions that changed
+outcome. Each row uses its own intersection. For positions measured on
+one fixed set across all saves, use the [checkpoint histories](../g1_curves_v1/).
+The last save arrived at 21,678.52 s and falls outside the observer's
+six-hour budget. These results describe one exploratory training run.
+
+```bash
+.venv/bin/mplay study "$NATIVE" --store "$STORE" \
+  --before 1800 10800 21600 --out runs/nabla-duration.json
+```
+
 ## PartyMimic on Full-323K
 
 [Seed 0 duration calibration](party-fp32-900-s0-cut600.json) compares two saves from one 900 s run on an H100 80 GB. The first complete save took 347 s, including compilation. The motion loader retained all 76 values in FP32. The GPU sampler recorded a high of 78,561 MiB at three-second intervals. Shorter peaks may be missed.
