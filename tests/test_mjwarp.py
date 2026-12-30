@@ -144,6 +144,27 @@ def test_strict_termination_thresholds_include_last_step():
     assert gpu.failed(z, zz, x).tolist() == [False, True, True, False]
 
 
+def test_reproducibility_settings_are_explicit():
+    features = pytest.importorskip("mujoco_warp").DeterminismType
+    assert gpu.determinism("strict") == features.ALL
+    assert gpu.determinism("ordered") == features.CONTACTS | features.CONSTRAINT
+    assert gpu.determinism("off") == features.NONE
+    with pytest.raises(ValueError, match="determinism"):
+        gpu.determinism("unknown")
+
+
+def test_g1_jacobian_matches_the_cpu_layout_instead_of_backend_auto_selection():
+    xml = Path("external/MimicNow/data/g1_description/g1_29dof.xml")
+    if not xml.is_file():
+        pytest.skip("requires G1 assets")
+    cpu = sim.build_model(xml)
+    assert cpu.nv == 35 and not mj.mj_isSparse(cpu)
+    model = gpu.replay_model(xml)
+    assert model.opt.jacobian == mj.mjtJacobian.mjJAC_DENSE
+    for key in ("solver", "iterations", "tolerance", "integrator", "timestep", "cone", "impratio"):
+        assert getattr(model.opt, key) == getattr(cpu.opt, key)
+
+
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires a CUDA-equipped MJWarp environment")
 def test_graph_restarts_cleanly_and_counts_final_step_failure():
     from types import SimpleNamespace
@@ -171,7 +192,7 @@ def test_graph_restarts_cleanly_and_counts_final_step_failure():
             residual=False,
             run=lambda: None,
         )
-        replay = gpu.Replay(sim.build_model(xml), pi, table, 2, 3)
+        replay = gpu.Replay(gpu.replay_model(xml), pi, table, 2, 3)
         replay.capture(bounds, "nominal")
         results = replay.run(bounds, "nominal")
         assert results[5]["failed"] and results[5]["steps"] == 3

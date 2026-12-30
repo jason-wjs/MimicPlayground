@@ -263,10 +263,22 @@ GPU coverage has a separate diagnostic protocol and cannot certify CPU
 coverage. Inspect `setup_s` and `replay_s` separately and include process
 startup when timing a complete submission.
 
-The default enables MJWarp's deterministic contact and constraint ordering
-and reproducible atomic reductions. Use `--no-deterministic` only to measure
-the impact of these settings. Keep the batch size and device fixed when
-checking repeatability. Compare `deterministic_physics` before pooling results.
+The G1 model has 35 generalized velocities. CPU MuJoCo chooses a dense
+Jacobian, while MJWarp 4.1 defaults to sparse at this size. The runner
+selects dense explicitly. With 512 constraint slots per world, the strict
+sparse Newton path exceeded Warp's 32-bit workspace limit at 512 worlds.
+Dense worked through 4,096 worlds on our H100. Start with 2,048 and
+keep the batch size, device, model and mode fixed for repeatability checks.
+
+| `--mode` | Stable contact and constraint ordering | Reproducible atomic reductions |
+|---|---|---|
+| `strict` (default) | Yes | Yes |
+| `ordered` | Yes | No |
+| `off` | No | No |
+
+Use the last two modes for throughput studies. Numerical variation can
+change a fall decision. Keep the modes separate and check `determinism`,
+`jacobian` and `batch` in the summary. An overflow invalidates a wave.
 
 The graph reuses one reference buffer sized for the longest group of
 clips. Later groups replace its contents and reset physics, delays and

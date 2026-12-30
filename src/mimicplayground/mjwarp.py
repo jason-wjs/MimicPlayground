@@ -223,10 +223,33 @@ def motion_batches(path, bounds, batch):
         yield table[:offset], spans
 
 
+def determinism(mode):
+    from mujoco_warp import DeterminismType as flags
+
+    if mode == "strict":
+        return flags.ALL
+    if mode == "ordered":
+        return flags.CONTACTS | flags.CONSTRAINT
+    if mode == "off":
+        return flags.NONE
+    raise ValueError("Unknown determinism mode")
+
+
+def replay_model(xml):
+    """Resolve the CPU Jacobian layout before handing the G1 model to MJWarp."""
+    model = sim.build_model(xml)
+    # AUTO chooses dense on CPU and sparse in MJWarp for nv=35. A deterministic
+    # sparse Newton solve can exceed Warp's 32-bit workspace limit at 512 worlds.
+    if sim.mj.mj_isSparse(model):
+        raise ValueError("Expected a dense G1 Jacobian")
+    model.opt.jacobian = sim.mj.mjtJacobian.mjJAC_DENSE
+    return model
+
+
 class Replay:
     """One graph per fixed batch size. Reset all dynamics and feedback between waves."""
 
-    def __init__(self, model, policy, table, batch, longest, *, deterministic=True):
+    def __init__(self, model, policy, table, batch, longest, *, mode="strict"):
         import mujoco_warp as mw
         import warp as wp
 
@@ -235,7 +258,7 @@ class Replay:
         sizes = dict.fromkeys(("actuator_gainprm", "actuator_biasprm", "geom_friction"), batch)
         self.m = mw.put_model(model, batch_sizes=sizes)
         # Contact ordering and parallel constraint reductions can otherwise vary across identical resets.
-        self.m.opt.deterministic = mw.DeterminismType.ALL if deterministic else mw.DeterminismType.NONE
+        self.m.opt.deterministic = determinism(mode)
         self.d = mw.make_data(model, nworld=batch, nconmax=96, njmax=512)
         self.q, self.v, self.ctrl = (wp.to_torch(getattr(self.d, name)) for name in ("qpos", "qvel", "ctrl"))
         bodies = np.array([model.body(name).id for name in g1.TRACKED])
@@ -422,7 +445,7 @@ def report(identity, rows, profiles):
     }
 
 
-def evaluate(onnx, xml, store, out, split, profiles, batch, deterministic=True):
+def evaluate(onnx, xml, store, out, split, profiles, batch, mode="strict"):
     import json
     import time
     from pathlib import Path
@@ -455,12 +478,12 @@ def evaluate(onnx, xml, store, out, split, profiles, batch, deterministic=True):
     with torch.cuda.stream(stream), wp.ScopedStream(wp.stream_from_torch(stream)):
         policy = DevicePolicy(onnx, batch)
         sim_gpu = Replay(
-            sim.build_model(xml),
+            replay_model(xml),
             policy,
             table,
             batch,
             max(b[2] - b[1] - 1 for b in bounds),
-            deterministic=deterministic,
+            mode=mode,
         )
         sim_gpu.capture(group, profiles[0])
         stream.synchronize()
@@ -487,7 +510,9 @@ def evaluate(onnx, xml, store, out, split, profiles, batch, deterministic=True):
     summary = report(identity, rows, profiles)
     summary.update(
         batch=batch,
-        deterministic_physics=deterministic,
+        jacobian="dense",
+        determinism=mode,
+        deterministic_physics=mode == "strict",
         reference_bytes=allocated,
         scheduled_steps=scheduled,
         setup_s=ready - started,
@@ -527,10 +552,10 @@ def main():
     p.add_argument("--profiles", nargs="+", choices=sim.PROFILES, default=["nominal"])
     p.add_argument("--batch", type=int, default=2048)
     p.add_argument(
-        "--deterministic",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Use stable MJWarp contact ordering, constraint ordering and atomic reductions",
+        "--mode",
+        choices=("strict", "ordered", "off"),
+        default="strict",
+        help="MJWarp determinism. Only strict includes reproducible atomic reductions",
     )
     evaluate(**vars(p.parse_args()))
 
