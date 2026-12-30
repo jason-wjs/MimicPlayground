@@ -116,3 +116,61 @@ equal nominal failure flags on the shared IDs. Intersect the failed
 IDs to count repeated errors. At update 600, compare the two witness
 failure sets from seeds 1 and 3 the same way. Publish only the counts.
 This retrospective check does not change the preselected lower bound.
+
+## How much accuracy is gained before full coverage?
+
+This follow-up uses the original BONES Budget30 XMimic runs. We
+specified it after seeing the first passes, last saves and subset
+failures at update 600. The three complete nominal replays at update
+600 were still outstanding. The primary question is how much of the
+change in local MPJPE from the **first timed save** to the **last**
+occurred before the first certified pass.
+
+1. Use the first timed save at update 600, the first certified pass
+   and the last timed save of each run. The middle updates are 1,200,
+   2,400 and 1,800 in seed order. The three choices within a seed
+   refer to the same training run. Use complete nominal replays.
+2. Count failures on all 129,514 motions. Report losses and recoveries
+   on both transitions. Count how many of the initial failures recur
+   in one, two or all three seeds.
+3. For errors use the motions completed by **all nine policies**.
+   Report the three mean local MPJPE values in millimeters for each
+   seed and the arithmetic means across seeds. Give each motion equal
+   weight. Separately report the horizontal root error in centimeters.
+4. For the primary fraction divide the first drop in mean MPJPE by
+   the overall drop, after averaging the three seeds. Also show each
+   seed's changes, the two elapsed training intervals and the individual
+   fractions. If there is no overall reduction, report the signed
+   changes and leave the fraction undefined. Do not clip reversals.
+5. Count how often the same motion improves strictly on both transitions,
+   first per seed and then in all three. Count ties separately from
+   increases and decreases. A small change still counts. Report the
+   intersection size alongside the error means.
+
+This question differs from the two-save comparison above. The three
+first saves can remove difficult motions from the common sample.
+Reaching coverage determines the middle checkpoint, so the observed
+fractions cannot prescribe a training schedule for a new policy.
+
+## Does a longer budget help on Full-323K?
+
+This separate case study uses XMimic seed 3. We chose it after
+screening 568 Budget30 saves across three methods, before a complete
+Budget30 replay on Full-323K. The only seven candidates still eligible
+for perfect coverage belonged to this seed. That selection favors
+a promising run. It cannot support a claim about an average seed.
+
+Compare the **last eligible Official and Budget30 saves** on all
+323,439 motions under nominal control. Count failures, losses and
+recoveries on every motion. On the intersection of completions,
+report local MPJPE, horizontal root error and the count of motions
+where local MPJPE fell. Repeat for each source with its own intersection.
+Keep the two training clocks separate. They measure independent runs.
+
+Within Budget30, if a second full replay fits, select the earliest
+save still eligible for perfect coverage when the last save enters
+the queue. Compare it with the last save on their own shared successes
+using the same measurements. Keep this result even if the earlier
+policy fails. Only a complete pass with all earlier saves ruled out
+can establish a first time. Neither nominal comparison qualifies a
+policy for a three-condition ranking.
