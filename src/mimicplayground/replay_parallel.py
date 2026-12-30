@@ -10,6 +10,7 @@ from multiprocessing.reduction import DupFd
 from pathlib import Path
 
 from . import replay_queue as queue
+from .replay_capacity import admission_sample
 
 
 class _KeepLock:
@@ -107,8 +108,15 @@ def drain_independent(options, lock):
                 slots = min(slots, options.limit - len(attempted))
             if slots and not blocked:
                 ready = list(_ready(options, attempted, pending.values(), slots))
+                # One sample bounds the entire wave. Children cannot each spend the same spare CPUs.
+                sample = admission_sample(options) if ready else None
+                if sample is not None:
+                    # Forward one job on a shortage so serial admission records the blockage.
+                    free = min(free, max(minimum, sample["worker_cap"]))
+                    ready = ready[: free // minimum]
                 for i, (item, paths) in enumerate(ready):
                     child = copy(options)
+                    child.cpu_sample = sample
                     count, extra = divmod(free, len(ready))
                     child.workers = count + (i < extra)
                     attempted.add(item["id"])

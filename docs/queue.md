@@ -296,6 +296,19 @@ and other projects can have a claim on idle cores. Respect reservations
 even if usage is low. Recheck after changing concurrency. The dispatcher
 checks admission separately and can grant a different count.
 
+Pass `--sample-seconds 4` to `queue run` or `benchmark` to apply this
+additional CPU limit before starting replays. By default both skip
+sampling. Parallel jobs starting together split one sampled allowance.
+The dispatcher samples again when another job can start. For example,
+with 5.8 spare CPUs and a two-worker minimum, two jobs can start with
+three and two workers. A latency job needs one spare CPU.
+
+Throttling, missing counters or too few spare CPUs leave the next job
+blocked without consuming an attempt. Run the queue again when capacity
+returns. Admitted jobs record the reading under `resources.cpu_sample`.
+This check does not resize running jobs or coordinate concurrent drains.
+Keep a shared pool and explicit CPU limits when sharing a machine.
+
 ### Run independent jobs together
 
 For a queue of short development replays, try splitting the worker

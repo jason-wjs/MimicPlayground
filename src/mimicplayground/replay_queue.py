@@ -320,6 +320,22 @@ def _execute(item, options, path, select):
     pause = options.memory_wait_seconds
     minimum = 1 if latency else getattr(options, "min_workers", 1)
     free = await_memory(options.reserve_mib + minimum * options.worker_mib, pause, options=options)
+    sample = getattr(options, "cpu_sample", None)
+    if sample is None and getattr(options, "sample_seconds", 0):
+        from .replay_capacity import admission_sample
+
+        sample = admission_sample(options)
+        # Memory can change during the CPU sampling interval.
+        free = admission_limits(options)
+    if sample is not None:
+        if sample["worker_cap"] < minimum:
+            reason = sample.get("reason") or (
+                "CPU throttled"
+                if sample["throttled"]
+                else f"CPU sample allows {sample['worker_cap']} workers"
+            )
+            raise replay_pool.Busy(f"{reason}, need at least {minimum}")
+        free = free | {"cpu_sample": sample}
     workers = capacity(
         free,
         workers=options.workers,
@@ -328,6 +344,8 @@ def _execute(item, options, path, select):
         worker_mib=options.worker_mib,
     )
     args.workers = 1 if latency else workers
+    if sample is not None:
+        args.workers = min(args.workers, sample["worker_cap"])
     if args.workers < minimum:
         raise replay_pool.Busy(f"CPU capacity allows {args.workers} workers, need at least {minimum}")
     args.resume = not latency
@@ -433,6 +451,11 @@ def _serial(options):
 
 
 def validate_resources(options):
+    if min(options.workers, options.reserve_cpus, options.reserve_mib) < 0:
+        raise ValueError("Invalid CPU or memory allowance")
+    duration = getattr(options, "sample_seconds", 0)
+    if not math.isfinite(duration) or duration < 0:
+        raise ValueError("Use a finite nonnegative sample duration")
     if options.worker_mib < 1:
         raise ValueError("Use a positive --worker-mib estimate")
     cap = getattr(options, "max_anon_shmem_slab_mib", None)
@@ -533,9 +556,6 @@ def configure(sub, default_xml):
     c.add_argument("directory", type=Path)
     c = commands.add_parser("capacity", help="Inspect CPU and memory limits without reserving workers")
     configure_resources(c, inspect=True)
-    c.add_argument(
-        "--sample-seconds", type=float, default=0, help="Also estimate spare CPU from cgroup usage"
-    )
     c = commands.add_parser("progress", help="Estimate remaining full-library work from private batches")
     c.add_argument("directory", type=Path)
     c.add_argument("additional", metavar="QUEUE", type=Path, nargs="*", help="Other queues on this host")
@@ -555,6 +575,14 @@ def configure_resources(c, *, inspect=False):
         "--min-workers", type=int, default=1, help="Minimum workers per replay at admission, except latency"
     )
     c.add_argument("--reserve-cpus", type=int, default=2)
+    c.add_argument(
+        "--sample-seconds",
+        type=float,
+        default=0,
+        help="Estimate spare CPU from cgroup usage"
+        if inspect
+        else "Limit new workers by sampled spare CPU after the reserve. Zero disables sampling",
+    )
     c.add_argument("--reserve-mib", type=int, default=4096)
     c.add_argument("--worker-mib", type=int, default=1536)
     c.add_argument(

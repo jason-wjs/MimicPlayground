@@ -1,4 +1,4 @@
-"""Read-only capacity check for a single new, non-latency replay."""
+"""Read cgroup usage for capacity estimates and optional CPU admission checks."""
 
 import math
 import os
@@ -53,13 +53,21 @@ def _sample(duration, reserve):
     }
 
 
+def admission_sample(options):
+    """One reading per group of jobs about to start. A failed reading blocks that group."""
+    duration = getattr(options, "sample_seconds", 0)
+    if not duration:
+        return None
+    try:
+        sample = _sample(duration, options.reserve_cpus)
+    except (OSError, ValueError, KeyError, OverflowError):
+        return {"worker_cap": 0, "reason": "CPU counters unavailable or inconsistent"}
+    return sample | {"worker_cap": 0 if sample["throttled"] else math.floor(sample["spare_cpus"])}
+
+
 def inspect(options):
     replay_queue.validate_resources(options)
-    if min(options.workers, options.reserve_cpus, options.reserve_mib) < 0:
-        raise ValueError("Invalid CPU or memory allowance")
     seconds = options.sample_seconds
-    if not math.isfinite(seconds) or seconds < 0:
-        raise ValueError("Use a finite nonnegative sample duration")
     sample = _sample(seconds, options.reserve_cpus) if seconds else None
     result = {"schema": "replay-capacity-v1", "dispatch_workers": 0}
     if options.pool is not None:
