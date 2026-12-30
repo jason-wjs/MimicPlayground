@@ -220,6 +220,37 @@ def policy_digest(runs):
     )
 
 
+def check_receipt(path, runs):
+    """Bind an optional path-free public inventory to the named final policies."""
+    if not path.is_file():
+        return 0
+    data = read(path)
+    counts = {"files", "linked_files", "bytes", "copied_bytes", "replays", "checkpoints", "runs"}
+    fields = {"schema", "stages", "inventory_sha256", "policies_sha256"} | counts
+    stages = data.get("stages") if isinstance(data, dict) else None
+    if (
+        not isinstance(stages, dict)
+        or set(data) != fields
+        or data["schema"] != "replay-inventory-v1"
+        or any(type(data[k]) is not int or data[k] < 0 for k in counts)
+        or not data["runs"] == len(runs)
+        or data["checkpoints"] < len(runs)
+        or data["linked_files"] > data["files"]
+        or data["files"] < data["checkpoints"] + 2 * data["replays"] + 5 * len(runs)
+        or not data["bytes"]
+        or data["bytes"] < data["copied_bytes"]
+        or (not data["linked_files"] and data["bytes"] != data["copied_bytes"])
+        or (data["linked_files"] == data["files"] and data["copied_bytes"])
+        or any(k not in STAGES or type(n) is not int or n < 1 for k, n in stages.items())
+        or not len(runs) <= stages.get("final", 0) <= data["checkpoints"]
+        or sum(stages.values()) != data["replays"]
+        or not valid_digest(data["inventory_sha256"])
+        or data["policies_sha256"] != policy_digest(runs)
+    ):
+        raise ValueError("Invalid replay inventory or different final policies")
+    return len(runs)
+
+
 def audit(roots, *, link_root=None, expected=None):
     """Read all snapshots again. Bind their final policies to one public cohort."""
     if not roots:

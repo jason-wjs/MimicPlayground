@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from mimicplayground import boards, cli, dashboard, full, release_check, report
+from mimicplayground import boards, cli, dashboard, full, release_check, replay_archive, report
 from mimicplayground.catalog import BONES, FULL
 from mimicplayground.compare import read
 from mimicplayground.evaluate import save
@@ -59,6 +59,43 @@ def test_verification_checks_the_explorer_without_overwriting_it(release):
     with pytest.raises(ValueError, match="index.html"):
         release_check.verify(root)
     assert path.read_text() == "old preview"
+
+
+def test_public_replay_inventory_matches_the_actual_cohort(release):
+    root = release.parents[1]
+    runs = read(release / "dataset_manifest.json")["runs"]
+    n = len(runs)
+    data = {
+        "schema": "replay-inventory-v1",
+        "runs": n,
+        "checkpoints": n,
+        "files": 25 * n,
+        "linked_files": 5 * n,
+        "bytes": 10000 * n,
+        "copied_bytes": 500 * n,
+        "replays": n,
+        "stages": {"final": n},
+        "inventory_sha256": "b" * 64,
+        "policies_sha256": replay_archive.policy_digest(runs),
+    }
+    path = release.parent / "comparison-replays.json"
+    assert release_check.verify(root)["replay_snapshots"] == 0
+    save(path, data)
+    assert release_check.verify(root)["replay_snapshots"] == n
+    for change in [
+        {"runs": n + 1},
+        {"linked_files": True},
+        {"bytes": 0},
+        {"copied_bytes": 10001 * n},
+        {"replays": n + 1},
+        {"stage_paths": []},
+        {"stages": {"nominal": n}},
+        {"inventory_sha256": "z" * 64},
+        {"policies_sha256": "a" * 64},
+    ]:
+        save(path, data | change)
+        with pytest.raises(ValueError, match="replay inventory"):
+            release_check.verify(root)
 
 
 def _refresh(root):

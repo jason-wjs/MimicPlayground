@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import boards, dashboard, full, quality, report
+from . import boards, dashboard, full, quality, replay_archive, report
 from .catalog import BONES, for_scope
 from .compare import CONFIG, RULES, improvements, read, regression
 from .data import sha
@@ -236,6 +236,9 @@ def verified_cohort(path, tmp, dev):
     pairs = read(directory / "paired.json")
     counts = {
         "frontier_points": len(data["pareto"]),
+        "replay_snapshots": replay_archive.check_receipt(
+            path.with_name(path.stem + "-replays.json"), manifest["runs"]
+        ),
         "verified_traces": _traces(data, manifest, dev),
         "seed_pairs": _pairs(data, manifest["baseline"], pairs),
     }

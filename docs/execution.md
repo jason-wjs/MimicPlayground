@@ -382,6 +382,13 @@ This equality checks the identities of the final policies. An earlier
 replay, latency repeat or coverage claim requires the underlying evidence
 and the corresponding report checks.
 
+Place the public aggregate at `comparison-replays.json` beside
+`comparison.json`, or use `calibration-replays.json` for a calibration
+cohort. `mplay verify-results` checks the counts and final policy digest
+of each available inventory. Its `replay_snapshots` count covers only
+runs with such a receipt. Rechecking the private file hashes requires
+`audit-replays` on the original storage.
+
 ### Audit a collection without copying the weights
 
 For runs already on durable storage, supply one copy of each completed
