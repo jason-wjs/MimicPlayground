@@ -37,6 +37,8 @@ names are reserved. Only run scripts and checkpoints that you trust.
    python -u adapter.py train --store STORE --out WEIGHTS --seed N --recipe official --budget-s 1800
    ```
 
+   The observer sets `MPLAY_METHOD` to the requested method ID, so one
+   adapter can implement several named recipes without untracked overrides.
    `--smoke` appends the same flag to the command and hides CUDA.
    For real runs, pin the checkout with `--repo`, ensure tracked files are clean,
    expose one H100 80 GB and use the fixed [training protocol](protocol.md).
@@ -176,3 +178,64 @@ agreement on those examples. They do not measure real-time latency, prove
 agreement with a different physics engine or validate a physical robot.
 See [the four seed 1 checks](../benchmarks/cpu_replay_v1/#does-the-offline-controller-reproduce-the-evaluator)
 for both interfaces, with policy and fixture hashes for each run.
+
+## FlashMimic on BONES-129K
+
+The [experimental adapter](../tools/flash_adapter.py) targets Budget30 on one H100 80 GB.
+Use the [pinned upstream source](https://github.com/caozx1110/FlashMimic/tree/f9c51ae00ee413aa55800bca8f782da349a1c8a2)
+at `external/FlashMimic`. Keep its training dependencies separate from the
+MuJoCo 3.7 evaluator. Run these commands after installing the evaluator and G1 assets.
+
+```bash
+REPO=external/FlashMimic
+git clone https://github.com/caozx1110/FlashMimic.git "$REPO"
+git -C "$REPO" checkout --detach f9c51ae00ee413aa55800bca8f782da349a1c8a2
+uv venv --python 3.12 environments/flash
+PY=$PWD/environments/flash/bin/python
+uv pip install --python "$PY" -e "$REPO[mjwarp]" pytest
+FILE=tools/flash_adapter.py
+export FLASHMIMIC_G1_MESH_DIR="$PWD/external/MimicNow/data/g1_description/meshes"
+CUDA_VISIBLE_DEVICES="" "$PY" -m pytest -q tests/test_flash_adapter.py
+RUN=runs/flash-smoke
+.venv/bin/mplay train flashmimic --recipe budget30 --repo "$REPO" --out "$RUN" --smoke --python "$PY" --adapter "$FILE"
+.venv/bin/mplay benchmark "$RUN" --smoke --python "$PY" --adapter "$FILE" --workers 1
+.venv/bin/mplay check-controller "$RUN/eval/ckpt_000001.pt/policy.onnx" --smoke
+```
+
+Smoke performs one CPU actor update with a small network and synthetic inputs.
+It checks EMA serialization, the upstream decoder, the 1,749-value observation,
+dynamic ONNX batching and closed-loop consistency. Falls still count as failures.
+
+For an authorized calibration window, set `STORE` to the verified BONES store.
+Run preparation once before timing. The private FP32 cache needs about 42.3 GiB
+of disk. It preserves clip boundaries and the shared root and joint velocities.
+
+```bash
+"$PY" "$FILE" prepare --store "$STORE"
+CUDA_VISIBLE_DEVICES=0 .venv/bin/mplay train flashmimic --recipe budget30 --seed 0 \
+  --repo "$REPO" --store "$STORE" --out runs/flash-s0 --python "$PY" --adapter "$FILE"
+```
+
+Use `flashmimic-sprint` with a separate output directory for the second recipe.
+
+| Method ID | Starting point | Batch | Critic updates per environment step |
+|---|---|---:|---:|
+| `flashmimic` | `g1_default.yaml` | 8,192 | 2 |
+| `flashmimic-sprint` | `g1_h200_10m.yaml` | 4,096 | 3 |
+
+Both use all 129,514 motions, GPU-resident references, compact replay,
+6,144 environments and 384 replay steps per environment. Sprint retains
+the paired actor, single-batch critic normalization and two sampled
+transitions per new transition. Both use upstream failure-bin and inverse
+square-root coverage sampling without a prototype index or blacklist.
+The actor sees the next ten consecutive frames. The exporter rejects the native
+sparse one-second lookahead and converts both action history and decoded targets
+between the two G1 scales. Training retains FlashMimic physics. Evaluation uses
+the shared G1 actuators, limits and perturbations.
+
+The internal 30-minute schedule starts after setup. The outer observer includes
+imports, GPU transfer, startup and saves. A prepared cache records the source
+and reference digests. Copying or touching the reference triggers a rehash.
+The first logged update and subsequent 30-second boundaries trigger EMA saves. Check peak VRAM,
+active clip count, save times, skip counts and replay parity in calibration
+before using seeds 1–3. No H100 throughput or score is established by smoke.

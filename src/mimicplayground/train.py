@@ -280,6 +280,8 @@ def training_metrics(root, method):
 def process_environment(method):
     env = os.environ.copy()
     env.setdefault("CUDA_VISIBLE_DEVICES", "0")
+    if method not in METHODS:
+        env["MPLAY_METHOD"] = method
     if method == "nablamimic":
         # Keep the incoming 8-shard set allocatable during a working-set change.
         env.setdefault("XLA_PYTHON_CLIENT_ALLOCATOR", "cuda_async")
