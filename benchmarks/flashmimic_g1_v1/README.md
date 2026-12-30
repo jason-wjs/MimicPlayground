@@ -51,6 +51,33 @@ Screen successes was 12.08, 12.68 and 12.85 mm
 (1,475,399 control steps per policy). All three passed Quick by
 600 seconds. Quick alone cannot establish full-library coverage.
 
+### How do the five methods compare at equal training time?
+
+All five Budget30 methods used the same 4,096 Screen motions.
+Each entry is the median of seeds 1–3. Triples show 10, 20 and 30
+minutes of training, in that order. The 30-minute drift column
+measures horizontal root error.
+
+| Method | Failures | Local MPJPE (mm) | Drift (cm) |
+|---|---:|---:|---:|
+| XMimic | 0 / 0 / 0 | 12.44 / 11.87 / 11.53 | 2.98 |
+| MimicNow | 1 / 0 / 0 | 21.52 / 19.83 / 18.67 | 5.14 |
+| PartyMimic | 9 / 5 / 2 | 12.41 / 11.64 / 11.18 | 13.40 |
+| FlashMimic Sprint-88 | 103 / 29 / 14 | 21.34 / 12.10 / 10.41 | 7.62 |
+| NablaMimic | 137 / 77 / 53 | 31.86 / 24.71 / 23.39 | 12.26 |
+
+Accuracy uses the same 3,707 successes across all 45 policies
+(1,316,518 steps each). Foot sliding uses the 3,697 with contact
+in every replay. The [per-seed table](screen.csv) also tracks
+motions lost or recovered since the previous budget. All CPU
+replays use MuJoCo 3.7 and ONNX Runtime 1.32. XMimic, MimicNow
+and PartyMimic used batch 48, FlashMimic and NablaMimic batch 96.
+[Batch composition can affect individual outcomes](../cpu_replay_v1/#does-changing-the-batch-ever-change-a-failure-decision).
+
+XMimic finished Screen in every seed by 10 minutes. At 30 minutes,
+FlashMimic had the lowest local error on common successes. XMimic
+had less than half its root drift. Screen cannot certify full coverage.
+
 ### Finding counterexamples with MJWarp
 
 After training, we replayed all three final ONNX policies in
