@@ -641,6 +641,41 @@ def test_official_nabla_candidates_have_replayed_counterexamples_on_bones():
     assert (replays, steps) == (320 + 17_856, 83_189 + 3_338_903)
 
 
+def test_xmimic_progress_matches_certified_pairs_and_counts_the_same_motions_across_seeds():
+    root = COHORTS.parents[1]
+    progress = json.loads((root / "g1_curves_v1/nominal/xm-bones-covered.json").read_bytes())
+    comparison = root / "budget30_g1_v1/comparison"
+    manifest = json.loads((comparison / "dataset_manifest.json").read_bytes())
+    pairs = json.loads((comparison / "conditions.json").read_bytes())["after_coverage"]
+    dev = json.loads((root / "g1_dev_v1/bones129k.json").read_bytes())["runs"]
+    assert progress["schema"] == "g1-nominal-progress-v1" and progress["diagnostic_only"]
+    for key in ("protocol", "scope", "fixture_sha256", "xml_sha256", "mujoco", "ort"):
+        assert progress[key] == manifest[key]
+    total = progress["all"]
+    assert total["clips"] == total["common"] == 129514
+    assert len(progress["series"]) == 3
+    for seed, (series, run) in enumerate(zip(progress["series"], total["runs"], strict=True), 1):
+        name = f"xmimic-budget30-s{seed}"
+        row = next(r for r in dev if f"{r['method']}-{r['recipe']}-s{r['seed']}" == name)
+        first, last = series
+        assert first["seconds"] == manifest["first_passes"][name]["seconds"]
+        assert last["seconds"] == row["checkpoint_s"]
+        for point, group in zip(series, ("first_passes", "runs"), strict=True):
+            assert (point["method"], point["recipe"], point["seed"]) == ("xmimic", "budget30", seed)
+            for key in ("checkpoint_sha256", "policy_sha256"):
+                assert point[key] == manifest[group][name][key]
+            assert row["nominal_trace"][point["save"] - 1]["seconds"] == point["seconds"]
+        assert run["failed"] == [0, 0]
+        assert run["directions"] == [pairs[name]["better"], 0, pairs[name]["worse"]]
+        for key in ("mpjpe_mm", "root_xy_cm"):
+            assert run[key] == pytest.approx(pairs[name][key], abs=1e-10)
+    counts = total["better_seed_counts"]
+    assert counts == [909, 3322, 13677, 111606]
+    assert sum(counts) == total["common"]
+    assert (total["always_worse"], total["always_better"]) == (counts[0], counts[3])
+    assert sum(i * n for i, n in enumerate(counts)) == sum(run["directions"][0] for run in total["runs"])
+
+
 def test_bones_cross_condition_witnesses_account_for_unsuccessful_screening():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/bones129k.json").read_bytes())["runs"]

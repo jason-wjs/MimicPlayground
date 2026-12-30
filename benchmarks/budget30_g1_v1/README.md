@@ -198,6 +198,14 @@ of the error change.
 | 2 | 1,674.00 | 122,410 | 7,104 | −2.37 | +0.08 |
 | 3 | 1,709.51 | 121,771 | 7,743 | −2.25 | +0.15 |
 
+Did the same motions improve across seeds? Of the 129,514 motions,
+**111,606 (86.17%)** had lower MPJPE at the last save in all three
+seeds. Another 13,677 improved in two seeds and 3,322 in one.
+The remaining **909 (0.70%)** had higher MPJPE in every seed.
+There were no ties. These [matched counts](../g1_curves_v1/nominal/xm-bones-covered.json)
+include even very small changes. They describe the direction of
+change on this library, without a threshold for practical importance.
+
 Each [paired result](comparison/conditions.json) uses the same 129,514
 motions at two saves of one training run. Changes subtract the first
 error from the last for each motion. These early policies have no

@@ -1,0 +1,187 @@
+{
+  "schema": "g1-nominal-progress-v1",
+  "diagnostic_only": true,
+  "scope": "bones129k",
+  "protocol": "boneseed-g1-h100-v1",
+  "fixture_sha256": "1499ee5644dd5ef9854a6175ed4df85b56b3389f27df34b14a38d910814230b2",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "ort": "1.32.0",
+  "mujoco": "3.7.0",
+  "series": [
+    [
+      {
+        "method": "xmimic",
+        "recipe": "budget30",
+        "seed": 1,
+        "save": 2,
+        "saves": 70,
+        "seconds": 61.11122725531459,
+        "stage": "nominal",
+        "checkpoint_sha256": "c86610cdbd9d38bee61d5ebf700fdb5ca14b3b00784b5d973e90afb92b3246f4",
+        "policy_sha256": "f23b756e8a6e6d70b4b1f8a6c77c8bc2506396dd0a92177059fb1ea6ac4bc09c"
+      },
+      {
+        "method": "xmimic",
+        "recipe": "budget30",
+        "seed": 1,
+        "save": 70,
+        "saves": 70,
+        "seconds": 1793.7513060159981,
+        "stage": "final",
+        "checkpoint_sha256": "4900b887e5c392294b81a2deee5e8c93c7e0e30f6f9b16a06b3a3a3495649dc4",
+        "policy_sha256": "f9d74332969f5b987bac188127a6f98be8ea09931109b4e5a18fc3324b80f0cf"
+      }
+    ],
+    [
+      {
+        "method": "xmimic",
+        "recipe": "budget30",
+        "seed": 2,
+        "save": 4,
+        "saves": 70,
+        "seconds": 112.98329189419746,
+        "stage": "nominal",
+        "checkpoint_sha256": "2221cfc2af4b098cf29f8a551c616ba7845348ea03e525e0fca59858a634858a",
+        "policy_sha256": "63502b775fa01f7919a0cb049c54ca3c6fe2bd77cf3b5b1106941d93edfc07fd"
+      },
+      {
+        "method": "xmimic",
+        "recipe": "budget30",
+        "seed": 2,
+        "save": 70,
+        "saves": 70,
+        "seconds": 1786.9857595413923,
+        "stage": "final",
+        "checkpoint_sha256": "b89304210704fae11f34a67c61be2eddafe66c67a08ebf1e9ffdccc57c032b76",
+        "policy_sha256": "4fd9a6b2521ed21891d8a11ef23f46310168893bf64c6bb74d99dce48e6f6e43"
+      }
+    ],
+    [
+      {
+        "method": "xmimic",
+        "recipe": "budget30",
+        "seed": 3,
+        "save": 3,
+        "saves": 68,
+        "seconds": 87.69641119986773,
+        "stage": "nominal",
+        "checkpoint_sha256": "a5d61560c0d2cfc1336afd118ea608a2a05582b95807cac696bb5abc442db879",
+        "policy_sha256": "dd38fbe89d8ee77f908889cbe5afb816580cac9bf8eb5f3ea7761a299a3ea05f"
+      },
+      {
+        "method": "xmimic",
+        "recipe": "budget30",
+        "seed": 3,
+        "save": 68,
+        "saves": 68,
+        "seconds": 1797.2099669016898,
+        "stage": "final",
+        "checkpoint_sha256": "f9569995edd428cdd7e6e31ec377c8ae27ad40f05ca4c1a1875118c37c03feb2",
+        "policy_sha256": "03d8ee8e8ce16a3c3ff5c52bf179d6605c58cf24134a54c39faee661d9931211"
+      }
+    ]
+  ],
+  "all": {
+    "clips": 129514,
+    "common": 129514,
+    "initial_failure_counts": [
+      129514,
+      0,
+      0,
+      0
+    ],
+    "always_better": 111606,
+    "always_worse": 909,
+    "better_seed_counts": [
+      909,
+      3322,
+      13677,
+      111606
+    ],
+    "mpjpe_mm": [
+      15.375208445456442,
+      12.780856871875258
+    ],
+    "root_xy_cm": [
+      4.896130579963335,
+      3.3120534357476763
+    ],
+    "runs": [
+      {
+        "failed": [
+          0,
+          0
+        ],
+        "lost": [
+          0
+        ],
+        "recovered": [
+          0
+        ],
+        "directions": [
+          121313,
+          0,
+          8201
+        ],
+        "mpjpe_mm": [
+          15.436910478021122,
+          12.808401772777609
+        ],
+        "root_xy_cm": [
+          5.114867355351907,
+          3.301580772841128
+        ]
+      },
+      {
+        "failed": [
+          0,
+          0
+        ],
+        "lost": [
+          0
+        ],
+        "recovered": [
+          0
+        ],
+        "directions": [
+          122410,
+          0,
+          7104
+        ],
+        "mpjpe_mm": [
+          15.317537540194111,
+          12.683586144271702
+        ],
+        "root_xy_cm": [
+          4.723203309528625,
+          3.33333244935868
+        ]
+      },
+      {
+        "failed": [
+          0,
+          0
+        ],
+        "lost": [
+          0
+        ],
+        "recovered": [
+          0
+        ],
+        "directions": [
+          121771,
+          0,
+          7743
+        ],
+        "mpjpe_mm": [
+          15.371177318154093,
+          12.850582698576465
+        ],
+        "root_xy_cm": [
+          4.850321075009471,
+          3.3012470850432196
+        ]
+      }
+    ]
+  }
+}
