@@ -69,6 +69,7 @@ def main():
     c.add_argument("--store", type=Path, required=True)
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--limit", type=int, default=32)
+    c.add_argument("--library-batch", type=int, help="Include all neighbors at this full replay batch size")
     c.add_argument(
         "--from-profile",
         choices=tuple(nominations.PROFILE_SETS),
@@ -393,7 +394,14 @@ def main():
         )
     elif a.cmd == "nominate-failures":
         result = nominations.freeze(
-            a.store, a.xml, a.sources, a.out, a.limit, exclude=a.exclude, from_profile=a.from_profile
+            a.store,
+            a.xml,
+            a.sources,
+            a.out,
+            a.limit,
+            exclude=a.exclude,
+            from_profile=a.from_profile,
+            library_batch=a.library_batch,
         )
     elif a.cmd == "nominate-starts":
         result = nominations.freeze_starts(a.store, a.xml, a.discovery, a.out, a.limit, exclude=a.exclude)

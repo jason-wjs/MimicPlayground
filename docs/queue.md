@@ -80,6 +80,39 @@ the failure decision changed three times on the same motion at
 different checkpoints. Keep the original batch membership and order
 when verifying or resuming a score.
 
+### Keep the original neighbors in a new witness replay
+
+Use `--library-batch` when a small change in the simulated batch could
+affect a decision. Choose the **effective** batch size in the reference
+replay's `summary.json`. For example, nominate the shortest nominal
+failure from a completed replay and include the other motions from its
+batch. Keep the original private nomination and replay directories.
+
+```sh
+ids=runs/private/with-neighbors.json
+.venv/bin/mplay nominate-failures "$SOURCE" --store "$STORE" --xml "$XML" \
+  --limit 1 --library-batch 96 --out "$ids"
+.venv/bin/mplay queue add "$Q" "$RUN" --python "$EXPORT_PY" --store "$STORE" \
+  --xml "$XML" --stage witness --select last --failures-from "$ids" --batch 96
+.venv/bin/mplay queue run "$Q" --workers 1
+```
+
+`--limit` counts targets before adding neighbors. Each selected batch
+appears once, even if it contains several targets. The evaluator sorts
+by decreasing duration with global ID as the tie breaker. Complete
+groups stay together, including the shorter final group. The command
+rejects an expansion above 4,096 motions or one that would bring back
+an excluded ID. The worker checks the list at dispatch, rejects a
+different requested width and caps concurrency when the evaluator
+would otherwise split a group. Single-threaded latency probes use a
+separate stage.
+
+All members receive fresh nominal rollouts. Their failures count like
+any other witness. When checking a completed policy with `check-subset`,
+the reference must use the chosen width and each batch must match the
+library order. For the first list use `--subset witness`. When an older
+list is present, use `--subset witness-<nomination_sha256>` instead.
+
 ### Check a counterexample in its full-library batch
 
 Use the original checkout environment and a single CPU thread.

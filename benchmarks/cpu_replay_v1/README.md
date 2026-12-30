@@ -362,6 +362,23 @@ The new runs record the evaluator hashes. They independently verify
 exclusions at **100%** only. These counts cannot establish the full
 failure totals or a general rate of agreement.
 
+#### Does a witness with the original neighbors reproduce a full replay?
+
+We specified a separate test of the
+[library batch option](../../docs/queue.md#keep-the-original-neighbors-in-a-new-witness-replay)
+after observing the earlier disagreements. Start with all 24 BONES
+final policies from both recipes. Among the 17 with a nominal failure,
+choose the shortest failed reference for each policy. Break ties by
+global motion ID. The other seven policies have no target for this test.
+
+Replay each selected motion alone, then replay its entire original
+batch, using the same policy, store, XML and nominal controller. Compare
+the failure decision, stopping step and every decoded measurement to
+the archived full replay. Report the target separately from the other
+batch members. Preserve discrepancies even if the original failure
+decision repeats. Use isolated copies of the evaluation directories
+so the new replays cannot change published scores or costs.
+
 ### Do failures from the official recipe transfer to longer runs?
 
 We kept the same 16 motions from the official XMimic runs and replayed

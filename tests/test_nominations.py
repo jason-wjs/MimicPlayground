@@ -609,3 +609,160 @@ def test_scoring_a_second_list_preserves_both_results_and_reuses_each(tmp_path, 
     for name, path in [("witness", first), ("witness-" + sha(second), second)]:
         result = json.loads((policy.parent / name / "summary.json").read_bytes())
         assert result["nomination_sha256"] == sha(path)
+
+
+def test_cli_preserves_every_neighbor_when_selecting_library_batches(fixture, tmp_path, monkeypatch, capsys):
+    xml, select, journal, out = fixture
+    # Longest first, breaking the tie between 3 and 4 by global ID.
+    # The library order at width two is [2,3], [4,1], [0].
+    source = journal("a", [0, 2]).path
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "mplay",
+            "nominate-failures",
+            str(source),
+            "--store",
+            str(tmp_path),
+            "--xml",
+            str(xml),
+            "--limit",
+            "2",
+            "--library-batch",
+            "2",
+            "--out",
+            str(out),
+        ],
+    )
+    cli.main()
+    result = json.loads(capsys.readouterr().out)
+    private = compare.read(out)
+    assert result["targets"] == result["batches"] == result["library_batch"] == 2
+    assert result["candidates"] == 3
+    assert "ids" not in result and "target_ids" not in result
+    assert private["ids"] == [0, 2, 3] and private["target_ids"] == [0, 2]
+    data, chosen = score.witness_selection(tmp_path, out, xml, select, expected=sha(out))
+    assert data["library_batch"] == 2
+    assert [b[0] for b in sorted(chosen, key=lambda b: b[1] - b[2])] == [2, 3, 0]
+    assert "target_ids" not in data
+
+
+@pytest.mark.parametrize("width", [1, 0, -1, 1.2, True, 4097])
+def test_neighbor_lists_reject_invalid_widths(fixture, tmp_path, width):
+    xml, _, journal, out = fixture
+    with pytest.raises(ValueError, match="batch"):
+        nominations.freeze(tmp_path, xml, [journal("a", [0]).path], out, 1, library_batch=width)
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("fault", ["width", "drop", "foreign", "zero", "reverse", "duplicate", "missing"])
+def test_neighbor_lists_validate_the_actual_expansion(fixture, tmp_path, fault):
+    xml, select, journal, out = fixture
+    nominations.freeze(tmp_path, xml, [journal("a", [0, 2]).path], out, 2, library_batch=2)
+    data = compare.read(out)
+    if fault == "width":
+        data["library_batch"] = 4
+    if fault == "drop":
+        data["ids"] = [0, 2]
+    if fault == "foreign":
+        data["ids"] = [0, 1, 2]
+    if fault == "zero":
+        data["target_ids"] = []
+    if fault == "reverse":
+        data["target_ids"].reverse()
+    if fault == "duplicate":
+        data["target_ids"] = [2, 2, 0]
+    if fault == "missing":
+        del data["library_batch"]
+    data["ids_sha256"] = score.selection_digest(data["ids"])
+    save(out, data)
+    with pytest.raises(ValueError, match="batch"):
+        score.witness_selection(tmp_path, out, xml, select)
+
+
+def test_neighbors_respect_screen_limits_and_do_not_reintroduce_excluded_ids(fixture, tmp_path, monkeypatch):
+    xml, _, journal, out = fixture
+    excluded = tmp_path / "excluded.json"
+    nominations.freeze(tmp_path, xml, [journal("a", [3]).path], excluded, 1)
+    source = journal("b", [2]).path
+    with pytest.raises(ValueError, match="excluded"):
+        nominations.freeze(tmp_path, xml, [source], out, 1, exclude=[excluded], library_batch=2)
+    assert not out.exists()
+    both = journal("c", [0, 2]).path
+    monkeypatch.setitem(nominations.SIZES, "screen", 2)
+    with pytest.raises(ValueError, match="limit"):
+        nominations.freeze(tmp_path, xml, [both], out, 2, library_batch=2)
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    ("failed", "targets", "workers", "width"),
+    [
+        ([2], [2, 3], 1, 2),
+        ([0], [0], 1, 1),
+        ([0, 2], [2, 3, 0], 1, 2),
+        ([0, 2, 3], [2, 3, 0], 1, 2),
+    ],
+)
+def test_worker_count_preserves_original_batches_even_with_short_tail(
+    fixture,
+    tmp_path,
+    monkeypatch,
+    failed,
+    targets,
+    workers,
+    width,
+):
+    from types import SimpleNamespace
+
+    xml, select, journal, out = fixture
+    nominations.freeze(tmp_path, xml, [journal("a", failed).path], out, 4, library_batch=2)
+    identity, _ = select(tmp_path, "full", False)
+    save(tmp_path / "run.json", identity | {"status": "completed"})
+    save(tmp_path / "checkpoints.json", [{"file": "one"}])
+    policy = tmp_path / "eval" / "one" / "policy.onnx"
+    policy.parent.mkdir(parents=True)
+    policy.write_bytes(b"policy")
+    monkeypatch.setattr(score, "policy_for", lambda *_: policy)
+    calls = []
+
+    def simulate(onnx, xml, pending, store, actual, split, profiles, batch, *, prepared, **kwargs):
+        data, bounds = prepared
+        assert [b[0] for b in sorted(bounds, key=lambda b: b[1] - b[2])] == targets
+        assert batch == 2 and actual == workers
+        effective = min(batch, (len(bounds) + actual - 1) // actual)
+        assert effective == width
+        calls.append(actual)
+        pending.mkdir()
+        result = data | {
+            "policy_sha256": sha(onnx),
+            "xml_sha256": sha(xml),
+            "batch": effective,
+            "profiles": {"nominal": {"failed": 1}},
+        }
+        save(pending / "summary.json", result)
+        return result
+
+    monkeypatch.setattr(score, "evaluate", simulate)
+    args = SimpleNamespace(
+        run=tmp_path,
+        store=tmp_path,
+        select=None,
+        stage="witness",
+        failures_from=out,
+        xml=xml,
+        workers=9,
+        batch=96,
+        selection=select,
+    )
+    with pytest.raises(ValueError, match="batch"):
+        score.score_run(args)
+    args.batch = 2
+    score.score_run(args)
+    score.score_run(args)
+    assert calls == [workers]
+    path = policy.parent / "witness" / "summary.json"
+    save(path, compare.read(path) | {"batch": width + 1})
+    with pytest.raises(ValueError, match="batch"):
+        score.score_run(args)

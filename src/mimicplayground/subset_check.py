@@ -2,7 +2,7 @@
 
 import json
 
-from . import early_stop
+from . import batch_order, early_stop
 from .boards import checkpoint_ledger, replay_evidence
 from .compare import IDENTITY, read
 from .data import sha
@@ -55,6 +55,10 @@ def _measure(run, info, checkpoint, subset, reference, identity, lengths, fixed)
     if any(part.get(k) != v for k, v in subset_meta.items()):
         raise ValueError("Different subset selection")
     full, rows = replay_evidence(folder, reference, ck, info)
+    if "library_batch" in part:
+        batch_order.verify(part, sample, lengths)
+        if part["library_batch"] != full["batch"]:
+            raise ValueError("Different full replay batch size")
     if any(full.get(k) != v for k, v in identity.items()):
         raise ValueError("Different policy, library or evaluator")
     environment, missing, profiles = compare_replays(folder, part, sample, full, rows, lengths)

@@ -11,6 +11,7 @@ from tempfile import NamedTemporaryFile
 
 import numpy as np
 
+from . import batch_order
 from .compare import replay
 from .data import sha
 from .evaluate import SIZES, selection
@@ -158,7 +159,7 @@ def _source(folder, identity, ordered, xml_digest, from_profile):
     }, failed
 
 
-def freeze(store, xml, sources, out, limit, *, exclude=(), from_profile="nominal"):
+def freeze(store, xml, sources, out, limit, *, exclude=(), from_profile="nominal", library_batch=None):
     """One vote per policy. Prefer shorter clips at equal votes to bound CPU cost."""
     if not 1 <= limit <= SIZES["screen"]:
         raise ValueError("Limit must be between 1 and 4096")
@@ -194,11 +195,12 @@ def freeze(store, xml, sources, out, limit, *, exclude=(), from_profile="nominal
     if not votes:
         condition = "" if from_profile == "any" else f" {from_profile}"
         raise ValueError(f"No{condition} failures in verified sources")
-    prior, dropped = set(), 0
+    prior, excluded, dropped = set(), set(), 0
     for path in exclude:
         digest, data = _read_list(path)
         old = _verified_ids(data, identity, bounds, xml_digest)
         prior.add(digest)
+        excluded.update(old)
         for i in old:
             if votes.pop(i, 0):
                 dropped += 1
@@ -206,12 +208,25 @@ def freeze(store, xml, sources, out, limit, *, exclude=(), from_profile="nominal
         raise ValueError("No remaining candidates after excluding prior lists")
     lengths = {i: end - start for i, start, end, _ in bounds if i in votes}
     ids = sorted(sorted(votes, key=lambda i: (-votes[i], lengths[i], i))[:limit])
+    context, private = {}, {}
+    if library_batch is not None:
+        private["target_ids"] = ids
+        ids, groups = batch_order.expand(ids, ordered, library_batch)
+        if excluded.intersection(ids):
+            raise ValueError("A library batch contains excluded motions")
+        context = {
+            "library_batch": library_batch,
+            "batches": groups,
+            "targets": len(private["target_ids"]),
+        }
     payload = {
         "schema": SCHEMA,
         "identity": identity,
         "xml_sha256": xml_digest,
         "sources": [policies[k] for k in sorted(policies)],
         **provenance,
+        **context,
+        **private,
         **({"excluded_sha256": sorted(prior)} if prior else {}),
         "ids": ids,
         "ids_sha256": selection_digest(ids),
@@ -219,6 +234,7 @@ def freeze(store, xml, sources, out, limit, *, exclude=(), from_profile="nominal
     return {
         **_publish(out, payload),
         **provenance,
+        **context,
         **({"excluded": dropped} if prior else {}),
         "policies": len(policies),
         "parts": sum(p["parts"] for p in policies.values()),
@@ -309,6 +325,18 @@ def _verified_ids(data, identity, bounds, xml_digest):
         or data["ids_sha256"] != selection_digest(ids)
     ):
         raise ValueError("Invalid candidates or different store, fixture or XML")
+    if any(k in data for k in ("target_ids", "library_batch", "targets", "batches")):
+        ordered = sorted(bounds, key=lambda b: b[1] - b[2])
+        targets = data.get("target_ids")
+        expanded, count = batch_order.expand(targets, ordered, data.get("library_batch"))
+        if (
+            expanded != ids
+            or type(data.get("targets")) is not int
+            or data["targets"] != len(targets)
+            or type(data.get("batches")) is not int
+            or data["batches"] != count
+        ):
+            raise ValueError("Invalid library batch expansion")
     return ids
 
 
@@ -325,5 +353,6 @@ def candidates(store, source, xml, select, expected):
         "split": "witness",
         "witness_split": "candidates",
         "nomination_sha256": digest,
+        **({"library_batch": data["library_batch"]} if "library_batch" in data else {}),
         "ids_sha256": data["ids_sha256"],
     }, chosen

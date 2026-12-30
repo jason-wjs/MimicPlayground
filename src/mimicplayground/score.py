@@ -240,12 +240,23 @@ def score_run(args):
         if not smoke and prepared[0][key] != info[key]:
             raise ValueError("Store differs from the training manifest")
     workers, batch = (1, 1) if args.stage == "latency" else (args.workers, args.batch)
+    library_batch = prepared[0].get("library_batch")
+    if library_batch is not None:
+        if batch != library_batch:
+            raise ValueError("Use the same --batch as the frozen library batch selection")
+        # The evaluator otherwise shrinks a batch if too many workers share
+        # a small list. Keep the shorter, last library group intact too.
+        workers = min(workers, max(1, len(prepared[1]) // batch))
     isolation = getattr(args, "isolation", None) if args.stage == "latency" else None
     for scored, record in enumerate(records, 1):
         policy = policy_for(args, info, record)
         folder = _replay_folder(policy.parent, args.stage, prepared[0])
         if folder.exists():
             saved = read(folder / "summary.json")
+            if library_batch is not None and (
+                type(saved.get("batch")) is not int or saved["batch"] != min(batch, len(prepared[1]))
+            ):
+                raise ValueError("Cached witness uses a different library batch size")
             if isolation is not None:
                 isolation.cached(folder)
             if (

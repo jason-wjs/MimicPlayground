@@ -177,6 +177,22 @@ def test_private_selection_requires_the_sorted_id_digest(tmp_path, monkeypatch, 
     assert doc["subset"] == subset and doc["runs"][0]["profiles"]["nominal"]["both_failed"] == 1
 
 
+def test_neighbor_witness_comparison_checks_full_batch_and_same_width(tmp_path, monkeypatch):
+    root, full, dev, _, sample = case(tmp_path, monkeypatch)
+    full["batch"] = 2
+    dev.update(split="witness", batch=2, library_batch=2, ids_sha256=selection_digest(range(4)))
+    doc = subset_check.collect([root], root, reference="nominal", subset="witness")
+    assert doc["runs"][0]["subset_batch"] == doc["runs"][0]["full_batch"] == 2
+    full["batch"] = 3
+    with pytest.raises(ValueError, match="batch size"):
+        subset_check.collect([root], root, reference="nominal", subset="witness")
+    full["batch"] = 2
+    sample[4] = sample.pop(3)
+    dev.update(ids_sha256=selection_digest(sorted(sample)))
+    with pytest.raises(ValueError, match="batch"):
+        subset_check.collect([root], root, reference="nominal", subset="witness")
+
+
 def test_optional_parity_identity_is_checked_against_the_actual_export(tmp_path, monkeypatch):
     root, full, dev, *_ = case(tmp_path, monkeypatch)
     path = root / "eval/ckpt_000600.npz/policy.check.npz"

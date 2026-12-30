@@ -2,6 +2,7 @@
 
 import math
 
+from .batch_order import groups
 from .catalog import BONES
 from .nominations import _failure, selection_digest, valid_digest
 
@@ -36,21 +37,8 @@ def stopped(meta):
 
 
 def _groups(meta, rows, lengths):
-    # The shorter last library batch need not arrive last. Stable duration
-    # ordering puts equal-length neighbors in ascending global ID order.
-    ordered = sorted(lengths, key=lambda i: (-lengths[i], i))
-    batch = meta["batch"]
-    starts = {ordered[pos]: pos for pos in range(0, len(ordered), batch)}
-    seen, ids = 0, list(rows)
-    while seen < len(ids):
-        pos = starts.get(ids[seen])
-        if pos is None or (meta["workers"] == 1 and pos != seen):
-            raise ValueError("Unexpected first motion of a stopped batch")
-        group = ordered[pos : pos + batch]
-        if ids[seen : seen + len(group)] != group:
-            raise ValueError("Incomplete or interleaved stopped batch")
-        seen += len(group)
-        if any(rows[i]["nominal"]["failed"] for i in group) != (seen == len(ids)):
+    for group, last in groups(rows, meta["batch"], lengths, prefix=meta["workers"] == 1):
+        if any(rows[i]["nominal"]["failed"] for i in group) != last:
             raise ValueError("Expected a failure in the last completed batch only")
 
 

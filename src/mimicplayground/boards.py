@@ -2,7 +2,7 @@
 
 import math
 
-from . import early_stop, quality
+from . import batch_order, early_stop, quality
 from .adapter import identify
 from .catalog import BONES, FULL, for_evidence, for_scope
 from .compare import IDENTITY, RULES, read, replay
@@ -87,6 +87,15 @@ def replay_evidence(folder, stage, ck, info, *, expected_ids=None):
         or (full and set(clips) != set(range(4 if smoke else dataset.clips)))
     ):
         raise ValueError("Incomplete motion coverage")
+    if "library_batch" in d and (
+        stage != "witness"
+        or d.get("witness_split") != "candidates"
+        or not batch_order.valid_size(d["library_batch"])
+        or type(d.get("batch")) is not int
+        or d["batch"] != min(d["library_batch"], len(clips))
+        or len(clips) % d["library_batch"] not in (0, dataset.clips % d["library_batch"])
+    ):
+        raise ValueError("Inconsistent library batch witness")
     if stage == "witness" and early_stop.stopped(d):
         early_stop.verify(d, clips)
     elif stage == "witness":
