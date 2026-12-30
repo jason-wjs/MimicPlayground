@@ -75,3 +75,43 @@ def test_target_equality_is_a_pass_without_rounding():
         row = pose_target.group(x, x, np.ones(3, dtype=bool), target)
         assert row["minimum"]["amount"] == k
         assert row["uniform"]["amount"] == k
+
+
+def test_target_cli_reports_each_seed_denominator_without_using_the_pooled_field(
+    tmp_path, monkeypatch, capsys
+):
+    import json
+    import sys
+
+    from tools import pose_tail
+
+    output = tmp_path / "study.json"
+    trial = {"recipe": "budget30", "rows": [{"common": 20}, {"common": 22}, {"common": 25}]}
+
+    def collect(*args, target):
+        assert target
+        return trial
+
+    monkeypatch.setattr(pose_tail, "collect", collect)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "pose_tail",
+            "--report",
+            "report.json",
+            "--store",
+            "store",
+            "--candidate",
+            "xmimic",
+            "--pair",
+            "a",
+            "b",
+            "--out",
+            str(output),
+            "--target",
+        ],
+    )
+    pose_tail.main()
+    assert json.loads(output.read_text()) == trial
+    assert json.loads(capsys.readouterr().out) == {"recipe": "budget30", "paired_completions": [20, 22, 25]}

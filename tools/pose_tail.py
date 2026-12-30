@@ -145,7 +145,12 @@ def main():
     args.out.parent.mkdir(exist_ok=True, parents=True)
     with args.out.open("x") as stream:
         stream.write(output + "\n")
-    print(json.dumps({"recipe": result["recipe"], "common": result["common"]}))
+    counts = (
+        {"paired_completions": [row["common"] for row in result["rows"]]}
+        if args.target
+        else {"common": result["common"]}
+    )
+    print(json.dumps({"recipe": result["recipe"], **counts}))
 
 
 if __name__ == "__main__":
