@@ -592,6 +592,16 @@ def check(page, source, width):
     )
     assert not repeated_ids, repeated_ids
     payload = json.loads(page.locator("#mplay-data").text_content())
+    # Direct entry should open the same three-seed comparison as the homepage.
+    initial = next(
+        (
+            i
+            for i, g in enumerate(payload["groups"])
+            if (g["scope"], g["recipe"], g["cohort"]) == ("bones129k", "budget30", "comparison")
+        ),
+        0,
+    )
+    assert page.locator("#group").input_value() == str(initial)
     check_view_links(page, source, payload["groups"])
     check_development_links(page, source, payload.get("dev"))
     rows = page.locator("#body tr[data-key]")

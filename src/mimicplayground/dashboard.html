@@ -10,13 +10,13 @@
   color-scheme:light dark;
   --paper:#fafbf9;--surface:#fff;--ink:#152834;--muted:#576979;--rule:#d9e1e0;--fog:#eef3f2;
   --accent:#116450;--wash:#e4f5ed;--alert:#8c5208;
-  --c1:#0c8068;--c2:#4163c5;--c3:#bd5521;--c4:#9846a8;--c5:#69771c;--c6:#b83665;
+  --c1:#0c8068;--c2:#4163c5;--c3:#a02e69;--c4:#9846a8;--c5:#69771c;--c6:#b83665;
   font:15px/1.5 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;
 }
 @media(prefers-color-scheme:dark){
   :root{--paper:#10191e;--surface:#152229;--ink:#edf3f1;--muted:#abbdc5;--rule:#334751;--fog:#1e3039;
     --accent:#78ddbd;--wash:#183c34;--alert:#ffbf6c;
-    --c1:#4fdfb6;--c2:#94aeff;--c3:#ffa676;--c4:#e195ef;--c5:#c1d774;--c6:#ff92b6}
+    --c1:#4fdfb6;--c2:#94aeff;--c3:#ff92bf;--c4:#e195ef;--c5:#c1d774;--c6:#ff92b6}
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink)}
@@ -1536,7 +1536,10 @@ const names = {xmimic:"XMimic",mimicnow:"MimicNow",partymimic:"PartyMimic",nabla
 const display = id => Object.hasOwn(names,id) ? names[id] : id;
 const colors = Array.from(new Set([...groups.flatMap(g=>g.fixed.map(r=>r.method)),...dev.flatMap(g=>g.runs.map(r=>r.method)),
   ...cohorts.flatMap(g=>g.profiles[0].rows.map(r=>r.method))])).sort();
-const palette = m => "var(--c"+(1+colors.indexOf(m)%6)+")";
+const trackerColors = @@COLORS@@;
+const palette = m => Object.hasOwn(trackerColors,m)
+  ? "light-dark("+trackerColors[m].join(",")+")"
+  : "var(--c"+(1+colors.indexOf(m)%6)+")";
 const metrics = {
   seconds:["Saved at","s",2],mpjpe_mm:["Local MPJPE","mm",2],failed:["Nominal failures","",0],
   root_xy_cm:["Root drift","cm",2],joint_deg:["Joint MAE","°",2],end_effector_mm:["Hands & feet","mm",2],
@@ -2654,7 +2657,9 @@ function draw(){
   inspect(rows.find(r=>keyOf(r)===state.main));
   table(rows);plot(rows);summary();
 }
-options("group",groups.map((g,i)=>[String(i),g.title+" · "+recipeName(g.recipe)+" · "+cohortLabel(g)]),"0");
+const budget30=groups.findIndex(g=>g.scope==="bones129k"&&g.recipe==="budget30"&&g.cohort==="comparison");
+options("group",groups.map((g,i)=>[String(i),g.title+" · "+recipeName(g.recipe)+" · "+cohortLabel(g)]),
+  String(Math.max(0,budget30)));
 for(const btn of document.querySelectorAll("[data-view]"))btn.onclick=()=>setView(btn.dataset.view);
 for(const id of ["seed","covered","allSeeds","x","y","level"])get(id).onchange=draw;
 for(const c of caps)c.oninput=draw;
