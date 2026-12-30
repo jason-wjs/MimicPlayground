@@ -35,6 +35,23 @@ nominal time targets on one H100 are 600 seconds for BONES and
 1,800 seconds for Full-323K. Passing these checks does not establish
 an identical set of failures or bitwise reproducibility.
 
+## Full-323K on one H100
+
+The Full-323K XMimic Official seed 1 policy failed 55 of 323,439
+motions on CPU. Two ordered GPU replays used the same Full-323K
+policy, starting states and batch size of 4,096. The BONES policy
+above was trained separately.
+
+| MultiCCD | Wall (s) | GPU failures | Lost | Recovered | Changed outcomes | P95 abs. Δ (mm) |
+|---|---:|---:|---:|---:|---:|---:|
+| On | 1,234.67 | 50 | 3 | 8 | 11 | 0.094 |
+| Off | 1,253.17 | 54 | 6 | 7 | 13 | 0.041 |
+
+Both nominal replays met the time target. With the matched contact
+setting, the total failure count came within one motion of CPU, yet
+**13 individual outcomes changed**. Ordered mode can vary on repeat.
+These two runs alone cannot isolate the effect of the contact flag.
+
 ## Do the same motions fail?
 
 The [subset comparison](subsets.csv) pairs five seed 1 policies on
