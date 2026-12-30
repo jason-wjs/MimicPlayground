@@ -198,6 +198,7 @@ of its outcomes repeats exactly.
 | Method | Seed | Slow, low | Slow, reference | All eligible | Paired disagreements |
 |---|---:|---:|---:|---:|---:|
 | [MimicNow](../benchmarks/g1_starts_v1/population/mn-official-s1.json) | 1 | 2 clips, 2 recordings | 0 | 4 | 0 |
+| [PartyMimic](../benchmarks/g1_starts_v1/population/party-official-s1.json) | 1 | 0 | 7 clips, 3 recordings | 24 | 0 |
 
 The [first MimicNow replay](../benchmarks/g1_failure_timing_v1/#mimicnow-official)
 had five Motion Decode failures by two seconds. One belonged to a
@@ -205,6 +206,12 @@ discovery recording. Two started low and slowly. The other two
 started faster and outside both height bands. Only one of the four
 eligible failures appeared in the paired sample. Every shorter run
 agreed with its full replay through the tested horizons.
+
+For [PartyMimic seed 1](../benchmarks/g1_failure_timing_v1/#partymimic-official),
+two of the 26 early Motion Decode failures came from discovery recordings.
+Of the other 24, seven started slowly at reference height and 17 started
+faster. All 1,466 matched starts completed the first two seconds in both
+replays. Exact agreement on that sample therefore missed all 24 failures.
 
 ## Use low starts to check a saved policy
 

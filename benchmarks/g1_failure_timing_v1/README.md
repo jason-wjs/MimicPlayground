@@ -86,17 +86,31 @@ BONES-SEED, 80 on Motion Decode and none on 100STYLE. The fixed
 | 1 | Motion Decode | 80 / 190,172 | 919.03 | 0.0870 | 3 / 190,172 | 5 / 190,165 |
 | 1 | 100STYLE | 0 / 3,753 | 19.61 | 0 | 0 / 3,753 | 0 / 3,753 |
 
-### Would a two-second replay change the ordering?
+## PartyMimic Official
+
+The [first seed](party-official-s1.json) completed 322,060 of 323,439
+motions under nominal control at its 1,549.57-second save. The fixed
+512-motion screen recorded one failure. The full replay recorded 1,379.
+
+| Seed | Source | Failed / motions | Simulated hours | Failures per hour | Failed by 1 s / eligible | Failed by 2 s / eligible |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | BONES-SEED | 413 / 129,514 | 261.79 | 1.5776 | 37 / 129,482 | 114 / 127,923 |
+| 1 | Motion Decode | 964 / 190,172 | 917.65 | 1.0505 | 10 / 190,172 | 26 / 190,165 |
+| 1 | 100STYLE | 2 / 3,753 | 19.60 | 0.1020 | 0 / 3,753 | 0 / 3,753 |
+
+## Would a two-second replay change the ordering?
 
 **Yes, for Motion Decode at seed 1.** In the first two seconds,
 MimicNow lost 27 fewer motions than XMimic. It lost another 75 motions
-after the cutoff, compared with 17 for XMimic. All seven shorter
-references succeeded under both policies and are excluded throughout
+after the cutoff, compared with 17 for XMimic. PartyMimic also lost
+fewer than XMimic in the first two seconds, then lost 938 more.
+All three policies completed the seven shorter motions excluded from
 the table.
 
 | Seed | Tracker | Eligible | Through 2 s | Later | By the end |
 |---|---|---:|---:|---:|---:|
 | 1 | MimicNow | 190,165 | 5 | 75 | 80 |
+| 1 | PartyMimic | 190,165 | 26 | 938 | 964 |
 | 1 | XMimic | 190,165 | 32 | 17 | 49 |
 
 The [timing panel](../index.html#dev/full323k/official/1/nominal/failed/exposure)
