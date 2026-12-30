@@ -27,8 +27,10 @@ def certify(args):
             continue
         if row["full"]:
             break
-        score_run(argparse.Namespace(**(vars(args) | {"select": [row["file"]]})))
+        status = score_run(argparse.Namespace(**(vars(args) | {"select": [row["file"]]})))
         scored = True
+        if status and status.get("stopped"):
+            continue
         result = read(args.run / "eval" / row["file"] / "nominal/summary.json")
         if result["profiles"]["nominal"]["failed"] <= allowed:
             break
@@ -119,7 +121,9 @@ def main():
     c.add_argument("runs", type=Path, nargs="+")
     c.add_argument("--store", type=Path, required=True)
     c.add_argument("--out", type=Path, required=True)
-    c.add_argument("--subset", default="dev", help="quick, dev, screen, tail, witness or witness-<digest>")
+    c.add_argument(
+        "--subset", default="dev", help="quick, dev, screen, tail, first-failure, witness or witness-<digest>"
+    )
     c.add_argument("--reference", choices=("nominal", "final"), default="final")
     c.add_argument("--checkpoint", help="One exact ledger filename, defaults to the last save")
     c = sub.add_parser("coverage", help="Audit nominal speedrun evidence without starting a replay")
@@ -188,6 +192,11 @@ def main():
             saves = c.add_mutually_exclusive_group()
             saves.add_argument("--select", nargs="+", help="last, all or explicit checkpoint filenames")
             saves.add_argument("--certify", choices=RULES["milestones"], help="Resolve a nominal milestone")
+            c.add_argument(
+                "--fail-fast",
+                action="store_true",
+                help="Stop dispatch after a failing nominal batch for --certify 100. Implies --resume.",
+            )
         c.add_argument(
             "--resume", action="store_true", help="Keep validated batches between interrupted CPU replays"
         )
@@ -604,6 +613,8 @@ def main():
             p.error("Latency cannot be resumed")
         if a.certify and (a.stage != "nominal" or a.smoke):
             p.error("--certify requires --stage nominal and --store")
+        if a.fail_fast and (a.certify != "100" or a.batch < 2):
+            p.error("--fail-fast requires --certify 100 and --batch of at least 2")
         result = certify(a) if a.certify else score_run(a)
     else:
         gates = read(a.gates) if a.gates else None

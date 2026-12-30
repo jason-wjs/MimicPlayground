@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from . import early_stop
 from .boards import _submissions, checkpoint_ledger
 from .catalog import for_scope
 from .compare import IDENTITY, RULES, read
@@ -63,7 +64,10 @@ def _files(root):
                 or type(meta.get("count")) is not int
                 or meta["count"] < 1
                 or (stage == "latency") != ("latency" in meta)
-                or sub != stage
+                or (sub == early_stop.PREFIX) != (meta.get("split") == early_stop.PREFIX)
+                or sub == early_stop.PREFIX
+                and not early_stop.stopped(meta)
+                or sub not in (stage, early_stop.PREFIX)
                 and (
                     not valid_digest(sub.removeprefix("witness-"))
                     or meta.get("nomination_sha256") != sub.removeprefix("witness-")

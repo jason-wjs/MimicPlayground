@@ -38,6 +38,11 @@ comparison.
   Restricting the comparison to all-policy successes now includes
   NablaMimic and can change the common population. The original
   two-method comparisons still use their own shared successes.
+* The original `--certify 100 --fail-fast` option is available on
+  both libraries. [New negative results](queue.md#stop-a-perfect-coverage-check-after-a-failure)
+  preserve the original batch order, even with concurrent workers,
+  and keep verified batches for later full replays. The legacy
+  reader continues to accept the original completion order.
 
 The [P95 comparison](pose-tail.md) gives an example of a remaining
 quality gap. A perfect nominal replay alone cannot establish a

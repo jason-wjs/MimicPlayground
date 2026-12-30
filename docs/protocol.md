@@ -70,7 +70,11 @@ Compute per-motion metrics over executed steps, then give each motion equal weig
 
 The [threshold file](../configs/protocols/boneseed_g1_h100_v1.yaml) fixes the allowed failures for 99%, 99.9%, 99.99% and 100%. A full pass supplies an observed upper bound. To certify the first pass, every previous save must have enough witnessed failures to rule it out. A missing witness leaves the time unresolved. Never assume monotonic learning. Optional quality bounds must hold together at the same fully evaluated checkpoint.
 
-An archived BONES [first-failure replay](queue.md#read-legacy-first-failure-replays) can only exclude 100% coverage. The first failing batch contributes exactly one failure to the lower bound. All passing claims require a complete replay.
+A [first-failure replay](queue.md#stop-a-perfect-coverage-check-after-a-failure)
+can only exclude 100% coverage. The first failing batch contributes
+exactly one failure to the lower bound. This also applies to
+[archived BONES runs](queue.md#read-legacy-first-failure-replays).
+All passing claims require a complete replay.
 
 Rank the last eligible saves by nominal failures, then MPJPE. Pareto dominance requires no worse time, MPJPE, joint MAE, randomized failures, randomized MPJPE, saturation or target rate, with a strict improvement on at least one. Only fully covered three-profile checkpoints enter this frontier.
 

@@ -60,7 +60,7 @@ def replay_evidence(folder, stage, ck, info, *, expected_ids=None):
         verify(path)
     smoke = info["scope"] == "smoke"
     dataset = for_evidence(info["scope"], info["protocol"])
-    split, profiles = STAGES[stage]
+    split, profiles = (stage, ("nominal",)) if stage == early_stop.PREFIX else STAGES[stage]
     full = split == "full"
     expected = info["scope"] if full else "subset"
     size = 4 if smoke else dataset.clips if full else SIZES.get(split, len(clips))
@@ -96,7 +96,11 @@ def replay_evidence(folder, stage, ck, info, *, expected_ids=None):
         or len(clips) % d["library_batch"] not in (0, dataset.clips % d["library_batch"])
     ):
         raise ValueError("Inconsistent library batch witness")
-    if stage == "witness" and early_stop.stopped(d):
+    if stage == early_stop.PREFIX or stage == "witness" and early_stop.stopped(d):
+        if stage == early_stop.PREFIX and (
+            smoke or d.get("check_sha256") != sha(folder / "policy.check.npz")
+        ):
+            raise ValueError("Invalid first-failure export")
         early_stop.verify(d, clips)
     elif stage == "witness":
         source = d.get("witness_split")
@@ -119,6 +123,8 @@ def _submissions(folder, stages):
         if (folder / stage / "summary.json").exists():
             yield stage, stage
         if stage == "witness":
+            if (folder / early_stop.PREFIX / "summary.json").exists():
+                yield stage, early_stop.PREFIX
             for path in sorted(folder.glob("witness-*/summary.json")):
                 yield stage, path.parent.name
 
@@ -213,7 +219,13 @@ def _load(roots, smoke, *, require_final, reference=None, costs=False, timing_so
                     stopped = stage == "witness" and early_stop.stopped(d)
                     failed = 1 if stopped else n["failed"]
                     if costs:
-                        key = "early_stop" if stopped else stage
+                        key = (
+                            "first_failure"
+                            if name == early_stop.PREFIX
+                            else "early_stop"
+                            if stopped
+                            else stage
+                        )
                         row["costs"].setdefault(key, []).append(_cost(d, failed))
                     # Subsets may overlap. The largest witnessed count is a conservative lower bound.
                     row["failed"] = max(row["failed"], failed)

@@ -7,7 +7,7 @@ import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
-from . import adapter, replay_pool
+from . import adapter, first_failure, replay_pool
 from .catalog import FULL, for_scope
 from .compare import read, replay
 from .data import sha
@@ -175,6 +175,18 @@ def _replay_folder(root, stage, inputs):
 
 
 def score_run(args):
+    fast = getattr(args, "fail_fast", False)
+    level = getattr(args, "unresolved", None)
+    target = getattr(args, "certify", None)
+    if fast and (
+        (target, level) not in (("100", None), (None, "100"))
+        or args.stage != "nominal"
+        or args.store is None
+        or args.batch < 2
+        or getattr(args, "quality_gates", None) is not None
+        or getattr(args, "reuse_nominal", False)
+    ):
+        raise ValueError("--fail-fast requires a nominal 100% coverage check with --batch >= 2")
     info = read(args.run / "run.json")
     smoke = args.store is None
     if info["status"] != "completed" or (info["scope"] == "smoke") != smoke:
@@ -182,7 +194,6 @@ def score_run(args):
     records = read(args.run / "checkpoints.json")
     if not records:
         raise ValueError("No timed checkpoints")
-    level = getattr(args, "unresolved", None)
     subset = args.select or (["all"] if smoke or level is not None else ["last"])
     if subset == ["last"]:
         records = records[-1:]
@@ -190,6 +201,8 @@ def score_run(args):
         records = [r for r in records if r["file"] in subset]
         if len(records) != len(subset):
             raise ValueError("Unknown or duplicate checkpoint")
+    if fast and target and len(records) != 1:
+        raise ValueError("Check one candidate at a time for --fail-fast")
     stop_at = None
     bounds = getattr(args, "quality_gates", None)
     if bounds is not None:
@@ -248,6 +261,7 @@ def score_run(args):
         # a small list. Keep the shorter, last library group intact too.
         workers = min(workers, max(1, len(prepared[1]) // batch))
     isolation = getattr(args, "isolation", None) if args.stage == "latency" else None
+    stopped = 0
     for scored, record in enumerate(records, 1):
         policy = policy_for(args, info, record)
         folder = _replay_folder(policy.parent, args.stage, prepared[0])
@@ -265,7 +279,7 @@ def score_run(args):
                 or any(saved.get(k) != v for k, v in prepared[0].items())
             ):
                 raise ValueError("Cached replay and input hashes differ")
-            if getattr(args, "verify_cached", getattr(args, "resume", False)):
+            if fast or getattr(args, "verify_cached", getattr(args, "resume", False)):
                 _, rows = replay(folder)
                 if (
                     set(saved["profiles"]) != set(profiles)
@@ -277,7 +291,7 @@ def score_run(args):
             if stop_at is not None and saved["profiles"]["nominal"]["failed"] <= stop_at:
                 break
             continue
-        resume = getattr(args, "resume", False)
+        resume = fast or getattr(args, "resume", False)
         reuse = None
         if args.stage == "final" and getattr(args, "reuse_nominal", False):
             reuse = policy.parent / "nominal"
@@ -301,20 +315,30 @@ def score_run(args):
             pending = folder if resume else Path(tmp) / "pending"
             if isolation is not None:
                 started = isolation.start()
-            result = evaluate(
-                policy,
-                args.xml,
-                pending,
-                args.store,
-                workers,
-                split,
-                profiles,
-                batch,
-                prepared=prepared,
-                resume=resume,
-                guard=getattr(args, "guard", None),
-                reuse_nominal=reuse,
-            )
+            guard = getattr(args, "guard", None)
+            if fast:
+                guard = first_failure.FirstFailure(pending, prepared, workers, guard)
+            try:
+                result = evaluate(
+                    policy,
+                    args.xml,
+                    pending,
+                    args.store,
+                    workers,
+                    split,
+                    profiles,
+                    batch,
+                    prepared=prepared,
+                    resume=resume,
+                    guard=guard,
+                    reuse_nominal=reuse,
+                )
+            except first_failure.Stopped:
+                if not fast:
+                    raise
+                print(f"{record['file']} first failed batch, stopped", file=sys.stderr, flush=True)
+                stopped += 1
+                continue
             if result["states"] != info["states"]:
                 raise ValueError("Evaluation store differs from training store")
             if isolation is not None:
@@ -328,4 +352,9 @@ def score_run(args):
         )
         if stop_at is not None and result["profiles"]["nominal"]["failed"] <= stop_at:
             break
-    return {"run": str(args.run), "stage": args.stage, "scored": scored}
+    return {
+        "run": str(args.run),
+        "stage": args.stage,
+        "scored": scored,
+        **({"stopped": stopped} if fast else {}),
+    }

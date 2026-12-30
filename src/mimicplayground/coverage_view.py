@@ -6,7 +6,7 @@ from .catalog import BONES
 from .evaluate import SIZES
 from .score import STAGES
 
-SUBSETS = ("quick", "dev", "screen", "witness", "early_stop", "tail")
+SUBSETS = ("quick", "dev", "screen", "witness", "early_stop", "first_failure", "tail")
 
 
 def miss_counts(size, failed, draw):
@@ -103,8 +103,10 @@ def costs(stages, trace, levels, spec):
         steps = _positive(row["steps"])
         lo, hi = _positive(row["min_workers"]), _positive(row["max_workers"])
         size = SIZES.get(stage)
-        if stage == "early_stop" and (spec != BONES or clips > trials * (spec.clips - 1)):
-            raise ValueError("Early stops require incomplete BONES replays")
+        if stage == "early_stop" and spec != BONES:
+            raise ValueError("Legacy early stops require BONES replays")
+        if stage in ("first_failure", "early_stop") and clips > trials * (spec.clips - 1):
+            raise ValueError("Expected incomplete first-failure prefixes")
         if (
             count > len(trace)
             or trials < count
@@ -125,7 +127,7 @@ def costs(stages, trace, levels, spec):
         if not isinstance(exclusive, dict) or exclusive.keys() != levels.keys():
             raise ValueError("Mismatched coverage targets")
         for key, n in exclusive.items():
-            if stage == "early_stop" and key != "100" and n:
+            if stage in ("early_stop", "first_failure") and key != "100" and n:
                 raise ValueError("An early stop can only exclude a perfect score")
             if type(n) is not int or not 0 <= n <= min(count, limits[key]):
                 raise ValueError("Subset exclusions exceed the evidence available for this target")

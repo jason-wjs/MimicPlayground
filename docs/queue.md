@@ -505,6 +505,68 @@ Overlapping failures never add up. Passing every witness leaves coverage
 unresolved. Run a full nominal replay for the remaining contenders and a
 final three-condition replay plus latency for the last eligible save.
 
+### Stop a perfect-coverage check after a failure
+
+Use `--fail-fast` when the only question is whether a checkpoint
+passed **every** nominal motion. It supports BONES-129K and Full-323K.
+It checks the usual full library in decreasing duration order with
+the same batch neighbors. A worker may finish out of order. The
+dispatcher checks consecutive sealed batches starting at the first
+one before submitting more work. Once it sees a failure in that
+sequence it stops submitting jobs for this checkpoint. Already
+submitted batches can finish. If everything is already dispatched,
+the ordinary full result is published.
+
+For a run with final and latency evidence, use the synchronous command.
+It looks for the first eligible full pass and implies `--resume`.
+
+```bash
+.venv/bin/mplay score-run "$RUN" --python "$EXPORT_PY" --store "$STORE" \
+  --stage nominal --certify 100 --fail-fast --batch 96 --workers 8
+```
+
+To schedule the work independently of final scoring, submit a queue
+job instead. It skips checkpoints that already have a verified failure,
+then considers the remaining candidates in training order until the first
+full pass. Add `--select next` to pin only the earliest unresolved save.
+The worker checks that the save is still needed before dispatch.
+
+```bash
+.venv/bin/mplay queue add "$Q" "$RUN" --python "$EXPORT_PY" --store "$STORE" \
+  --stage nominal --unresolved 100 --fail-fast --batch 96
+.venv/bin/mplay queue run "$Q" --workers 8 --cache-selections
+```
+
+The request must use a batch size of at least two. The private
+`eval/<checkpoint>/first-failure/` directory records only the
+consecutive batches up to and including the first failed batch.
+Its summary binds the original journal digest, store, policy, XML,
+runtime and both batch widths. Neither a successful prefix nor an
+unfinished journal can prove coverage. Even several failures together
+count as one for the lower bound. Use ordinary full replays to measure
+the exact failure count, certify other thresholds or publish a final
+score.
+
+The `first_failure` cost row counts motions and steps in that recorded
+prefix. Its timer includes prior journal time and the time to record
+the prefix. In-flight results outside the prefix can consume additional
+CPU time. The full journal stays in `.nominal.partial/`. Resume with
+the original batch size, store, exporter and XML to complete a specific
+save. The full result takes precedence. The first-failure record stays
+available for audits and can coexist with `witness/`.
+
+```bash
+.venv/bin/mplay score-run "$RUN" --python "$EXPORT_PY" --store "$STORE" \
+  --stage nominal --select "$SAVE" --resume --batch 96 --workers 8
+.venv/bin/mplay check-subset "$RUN" --store "$STORE" --subset first-failure \
+  --reference nominal --checkpoint "$SAVE" --out runs/first-failure-check.json
+```
+
+The subset check uses the complete library to verify group membership,
+including motions tied in duration, and compares the stored outcomes
+against the full replay. Resumed batches use the same measurements.
+For an independent rerun, use a separate run copy with no saved batches.
+
 ### Read legacy first-failure replays
 
 The original BONES evaluator could stop a nominal run when the first
@@ -519,8 +581,9 @@ An early stop contributes one failure to the lower bound even if several
 motions failed together. The explorer counts the completed work under
 `early_stop` separately from fixed witness lists. It can exclude a 100%
 pass only. A later complete nominal replay supplies the measured count.
-This compatibility reader does not accept unfinished journals or add a
-new option to the queue worker.
+Only the legacy format goes in this cost row. New [first-failure
+checks](#stop-a-perfect-coverage-check-after-a-failure) record their
+own batch order and provenance.
 
 ### Use failures found during an ongoing full replay
 

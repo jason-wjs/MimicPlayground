@@ -196,6 +196,11 @@ def add(args):
     stage, reuse = args.stage, args.reuse_nominal
     gates = getattr(args, "gates", None)
     level = getattr(args, "unresolved", None)
+    fast = getattr(args, "fail_fast", False)
+    if fast and (stage != "nominal" or level != "100" or args.smoke or args.batch < 2):
+        raise ValueError(
+            "--fail-fast requires --stage nominal --unresolved 100 with a store and --batch >= 2"
+        )
     if stage == "quality":
         if (
             gates is None
@@ -252,6 +257,8 @@ def add(args):
             return {"state": "skipped", "reason": "no_unresolved_checkpoint", "unresolved": level}
         selection = [pending[0]]
     job.update(stage=stage, select=selection, batch=args.batch)
+    if fast:
+        job["fail_fast"] = True
     if reuse:
         job["reuse_nominal"] = True
     ident = hashlib.sha256(json.dumps(job, sort_keys=True).encode()).hexdigest()
@@ -530,6 +537,11 @@ def configure(sub, default_xml):
     c.add_argument("directory", type=Path)
     configure_inputs(c, default_xml)
     c.add_argument("--stage", choices=(*STAGES, "quality"), default="final")
+    c.add_argument(
+        "--fail-fast",
+        action="store_true",
+        help="For nominal --unresolved 100, stop work on each save after the first failed batch",
+    )
     c.add_argument("--gates", type=Path, help="With --stage quality, pin the next nominal or stress replay")
     c.add_argument("--failures-from", type=Path)
     c.add_argument(

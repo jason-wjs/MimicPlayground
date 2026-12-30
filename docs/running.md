@@ -160,6 +160,12 @@ taskset -c 0 "${SCORE[@]}" --stage latency
 "${SCORE[@]}" --stage nominal --certify 100 --workers 40 --resume
 ```
 
+To stop work on earlier saves as soon as a failed batch rules out 100%
+coverage, append [`--fail-fast`](queue.md#stop-a-perfect-coverage-check-after-a-failure)
+to the last command. This option preserves complete batches for a
+later full nominal replay. Use a worker count that fits the shared
+machine's [available capacity](queue.md).
+
 Final and latency stages default to the last eligible save. A report requires both for every training run. To reduce the cost of certification, [rule out earlier checkpoints](queue.md#rule-out-earlier-checkpoints) on known difficult motions. Then `--certify 100` checks earlier saves in timestamp order, skipping proven failures and stopping at the first full pass. The same command accepts `99`, `99.9` and `99.99`. Lower thresholds may require many additional full replays. Inspect `eval/<checkpoint>/<stage>/summary.json` and keep `clips.jsonl` and `latency_ms.npy` private.
 
 For native diagnostics, run MimicNow's `scripts/evaluate.py` with `--start-gap 0.01`. XMimic uses its upstream NPZ converter and `tools/mimicnow_actor.py` in the same Newton evaluator. This checks the published scoring path. It does not measure direct transfer from NablaEngine. PartyMimic's native evaluator allocates one simulation per motion, so `tools/party_train.py --dev-eval` uses the 512-motion dev set.

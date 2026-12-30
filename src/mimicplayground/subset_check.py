@@ -55,6 +55,8 @@ def _measure(run, info, checkpoint, subset, reference, identity, lengths, fixed)
     if any(part.get(k) != v for k, v in subset_meta.items()):
         raise ValueError("Different subset selection")
     full, rows = replay_evidence(folder, reference, ck, info)
+    if part.get("split") == early_stop.PREFIX and part["batch"] != full["batch"]:
+        raise ValueError("Different full replay batch size")
     if "library_batch" in part:
         batch_order.verify(part, sample, lengths)
         if part["library_batch"] != full["batch"]:
@@ -112,7 +114,7 @@ def collect(runs, store, *, subset="dev", reference="final", checkpoint=None):
         not runs
         or reference not in ("nominal", "final")
         or (
-            subset not in (*FIXED, "tail", "witness")
+            subset not in (*FIXED, "tail", "witness", early_stop.PREFIX)
             and not (subset.startswith("witness-") and valid_digest(subset[8:]))
         )
     ):

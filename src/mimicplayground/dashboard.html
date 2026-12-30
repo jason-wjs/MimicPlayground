@@ -3067,7 +3067,7 @@ if(dev.length){
   function auditCosts(run,target){
     get("auditCosts").hidden=!run.subset_costs;
     if(!run.subset_costs)return;
-    const body=get("costRows"),names={quick:"Quick",dev:"Development",screen:"Screen",witness:"Witness",early_stop:"Early stop",tail:"Tail"};
+    const body=get("costRows"),names={quick:"Quick",dev:"Development",screen:"Screen",witness:"Witness",early_stop:"Early stop",first_failure:"Failing prefix",tail:"Tail"};
     body.replaceChildren();
     let clips=0,unique=0,seconds=0;
     for(const [stage,d] of Object.entries(run.subset_costs)){
