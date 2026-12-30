@@ -259,6 +259,13 @@ The [measurement protocol](after-coverage.md) explains why a
 nominal-only first pass can support this comparison. The panel is
 absent for incomplete certificates and reports without paired evidence.
 
+To follow the same motions through intermediate saves, open
+[checkpoint gains](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/gains)
+and select a study with a [failure history](after-coverage.md#when-did-the-motions-lost-at-the-deadline-start-failing).
+Drag the save control or use the arrow keys. The counts cover the
+motions selected at the reference seed's last save. A zero in a
+selected batch cannot certify a full pass.
+
 ### Inspect a Pareto decision
 
 Select a point in **Trade-offs**, **Pareto frontier** or **Robustness**
@@ -565,6 +572,9 @@ and method-specific loader across seeds. The output includes
 the number of durable saves, the final checkpoint time and the last logged
 update. Those times and update numbers can refer to different events.
 
+Use [`--expect`](execution.md#check-selected-training-histories-in-a-mixed-release)
+in place of `--out` to verify those runs in an existing publication.
+
 The development table adds **Full failures** and **Full MPJPE** when a
 published final replay matches the selected checkpoint, ONNX policy,
 adapter, upstream revision, save time, protocol, fixture, robot XML and
@@ -842,6 +852,26 @@ percentage with a higher error counts any strictly positive change.
 With no common completions the table leaves these measurements blank.
 Adding a new run can change the shared set. Display filters leave it fixed.
 This comparison does not change the frontier, scores or recommendation rules.
+
+### Would a fixed delay test catch failures under randomized dynamics?
+
+In **Robustness**, select [Overlap of stress tests](../benchmarks/index.html#board/bones129k/official/comparison/robust/stress).
+Use the links below the view tabs to jump to any available analysis.
+Copy a link to send someone directly to that part of the report.
+Following it within the current view keeps visible filters. Opening it
+in a fresh browser uses the defaults.
+
+Each bar shows the share of new failures under
+randomized dynamics that still passed with 20 ms delay. A short bar
+indicates substantial overlap. Check the counts next to it to see how
+many observations support that estimate. A dash marks an empty denominator.
+
+Choose **Policy and motion** to count each nominal success once per
+policy. The pooled view combines all three seeds for each visible
+method. The by-seed view uses the selected policies. Choose **Motion**
+to require nominal success in all three seeds and count each motion
+once. Specify how many seeds must fail each test. These views use the
+[joint counts](stress-overlap.md) in newer reports with complete trios.
 
 ### Check whether failures repeat across seeds
 

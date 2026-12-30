@@ -99,6 +99,7 @@ dd{margin:0;font-weight:660}
 .axis label{flex:1}
 .axis select{width:100%}
 .legend{gap:16px;font-size:13px}
+#conditionLinks{gap:8px 16px;margin:14px 0}
 .ring{display:inline-block;height:13px;width:13px;border:2px solid var(--accent);border-radius:50%;vertical-align:-2px;margin-right:6px}
 .grid{overflow:auto;border:1px solid var(--rule);border-radius:11px;margin:14px 0 8px}
 table{border-collapse:collapse;width:100%;white-space:nowrap;background:var(--surface);font-size:14px}
@@ -244,6 +245,16 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #gainChanges{font-variant-numeric:tabular-nums}
 #gainChanges span{display:block;margin:5px 0}
 #gains :is(th,td){overflow-wrap:anywhere}
+#lateHistory{margin-top:20px;border-top:1px solid var(--rule);padding-top:16px}
+#lateHistory label{display:block;color:var(--ink);font-weight:640;margin-top:12px}
+#lateSave{width:100%;margin:6px 0 2px;display:block}
+#lateHistory article{margin-top:13px}
+#lateHistory article>strong{font-size:14px}
+.lateTrack{display:flex;gap:1px;background:var(--surface);margin:8px 0}
+.lateTrack i{flex:1;min-width:0;background:var(--fog);height:36px;display:flex;align-items:end}
+.lateTrack i.active{outline:2px solid var(--ink);outline-offset:1px}
+.lateTrack b{width:100%;background:var(--c3)}
+.latePoint{font-size:13px}
 .compactScores table{table-layout:fixed;white-space:normal}
 .compactScores th:first-child{width:24%}
 .compactScores :is(th,td){font-size:13px;padding:9px 8px}
@@ -314,6 +325,15 @@ tbody tr[data-selected=true]{background:var(--wash)}
 :is(#startBars,#conditionBars) .timingTrack::after{display:none}
 #conditionBars .timingTrack i:first-child{background:var(--c3)}
 #conditionBars .timingTrack i+i{background:var(--c1)}
+#stressBars{display:grid;gap:8px;margin:12px 0}
+#stressBars .devBar{grid-template-columns:minmax(155px,auto) minmax(45px,1fr) 135px}
+#stressBars .measure div{background:var(--c2)}
+#stressBars .devBar>span{overflow-wrap:anywhere}
+#stress .stacked{max-width:100%;grid-template-columns:minmax(0,1fr)}
+@media(max-width:620px){
+  #stressBars .devBar{grid-template-columns:1fr auto;gap:4px 6px;font-size:13px}
+  #stressBars .measure{grid-column:1/3;grid-row:2}
+}
 #orderSummary table{table-layout:fixed;width:100%}
 #orderSummary :is(th,td){white-space:normal;overflow-wrap:anywhere}
 #orderSummary th:first-child{position:static;box-shadow:none}
@@ -448,6 +468,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <a href="#morph" hidden id="morphJump">Robot designs ↓</a>
     <a href="#compute" hidden id="computeJump">Compute ↓</a>
   </nav>
+  <div class="legend" id="conditionLinks" role="navigation" aria-label="Robustness details" hidden></div>
   <div class="filters">
     <div id="methods" aria-label="Visible methods"></div>
     <div class="switches">
@@ -561,6 +582,29 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </table>
     </div>
     <p>Positive changes mean higher local MPJPE. P95 Δ is the 95th percentile of the per-motion change. Worse % counts motions with any increase in error. The shared motion set stays fixed when filtering rows.</p>
+    <div id="stress" hidden>
+      <h3>Which randomized failures would a delay test miss?</h3>
+      <p>Start with nominal successes. A fixed 20 ms delay and randomized dynamics (DR) can cause different motions to fail. DR changes gains, friction and delay together.</p>
+      <div class="axis">
+        <label class="stacked">Count by<select id="stressUnit">
+          <option value="all">Policy and motion · pooled</option>
+          <option value="seed">Policy and motion · by seed</option>
+          <option value="1">Motion · at least 1 seed</option>
+          <option value="2">Motion · at least 2 seeds</option>
+          <option value="3">Motion · all 3 seeds</option>
+        </select></label>
+      </div>
+      <p id="stressScope"></p>
+      <div id="stressBars" aria-live="polite"></div>
+      <p>Bars show DR only / all new DR failures, from 0 to 100%. A dash means there were no such failures to detect.</p>
+      <div class="grid" role="region" tabindex="0" aria-label="Overlap of failures under delay and randomized dynamics">
+        <table>
+          <thead><tr><th>Tracker</th><th>Eligible</th><th>Delay only</th><th>Both</th><th>DR only</th><th>Neither</th><th>Delay missed</th><th>DR missed</th></tr></thead>
+          <tbody id="stressRows"></tbody>
+        </table>
+      </div>
+      <p>Delay missed gives the share of DR failures that passed with fixed delay. DR missed gives the reverse share. Each test uses its own denominator.</p>
+    </div>
     <div id="seedRepeat" hidden>
       <h3>Do the same motions fail across seeds?</h3>
       <p>Count each motion once per method. A failure in all three runs is a stronger candidate for investigation than a failure in just one. Only methods with verified final policies for seeds 1, 2 and 3 appear here. Each visible method uses all three seeds, even if you filter individual policies above.</p>
@@ -883,6 +927,14 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         <small id="gainChanges"></small>
       </div>
       <p>Changes compare local MPJPE before rounding. Even a small difference counts. These comparisons use nominal control only and do not affect ranking.</p>
+      <div id="lateHistory" hidden>
+        <h3>Did the motions lost at the last save ever recover?</h3>
+        <p id="lateScope"></p>
+        <label for="lateSave">Save <output id="lateNumber" for="lateSave"></output></label>
+        <input type="range" id="lateSave" step="1">
+        <div id="lateTracks" aria-live="polite"></div>
+        <p>Each column represents a saved policy. Taller bars mean more failures among these selected motions. A clear column says nothing about the remaining library. Save numbers align across seeds, while elapsed training times vary.</p>
+      </div>
     </details>
     <details id="devPairs" open hidden>
       <summary>Which outcomes changed from nominal control?</summary>
@@ -1522,6 +1574,7 @@ function setView(view){
 }
 function reset(view="trade"){
   const g=current();
+  for(const key of ["condition","stressUnit","repeatProfile","orderPair","methodPair","pairProfile"])get(key).selectedIndex=0;
   state.hidden.clear();get("covered").checked=false;get("allSeeds").checked=false;
   get("limits").open=false;
   for(const c of caps)c.value="";
@@ -2121,6 +2174,44 @@ function table(rows){
     }
   }
 }
+function stressTable(list,tables={}){
+  const unit=get("stressUnit").value,body=get("stressRows"),bars=get("stressBars");
+  body.replaceChildren();bars.replaceChildren();
+  const threshold=Number(unit);
+  const pct=(x,total)=>total?fmt(100*x/total,1)+"%":"—";
+  const votes=[0,1,1,2,1,2,2,3];
+  function render(name,records,bits){
+    const counts=[0,0,0,0];
+    for(const [nom,delay,dr,n] of records){
+      if(threshold){
+        if(!nom)counts[(votes[delay]>=threshold?1:0)+(votes[dr]>=threshold?2:0)]+=n;
+      }else for(const bit of bits){
+        if(!(nom&bit))counts[(delay&bit?1:0)+(dr&bit?2:0)]+=n;
+      }
+    }
+    const [neither,a,b,both]=counts,total=b+both;
+    const bar=node("div",bars,undefined,"devBar");
+    node("span",bar,name);
+    const track=node("div",bar,undefined,"measure");
+    node("div",track).style.width=(total?100*b/total:0)+"%";
+    node("strong",bar,fmt(b)+" / "+fmt(total)+" · "+pct(b,total));
+    const tr=node("tr",body);
+    node("th",tr,name).scope="row";
+    for(const count of [a+b+both+neither,a,both,b,neither])node("td",tr,fmt(count));
+    node("td",tr,pct(b,total));node("td",tr,pct(a,a+both));
+  }
+  for(const [method,records] of Object.entries(tables)){
+    const shown=list.filter(r=>r.method===method);
+    if(unit==="seed"){
+      for(const r of shown)render(title(r),records,[1<<(r.seed-1)]);
+    }else if(shown.length)render(display(method),records,[1,2,4]);
+  }
+  get("stress").hidden=!body.rows.length;
+  text("stressScope",threshold?
+    "Each motion must pass nominal control in all three seeds. Count a failure when the selected number of seeds fail that test. Overlap can involve different seeds.":
+    unit==="seed"?"Each row uses nominal successes for that visible policy. Only methods with three formal seeds are included.":
+    "Pool nominal successes across all three seeds of each visible method. A motion can contribute up to three pairs.");
+}
 function seedRepeats(list,studies={}){
   const body=get("seedRepeatRows"),profile=get("repeatProfile").value;
   body.replaceChildren();
@@ -2241,15 +2332,28 @@ function methodPairTable(list,pairs=[]){
     }
   }
 }
+const conditionSections=new Map([
+  ["conditions","Losses and recoveries"],["stress","Overlap of stress tests"],
+  ["seedRepeat","Across seeds"],["nablaOrder","NablaMimic sampling"],["methodPairBlock","Compare trackers"]
+]);
 function conditionTable(list){
   const g=current(),d=g.conditions,section=get("conditions");
   const bars=get("conditionBars"),body=get("conditionRows");
   section.hidden=state.view!=="robust"||!d||!list.length;
+  const links=get("conditionLinks");
+  links.hidden=section.hidden;links.replaceChildren();
   bars.replaceChildren();body.replaceChildren();
   if(section.hidden)return;
+  stressTable(list,d.stress_overlap);
   seedRepeats(list,d.repeatability);
   orderTable(list,g);
   methodPairTable(list,d.method_pairs);
+  for(const [key,label] of conditionSections){
+    if(get(key).hidden)continue;
+    const link=node("a",links,label);
+    link.href=viewHash(g,"robust")+"/"+key;
+    link.onclick=()=>{if(window.location.hash===link.hash)followLink()};
+  }
   const profile=get("condition").value;
   const max=Math.max(1,...g.fixed.flatMap(r=>{
     const p=d.runs[r.run][profile];
@@ -2275,7 +2379,7 @@ function conditionTable(list){
     "No motion was completed by every policy in all three conditions."));
 }
 get("condition").onchange=()=>table(source());
-get("repeatProfile").onchange=get("orderPair").onchange=()=>table(source());
+get("stressUnit").onchange=get("repeatProfile").onchange=get("orderPair").onchange=()=>table(source());
 get("methodPair").onchange=get("pairProfile").onchange=()=>table(source());
 function summary(){
   const box=get("summary");box.replaceChildren();
@@ -2338,11 +2442,24 @@ function followLink(){
     return;
   }
   if(!hash.startsWith("#board/"))return;
+  const key=hash.split("/")[5],target=conditionSections.has(key)?get(key):null;
   for(const btn of document.querySelectorAll("[data-view]")){
-    const view=btn.dataset.view, index=groups.findIndex(g=>viewHash(g,view)===hash);
+    const view=btn.dataset.view, suffix=target&&view==="robust"?"/"+key:"";
+    const index=groups.findIndex(g=>viewHash(g,view)+suffix===hash);
     if(index<0)continue;
+    const active=target&&current()===groups[index]&&state.view===view&&target.getClientRects().length;
     get("group").value=String(index);
-    reset(view);
+    if(!active)reset(view);
+    if(target){
+      if(!target.getClientRects().length){
+        get("viewError").hidden=false;
+        get("viewError").scrollIntoView({block:"center"});
+        return;
+      }
+      target.tabIndex=-1;target.focus({preventScroll:true});
+      target.scrollIntoView({block:"start"});
+      return;
+    }
     window.scrollTo(0,0);
     return;
   }
@@ -3095,6 +3212,43 @@ if(dev.length){
     }
     picker.onchange=draw;draw();
   }
+  function lateHistory(study,seed){
+    const box=get("lateHistory"),data=study.late,tracks=get("lateTracks");
+    tracks.replaceChildren();box.hidden=!data;
+    if(!data)return;
+    const slider=get("lateSave"),start=data.first_pass,end=start+data.runs[0].timeline.length-1;
+    text("lateScope","Track the "+fmt(data.targets)+" motions that failed in seed "+data.reference_seed+
+      " at save "+end+". Start at that seed’s first full pass, save "+start+
+      ". Each replay keeps the original neighboring motions in the same batch.");
+    slider.min=start;slider.max=end;slider.value=end;
+    const draw=[];
+    for(const row of data.runs){
+      if(seed!=="comparison"&&row.seed!==Number(seed))continue;
+      const card=node("article",tracks);
+      node("strong",card,"Seed "+row.seed+" · "+row.ever_failed+" ever failed · "+row.ever_recovered+" ever recovered");
+      const strip=node("div",card,undefined,"lateTrack");
+      strip.setAttribute("aria-hidden","true");
+      const cells=row.timeline.map((r,i)=>{
+        const cell=node("i",strip);
+        node("b",cell).style.height=100*r.failed/data.targets+"%";
+        cell.title="Save "+(start+i)+" · "+fmt(r.seconds,2)+" s · "+r.failed+" failed";
+        cell.onclick=()=>{slider.value=start+i;slider.oninput();};
+        return cell;
+      });
+      const label=node("p",card,undefined,"latePoint");
+      draw.push(i=>{
+        cells.forEach((cell,j)=>cell.classList.toggle("active",i===j));
+        const r=row.timeline[i];
+        label.textContent=fmt(r.seconds,2)+" s · "+r.failed+" failed · "+r.lost+" lost · "+
+          r.recovered+" recovered · "+(r.stage==="batch"?"Selected batches":"Full replay");
+      });
+    }
+    slider.oninput=()=>{
+      text("lateNumber",slider.value);
+      for(const fn of draw)fn(Number(slider.value)-start);
+    };
+    slider.oninput();
+  }
   function gainView(seed,profile){
     const name=get("devRecipe").value,experiment=get("gainExperiment"),source=get("gainSource");
     const studies=(dataset().progress||[]).filter(s=>s.recipe===name&&(seed==="comparison"||s.seeds.includes(Number(seed))));
@@ -3111,6 +3265,7 @@ if(dev.length){
       const choices=[["all","All motions"],["bones_seed","BONES-SEED"],["motion_decode","Motion Decode"],["100style","100STYLE"]];
       options("gainSource",full?choices:choices.slice(0,1));
       source.parentElement.hidden=!full;
+      lateHistory(study,seed);
       source.onchange=()=>draw(study);
       draw(study);
     }

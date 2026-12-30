@@ -258,6 +258,40 @@ def test_official_table_uses_all_current_policies_for_common_errors_and_only_com
     assert sorted(rows) == sorted(expected)
 
 
+@pytest.mark.parametrize("recipe", ["official"])
+def test_stress_report_counts_only_nominal_successes_and_preserves_paired_seeds(recipe):
+    directory = COHORTS.parents[1] / f"{recipe}_g1_v1"
+    report = dashboard.load_group(directory / "comparison.json")
+    data = report["conditions"]
+    section = (directory / "README.md").read_text().split("## Which failures would", 1)[1]
+    table = section.split("| Motions missed at ≥2 seeds |\n", 1)[1].split("\n\n", 1)[0]
+    expected = []
+    for method, rows in data["stress_overlap"].items():
+        runs = data["repeatability"][method]["runs"]
+        delay = sum(n * (b & ~c & ~a).bit_count() for a, b, c, n in rows)
+        both = sum(n * (b & c & ~a).bit_count() for a, b, c, n in rows)
+        dr = sum(n * (c & ~b & ~a).bit_count() for a, b, c, n in rows)
+        neither = sum(n * (3 - (a | b | c).bit_count()) for a, b, c, n in rows)
+        eligible = delay + both + dr + neither
+        assert eligible == 3 * report["clips"] - sum(
+            p["failed"] for p in report["fixed"] if p["method"] == method
+        )
+        assert delay + both == sum(data["runs"][name]["delay20"]["lost"] for name in runs)
+        assert dr + both == sum(data["runs"][name]["dr"]["lost"] for name in runs)
+        missed = [sum(n for a, b, c, n in rows if (~a & ~b & c) & bit) for bit in (1, 2, 4)]
+        assert sum(missed) == dr
+        recurring = [(b, n) for a, b, c, n in rows if not a and c.bit_count() >= 2]
+        total = sum(n for b, n in recurring)
+        lost = sum(n for b, n in recurring if b.bit_count() < 2)
+        fraction = f"{100 * dr / (dr + both):.1f}%" if dr + both else "—"
+        by_seed = " / ".join(f"{n:,}" for n in missed)
+        expected.append(
+            f"| {method} | {eligible:,} | {delay:,} | {both:,} | {dr:,} | {neither:,} | "
+            f"{fraction} | {by_seed} | {lost:,} / {total:,} |"
+        )
+    assert expected and sorted(table.lower().splitlines()[1:]) == sorted(expected)
+
+
 def test_official_robustness_uses_joint_completions_and_counts_switches():
     group = dashboard.load_group(COHORTS.parents[1] / "official_g1_v1/comparison.json")
     data = group["conditions"]

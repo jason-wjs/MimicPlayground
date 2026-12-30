@@ -181,6 +181,40 @@ For XMimic seed 1, mean local MPJPE on this set rose from 14.28 to
 16.46 mm under delay. The membership of this set can change when more
 policies are included. The full-library table retains every motion.
 
+## Which failures would a fixed delay test miss?
+
+For each final policy, keep the motions it completed under nominal
+control. Replay each of those motions under 20 ms delay and again
+under randomized dynamics (DR). The first five counts pool pairs
+of policies and motions across seeds 1–3. **Missed** is DR only
+divided by all new DR failures, including those found by both tests.
+
+| Tracker | Eligible pairs | Delay only | Both | DR only | Neither | Missed | DR only by seed | Motions missed at ≥2 seeds |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| XMimic | 388,540 | 145 | 12 | 53 | 388,330 | 81.5% | 19 / 16 / 18 | 7 / 7 |
+| MimicNow | 388,538 | 88 | 11 | 42 | 388,397 | 79.2% | 27 / 6 / 9 | 4 / 4 |
+| PartyMimic | 387,973 | 206 | 57 | 177 | 387,533 | 75.6% | 59 / 58 / 60 | 8 / 8 |
+| NablaMimic | 381,989 | 4,859 | 2,332 | 3,463 | 371,335 | 59.8% | 1,234 / 1,168 / 1,061 | 414 / 623 |
+
+The last column counts distinct motions that passed nominal control
+in all three seeds. Its denominator counts those that failed DR in
+at least two seeds. Its numerator counts those that also failed
+the fixed delay test in fewer than two seeds.
+
+For XMimic, the delay test caught only 12 of 65 new DR failures.
+Conversely, DR caught only 12 of 157 new delay failures. At the
+two-seed threshold, none of XMimic's seven repeated DR failures
+also met the delay threshold. Both tests find distinct failures.
+A high missed fraction alone says little about absolute risk. For
+example, the delay test missed a smaller fraction of NablaMimic's
+new DR failures, yet the count was 3,463 pairs.
+
+See the [paired outcomes](comparison/conditions.json),
+[analysis plan](../../docs/stress-overlap.md) and
+[interactive counts](../index.html#board/bones129k/official/comparison/robust/stress).
+DR changes gains, friction and delay together, so this comparison
+cannot identify which change caused a failure.
+
 ## When do pose and root accuracy disagree?
 
 Under nominal control, all three PartyMimic and all three XMimic

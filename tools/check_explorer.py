@@ -7,6 +7,57 @@ from pathlib import Path
 from statistics import mean, median
 
 
+def check_stress(page, detail, keep, layout):
+    tables = detail.get("stress_overlap", {})
+    active = {row["method"] for row in keep}
+    tables = {m: rows for m, rows in tables.items() if m in active}
+    assert page.locator("#stress").is_visible() == bool(tables)
+    if not tables:
+        return
+    for unit in ("seed", "1", "2", "3", "all"):
+        page.locator("#stressUnit").select_option(unit)
+        expected = []
+        for method, rows in tables.items():
+            seeds = [r["seed"] for r in keep if r["method"] == method] if unit == "seed" else [None]
+            for seed in seeds:
+                a = b = both = neither = 0
+                for nominal, delay, dr, n in rows:
+                    if unit.isdigit():
+                        outcomes = (
+                            [] if nominal else [(delay.bit_count() >= int(unit), dr.bit_count() >= int(unit))]
+                        )
+                    else:
+                        outcomes = [
+                            (delay & bit, dr & bit)
+                            for bit in ([1 << (seed - 1)] if seed else [1, 2, 4])
+                            if not nominal & bit
+                        ]
+                    for first, second in outcomes:
+                        if first and second:
+                            both += n
+                        elif first:
+                            a += n
+                        elif second:
+                            b += n
+                        else:
+                            neither += n
+                expected.append([a + b + both + neither, a, both, b, neither])
+        actual = page.locator("#stressRows tr").evaluate_all(
+            "rows => rows.map(r => Array.from(r.querySelectorAll('td'), c => c.textContent))"
+        )
+        assert sorted([int(cell.replace(",", "")) for cell in row[:5]] for row in actual) == sorted(expected)
+        for row in actual:
+            _, a, both, b, _, missed_b, missed_a = row
+            for only, text in [(b, missed_b), (a, missed_a)]:
+                k, total = int(only.replace(",", "")), int(both.replace(",", ""))
+                if k + total:
+                    assert abs(float(text.rstrip("%")) - 100 * k / (k + total)) < 0.051
+                else:
+                    assert text == "—"
+        assert page.locator("#stressBars .devBar").count() == len(actual)
+        layout()
+
+
 def check_exposure(page, tables, index):
     split = index >= 0
     assert page.locator("#exposureLegend").is_visible() == split
@@ -150,6 +201,31 @@ def check_view_links(page, source, groups):
     page.goto(source.as_uri() + base + "robust")
     page.locator('[data-view="robust"][aria-pressed=true]').wait_for()
     assert page.locator("#seed").input_value() == "all"
+    for i, group in enumerate(groups):
+        if not group.get("conditions"):
+            continue
+        start = f"#board/{group['scope']}/{group['recipe']}/{group['cohort']}/robust"
+        page.goto(source.as_uri() + start)
+        page.wait_for_function("i=>document.getElementById('group').value===String(i)", arg=i)
+        nav = page.locator("#conditionLinks")
+        nav.wait_for()
+        for target in ("conditions", "stress", "seedRepeat", "nablaOrder", "methodPairBlock"):
+            route = start + "/" + target
+            item = nav.locator(f"a[href='{route}']")
+            panel = page.locator("#" + target)
+            assert item.is_visible() == panel.is_visible()
+            if not item.is_visible():
+                continue
+            page.goto(source.as_uri() + route)
+            page.wait_for_function("id=>document.activeElement.id===id", arg=target)
+            assert panel.evaluate("el=>Math.abs(el.getBoundingClientRect().top)<innerHeight")
+            assert not page.locator("#viewError").is_visible()
+        page.locator('[data-view="trade"]').click()
+        assert not nav.is_visible()
+    page.goto(source.as_uri() + base + "robust/unknown")
+    page.locator("#viewError").wait_for()
+    page.goto(source.as_uri() + base + "robust")
+    page.locator('[data-view="robust"][aria-pressed=true]').wait_for()
     page.goto(source.as_uri() + "#board/unknown/official/comparison/speed")
     page.locator("#viewError").wait_for()
     assert link.get_attribute("href") == base + "robust"
@@ -204,6 +280,32 @@ def check_draws(page, selected, profile, layout):
     panel.locator("summary").click()
 
 
+def check_late_history(page, study, seed=None):
+    block = page.locator("#lateHistory")
+    late = study.get("late")
+    assert block.is_visible() == bool(late)
+    if not late:
+        return
+    runs = [r for r in late["runs"] if seed is None or r["seed"] == seed]
+    slider = page.locator("#lateSave")
+    sizes = len(runs[0]["timeline"])
+    assert block.locator(".lateTrack").count() == len(runs)
+    assert block.locator(".lateTrack i").count() == len(runs) * sizes
+    for key, index in (("Home", 0), ("ArrowRight", 1), ("End", sizes - 1)):
+        slider.press(key)
+        step = str(late["first_pass"] + index)
+        assert slider.input_value() == step
+        assert page.locator("#lateNumber").text_content() == step
+        assert block.locator(".lateTrack i.active").count() == len(runs)
+        for j, row in enumerate(runs):
+            entry = row["timeline"][index]
+            point = block.locator(".latePoint").nth(j).inner_text()
+            assert f"{entry['seconds']:,.2f} s" in point
+            for label in ("failed", "lost", "recovered"):
+                assert f"{entry[label]} {label}" in point
+    assert block.evaluate("el => el.scrollWidth <= el.clientWidth+1")
+
+
 def check_nominal_progress(page, root, group):
     for recipe in sorted({p["recipe"] for p in group.get("progress", [])}):
         studies = [p for p in group["progress"] if p["recipe"] == recipe]
@@ -213,6 +315,7 @@ def check_nominal_progress(page, root, group):
         assert page.locator("#devLinks a[href='" + path + "']").is_visible()
         for i, study in enumerate(studies):
             page.locator("#gainExperiment").select_option(str(i))
+            check_late_history(page, study)
             source = page.locator("#gainSource")
             assert source.is_visible() == ("sources" in study)
             for name, population in {"all": study["all"], **study.get("sources", {})}.items():
@@ -236,6 +339,7 @@ def check_nominal_progress(page, root, group):
                         assert all(f"{v:,} (" in content for v in (*pair, n - sum(pair)))
         first = studies[0]
         page.locator("#devSeed").select_option(str(first["seeds"][0]))
+        check_late_history(page, first, first["seeds"][0])
         assert page.locator("#gainRows tr").count() == len(first["labels"])
         if len(first["seeds"]) > 1:
             assert not page.locator("#gainThreshold").is_visible()
@@ -733,6 +837,7 @@ def check(page, source, width):
                 if detail["common"]:
                     assert f"{detail['common']:,}" in page.locator("#conditionSummary").inner_text()
                 layout()
+            check_stress(page, detail, keep, layout)
             repeat = page.locator("#seedRepeat")
             studies = detail.get("repeatability", {})
             shown = [s for m, s in studies.items() if any(r["method"] == m for r in keep)]
@@ -759,6 +864,7 @@ def check(page, source, width):
             pairs = [q for q in detail.get("method_pairs", []) if set(q["methods"]) <= methods]
             assert page.locator("#methodPairBlock").is_visible() == bool(pairs)
             budget.fill("")
+            check_stress(page, detail, policies, layout)
             assert order.is_visible() == bool(access)
             if access:
                 for condition in ("dr", "delay20", "nominal"):
