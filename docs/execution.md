@@ -421,6 +421,28 @@ audit. No new simulation or timing trial runs. This checks the scoring
 calculation and the published values. It cannot establish how faithfully
 the simulator represents the robot.
 
+### Check selected training histories in a mixed release
+
+The BONES [development file](../benchmarks/g1_dev_v1/bones129k.json)
+contains calibration and formal runs for both recipes. To check the
+Official comparison, supply the same twelve snapshots as above and
+the original GPU sample log. This reads the snapshots and compares
+all fields of the selected records, including earlier coverage, subset
+costs, GPU samples where present and the final 512-motion replay.
+
+```bash
+.venv/bin/mplay diagnostics "${snapshots[@]}" --store "$BONES_STORE" \
+  --gpu-log "$GPU_LOG" --gpu-period 15 --coverage-from "${snapshots[@]}" \
+  --coverage-costs --expect benchmarks/g1_dev_v1/bones129k.json
+```
+
+Use the same measurement options as the original release. A missing
+field, duplicate run key or mismatched split fails the check. JSON
+formatting, key order and run order do not affect the comparison.
+`matched_runs` counts the records checked, while `published_runs` counts
+the entire file. A check of twelve records out of 32 leaves twenty
+unchecked. No diagnostic file is written in this mode.
+
 ### Audit a collection without copying the weights
 
 For runs already on durable storage, supply one copy of each completed

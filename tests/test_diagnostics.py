@@ -1,7 +1,9 @@
 import json
+import sys
 
 import pytest
 
+from mimicplayground import cli
 from mimicplayground import diagnostics as diag
 from mimicplayground.catalog import BONES
 from mimicplayground.data import sha
@@ -69,6 +71,52 @@ def fixture(tmp_path, monkeypatch):
     monkeypatch.setattr(diag, "replay_evidence", lambda *args, **kwargs: (summary, rows))
     monkeypatch.setattr(diag, "selection", lambda *args: (identity, [(i, 0, 2, None) for i in range(512)]))
     return run, info, summary
+
+
+def test_read_only_check_of_a_selection_from_a_larger_release(tmp_path, monkeypatch, capsys):
+    run, _, _ = fixture(tmp_path, monkeypatch)
+    release = tmp_path / "published.json"
+    args = ["mplay", "diagnostics", str(run), "--store", str(tmp_path)]
+    out = tmp_path / "rebuilt.json"
+    monkeypatch.setattr(sys, "argv", [*args, "--out", str(out)])
+    cli.main()
+    capsys.readouterr()
+    data = json.loads(out.read_bytes())
+    data["runs"].insert(0, data["runs"][0] | {"seed": 0})
+    save(release, data)
+    before = {p: sha(p) for p in tmp_path.rglob("*") if p.is_file()}
+    check = [*args, "--expect", str(release)]
+    monkeypatch.setattr(sys, "argv", check)
+    cli.main()
+    assert json.loads(capsys.readouterr().out) == {"matched_runs": 1, "published_runs": 2, "clips": 512}
+    assert before == {p: sha(p) for p in tmp_path.rglob("*") if p.is_file()}
+    monkeypatch.setattr(sys, "argv", [*check, "--out", str(out)])
+    with pytest.raises(SystemExit):
+        cli.main()
+
+
+@pytest.mark.parametrize("error", ["identity", "missing", "duplicate", "type", "metrics", "field", "shape"])
+def test_expected_histories_must_match_every_rebuilt_field(tmp_path, monkeypatch, error):
+    run, _, _ = fixture(tmp_path, monkeypatch)
+    actual = diag.collect([run], tmp_path)
+    data = json.loads(json.dumps(actual))
+    row = data["runs"][0]
+    if error == "identity":
+        data["ids_sha256"] = "1" * 64
+    elif error == "missing":
+        row["seed"] += 1
+    elif error == "duplicate":
+        data["runs"].append(row)
+    elif error == "type":
+        row["saved"] = True
+    elif error == "metrics":
+        row["profiles"]["nominal"]["failed"] += 1
+    elif error == "field":
+        del row["upstream"]
+    else:
+        data["runs"] = {}
+    with pytest.raises(ValueError, match="diagnostic"):
+        diag.check_expected(actual, data)
 
 
 def test_coverage_joins_only_the_matching_ledger_and_accounts_for_the_dev_failure(tmp_path, monkeypatch):

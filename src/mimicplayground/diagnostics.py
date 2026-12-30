@@ -1,5 +1,6 @@
 """Publish comparable 512-clip diagnostics while full CPU replays are pending."""
 
+import json
 import re
 
 from .adapter import identify
@@ -98,6 +99,39 @@ def benchmark_inputs(run, info, identity, implementations):
         raise ValueError("Incompatible training run")
     identify(info, implementations)
     return spec
+
+
+def check_expected(rebuilt, published):
+    """Compare whole records for the supplied runs, allowing extra policies in the release."""
+
+    def canonical(obj):
+        return json.dumps(obj, sort_keys=True, allow_nan=False)
+
+    def index(data):
+        if not isinstance(data, dict) or not isinstance(data.get("runs"), list) or not data["runs"]:
+            raise ValueError("Expected a diagnostics report with runs")
+        rows = {}
+        for row in data["runs"]:
+            if (
+                not isinstance(row, dict)
+                or type(row.get("seed")) is not int
+                or not all(isinstance(row.get(k), str) for k in ("recipe", "method"))
+            ):
+                raise ValueError("Invalid diagnostic run identity")
+            key = row["recipe"], row["method"], row["seed"]
+            if key in rows:
+                raise ValueError("Duplicate diagnostic run")
+            rows[key] = row
+        return canonical({k: v for k, v in data.items() if k != "runs"}), rows
+
+    identity, actual = index(rebuilt)
+    expected, reference = index(published)
+    if identity != expected:
+        raise ValueError("Different diagnostic split or replay environment")
+    for key, row in actual.items():
+        if canonical(row) != canonical(reference.get(key)):
+            raise ValueError(f"Missing or different diagnostic record for {key}")
+    return {"matched_runs": len(actual), "published_runs": len(reference), "clips": rebuilt["clips"]}
 
 
 def collect(runs, store, *, gpu_log=None, period=15, coverage_from=None, coverage_costs=False):

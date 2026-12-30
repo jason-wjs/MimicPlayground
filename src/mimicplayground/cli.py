@@ -348,7 +348,11 @@ def main():
     c.add_argument("--gpu-period", type=int, default=15, help="Seconds between GPU samples")
     c.add_argument("--coverage-from", nargs="+", type=Path, help="Audit earlier saves in these original runs")
     c.add_argument("--coverage-costs", action="store_true", help="Include subset costs in the same audit")
-    c.add_argument("--out", required=True, type=Path)
+    target = c.add_mutually_exclusive_group(required=True)
+    target.add_argument("--out", type=Path)
+    target.add_argument(
+        "--expect", type=Path, help="Verify these runs in a published dev file without writing"
+    )
     c = sub.add_parser("latency-study", help="Compare two guarded CPU replays for each G1 policy")
     c.add_argument("--pair", nargs=2, type=Path, action="append", required=True, metavar=("RUN", "REPEAT"))
     c.add_argument("--store", required=True, type=Path)
@@ -527,7 +531,7 @@ def main():
         from . import diagnostics, latency_study, learning_curve, study
         from .evaluate import save
 
-        if a.out.exists():
+        if a.out and a.out.exists():
             raise FileExistsError(a.out)
         if a.cmd == "diagnostics":
             summary = diagnostics.collect(
@@ -546,10 +550,13 @@ def main():
             )
         else:
             summary = study.collect(a.runs, a.store, before=a.before, update=a.update)
-        a.out.parent.mkdir(exist_ok=True, parents=True)
-        save(a.out, summary)
-        count = len(a.pair) if a.cmd == "latency-study" else len(a.runs)
-        result = {"runs": count, "clips": summary["clips"], "out": str(a.out)}
+        if a.cmd == "diagnostics" and a.expect:
+            result = diagnostics.check_expected(summary, read(a.expect))
+        else:
+            a.out.parent.mkdir(exist_ok=True, parents=True)
+            save(a.out, summary)
+            count = len(a.pair) if a.cmd == "latency-study" else len(a.runs)
+            result = {"runs": count, "clips": summary["clips"], "out": str(a.out)}
     elif a.cmd == "nominal-progress":
         from .nominal_progress import publish
 
