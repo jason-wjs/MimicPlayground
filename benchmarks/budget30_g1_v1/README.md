@@ -2,7 +2,7 @@
 
 This track uses the last durable save within 1,800 seconds on one H100.
 The [official recipes](../official_g1_v1/) have separate stopping rules.
-Choose **BONES** and **Budget30** in the [offline explorer](../index.html).
+Choose **BONES** and **Budget30** in the [explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html).
 **Comparison** contains all four trackers at seeds 1–3.
 **Calibration** shows [NablaMimic seed 0](calibration.json) separately.
 Pair all three seeds before making a recommendation about a method.
@@ -208,7 +208,7 @@ seed on 5,348.
 | 5 mm | 3,016 | 23 |
 
 Use the [paired saves](../g1_curves_v1/nominal/mn-bones-covered.json)
-or choose MimicNow in [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/failed/gains).
+or choose MimicNow in [Training gains](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/comparison/nominal/failed/gains).
 The first pass identifies a saved policy. These comparisons give no
 coverage guarantee for every save between the two endpoints.
 The [follow-up on the three lost motions](../../docs/after-coverage.md#what-happened-at-the-end-of-mimicnow-seed-3)
@@ -276,7 +276,7 @@ meet the selected minimum in **each** run before it counts.
 | 2 mm | 42,671 | 149 |
 | 5 mm | 3,035 | 36 |
 
-In [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/failed/gains),
+In [Training gains](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/comparison/nominal/failed/gains),
 select a minimum change to compare the same six policies. The individual
 seed views show all changes, including those below 1 mm.
 
@@ -290,7 +290,7 @@ motions at two saves of one training run. Changes subtract the first
 error from the last for each motion. These early policies have no
 stress or latency measurements in this report. The [analysis
 plan](../../docs/after-coverage.md) excludes incomplete certificates.
-Open [Speedrun](../index.html#board/bones129k/budget30/comparison/speed)
+Open [Speedrun](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/budget30/comparison/speed)
 at 100% to inspect each pair.
 
 ### What if all three runs stop at update 1,200?
@@ -312,7 +312,7 @@ This [fixed-update comparison](../g1_curves_v1/nominal/xm-bones-update1200.json)
 uses the earliest update with a complete nominal replay at all three
 seeds when we checked 99.99% coverage. It is retrospective. Choosing
 the first perfect save instead changes two starting policies and the
-set of shared completions. In [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/failed/gains),
+set of shared completions. In [Training gains](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/comparison/nominal/failed/gains),
 select **Save 2 → Last save** to compare the common update.
 
 ### How often did both methods improve on the same motion?
@@ -327,7 +327,7 @@ Of those, 458 began with the reference pelvis below 0.55 m. The
 [grouped comparison](../../docs/gain-strata.md) accounts for the
 large differences between starting heights and motion durations.
 
-See [Gains across trackers](../index.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains)
+See [Gains across trackers](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains)
 for the matched errors and the [two-reference comparison](../../docs/after-coverage.md#how-sensitive-are-the-mimicnow-gains-to-the-earlier-policy)
 for the sensitivity of the MimicNow results to the starting policy.
 
@@ -373,13 +373,13 @@ for the matched populations and values in millimeters.
 
 Among the 129,124 motions completed by all six policies, only XMimic
 exceeded the reference in at least two seeds on 3,123 motions. Of
-these, 2,146 started below 0.75 m. See [repeated errors by height and duration](../index.html#board/bones129k/budget30/comparison/robust/poseTail)
+these, 2,146 started below 0.75 m. See [repeated errors by height and duration](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/budget30/comparison/robust/poseTail)
 or [read the counts](../../docs/pose-tail.md#results). This check
 excludes falls and has no effect on the recommendation.
 
 In a [sensitivity check](../../docs/pose-target.md#results), reducing
 XMimic's local error by 5 mm on all starts below 0.75 m would bring
-P95 within the limit in every seed. [Try other reductions](../index.html#board/bones129k/budget30/comparison/robust/poseTarget)
+P95 within the limit in every seed. [Try other reductions](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/budget30/comparison/robust/poseTarget)
 on those same shared completions. These changes are hypothetical.
 
 ### Does XMimic qualify against NablaMimic?
@@ -432,7 +432,7 @@ condition misses failures for all four trackers.
 
 See the [paired outcomes](comparison/conditions.json),
 [analysis plan](../../docs/stress-overlap.md) and
-[interactive counts](../index.html#board/bones129k/budget30/comparison/robust/stress).
+[interactive counts](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/budget30/comparison/robust/stress).
 DR changes gains, friction and delay together, so this comparison
 cannot identify which change caused a failure.
 

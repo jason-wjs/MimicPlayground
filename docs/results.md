@@ -1,15 +1,15 @@
 # Publish tracker results
 
 Keep the run tree on authorized storage. Only aggregate reporting artifacts
-belong under `benchmarks/`. The [offline explorer](../benchmarks/index.html)
-requires no server, external assets or credentials.
+belong under `benchmarks/`. Use the [hosted explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html) for sharing.
+The local copy at `benchmarks/index.html` works offline without credentials.
 
 ## Link to an experiment
 
 Select the experiment and panel, then use **Bookmark view**. The link
 opens that dataset, recipe, seed cohort and panel with default filters.
-For example, open the [Budget30 learning curves](../benchmarks/index.html#board/bones129k/budget30/comparison/curve)
-or [Official trade-offs](../benchmarks/index.html#board/bones129k/official/comparison/trade).
+For example, open the [Budget30 learning curves](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/budget30/comparison/curve)
+or [Official trade-offs](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/official/comparison/trade).
 To share a view across checkouts, append the part starting with
 `#board/` to the recipient's own copy of the explorer. The link uses
 names, so adding new experiments does not change its meaning. If a view
@@ -19,7 +19,7 @@ to preserve a particular selection of policies and filters.
 Under **Development results**, use **Bookmark selection** to preserve
 the library, recipe, seed selection, condition and measure. The links
 beside it open individual panels with the same five filters. For example,
-[failure timing on Full-323K](../benchmarks/index.html#dev/full323k/official/comparison/nominal/failed/exposure)
+[failure timing on Full-323K](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/official/comparison/nominal/failed/exposure)
 opens all three formal seeds under nominal control. Filters inside a
 panel, such as the time window, start at their defaults on a fresh page.
 
@@ -30,7 +30,7 @@ for a single bar covering every motion in each source. The
 [two-second example](../benchmarks/g1_failure_timing_v1/#would-a-two-second-replay-change-the-ordering)
 shows why a short trial can favor a different policy.
 
-Open [Random checks](../benchmarks/index.html#dev/bones129k/official/comparison/nominal/failed/sampling)
+Open [Random checks](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/official/comparison/nominal/failed/sampling)
 to compare measured failure counts with three hypothetical sample
 sizes. A policy appears only with evidence covering the entire library
 under the selected condition. The [sampling calculation](../benchmarks/g1_dev_v1/#how-often-would-a-random-sample-catch-a-failure)
@@ -46,7 +46,7 @@ against the two independent failure counts.
 Under **Nominal coverage by checkpoint**, move the slider and use
 **Bookmark save**. This link records the library, recipe, method, seed,
 coverage target and one-based position in the run's checkpoint ledger.
-The [fourth XMimic save](../benchmarks/index.html#coverage/bones129k/budget30/xmimic/2/100/4)
+The [fourth XMimic save](https://jason-wjs.github.io/MimicPlayground/explorer.html#coverage/bones129k/budget30/xmimic/2/100/4)
 in Budget30 seed 2 took 112.98 s. Coverage evidence can change as new
 replays arrive. To share either kind of link, copy its `#dev/` or
 `#coverage/` fragment onto another copy of the same release.
@@ -260,13 +260,13 @@ nominal-only first pass can support this comparison. The panel is
 absent for incomplete certificates and reports without paired evidence.
 
 To follow the same motions through intermediate saves, open
-[checkpoint gains](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/gains)
+[checkpoint gains](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/comparison/nominal/failed/gains)
 and select a study with a [failure history](after-coverage.md#when-did-the-motions-lost-at-the-deadline-start-failing).
 Drag the save control or use the arrow keys. The counts cover the
 motions selected at the reference seed's last save. A zero in a
 selected batch cannot certify a full pass.
 
-To compare XMimic and MimicNow, open [Gains across trackers](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains).
+To compare XMimic and MimicNow, open [Gains across trackers](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains).
 Select an error change of 1, 2 or 5 mm and choose improvements or
 regressions. Each motion must meet the threshold in all three seeds
 of a tracker. The highlighted row and column together show motions
@@ -867,7 +867,7 @@ This comparison does not change the frontier, scores or recommendation rules.
 
 ### Would a fixed delay test catch failures under randomized dynamics?
 
-In **Robustness**, select [Overlap of stress tests](../benchmarks/index.html#board/bones129k/official/comparison/robust/stress).
+In **Robustness**, select [Overlap of stress tests](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/official/comparison/robust/stress).
 Use the links below the view tabs to jump to any available analysis.
 Copy a link to send someone directly to that part of the report.
 Following it within the current view keeps visible filters. Opening it
@@ -912,7 +912,7 @@ without this panel.
 
 ### Do high pose errors recur?
 
-Open [High pose error](../benchmarks/index.html#board/bones129k/budget30/comparison/robust/poseTail)
+Open [High pose error](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/budget30/comparison/robust/poseTail)
 to compare XMimic with PartyMimic on shared nominal completions.
 The seed selector leaves this three-seed diagnosis intact. Both
 methods must be visible. Switch between the paired reference and
@@ -925,7 +925,7 @@ The optional `comparison-pose-tail.json` next to `comparison.json`
 must match all six final policies, the paired P95 results and the
 shared completion counts. See the [study and reproduction command](pose-tail.md).
 
-The [P95 limit](../benchmarks/index.html#board/bones129k/budget30/comparison/robust/poseTarget)
+The [P95 limit](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/budget30/comparison/robust/poseTarget)
 view changes the errors in one starting-height range while holding
 each seed's shared completions fixed. Select a reduction to see which
 seeds would meet the 5% allowance. The lower table gives separate
@@ -1073,3 +1073,34 @@ Before publication, check the experiment provenance, data permissions and the
 versioned protocol. Preserve the full-precision CSV and JSON exports. Keep
 private policies, motion names, device IDs, per-clip metrics and host paths
 out of the release.
+
+## Update GitHub Pages
+
+After verifying the public release and rebuilding `benchmarks/index.html`,
+build the website from the same checkout. The homepage reads the three
+formal Budget30 seeds embedded in that explorer. The hosted explorer
+adds navigation and keeps the same deep links. Offline users can still
+open `benchmarks/index.html` directly.
+
+```bash
+.venv/bin/python -m tools.build_site
+.venv/bin/pytest -q tests/test_site.py
+```
+
+Open `build/pages/index.html` locally to review both views. Publish only
+the generated files to the dedicated Pages branch. Use a fresh directory
+for each release and push without force.
+
+```bash
+publish=$(mktemp -d)
+git clone --single-branch --branch gh-pages https://github.com/jason-wjs/MimicPlayground.git "$publish"
+cp build/pages/{.nojekyll,index.html,explorer.html,style.css,g1.webp,UNITREE-LICENSE.txt} "$publish/"
+git -C "$publish" add -u
+git -C "$publish" commit -m "Publish leaderboard for $(git rev-parse --short HEAD)"
+git -C "$publish" push origin gh-pages
+```
+
+The G1 sequence illustrates five hand-posed strides using the
+[Unitree visual meshes](https://github.com/wangyenjen/MimicNow/tree/5b88138e0ceebb16f29b692da0d216090c216c86/data/g1_description)
+with additional visor and waist geometry. It is independent of scored rollouts.
+Keep the [model license](../site/UNITREE-LICENSE.txt) with the illustration.

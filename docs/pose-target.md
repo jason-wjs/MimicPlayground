@@ -98,9 +98,9 @@ alone would leave a gap. No change to either policy was tested here.
 
 ## Reproduce the check
 
-Try the [Budget30](../benchmarks/index.html#board/bones129k/budget30/comparison/robust/poseTarget)
-or [Official](../benchmarks/index.html#board/bones129k/official/comparison/robust/poseTarget)
-view in the offline explorer. It compares unrounded values and leaves
+Try the [Budget30](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/budget30/comparison/robust/poseTarget)
+or [Official](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/official/comparison/robust/poseTarget)
+view in the explorer. It compares unrounded values and leaves
 the leaderboard unchanged. The two public files for
 [Budget30](../benchmarks/budget30_g1_v1/comparison-pose-target.json)
 and [Official](../benchmarks/official_g1_v1/comparison-pose-target.json)
