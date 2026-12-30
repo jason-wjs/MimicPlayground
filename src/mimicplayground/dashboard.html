@@ -227,6 +227,12 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #sampling{--columns:2}
 #sampling .axis{max-width:310px}
 #sampling th{overflow-wrap:anywhere}
+#gains .axis label:first-child{flex:1;min-width:min(280px,100%)}
+#gains .axis label:last-child{max-width:270px}
+#gains .strip{display:flex;height:9px;border-radius:3px;overflow:hidden;margin:12px 0}
+#gainChanges{font-variant-numeric:tabular-nums}
+#gainChanges span{display:block;margin:5px 0}
+#gains :is(th,td){overflow-wrap:anywhere}
 .compactScores table{table-layout:fixed;white-space:normal}
 .compactScores th:first-child{width:24%}
 .compactScores :is(th,td){font-size:13px;padding:9px 8px}
@@ -789,6 +795,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     <div id="devLinks" class="legend" role="navigation" aria-label="Development results">
       <a id="devLink" title="Keep the five filters above">Bookmark selection</a>
       <a data-section="sampling">Random checks</a>
+      <a data-section="gains">Training gains</a>
       <a data-section="devPairs">Changes from nominal</a>
       <a data-section="sharedErrors">Shared accuracy</a>
       <a data-section="retention">BONES after scaling</a>
@@ -831,6 +838,28 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         <p id="sampleAgreementCounts"></p>
         <p id="sampleAgreementErrors"></p>
       </div>
+    </details>
+    <details id="gains" class="compactScores" hidden>
+      <summary>How much did tracking improve with more training?</summary>
+      <div class="axis">
+        <label class="stacked">Full nominal replays<select id="gainExperiment"></select></label>
+        <label class="stacked">Motion source<select id="gainSource"></select></label>
+      </div>
+      <div aria-live="polite">
+        <p id="gainScope"></p>
+        <div class="grid" role="region" aria-label="Training time and errors on shared completions" tabindex="0">
+          <table>
+            <thead><tr><th>Seed · policy</th><th>Saved at s</th><th>Failures</th><th>MPJPE mm</th><th>Drift cm</th></tr></thead>
+            <tbody id="gainRows"></tbody>
+          </table>
+        </div>
+        <p id="gainMean"></p>
+        <h3 id="gainTitle"></h3>
+        <div id="gainBar" class="strip" aria-hidden="true"></div>
+        <p id="gainCounts"></p>
+        <small id="gainChanges"></small>
+      </div>
+      <p>Changes compare local MPJPE before rounding. Even a small difference counts. These comparisons use nominal control only and do not affect ranking.</p>
     </details>
     <details id="devPairs" open hidden>
       <summary>Which outcomes changed from nominal control?</summary>
@@ -1647,6 +1676,11 @@ function afterCoverage(box,r){
     const piece=node("i",bar);piece.style.width=100*count/data.common+"%";piece.style.background="var("+color+")";
   }
   node("small",area,"Lower in "+fmt(100*data.better/data.common,1)+"% of shared motions. Changes subtract first from last.");
+  const g=dev.find(x=>x.scope===current().scope);
+  if(g?.progress?.some(p=>p.method===r.method&&p.recipe===r.recipe&&p.seeds.includes(r.seed)&&p.labels.includes("First pass"))){
+    const a=node("a",area,"Compare nominal gains across saves");
+    a.href="#dev/"+g.scope+"/"+r.recipe+"/comparison/nominal/failed/gains";
+  }
 }
 function compareMotionChanges(box,item,kind,stamp){
   const picker=node("select",box);picker.id=kind+"Condition";
@@ -3013,6 +3047,74 @@ if(dev.length){
     }
     picker.onchange=draw;draw();
   }
+  function gainView(seed,profile){
+    const name=get("devRecipe").value,experiment=get("gainExperiment"),source=get("gainSource");
+    const studies=(dataset().progress||[]).filter(s=>s.recipe===name&&(seed==="comparison"||s.seeds.includes(Number(seed))));
+    const show=profile==="nominal"&&studies.length;
+    get("gains").hidden=!show;
+    if(!show)return;
+    options("gainExperiment",studies.map((s,i)=>{
+      const span=s.labels.length===3?"Three saves":s.labels.join(" → ");
+      const subset=s.seeds.length===3?"":" · s"+s.seeds.join(", s");
+      return [i,display(s.method)+" · "+span+subset];
+    }));
+    function select(){
+      const study=studies[Number(experiment.value)],full=!!study.sources;
+      const choices=[["all","All motions"],["bones_seed","BONES-SEED"],["motion_decode","Motion Decode"],["100style","100STYLE"]];
+      options("gainSource",full?choices:choices.slice(0,1));
+      source.parentElement.hidden=!full;
+      source.onchange=()=>draw(study);
+      draw(study);
+    }
+    function draw(study){
+      const data=source.value==="all"?study.all:study.sources[source.value];
+      const n=data.common,many=study.seeds.length>1,three=study.labels.length===3;
+      const rows=get("gainRows"),bar=get("gainBar"),notes=get("gainChanges");
+      rows.replaceChildren();bar.replaceChildren();notes.replaceChildren();
+      const all=seed==="comparison",criterion=three?" at both transitions":"";
+      const sample=fmt(n)+" of "+fmt(data.clips)+" motions";
+      text("gainScope","All "+study.labels.length*study.seeds.length+" policies finished "+sample+
+        " in common. Errors use these motions. Failure counts use the full selection."+
+        (study.labels[0]==="Official"?" These are separate training runs.":" Each seed follows one training run."));
+      const selected=all?data:data.runs[study.seeds.indexOf(Number(seed))];
+      for(const [j,r] of data.runs.entries()){
+        const s=study.seeds[j];
+        if(!all&&Number(seed)!==s)continue;
+        for(const [i,label] of study.labels.entries()){
+          const tr=node("tr",rows);
+          node("th",tr,"s"+s+" · "+label).scope="row";
+          node("td",tr,fmt(study.times[j][i],2)).dataset.label="Save s";
+          node("td",tr,fmt(r.failed[i])).dataset.label="Failures";
+          node("td",tr,fmt(r.mpjpe_mm[i],2)).dataset.label="MPJPE mm";
+          node("td",tr,fmt(r.root_xy_cm[i],2)).dataset.label="Drift cm";
+        }
+        const transitions=r.lost.map((x,i)=>fmt(x)+" lost, "+fmt(r.recovered[i])+" recovered");
+        if(r.lost.some(Boolean)||r.recovered.some(Boolean))node("span",notes,"s"+s+" · "+transitions.join(" → "));
+      }
+      if(!notes.childElementCount)node("span",notes,"No motion changed from success to failure or vice versa.");
+      const row=all&&!many?data.runs[0]:selected;
+      const joint=all&&many;
+      let trend=joint?"Mean MPJPE across seeds":"Mean MPJPE on shared motions";
+      trend+=" · "+selected.mpjpe_mm.map(x=>fmt(x,2)).join(" → ")+" mm";
+      if(Number.isFinite(selected.first_fraction))trend+=". The first interval accounts for "+fmt(100*selected.first_fraction,1)+"% of the total drop.";
+      text("gainMean",n?trend:"No motion finished under every policy. Error changes are unavailable.");
+      bar.hidden=!n;
+      text("gainTitle",n?"Did the same motions improve"+(joint?" across seeds":"")+criterion+"?":"");
+      if(!n){text("gainCounts","");return}
+      const lower=joint?data.always_better:three?row.directions[0][0]:row.directions[0];
+      const higher=joint?data.always_worse:three?row.directions[2][2]:row.directions[2];
+      const other=n-lower-higher;
+      for(const [count,color] of [[lower,"--c1"],[other,"--muted"],[higher,"--c3"]]){
+        const part=node("i",bar);
+        part.style.width=100*count/n+"%";part.style.background="var("+color+")";
+      }
+      const share=count=>fmt(count)+" ("+fmt(100*count/n,2)+"%)";
+      const repeat=joint?" in every seed":"";
+      text("gainCounts",share(lower)+" lower"+repeat+criterion+" · "+share(other)+(joint||three?" mixed or tied":" tied")+" · "+
+        share(higher)+" higher"+repeat+criterion+".");
+    }
+    experiment.onchange=select;select();
+  }
   function devView(){
     const metric=get("devMetric").value,profile=get("devProfile").value,seed=get("devSeed").value;
     const rows=recipe().filter(r=>seed==="comparison"?r.seed>=1&&r.seed<=3:String(r.seed)===seed)
@@ -3054,6 +3156,7 @@ if(dev.length){
     const sharded=rows.filter(r=>Number.isFinite(r.shards_loaded));
     text("shardNote",sharded.length?sharded.map(sampler).join(" ")+" Actual sampling can cover fewer motions.":"");
     samplingView(rows,profile);
+    gainView(seed,profile);
     devChanges(rows,profile);
     exposureView(rows,profile);
     startView(seed,profile);

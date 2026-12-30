@@ -170,6 +170,40 @@ def check_draws(page, selected, profile, layout):
     panel.locator("summary").click()
 
 
+def check_nominal_progress(page, root, group):
+    for recipe in sorted({p["recipe"] for p in group.get("progress", [])}):
+        studies = [p for p in group["progress"] if p["recipe"] == recipe]
+        path = f"#dev/{group['scope']}/{recipe}/comparison/nominal/failed/gains"
+        page.goto(root + path)
+        page.locator("#gains[open]").wait_for()
+        assert page.locator("#devLinks a[href='" + path + "']").is_visible()
+        for i, study in enumerate(studies):
+            page.locator("#gainExperiment").select_option(str(i))
+            source = page.locator("#gainSource")
+            assert source.is_visible() == ("sources" in study)
+            for name, population in {"all": study["all"], **study.get("sources", {})}.items():
+                if source.is_visible():
+                    source.select_option(name)
+                n = population["common"]
+                assert f"{n:,} of {population['clips']:,}" in page.locator("#gainScope").inner_text()
+                assert page.locator("#gainRows tr").count() == len(study["seeds"]) * len(study["labels"])
+                assert page.locator("#gains .grid").evaluate("el => el.scrollWidth <= el.clientWidth")
+                if n:
+                    counts = page.locator("#gainCounts").inner_text()
+                    for key in ("always_better", "always_worse"):
+                        assert f"{population[key]:,} (" in counts
+                    assert page.locator("#gainBar i").count() == 3
+                    assert "NaN" not in page.locator("#gains").inner_text()
+        first = studies[0]
+        page.locator("#devSeed").select_option(str(first["seeds"][0]))
+        assert page.locator("#gainRows tr").count() == len(first["labels"])
+        assert (
+            page.locator("#gainRows th").first.inner_text() == f"s{first['seeds'][0]} · {first['labels'][0]}"
+        )
+        page.locator("#devProfile").select_option("dr")
+        assert not page.locator("#gains").is_visible()
+
+
 def check_development_links(page, source, datasets):
     if not datasets:
         return
@@ -224,6 +258,7 @@ def check_development_links(page, source, datasets):
         page.locator("#devLinks a[href='" + url + "']").click()
         page.locator("#starts[open]").wait_for()
     for group in datasets:
+        check_nominal_progress(page, root, group)
         first = next((r for r in group["runs"] if "sampling" in r), None)
         if first:
             url = f"#dev/{group['scope']}/{first['recipe']}/{first['seed']}/nominal/failed/sampling"

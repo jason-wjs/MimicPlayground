@@ -205,6 +205,8 @@ The remaining **909 (0.70%)** had higher MPJPE in every seed.
 There were no ties. These [matched counts](../g1_curves_v1/nominal/xm-bones-covered.json)
 include even very small changes. They describe the direction of
 change on this library, without a threshold for practical importance.
+Open [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/failed/gains)
+to compare seeds or select one seed to see its own lower and higher error counts.
 
 Each [paired result](comparison/conditions.json) uses the same 129,514
 motions at two saves of one training run. Changes subtract the first

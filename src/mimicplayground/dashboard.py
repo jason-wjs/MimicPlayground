@@ -581,11 +581,18 @@ def _history_matcher(ranked, groups):
 
 
 def dev_groups(
-    paths, latency_studies=(), *, ranked=None, start_studies=(), failure_timing=(), subset_checks=()
+    paths,
+    latency_studies=(),
+    *,
+    ranked=None,
+    start_studies=(),
+    failure_timing=(),
+    subset_checks=(),
+    nominal_progress=(),
 ):
     """Subset observations stay outside all leaderboard filters and frontier calculations."""
     from . import failure_timing as horizons
-    from . import latency_view, start_view, subset_view
+    from . import latency_view, progress_view, start_view, subset_view
     from .conditions import checked_dev
     from .coverage_view import sampling
     from .diagnostics import MEASURES
@@ -675,6 +682,7 @@ def dev_groups(
     if trials:
         raise ValueError("A timing study references an unknown development policy")
     subset_view.attach(subset_checks, datasets, sources)
+    progress_view.attach(nominal_progress, datasets, sources, ranked)
     horizons.attach(failure_timing, datasets, sources, ranked)
     start_view.attach(start_studies, datasets, sources)
     return list(datasets.values())
@@ -776,6 +784,7 @@ def release_inputs(root):
         "nabla_access": sorted((root / "g1_nabla_access_v1").glob("*.json")),
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
         "curves": sorted((root / "g1_curves_v1").glob("*.json")),
+        "nominal_progress": sorted((root / "g1_curves_v1/nominal").glob("*.json")),
         "nabla_traces": sorted((root / "g1_curves_v1/traces").glob("*.json")),
         "research": sorted((root / "g1_research_v1").glob("*.json")),
         "research_repeats": sorted((root / "g1_research_v1/repeats").glob("*.json")),
@@ -809,6 +818,7 @@ def build(
     start_studies=None,
     failure_timing=None,
     subset_checks=None,
+    nominal_progress=None,
     curves=None,
     nabla_traces=None,
     fast_study=None,
@@ -860,6 +870,7 @@ def build(
             start_studies=start_studies or [],
             failure_timing=failure_timing or [],
             subset_checks=subset_checks or [],
+            nominal_progress=nominal_progress or [],
         ),
         cpu_profiles=cpu_view.series(cpu_profiles or [], diagnostics or []),
         reservation=reservation_view.checked(read(reservation)) if reservation else None,

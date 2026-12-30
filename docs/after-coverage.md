@@ -199,6 +199,13 @@ certification is separate.
   --out runs/xm-nominal-progress.json
 ```
 
+For the two-save comparison, omit update 600 from each series.
+The [published example](../benchmarks/g1_curves_v1/nominal/xm-bones-covered.json)
+uses the same 129,514 motions for all six policies. Open
+[Training gains](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/gains)
+to see the overlap across seeds. Filtering to a single seed keeps
+the same shared motions so that the displayed errors stay comparable.
+
 For a single seed on Full-323K, use one `--series`. When the two
 policies come from separate training runs, use the Official and
 Budget30 last saves in that order. For a comparison within one
@@ -209,6 +216,13 @@ training run, supply the saves in chronological order.
   --series "$OFFICIAL3/eval/ckpt_001150.npz/nominal" "$BUDGET3/eval/ckpt_039600.npz/nominal" \
   --out runs/full-xm-recipes.json
 ```
+
+Use `mplay dashboard --nominal-progress` with matching `--diagnostics`
+to include comparisons ending at the last eligible save. For releases,
+put the JSON under `g1_curves_v1/nominal/`. The explorer checks save
+times, failure counts from the full replays and available policy digests.
+It verifies that the source counts and error totals reproduce the full
+results. This panel supplies no new ranking or coverage evidence.
 
 Each result contains an `all` block. Full-323K also has a block for
 each source. Counts use all motions in the block, and error means use
