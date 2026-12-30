@@ -133,5 +133,5 @@ The memory reduction replicated. These samples do not establish
 quality equivalence. The ranked recipe retains FP32.
 
 Use `--update 2000 --update 4000` with all six training directories.
-Open [Training studies](../index.html#studies) to inspect the paired
+Open [Training studies](https://jason-wjs.github.io/MimicPlayground/explorer.html#studies) to inspect the paired
 changes for command delay and randomized dynamics as well.

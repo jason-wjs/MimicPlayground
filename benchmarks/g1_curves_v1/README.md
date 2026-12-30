@@ -1,6 +1,6 @@
 # G1 checkpoint history
 
-Open [Checkpoint history](../index.html#history) in the offline explorer.
+Open [Checkpoint history](https://jason-wjs.github.io/MimicPlayground/explorer.html#history) in the explorer.
 Select a run group, condition and metric. A seed button brings its line
 to the front. Select any saved point or its time in the table to see
 when the policy changed and how many motions it lost or recovered.

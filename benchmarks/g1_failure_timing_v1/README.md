@@ -1,6 +1,6 @@
 # Failure timing on Full-323K
 
-[Open the timing panel](../index.html#dev/full323k/official/comparison/nominal/failed/exposure)
+[Open the timing panel](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/official/comparison/nominal/failed/exposure)
 for Full-323K Official under nominal control. It uses all 323,439 training motions and
 lets you vary the observation window. It is independent of the 512-clip
 development measures above it.
@@ -168,7 +168,7 @@ motions. The PartyMimic result is descriptive.
 | 3 | XMimic | 190,165 | 32 | 24 | 56 |
 | 3 | MimicNow | 190,165 | 38 | 68 | 106 |
 
-The [timing panel](../index.html#dev/full323k/official/comparison/nominal/failed/exposure)
+The [timing panel](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/official/comparison/nominal/failed/exposure)
 splits each bar at the selected time. Both segments show failures
 per 10,000 eligible motions. The later segment spans the rest of each
 motion, which can be much longer than two seconds. See the

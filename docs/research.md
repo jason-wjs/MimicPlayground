@@ -132,7 +132,7 @@ the larger of one and the maximum absolute action in that fixture.
 This check uses the saved training inputs. The ordinary export parity
 test still compares FP32 predictions on a separate synthetic batch.
 
-To inspect a repeat in the [explorer](../benchmarks/index.html#studies),
+To inspect a repeat in the [explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html#studies),
 give `mplay dashboard` the original comparison under `--research` and
 the second-card audit under `--research-repeats`. For an offline release,
 place only the aggregate repeat JSON under `g1_research_v1/repeats/`.

@@ -6,7 +6,7 @@ The timing, batch and physics probes below use one pinned thread per
 trial. The timing audits cover both libraries. The batch and physics
 probes match the [BONES development replays](../g1_dev_v1/bones129k.json).
 
-The [checkpoint explorer](../index.html#dev) reports the work consumed
+The [checkpoint explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev) reports the work consumed
 by each subset on both libraries. Pick a run and a coverage target under
 **Nominal coverage by checkpoint**. A batch of 512 development motions
 under three conditions counts as 1,536 clip replays. An independent repeat
@@ -453,7 +453,7 @@ The single worker executed 3,200 motion replays in 3,395.44 seconds,
 excluding export and input checks. Totals use the original measurements
 before rounding. A policy that passed these 16 motions could still fail
 elsewhere. This snapshot cannot resolve 99.99% coverage for any of the
-200 saves. The [last seed 3 save](../index.html#coverage/full323k/budget30/xmimic/3/100/66)
+200 saves. The [last seed 3 save](https://jason-wjs.github.io/MimicPlayground/explorer.html#coverage/full323k/budget30/xmimic/3/100/66)
 shows the latest evidence in the explorer.
 
 A [second round for seed 3](screening/full-xm-budget30-s3-round2.json)
@@ -695,7 +695,7 @@ fixed batch size. This audit cannot separate the causes of the numerical
 changes. Keep the original batch composition when resuming a replay.
 
 To reproduce the comparison, use [`mplay check-subset`](../../docs/queue.md#do-the-same-motions-give-the-same-answers-in-different-batches)
-on the 12 formal runs of each recipe. The [explorer](../index.html#dev/bones129k/official/comparison/nominal/failed/sampling)
+on the 12 formal runs of each recipe. The [explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/official/comparison/nominal/failed/sampling)
 lets you select a seed and a condition. Its random draws are hypothetical.
 The pair counts above use the actual fixed development set.
 
@@ -795,7 +795,7 @@ with a separate output path for each measurement.
 
 ## Where does a single replay thread spend its time?
 
-The [component explorer](../index.html#compute) shows time measured by
+The [component explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html#compute) shows time measured by
 the thread CPU clock for the 512-motion nominal development replay.
 We used batch 96 and alternated two plain and two instrumented passes in
 the order plain, measured, measured, plain. Per-motion results had to

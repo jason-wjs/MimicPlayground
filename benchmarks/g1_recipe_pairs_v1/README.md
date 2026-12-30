@@ -1,6 +1,6 @@
 # What changes with a 30-minute training budget?
 
-In the [explorer](../index.html), select a final policy under either
+In the [explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html), select a final policy under either
 **Official** or **Budget30**. The **Official → Budget30** selector compares
 that policy with the one from the other recipe, whenever both have a
 verified full replay. Both runs start from scratch with the same method

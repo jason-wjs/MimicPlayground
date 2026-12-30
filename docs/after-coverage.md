@@ -288,7 +288,7 @@ certification is separate.
 For the two-save comparison, omit update 600 from each series.
 The [published example](../benchmarks/g1_curves_v1/nominal/xm-bones-covered.json)
 uses the same 129,514 motions for all six policies. Open
-[Training gains](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/gains)
+[Training gains](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/comparison/nominal/failed/gains)
 to see the overlap across seeds. Filtering to a single seed keeps
 the same shared motions so that the displayed errors stay comparable.
 
@@ -417,7 +417,7 @@ including their neighbors. That took 19,584 fresh rollouts and
 28, so checks at saves 25–27 precede that pass.
 
 Inspect the [timeline](../benchmarks/g1_curves_v1/checks/mn-late-failures.json)
-or choose MimicNow in [Training gains](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/gains).
+or choose MimicNow in [Training gains](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/comparison/nominal/failed/gains).
 The counts use observed transitions between saved policies. They
 cannot identify when the policy changed between saves.
 
@@ -490,7 +490,7 @@ for XMimic and higher error for MimicNow. The other 83 had higher
 error for XMimic and lower error for MimicNow.
 
 Read the [joint counts](../benchmarks/g1_curves_v1/checks/xm-mn-shared-gains.json)
-or [explore the three thresholds](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains).
+or [explore the three thresholds](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains).
 XMimic trained for another 1,674–1,733 seconds after its first
 certified pass. MimicNow trained for another 932–1,042 seconds.
 The twelve-policy mean errors for each seed are in `means`.
