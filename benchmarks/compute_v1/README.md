@@ -130,6 +130,16 @@ training histories exactly. The independent inventory also matched.
 After adding joint stress counts, the same check reproduced the
 seven files at `cdeb425` and returned the identical inventory.
 
+For Budget30, a fresh reconstruction from all twelve snapshots
+matched the seven comparison files at `ae06182` byte for byte.
+The inventory matched all 4,917 files across 983 replays and
+716 checkpoints. A separate check of the 512-motion development
+replays reproduced the twelve corresponding histories in the
+32-run release. The rebuilt comparison confirms the first passes
+of 750.84 s and 750.51 s for MimicNow seeds 2 and 3.
+The [pose tail study](../../docs/pose-tail.md) has its own inputs
+and reproduction command outside those seven files.
+
 Rebuilding a paired latency result also uses the two guarded CPU trials
 per policy and the matching motion store. These external inputs must
 be kept separately. The public aggregate contains no motion identifiers,
