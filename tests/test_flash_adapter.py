@@ -226,3 +226,24 @@ def test_leave_time_to_publish_before_each_budget():
     assert flash.next_checkpoint(56) == 86
     assert flash.next_checkpoint(70.23) == 86
     assert flash.next_checkpoint(1770.22) == 1796
+
+
+def test_delayed_sprint_changes_only_the_training_delay():
+    from flashmimic.engine.schedule import CurriculumScheduler
+
+    before = flash.resolve(0, "flashmimic-sprint-88")
+    after = flash.resolve(0, "flashmimic-sprint-88-delay")
+    base, changed = before.raw_config, after.raw_config
+    scheduler = CurriculumScheduler(after.schedule_config)
+    for x, y in [(0, 0), (0.3, 0), (0.5, 0.075), (0.7, 0.15), (1, 0.15)]:
+        assert scheduler.delay_prob_at(x) == pytest.approx(y)
+        assert CurriculumScheduler(before.schedule_config).delay_prob_at(x) == 0
+    for section in ("flashmimic", "env"):
+        assert changed[section]["control_delay_prob"] == 0.15
+        assert changed[section]["control_delay_prob_start"] == 0
+        assert changed[section]["control_delay_ramp"] == [0.3, 0.7]
+        for key in ("control_delay_prob", "control_delay_prob_start", "control_delay_ramp"):
+            changed[section].pop(key)
+            base[section].pop(key, None)
+    assert base == changed
+    assert "delay_prob" in flash.TELEMETRY

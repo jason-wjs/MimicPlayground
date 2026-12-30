@@ -70,19 +70,25 @@ def aligned_config(method="flashmimic"):
 
     if method == "flashmimic":
         cfg = load_config(REPO / "configs/g1_default.yaml")
-    elif method in ("flashmimic-sprint", "flashmimic-sprint-88"):
+    elif method in ("flashmimic-sprint", "flashmimic-sprint-88", "flashmimic-sprint-88-delay"):
         cfg = load_config(REPO / "configs/g1_h200_10m.yaml")
         # Preserve the preset's two sampled transitions per newly collected transition.
         cfg["algo"].update(num_envs=6144, learning_starts=98, updates_per_env_step=3)
         cfg["flashmimic"]["updates_per_env_step"] = 3
     else:
         raise ValueError(f"Unknown FlashMimic method: {method}")
-    if method == "flashmimic-sprint-88":
+    if method in ("flashmimic-sprint-88", "flashmimic-sprint-88-delay"):
         from flashmimic.engine.hardware_dr import G1_HIP_PITCH_JOINTS, G1_LOW_HIP_SCALE
 
         action = cfg["env"]["actions"]["joint_pos"]
         action["actuator_profile"] = "g1_low_hip_stiffness"
         action["scale"].update(dict.fromkeys(G1_HIP_PITCH_JOINTS, G1_LOW_HIP_SCALE))
+    if method == "flashmimic-sprint-88-delay":
+        # Isolate the one-cycle delay schedule from upstream g1_robust.
+        for section in (cfg["flashmimic"], cfg["env"]):
+            section.update(
+                control_delay_prob=0.15, control_delay_prob_start=0.0, control_delay_ramp=[0.3, 0.7]
+            )
     # Reserve headroom for the 42.3 GiB reference, learner graphs and replay sampling.
     cfg["algo"]["replay_buffer_n"] = 384
     cfg["algo"]["algo_params"]["compact_replay"] = True
@@ -317,6 +323,7 @@ TELEMETRY = (
     "mean_episode_length",
     "pure_train_elapsed_s",
     "progress",
+    "delay_prob",
 )
 
 

@@ -226,8 +226,9 @@ for training. Its SHA-256 is part of the run record.
 | `flashmimic` | `g1_default.yaml` | 8,192 | 2 | 139 Nm |
 | `flashmimic-sprint` | `g1_h200_10m.yaml` | 4,096 | 3 | 139 Nm |
 | `flashmimic-sprint-88` | `g1_h200_10m.yaml` | 4,096 | 3 | 88 Nm |
+| `flashmimic-sprint-88-delay` | Sprint-88 plus one-cycle delay | 4,096 | 3 | 88 Nm |
 
-All three use all 129,514 motions, GPU-resident references, compact replay,
+All four use all 129,514 motions, GPU-resident references, compact replay,
 6,144 environments and 384 replay steps per environment. The Sprint recipes retain
 the paired actor, single-batch critic normalization and two sampled
 transitions per new transition. All use upstream failure-bin and inverse
@@ -239,6 +240,15 @@ hip pitch drives to the evaluator during training. Its other 27 drives and
 randomization settings match Sprint. All controllers use the same G1 physics
 and perturbations in replay. The ONNX wrapper converts both action history and
 decoded targets between training and replay scales.
+
+The delay variant changes only the training delay schedule. It borrows
+the ramp from upstream `g1_robust.yaml`. At reset the simulator samples
+whether to delay every control target in the episode by 20 ms. The
+probability is zero for the first 30% of the internal schedule, rises
+linearly to 15% at 70% and stays there. The `delay_prob` column of
+`train_log.csv` records this probability before sampling.
+Compare the last eligible saves at the same wall time. Report both
+nominal and delayed tracking, including root drift and the P95 error.
 
 The internal 30-minute schedule starts after setup. The outer observer includes
 imports, GPU transfer, startup and saves. A prepared cache records the source
