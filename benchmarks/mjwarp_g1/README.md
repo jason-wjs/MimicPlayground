@@ -125,6 +125,49 @@ above use a separate cold process for each controller.
 
 ## Separating the engine version from the backend
 
+### Closed-loop replay
+
+We inserted a CPU MuJoCo 4.1.0 run between the CPU 3.7.0 and ordered
+MJWarp 4.1.0 runs in all 25 subset comparisons. Both CPU runs used
+the same batch size, NumPy 2.5.5 and ONNX Runtime 1.32.0. For the older
+XMimic, MimicNow and PartyMimic records we first repeated CPU 3.7.0
+with these versions. All per-motion measurements matched the archives.
+
+Of **27 individual disagreements** between CPU 3.7 and GPU, 18 already
+appeared on CPU 4.1. The remaining nine appeared between CPU 4.1 and
+GPU. One additional NablaMimic Screen motion failed on CPU 3.7 and
+GPU but passed on CPU 4.1. These counts describe where decisions
+changed. The GPU comparison also changes precision, ONNX execution
+provider, NumPy version and batch size.
+
+For FlashMimic Quick, the mean over all 32 successes went from
+14.4319 mm to 14.9316 mm on CPU and then to 14.9341 mm on GPU.
+The 0.5 mm tolerance was crossed only at the last step, even though
+most of the difference was already present on CPU.
+
+In [subsets.csv](subsets.csv), `differ_at_version` and
+`differ_after_version` partition the lost and recovered motions.
+`reverted` counts agreements between the endpoints that differ in
+the middle. Each P95 uses successes common to the two named runs.
+`cpu41_all_mpjpe_mm` includes the executed prefix of any failure.
+
+### Did the two environments draw the same disturbances?
+
+Yes. We compared CPU `Episode` construction (NumPy 2.5.5) with
+MJWarp's host-side `starts` (NumPy 2.6.0) for every motion in each
+library. The per-joint gains, friction, starting velocities and all
+randomized substep delays matched exactly. This includes 47,204,016
+delay draws for BONES and 216,183,443 for Full-323K. Each draw used
+the motion's global ID and the original reference length, including
+steps after any early termination.
+
+Initial position vectors differed in 8,141 and 20,365 motions
+respectively. The largest absolute component difference was
+2.23 × 10⁻¹⁶ or less. Casting both starting states to FP32 removed
+all differences. This check ends before the first simulation step.
+
+### Fixed actuator targets
+
 We recorded the four 5 ms actuator targets in each of the first 64
 control intervals for the 32 Quick motions. The controller was the
 XMimic Official seed 1 ONNX, running closed loop on CPU MuJoCo 3.7.0.
