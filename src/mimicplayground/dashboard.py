@@ -50,6 +50,14 @@ METRICS = [
     "first_all_shards_save_s",
     "onnx_max_abs_error",
 ]
+# Stable identities across the public overview and the standalone explorer (light, dark).
+TRACKER_COLORS = {
+    "xmimic": ("#007765", "#4fdfb6"),
+    "mimicnow": ("#335fc0", "#94aeff"),
+    "partymimic": ("#a02e69", "#ff92bf"),
+    "nablamimic": ("#7046ae", "#c8aaff"),
+    "flashmimic": ("#657218", "#c1d774"),
+}
 SPEED = ("time_to_coverage_s", "resolution_s", "time_to_quality_s")
 SERIES = ("seconds", "failed", "mpjpe_mm")
 PLACEHOLDER = '<script type="application/json" id="mplay-data">'
@@ -749,6 +757,7 @@ def render(
         data = data.replace(s, f"\\u{ord(s):04x}")
     template = Path(__file__).with_name("dashboard.html").read_text()
     links = "".join(f'<a href="{path}">{text}</a>' for path, text in LINKS) if release else ""
+    template = template.replace("@@COLORS@@", json.dumps(TRACKER_COLORS))
     return template.replace("@@DOWNLOADS@@", links).replace("@@DATA@@", data)
 
 
