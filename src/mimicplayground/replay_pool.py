@@ -57,6 +57,21 @@ def _live(path, cpus, mib):
     return previous_workers, previous_mib, vacant
 
 
+def usage(directory, cpus, mib):
+    """Inspect existing reservations under the same lock, without creating a pool."""
+    path = directory / ".mplay-cpu-v1"
+    try:
+        lock = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return {"initialized": False, "workers": 0, "reserved_mib": 0}
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        workers, reserved, _ = _live(path, cpus, mib)
+        return {"initialized": True, "workers": workers, "reserved_mib": reserved}
+    finally:
+        os.close(lock)
+
+
 @contextmanager
 def unique_replay(directory, inputs, profiles):
     """Exclude duplicate physics work across copies of the same training run."""

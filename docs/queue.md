@@ -259,6 +259,39 @@ bound worker requests across participating dispatchers. It cannot reserve
 resources on behalf of unrelated applications. Set CPU affinity or worker
 limits to match your share of the node.
 
+### Check capacity before dispatch
+
+Run this under the CPU mask intended for a new dispatcher. Pass the
+same worker, reserve, memory and optional pool limits as `queue run`.
+The example samples a shared cgroup for four seconds without starting
+or stopping a job. The command reads existing reservations without
+creating a pool, locking a queue or changing a worker allocation.
+
+```bash
+.venv/bin/mplay queue capacity --sample-seconds 4 \
+  --workers 8 --min-workers 4 --reserve-cpus 4 --reserve-mib 16384 \
+  --worker-mib 1536 --max-anon-shmem-slab-mib 358400 --pause-on-full-psi \
+  --pool "$POOL" --pool-cpus 42 --pool-mib 73728
+```
+
+* `dispatch_workers` estimates how many workers one ordinary replay
+  would receive now under the queue's rules. It takes the minimum of
+  the CPU, memory and remaining pool allowances. A blocked request
+  returns zero and a reason. The pool's `workers` count is reserved
+  capacity. A worker may be waiting for data or sharing a CPU.
+* `sample.used_cpus` measures CPU seconds charged to the current
+  cgroup per elapsed second, including work outside the pool.
+  `sample.additional_workers` also limits the estimate to whole spare
+  cores after the reserve. It checks quotas at every visible ancestor,
+  includes demand from siblings there and returns zero after throttling
+  or when fewer than `--min-workers` fit. It never subtracts the pool
+  workers twice. Omit `--sample-seconds` for only the dispatch estimate.
+
+These counts are a snapshot. Load can change, CPU masks can overlap
+and other projects can have a claim on idle cores. Respect reservations
+even if usage is low. Recheck after changing concurrency. The dispatcher
+checks admission separately and can grant a different count.
+
 ### Run independent jobs together
 
 For a queue of short development replays, try splitting the worker

@@ -531,6 +531,11 @@ def configure(sub, default_xml):
     c.add_argument("--limit", type=int, default=0, help="Maximum jobs to inspect, 0 drains all ready jobs")
     c = commands.add_parser("status")
     c.add_argument("directory", type=Path)
+    c = commands.add_parser("capacity", help="Inspect CPU and memory limits without reserving workers")
+    configure_resources(c, inspect=True)
+    c.add_argument(
+        "--sample-seconds", type=float, default=0, help="Also estimate spare CPU from cgroup usage"
+    )
     c = commands.add_parser("progress", help="Estimate remaining full-library work from private batches")
     c.add_argument("directory", type=Path)
     c.add_argument("additional", metavar="QUEUE", type=Path, nargs="*", help="Other queues on this host")
@@ -544,7 +549,7 @@ def configure(sub, default_xml):
     )
 
 
-def configure_resources(c):
+def configure_resources(c, *, inspect=False):
     c.add_argument("--workers", type=int, default=0, help="Worker cap, 0 uses available cores")
     c.add_argument(
         "--min-workers", type=int, default=1, help="Minimum workers per replay at admission, except latency"
@@ -563,6 +568,8 @@ def configure_resources(c):
     c.add_argument("--pool", type=Path, help="Shared admission directory for queues on this host")
     c.add_argument("--pool-cpus", type=int, help="Concurrent worker limit across this pool")
     c.add_argument("--pool-mib", type=int, help="Total worker memory estimates allowed across this pool")
+    if inspect:
+        return
     c.add_argument(
         "--memory-wait-seconds", type=int, default=0, help="Wait for memory headroom before blocking"
     )
@@ -607,6 +614,10 @@ def _progress(args, estimate=None):
 
 
 def queue(args):
+    if args.operation == "capacity":
+        from .replay_capacity import inspect
+
+        return inspect(args)
     if args.operation == "add":
         return add(args)
     if not args.directory.is_dir():
