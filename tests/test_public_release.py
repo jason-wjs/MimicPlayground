@@ -696,7 +696,7 @@ def test_full_witness_table_accounts_for_every_round_after_alignment():
     assert counts[-1][3] == sum(not p["failure_floor"] for r in runs for p in r["nominal_trace"])
 
 
-def test_full_candidates_share_at_least_4359_motion_checks_without_certifying_them():
+def test_full_candidates_share_at_least_4467_motion_checks_without_certifying_them():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
     formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
@@ -707,7 +707,7 @@ def test_full_candidates_share_at_least_4359_motion_checks_without_certifying_th
         ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5 + 3 * 9, 0),
         ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + (4159 - 69), 0),
         ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 19, 0),
-        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (4359 - 69), 7),
+        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (4467 - 69), 7),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"
@@ -719,6 +719,37 @@ def test_full_candidates_share_at_least_4359_motion_checks_without_certifying_th
             assert row["nominal_trace"][-1]["failure_floor"] >= 1
         unresolved = sum(not p["failure_floor"] and not p["full_nominal"] for p in row["nominal_trace"])
         assert unresolved <= remaining
+
+
+def test_published_sampling_examples_use_the_actual_failure_counts():
+    root = COHORTS.parents[1]
+    ranked = {}
+    for recipe in ("official", "budget30"):
+        dashboard.load_group(root / f"{recipe}_g1_v1/comparison.json", ranked=ranked)
+    paths = sorted((root / "g1_dev_v1").glob("*.json"))
+    groups = dashboard.dev_groups(paths, ranked=ranked)
+    doc = (root / "g1_dev_v1/README.md").read_text()
+    shown = doc.split("| Policy and seed | Failed on fixed 512 |", 1)[1].split("\n\n", 1)[0]
+    examples = []
+    for group in groups:
+        for row in group["runs"]:
+            if not row.get("sampling"):
+                continue
+            target = f"#dev/{group['scope']}/{row['recipe']}/{row['seed']}/nominal/failed/sampling"
+            prefix = f"{row['method']} {row['recipe']} {row['seed']}]"
+            obs = row["sampling"]["nominal"]
+            for line in shown.splitlines():
+                if target in line and prefix in line.lower():
+                    examples.append(line)
+                    rates = []
+                    for size in ("512", "4096"):
+                        p = 100 * obs["probability"][size]
+                        rates.append(f"{p:.2f}%" if p < 99.995 else ">99.99%")
+                    assert line.endswith(
+                        f"| {row['profiles']['nominal']['failed']} | {obs['failed']:,} | "
+                        f"{rates[0]} | {rates[1]} | {obs['draw_95']:,} |"
+                    )
+    assert len(set(examples)) == len(examples) == 5
 
 
 def test_published_budget_table_and_common_population_follow_all_ranked_seeds():

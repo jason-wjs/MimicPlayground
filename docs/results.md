@@ -23,6 +23,19 @@ beside it open individual panels with the same five filters. For example,
 opens all three formal seeds under nominal control. Filters inside a
 panel, such as the time window, start at their defaults on a fresh page.
 
+Open [Random checks](../benchmarks/index.html#dev/bones129k/official/comparison/nominal/failed/sampling)
+to compare measured failure counts with three hypothetical sample
+sizes. A policy appears only with evidence covering the entire library
+under the selected condition. The [sampling calculation](../benchmarks/g1_dev_v1/#how-often-would-a-random-sample-catch-a-failure)
+uses the number of failed motions. The fixed development set stays
+unchanged. For direct comparisons of the same motions, place the
+[`check-subset` reports](queue.md#do-the-same-motions-give-the-same-answers-in-different-batches)
+for `dev` at the last save in `cpu_replay_v1/subsets/` or pass them to
+`dashboard --subset-checks`. Include the corresponding dev records and
+complete results. A final replay requires a matching leaderboard entry.
+The explorer checks policy identities and reconciles each overlap table
+against the two independent failure counts.
+
 Under **Nominal coverage by checkpoint**, move the slider and use
 **Bookmark save**. This link records the library, recipe, method, seed,
 coverage target and one-based position in the run's checkpoint ledger.

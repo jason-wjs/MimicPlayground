@@ -314,12 +314,13 @@ A single nominal failure rules a save out of the 100% speedrun.
 | 4,159 | 8 | 1 | 7 | 30,200 | 29,463,135 | 14,722.60 |
 | 4,181 | 7 | 0 | 7 | 154 | 40,943 | 89.94 |
 | 4,359 | 7 | 0 | 7 | 1,246 | 1,472,345 | 2,720.71 |
+| 4,467 | 7 | 0 | 7 | 756 | 909,951 | 853.13 |
 
 Each row gives incremental cost and the resulting common set. The
 initial alignment took two passes. Each replay used one worker except
 the round ending at 4,159, which used two. Across all nine runs, the
-initial selections and these rounds together used 46,882 rollouts,
-40,607,368 steps and 30,605.03 seconds summed across replays. This
+initial selections and these rounds together used 47,638 rollouts,
+41,517,319 steps and 31,458.15 seconds summed across replays. This
 sum measures elapsed time per replay, including periods of contention.
 
 - From 32 to 76 motions, nominations used 16 development policies and
@@ -348,6 +349,10 @@ sum measures elapsed time per replay, including periods of contention.
   failed under delay or randomized dynamics. Of these, 21 had already
   been screened. The other 178 produced no nominal failures. Only the
   fresh nominal replays count toward exclusion.
+- At 4,467 we used 3,239 sealed nominal batches from all three
+  MimicNow Official seeds and PartyMimic Official seed 1. Of 189
+  motions failed by at least one of these policies, 81 were already
+  in the list. All seven candidates finished the other 108.
 
 The [development audit](../g1_dev_v1/full323k.json) records the
 accumulated costs. Of 568 Budget30 saves across seeds 1–3, **561**
@@ -450,6 +455,56 @@ Other work occupied at most 3.90% of the reserved core. The largest share
 of replay time off CPU was 6.62%. We discarded interrupted attempts and
 reran the entire timing trial on the same assigned core. These host
 measurements exclude the robot's sensors, communication and actuators.
+
+## Do failures repeat on the same motions?
+
+We matched the 512 development motions to their individual records
+in every complete BONES replay. The 24 final policies across both
+recipes produced 36,864 pairs of observations under three conditions.
+**Every failure decision and every step count agreed.** Of those pairs,
+211 failed in both replays. The full replays recorded a further
+58,265 failures outside the sample. These are policy, condition and
+motion combinations. The same motion can contribute many times.
+
+Each row below compares 6,144 pairs. The last two columns give the
+largest absolute differences between the two measurements of a motion.
+Any difference in any recorded value counts in the third column.
+
+| Recipe | Condition | Pairs with a difference | Failed twice | Failures outside sample | Max MPJPE Δ, mm | Max root Δ, cm |
+|---|---|---:|---:|---:|---:|---:|
+| Official | Nominal | 186 | 32 | 7,096 | 0.0273 | 0.0628 |
+| Official | Delay | 195 | 48 | 12,581 | 0.4883 | 0.0189 |
+| Official | Randomized | 208 | 43 | 10,876 | 0.1535 | 0.3860 |
+| Budget30 | Nominal | 181 | 21 | 6,327 | 0.0286 | 0.1599 |
+| Budget30 | Delay | 190 | 38 | 11,538 | 0.0488 | 0.0236 |
+| Budget30 | Randomized | 177 | 29 | 9,847 | 0.0924 | 0.3407 |
+
+Across [Official](subsets/bones-official.json) and
+[Budget30](subsets/bones-budget30.json), 819 of the 1,137 differences
+came from NablaMimic. Both of its replays used batches of 96. The
+remaining 318 came from XMimic. XMimic, MimicNow and PartyMimic used
+batches of 48 on the development set and 96 on the full library. These
+18 older pairs of reports lack one or more evaluator details. Changing
+the motion set can change which trajectories share a batch even at a
+fixed batch size. This audit cannot separate the causes of the numerical
+changes. Keep the original batch composition when resuming a replay.
+
+To reproduce the comparison, use [`mplay check-subset`](../../docs/queue.md#do-the-same-motions-give-the-same-answers-in-different-batches)
+on the 12 formal runs of each recipe. The [explorer](../index.html#dev/bones129k/official/comparison/nominal/failed/sampling)
+lets you select a seed and a condition. Its random draws are hypothetical.
+The pair counts above use the actual fixed development set.
+
+### Full-323K under nominal control
+
+The [three Official XMimic policies](subsets/full-xm-official.json)
+finished the entire development set under nominal control. All 194
+failed replays in the complete library occurred on other motions.
+On the 1,536 common pairs, no failure flag or step count changed.
+Both passes used batches of 96. Of the 45 pairs with any numerical
+difference, the largest absolute change in local MPJPE was below
+0.000001 mm. The two reports in each pair lack a shared record of
+the evaluator fingerprint, parity fixture hash and NumPy version.
+Use `--reference nominal` for this check.
 
 ## Batch size
 

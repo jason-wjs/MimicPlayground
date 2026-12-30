@@ -68,6 +68,10 @@ probability that a new policy will pass, or certify coverage from a
 subset. A single nominal failure rules out 100%. Other targets allow
 more failures. Stress conditions have their own results.
 
+Across both BONES recipes we [matched each development motion](../cpu_replay_v1/#do-failures-repeat-on-the-same-motions)
+to its full replay. Every observed failure decision agreed. A clean
+development check can still miss failures elsewhere in the library.
+
 ## How much of the library was available during training?
 
 NablaMimic's two BONES recipes both run for up to 30 minutes. In seed 1,

@@ -826,6 +826,11 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </table>
       </div>
       <p>Counts come from completed replays under the selected condition. The minimum draw for 95% is undefined when the policy had no failures. The fixed development motions never change with draw size. Only a full replay can certify a pass.</p>
+      <div id="sampleAgreement" hidden>
+        <h3>Did the same 512 motions give the same results?</h3>
+        <p id="sampleAgreementCounts"></p>
+        <p id="sampleAgreementErrors"></p>
+      </div>
     </details>
     <details id="devPairs" open hidden>
       <summary>Which outcomes changed from nominal control?</summary>
@@ -2967,8 +2972,26 @@ if(dev.length){
     }
     picker.onchange=draw;draw();
   }
+  function sampleAgreement(rows,profile){
+    const checks=rows.map(r=>r.sampling?.[profile]?.agreement).filter(Boolean);
+    get("sampleAgreement").hidden=!checks.length;
+    if(!checks.length)return;
+    const sum=k=>checks.reduce((a,d)=>a+d[k],0);
+    const max=k=>Number(Math.max(...checks.map(d=>d[k])).toPrecision(3)).toString();
+    const unknown=checks.filter(c=>c.missing_metadata.length).length;
+    const n=checks.length*dataset().clips;
+    text("sampleAgreementCounts","Matched "+fmt(n)+" replay pairs across "+checks.length+" of "+rows.length+
+      " selected policies. Failure decisions differed on "+fmt(sum("subset_only")+sum("full_only"))+
+      " pairs and step counts on "+fmt(sum("step_changes"))+". The full replays recorded "+
+      fmt(sum("outside_failed"))+" failures outside the fixed sample.");
+    text("sampleAgreementErrors","At least one recorded value differed on "+fmt(sum("changed"))+
+      " pairs. Largest absolute differences were "+max("max_mpjpe_delta_mm")+" mm in local MPJPE and "+
+      max("max_root_delta_cm")+" cm in horizontal root error."+
+      (unknown?" Some evaluator details are missing for "+unknown+" of the "+checks.length+" policies.":""));
+  }
   function samplingView(rows,profile){
     const complete=rows.filter(r=>r.sampling?.[profile]),picker=get("sampleDraw"),body=get("sampleRows");
+    sampleAgreement(rows,profile);
     get("sampling").hidden=!complete.length;
     body.replaceChildren();
     if(!complete.length)return;

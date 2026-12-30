@@ -1,0 +1,103 @@
+{
+  "schema": "g1-subset-check-v1",
+  "diagnostic_only": true,
+  "protocol": "full323k-g1-h100-v1",
+  "fixture_sha256": "c6a90cbcfd8dfee76665f4d978ba6d180ae23634155ac18605df35f08a0e429e",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "subset": "dev",
+  "reference": "nominal",
+  "runs": [
+    {
+      "method": "xmimic",
+      "recipe": "official",
+      "seed": 1,
+      "checkpoint_sha256": "35e38a9417565a4f3808625054d5aba6783fc74d4cd49346b31b7a3326371b4f",
+      "seconds": 81.62027784064412,
+      "policy_sha256": "e8afbd1b3e20c1651bb06beda31e990604f4c2223c45419561de11288006de68",
+      "subset_count": 512,
+      "full_count": 323439,
+      "subset_batch": 96,
+      "full_batch": 96,
+      "missing_metadata": [
+        "check_sha256",
+        "implementation",
+        "numpy"
+      ],
+      "profiles": {
+        "nominal": {
+          "both_failed": 0,
+          "both_passed": 512,
+          "subset_only": 0,
+          "full_only": 0,
+          "outside_failed": 55,
+          "changed": 15,
+          "step_changes": 0,
+          "max_mpjpe_delta_mm": 1.0317050147534701e-07,
+          "max_root_delta_cm": 5.94279332410963e-08
+        }
+      }
+    },
+    {
+      "method": "xmimic",
+      "recipe": "official",
+      "seed": 2,
+      "checkpoint_sha256": "cbaeee6e78c968bc6b5900512095f986312f8fe0bf6bd65c7ef5850437968be0",
+      "seconds": 87.40430898964405,
+      "policy_sha256": "e84fabb463b3c9cae0bddd5834bde6480593d6219e44089e3f6c9e1571fb0f16",
+      "subset_count": 512,
+      "full_count": 323439,
+      "subset_batch": 96,
+      "full_batch": 96,
+      "missing_metadata": [
+        "check_sha256",
+        "implementation",
+        "numpy"
+      ],
+      "profiles": {
+        "nominal": {
+          "both_failed": 0,
+          "both_passed": 512,
+          "subset_only": 0,
+          "full_only": 0,
+          "outside_failed": 75,
+          "changed": 17,
+          "step_changes": 0,
+          "max_mpjpe_delta_mm": 8.006080598477183e-08,
+          "max_root_delta_cm": 2.1285603857279511e-07
+        }
+      }
+    },
+    {
+      "method": "xmimic",
+      "recipe": "official",
+      "seed": 3,
+      "checkpoint_sha256": "3c98a149fa5bb4c298c0fed3e4b5a8d967187dfaad2388c86a5f400e846f981d",
+      "seconds": 86.22840349003673,
+      "policy_sha256": "17e214d61e5fab3a23c15dea49fef261cd39376856292dbbf781fff0ac8d61ae",
+      "subset_count": 512,
+      "full_count": 323439,
+      "subset_batch": 96,
+      "full_batch": 96,
+      "missing_metadata": [
+        "check_sha256",
+        "implementation",
+        "numpy"
+      ],
+      "profiles": {
+        "nominal": {
+          "both_failed": 0,
+          "both_passed": 512,
+          "subset_only": 0,
+          "full_only": 0,
+          "outside_failed": 64,
+          "changed": 13,
+          "step_changes": 0,
+          "max_mpjpe_delta_mm": 2.8673056817751785e-08,
+          "max_root_delta_cm": 1.8389245681760258e-08
+        }
+      }
+    }
+  ]
+}

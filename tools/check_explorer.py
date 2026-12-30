@@ -137,6 +137,15 @@ def check_draws(page, selected, profile, layout):
         return
     if not panel.evaluate("e=>e.open"):
         panel.locator("summary").click()
+    matches = [r["sampling"][profile]["agreement"] for r in relevant if "agreement" in r["sampling"][profile]]
+    assert page.locator("#sampleAgreement").is_visible() == bool(matches)
+    if matches:
+        counts = page.locator("#sampleAgreementCounts").inner_text()
+        decisions = sum(m["subset_only"] + m["full_only"] for m in matches)
+        assert f"{512 * len(matches):,} replay pairs" in counts
+        assert f"differed on {decisions:,} pairs" in counts
+        changed = sum(m["changed"] for m in matches)
+        assert f"differed on {changed:,} pairs" in page.locator("#sampleAgreementErrors").inner_text()
     for size in ("32", "4096", "512"):
         page.locator("#sampleDraw").select_option(size)
         expected = []

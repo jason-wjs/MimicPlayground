@@ -276,6 +276,7 @@ def main():
     )
     c.add_argument("--diagnostics", type=Path, nargs="+", help="One audited dev file per G1 dataset")
     c.add_argument("--cpu-profiles", type=Path, nargs="+", help="CPU breakdowns for matching dev policies")
+    c.add_argument("--subset-checks", type=Path, nargs="+", help="Agreement on fixed development motions")
     c.add_argument("--reservation", type=Path, help="Anonymous gpu-window-v1 report with training ledger")
     c.add_argument("--latency-studies", type=Path, nargs="+", help="Two guarded replays for dev policies")
     c.add_argument("--recipe-pairs", type=Path, nargs="+", help="Matched official and Budget30 replays")
@@ -444,6 +445,7 @@ def main():
             "long_clock",
             "diagnostics",
             "cpu_profiles",
+            "subset_checks",
             "reservation",
             "cohorts",
             "studies",
