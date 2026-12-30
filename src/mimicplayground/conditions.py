@@ -70,8 +70,13 @@ def _stamp(manifest):
     return hashlib.sha256(json.dumps(manifest, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def measure(path, policy, manifest, common, *, sample=None, first=None, planned=None):
-    summary, rows = replay(path)
+def measure(path, policy, manifest, common, *, sample=None, first=None, planned=None, columns=None):
+    if columns is None:
+        summary, rows = replay(path)
+    else:
+        summary = columns.check(path)
+        if planned is not None:
+            raise ValueError("Use the ordinary replay reader for cross-library duration checks")
     n = len(common)
     if (
         any(summary[k] != manifest[k] for k in IDENTITY)
@@ -80,7 +85,8 @@ def measure(path, policy, manifest, common, *, sample=None, first=None, planned=
         or summary["policy_sha256"] != policy
         or summary["count"] != n
         or set(summary["profiles"]) != set(PROFILES)
-        or rows.keys() != set(range(n))
+        or columns is None
+        and rows.keys() != set(range(n))
     ):
         raise ValueError("Different policy, motion library or replay runtime")
 
@@ -95,20 +101,29 @@ def measure(path, policy, manifest, common, *, sample=None, first=None, planned=
         )
     ):
         raise ValueError("Different motion duration between evaluation libraries")
-    if first is not None:
-        from .after_coverage import match
+    if columns is None:
+        if first is not None:
+            from .after_coverage import match
 
-        match(first, summary, rows)
-    if sample is not None:
-        sample.update(pair_decisions.sample(rows))
-    failed, values = {}, {}
+            match(first, summary, rows)
+        if sample is not None:
+            sample.update(pair_decisions.sample(rows))
+        failed, values = {}, {}
+        for profile in PROFILES:
+            failed[profile] = np.empty(n, dtype=bool)
+            values[profile] = np.empty((n, len(ERRORS)))
+            for i, row in rows.items():
+                trial = row[profile]
+                failed[profile][i] = trial["failed"]
+                values[profile][i] = trial["mpjpe_mm"], trial["root_xy_cm"]
+    else:
+        if first is not None:
+            columns.match_first(first)
+        if sample is not None:
+            sample.update({k: columns.profiles["nominal"][k] for k in ("steps", *pair_decisions.FIELDS)})
+        failed = {p: d["failed"] for p, d in columns.profiles.items()}
+        values = {p: np.column_stack([d[k] for k in ERRORS]) for p, d in columns.profiles.items()}
     for profile in PROFILES:
-        failed[profile] = np.empty(n, dtype=bool)
-        values[profile] = np.empty((n, len(ERRORS)))
-        for i, row in rows.items():
-            trial = row[profile]
-            failed[profile][i] = trial["failed"]
-            values[profile][i] = trial["mpjpe_mm"], trial["root_xy_cm"]
         common &= ~failed[profile]
 
     transitions = {"nominal": {}}
@@ -239,7 +254,15 @@ def _check_repeats(data, points, n, common):
 
 
 def collect(
-    paths, manifest, points, *, frontier=(), include_decisions=False, first_passes=None, include_stress=False
+    paths,
+    manifest,
+    points,
+    *,
+    frontier=(),
+    include_decisions=False,
+    first_passes=None,
+    include_stress=False,
+    finals=None,
 ):
     spec = for_scope(manifest["scope"])
     if (
@@ -259,6 +282,8 @@ def collect(
     for name, path in sorted(paths.items()):
         policy = manifest["runs"][name]["policy_sha256"]
         options = {"sample": samples[name]} if name in samples else {}
+        if finals is not None:
+            options["columns"] = finals[path]
         if first_passes and name in first_passes:
             options["first"] = first_passes[name]
         runs[name], values[name], failed[name], _ = measure(path, policy, manifest, common, **options)

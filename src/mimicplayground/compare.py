@@ -169,15 +169,20 @@ def improvements(profiles, count, before_time=None, after_time=None):
     return wins
 
 
-def compare(baseline, candidate, out=None):
-    lhs, a = replay(baseline)
-    rhs, b = replay(candidate)
+def comparable(lhs, rhs, same_ids):
     keys = (*IDENTITY, "scope", "split", "ids_sha256", "index_sha256", "names_sha256")
-    if any(lhs.get(k) != rhs.get(k) for k in keys) or a.keys() != b.keys():
+    if any(lhs.get(k) != rhs.get(k) for k in keys) or not same_ids:
         raise ValueError("Different protocol or motion selection")
     profiles = set(lhs["profiles"])
     if profiles != set(rhs["profiles"]) or "nominal" not in profiles:
         raise ValueError("Comparison requires nominal and identical profiles")
+    return profiles
+
+
+def compare(baseline, candidate, out=None):
+    lhs, a = replay(baseline)
+    rhs, b = replay(candidate)
+    profiles = comparable(lhs, rhs, a.keys() == b.keys())
     details = {p: paired(a, b, p) for p in PROFILES if p in profiles}
     result = {
         "scope": lhs["scope"],

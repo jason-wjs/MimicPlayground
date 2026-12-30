@@ -113,9 +113,9 @@ def replay_evidence(folder, stage, ck, info, *, expected_ids=None):
     return d, clips
 
 
-def load_runs(roots, smoke, timing_sources=None):
+def load_runs(roots, smoke, timing_sources=None, *, finals=None):
     """Read complete leaderboard entries, including the last save and its latency test."""
-    yield from _load(roots, smoke, require_final=True, timing_sources=timing_sources)
+    yield from _load(roots, smoke, require_final=True, timing_sources=timing_sources, finals=finals)
 
 
 def _submissions(folder, stages):
@@ -146,7 +146,7 @@ def _timing(folder, ck, info, final, row, device):
     return current
 
 
-def _load(roots, smoke, *, require_final, reference=None, costs=False, timing_sources=None):
+def _load(roots, smoke, *, require_final, reference=None, costs=False, timing_sources=None, finals=None):
     identity = None
     implementations = {}
     seen = set()
@@ -200,7 +200,10 @@ def _load(roots, smoke, *, require_final, reference=None, costs=False, timing_so
                 stages = ("screen", "dev", "tail", "witness", "quick", "final", "nominal")
                 row["costs"] = {}
             for stage, name in _submissions(folder, stages):
-                d = evidence(folder, name, ck, info)
+                if finals is not None and stage == "final" and ck is ledger[-1]:
+                    d = finals[folder / name].check(folder / name)
+                else:
+                    d = evidence(folder, name, ck, info)
                 if reference is not None and any(d.get(k) != reference.get(k) for k in IDENTITY):
                     raise ValueError("Incompatible nominal and development replay environments")
                 tag = (recipe, seed == RULES["calibration_seed"], *(d.get(k) for k in IDENTITY))

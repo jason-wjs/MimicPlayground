@@ -39,6 +39,15 @@ def certify(args):
     return milestone(rows, allowed)
 
 
+def _add_final_readers(parser):
+    parser.add_argument(
+        "--final-readers",
+        type=int,
+        metavar="N",
+        help="Validate final replays once and retain metric columns for paired reports, using up to N readers",
+    )
+
+
 def _add_latency_options(parser):
     parser.add_argument("--latency-store", type=Path, help="Verify the quick split for --latency-pair")
     parser.add_argument(
@@ -153,6 +162,7 @@ def main():
     c.add_argument("--link-root", type=Path, help="Allow verified links under this directory")
     c.add_argument("--expect", type=Path, help="Check against a prior aggregate replay inventory")
     c.add_argument("--reproduce", type=Path, help="Rebuild a public cohort and match every JSON and CSV byte")
+    _add_final_readers(c)
     _add_latency_options(c)
     c = sub.add_parser("audit-training", help="Read and verify completed training runs in place")
     c.add_argument("runs", type=Path, nargs="+")
@@ -394,6 +404,7 @@ def main():
     c.add_argument("--gates", type=Path)
     c.add_argument("--out", type=Path, help="Write aggregate tables and an offline HTML report")
     c.add_argument("--baseline", help="Pair other methods against this method in the release")
+    _add_final_readers(c)
     _add_latency_options(c)
     c.add_argument(
         "--paired-conditions", action="store_true", help="Compare all three profiles on shared completions"
@@ -454,11 +465,13 @@ def main():
 
         if not a.reproduce and (a.latency_pair or a.latency_store):
             p.error("Latency options for audit-replays require --reproduce")
+        if a.final_readers is not None and (not a.reproduce or a.final_readers < 1):
+            p.error("--final-readers requires a positive count and --reproduce")
         result = audit(a.runs, link_root=a.link_root, expected=read(a.expect) if a.expect else None)
         if a.reproduce:
             from .reproduce import check
 
-            check(a.reproduce, a.runs, result, a.latency_pair, a.latency_store)
+            check(a.reproduce, a.runs, result, a.latency_pair, a.latency_store, readers=a.final_readers)
     elif a.cmd == "audit-training":
         from .archive import audit
 
@@ -630,7 +643,14 @@ def main():
             if a.smoke or not a.latency_pair or not a.latency_store or not a.out:
                 raise ValueError("Use --latency-pair with --latency-store and a real --out release")
             sources = release_sources(a.runs, a.latency_pair, a.latency_store)
-        result = boards(load_runs(a.runs, a.smoke, sources), gates)
+        options = {}
+        if getattr(a, "final_readers", None) is not None:
+            if a.final_readers < 1 or a.smoke or not a.out or not (a.baseline or a.paired_conditions):
+                p.error("--final-readers needs a positive count, --out and a paired report on real runs")
+            from .replay_columns import prepare
+
+            options["finals"] = prepare(a.runs, a.final_readers)
+        result = boards(load_runs(a.runs, a.smoke, sources, **options), gates)
         result["scope"] = result["fixed_budget"][0]["scope"]
         if a.baseline and not a.out:
             p.error("--baseline requires --out")
@@ -644,6 +664,7 @@ def main():
                 a.baseline,
                 paired_conditions=a.paired_conditions,
                 timing_sources=sources,
+                **options,
             )
     print(json.dumps(result, indent=2, allow_nan=False))
 

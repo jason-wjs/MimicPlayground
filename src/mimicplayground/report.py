@@ -48,7 +48,7 @@ def decisions(pairs):
     }
 
 
-def paired_results(baseline, fixed, speeds, paths):
+def paired_results(baseline, fixed, speeds, paths, *, finals=None):
     by_seed = {(r["method"], r["seed"]): r for r in fixed}
     pairs = {}
     for (method, seed), candidate in sorted(by_seed.items()):
@@ -56,7 +56,12 @@ def paired_results(baseline, fixed, speeds, paths):
             continue
         before = by_seed[baseline, seed]
         a, b = before["run"], candidate["run"]
-        result = compare(paths[a], paths[b])
+        if finals is None:
+            result = compare(paths[a], paths[b])
+        else:
+            from . import replay_columns
+
+            result = replay_columns.compare(finals[paths[a]], finals[paths[b]])
         profiles = result["profiles"]
         wins = improvements(profiles, result["count"], speeds[a], speeds[b])
         if candidate["p99_ms"] >= RULES["latency_limit_ms"]:
@@ -118,7 +123,15 @@ def _earlier_frontier(root, last, frontier, device):
 
 
 def release(
-    out, roots, result, baseline, *, paired_conditions=False, timing_sources=None, include_stress=True
+    out,
+    roots,
+    result,
+    baseline,
+    *,
+    paired_conditions=False,
+    timing_sources=None,
+    include_stress=True,
+    finals=None,
 ):
     if result["scope"] == "smoke" or out.exists():
         raise ValueError("Use a fresh release directory and real runs")
@@ -170,7 +183,7 @@ def release(
     gpu, memory, driver, cpu, affinity = machines.pop()
     if baseline and any((baseline, seed) not in files for _, seed in files):
         raise ValueError("Expected a matching baseline for each seed")
-    pairs = paired_results(baseline, fixed, speeds, paths) if baseline else {}
+    pairs = paired_results(baseline, fixed, speeds, paths, finals=finals) if baseline else {}
     sample = read(paths[fixed[0]["run"]] / "summary.json")
     manifest = {
         **{k: sample[k] for k in IDENTITY},
@@ -221,8 +234,12 @@ def release(
                 include_decisions=True,
                 first_passes=first,
                 include_stress=include_stress,
+                finals=finals,
             )
             pair_decisions.attach(panel, pairs)
             save(dest / "conditions.json", panel["conditions"])
         (dest / "report.html").write_text(render([panel], release=True))
+        if finals is not None:
+            for path in paths.values():
+                finals[path].check(path)
         dest.rename(out)

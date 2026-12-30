@@ -83,6 +83,34 @@ def test_rebuild_uses_the_published_protocol_and_leaves_no_files(reproduction, c
     assert json.loads(capsys.readouterr().out) == receipt
 
 
+def test_rebuild_can_share_the_same_checked_columns_between_both_steps(reproduction, monkeypatch):
+    from mimicplayground import replay_columns
+
+    _, args, calls, _ = reproduction
+    args.extend(["--final-readers", "2"])
+    shared = object()
+    original_load, original_release = boards.load_runs, report.release
+
+    def prepare(paths, n):
+        assert n == 2
+        calls.append("columns")
+        return shared
+
+    def load(*a, finals, **kwargs):
+        assert finals is shared
+        return original_load(*a, **kwargs)
+
+    def release(*a, finals, **kwargs):
+        assert finals is shared
+        return original_release(*a, **kwargs)
+
+    monkeypatch.setattr(replay_columns, "prepare", prepare)
+    monkeypatch.setattr(boards, "load_runs", load)
+    monkeypatch.setattr(report, "release", release)
+    cli.main()
+    assert calls == ["inventory", "trials", "columns", "evidence", "scores", "tables"]
+
+
 @pytest.mark.parametrize(
     "name",
     [

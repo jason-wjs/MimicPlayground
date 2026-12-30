@@ -9,7 +9,7 @@ from .evaluate import save
 from .release_check import DOWNLOADS, verified_cohort
 
 
-def check(path, roots, inventory, pairs, store):
+def check(path, roots, inventory, pairs, store, *, readers=None):
     """Recompute all reported measurements without writing to any input directory."""
     receipt = path.with_name(path.stem + "-replays.json")
     if receipt.exists() and read(receipt) != inventory:
@@ -22,7 +22,12 @@ def check(path, roots, inventory, pairs, store):
         if has_pairs != bool(pairs) or bool(pairs) != bool(store):
             raise ValueError("Match the published latency protocol using --latency-pair and --latency-store")
         timings = latency_study.release_sources(roots, pairs, store) if pairs else None
-        data = boards.boards(boards.load_runs(roots, False, timings), manifest["quality_gates"])
+        options = {}
+        if readers is not None:
+            from .replay_columns import prepare
+
+            options["finals"] = prepare(roots, readers)
+        data = boards.boards(boards.load_runs(roots, False, timings, **options), manifest["quality_gates"])
         data["scope"] = data["fixed_budget"][0]["scope"]
         rebuilt = scratch / path.name
         save(rebuilt, data)
@@ -39,6 +44,7 @@ def check(path, roots, inventory, pairs, store):
             paired_conditions=paired,
             timing_sources=timings,
             include_stress="stress_overlap" in cohort.group.get("conditions", {}),
+            **options,
         )
         files = (*DOWNLOADS, "conditions.json") if paired else DOWNLOADS
         for name in files:
