@@ -380,8 +380,9 @@ The replay cost counts only fresh batches and includes their neighbors.
 
 For the explorer, include the three-seed result alongside the
 corresponding first-pass to last-save comparison in
-`dashboard --nominal-progress`. For releases place it under
-`benchmarks/g1_curves_v1/checks/`. The explorer matches each saved time
+`dashboard --nominal-progress`. Name release files
+`benchmarks/g1_curves_v1/checks/<method>-late-failures.json`.
+The explorer matches each saved time
 to the training history, checks the reference endpoints, and reconciles
 losses and recoveries against the number failing at every save. The
 timeline displays only counts, training times and the type of replay.

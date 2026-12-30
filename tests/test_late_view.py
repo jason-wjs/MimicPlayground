@@ -4,8 +4,23 @@ import json
 
 import pytest
 
+from mimicplayground import dashboard
 from mimicplayground.failure_timing import ENVIRONMENT
 from tools.late_failures import history
+
+
+def test_release_only_pairs_nominal_progress_with_late_followups(tmp_path):
+    group = tmp_path / "official_g1_v1"
+    group.mkdir()
+    (group / "comparison.json").touch()
+    curves = tmp_path / "g1_curves_v1"
+    history = curves / "checks" / "mn-late-failures.json"
+    progress = curves / "nominal" / "mn-bones-covered.json"
+    for path in (history, progress):
+        path.parent.mkdir(parents=True)
+        path.touch()
+    (history.parent / "xm-earlier-references.json").touch()
+    assert dashboard.release_inputs(tmp_path)["nominal_progress"] == [progress, history]
 
 
 @pytest.fixture
