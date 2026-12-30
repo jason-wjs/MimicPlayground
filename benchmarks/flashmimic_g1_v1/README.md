@@ -141,25 +141,29 @@ bounds across the 60 saves per seed were 183, 235 and 229. This rules
 out an earlier 99.9%, 99.99% or perfect pass under the v1 witness rules.
 
 For **99%**, at most 1,295 motions may fail. For each seed we used
-its 600 and 900 second GPU replays to choose another 2,560 motions.
-We checked all 30 saves through 900 seconds on CPU. In each seed,
-Screen alone ruled out the save selected at 60 seconds. The other
-29 saves failed on more than 1,295 motions in the new subset.
+GPU replays at 600 and 900 seconds to choose 2,560 motions. Screen
+ruled out the save selected at 60 seconds. Each of the other 29
+saves through 900 seconds failed on more than 1,295 motions from
+the targeted subset in CPU replay.
 
-| Seed | Fewest failures witnessed by 900 s | At the 900 s budget | Next eligible save (s) |
-|---:|---:|---:|---:|
-| 1 | 1,656 | 1,668 | 927.27 |
-| 2 | 1,354 | 1,516 | 926.20 |
-| 3 | 1,443 | 1,445 | 927.56 |
+We then took the union of GPU failures at 930, 960 and 990 seconds
+within each seed and replayed that list on CPU at all three saves.
+The middle columns show the CPU failure counts at each budget.
 
-These [subset results](witnesses.csv) freeze the evidence before full
-CPU scoring. The next eligible save is the earliest one still in
-contention at that point. It has no implied pass. Each row records
-the checkpoint ledger digest and, for seeds 1–3, the digest of the
-2,560-motion selection. We use the largest count from a single subset
-per save because subsets can overlap. Targeted failures cannot estimate
-library-wide failure rates. CPU witness batches used 96 motions.
-Batch composition can change outcomes. A full CPU score takes precedence.
+| Seed | Motions | 930 s | 960 s | 990 s | Minimum across 33 saves | Next save (s) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 2,285 | 1,820 | 1,753 | 1,667 | 1,656 | 1016.99 |
+| 2 | 1,908 | 1,372 | 1,459 | 1,358 | 1,354 | 1017.68 |
+| 3 | 1,946 | 1,390 | 1,383 | 1,359 | 1,359 | 1017.45 |
+
+The [subset results](witnesses.csv) freeze this stage before full CPU
+scoring. They rule out **99% at all 99 saves through 990 seconds**.
+The last column gives the earliest remaining candidate at that stage.
+The CSV records digests for the checkpoint ledger and both lists.
+Since subsets can overlap, we take the largest failure count from
+any one subset per save. These targeted counts cannot
+estimate library-wide failure rates. CPU batches held up to 96 motions.
+Batch composition can affect outcomes. Full CPU results take precedence.
 
 ## Choosing a recipe
 
