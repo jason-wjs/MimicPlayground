@@ -243,6 +243,33 @@ would overstate what this test can show.
 Training revisions differ across recipes. Use these results to test
 coverage claims only.
 
+#### Does any Official save still qualify for 99%?
+
+All three Official final policies missed at least 1,819 motions.
+After reviewing the 576-motion checks, we specified this follow-up
+for the **31 earlier Official saves**. An earlier save can still
+have better coverage than its final policy. The three Budget30 runs
+are separate, and one already reached 99% at its last save.
+
+Use the 4,096 highest-ranked nominal failures from the three Official
+final policies alone, with the same vote and tie rules as above.
+All 576 prior motions are in this selection. The larger list schedules
+1,429,567 control steps per policy before early termination.
+
+```bash
+.venv/bin/mplay nominate-failures --store "$STORE" --xml "$XML" \
+  --out "$PRIVATE/nabla-official-4096.json" --limit 4096 \
+  "$OFFICIAL_1" "$OFFICIAL_2" "$OFFICIAL_3"
+```
+
+Submit each run with `--unresolved 99`, `--stage witness`,
+`--select all`, `--batch 96` and the new list as `--failures-from`.
+Count saves with **at least 1,296 distinct nominal failures** on the
+new list alone. Report the rest as unresolved. For each save, match
+the shared 576 IDs across both lists. Check failure flags, stopping
+steps and the largest absolute local MPJPE difference. Batched
+inference can group the same motions differently.
+
 ### Allocator and memory experiments
 
 On a dedicated H100, preallocating a single BFC pool at fraction 0.90 passed two separate seed 0 stress tests. Both used the full eight-shard working set and the same 1,000-row replay. The short run completed 352 updates with five exchanges every 64 updates. The longer run completed 2,592 updates with eight exchanges every 320 updates and reached all 65 shards. For the latter, sampled device memory reached 75,635 MiB, JAX peak live memory reached 62.52 GB and peak host RSS reached 33.53 GiB. Check available memory before choosing this option.
