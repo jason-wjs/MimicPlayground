@@ -58,6 +58,47 @@ CUDA_VISIBLE_DEVICES="" .venv/bin/mplay score-run runs/full-xm-s0 --python "$MN"
 
 Use seed 0 for calibration, then seeds 1–3 for paired comparisons. Keep `official` and `budget30` runs distinct. The systematic 4,096-clip screen and its smaller prefixes are development measurements. Full nominal coverage needs all 323,439 clips. Final evaluation runs all three profiles for 970,317 rollouts.
 
+## Compare the Official trackers
+
+The first comparison is designed for the last eligible saves at formal
+seeds 1–3 of XMimic, MimicNow and PartyMimic. Compare each tracker at
+its Official stopping point. The training times can differ. Use XMimic
+as the reference throughout successive releases because it is the first
+method with all three nominal results. This choice fixes the direction
+of the paired checks. Every complete method pair is available under
+**Robustness**. BONES retains its separate reference, PartyMimic.
+
+A nominal replay establishes coverage for that policy. A ranked result
+also requires the same policy under 20 ms delay and randomized dynamics,
+and a single-core latency measurement. Here we use two guarded latency
+trials per policy and rank on the first trial. For the nine-policy
+comparison this design covers 8,732,853 policy, motion and condition
+combinations. The nominal run contributes once. Use the original nominal
+batches to finish a policy without repeating that work.
+
+```bash
+.venv/bin/mplay queue add "$Q" "$RUN" --python "$EXPORT_PY" \
+  --xml "$XML" --store "$FULL_STORE" --stage final --select last \
+  --batch 96 --reuse-nominal
+```
+
+Supply any adapter-specific arguments needed by the exporter.
+Follow the [queue guide](queue.md#check-capacity-before-dispatch)
+to choose CPU and memory limits. Add a policy to the report only
+after validating all conditions. Use `report --paired-conditions`
+and one `--latency-pair` per policy. For each release check the
+[previous results](results.md#check-an-expanded-leaderboard) before
+publishing additional rows.
+
+Report nominal failures over the entire library, then compare mean
+local MPJPE and horizontal drift over the same motions completed by
+every policy in all three conditions. State the size of this shared
+set. It can shrink as more policies join. Also report each policy's
+full-library averages, which include the observed portions of failures.
+The [nine-policy nominal comparison](shared-failures.md) uses a
+different denominator. The [two stress tests](stress-overlap.md)
+are also compared directly on nominal successes.
+
 ## Diagnose source weighting
 
 Use the validated replay directory containing `summary.json` and `clips.jsonl`. The tool prints aggregates and excludes per-motion data.
