@@ -263,6 +263,23 @@ GPU coverage has a separate diagnostic protocol and cannot certify CPU
 coverage. Inspect `setup_s` and `replay_s` separately and include process
 startup when timing a complete submission.
 
+To compare several saves on one GPU, pass the ONNX files in training
+order. A series shares the CPU queue's verified motion selection. Each
+policy gets fresh inference buffers, physics state and a new CUDA graph.
+
+```bash
+CUDA_VISIBLE_DEVICES=0 "$GPU" -m mimicplayground.mjwarp \
+  "$EARLY/policy.onnx" "$LATE/policy.onnx" --store "$STORE" --out runs/curve \
+  --split full --profiles nominal --batch 4096 --mode ordered
+```
+
+The results are in `runs/curve/000`, `runs/curve/001`, and so on.
+Only a complete series writes `series.json`, with one summary digest
+per input in command order. Verify each policy digest against its
+timed export. Use a standalone run to measure cold startup.
+For CPU confirmation, [nominate difficult motions](queue.md#use-mjwarp-to-find-candidates-for-cpu-replay)
+from any one verified replay per policy.
+
 The G1 model has 35 generalized velocities. CPU MuJoCo chooses a dense
 Jacobian, while MJWarp 4.1 defaults to sparse at this size. The runner
 selects dense explicitly and disables MultiCCD, which MuJoCo 3.7 leaves

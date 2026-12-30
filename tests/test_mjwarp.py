@@ -23,6 +23,46 @@ def sequences():
     return x
 
 
+@pytest.mark.parametrize("changed", [None, "selection", "xml_sha256"])
+def test_series_reuses_verified_motion_selection_and_checks_inputs(monkeypatch, tmp_path, changed):
+    import json
+    import sys
+
+    from mimicplayground.data import sha
+    from mimicplayground.evaluate import save
+
+    calls = []
+
+    def fake(onnx, *, out, select, **kwargs):
+        out.mkdir()
+        calls.append((onnx, select))
+        record = {"policy_sha256": onnx.parent.name, "selection": {"states": "fixed"}, "xml_sha256": "x"}
+        if changed and len(calls) == 2:
+            record[changed] = "different"
+        save(out / "summary.json", record)
+        return record
+
+    monkeypatch.setattr(gpu, "evaluate", fake)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["replay", "b/policy.onnx", "a/policy.onnx", "--store", "s", "--out", str(tmp_path / "batch")],
+    )
+    target = tmp_path / "batch"
+    index = target / "series.json"
+    if changed:
+        with pytest.raises(ValueError, match="changed"):
+            gpu.main()
+        assert not index.exists()
+        return
+    gpu.main()
+    assert [x.parent.name for x, _ in calls] == ["b", "a"]
+    assert callable(calls[0][1]) and calls[0][1] is calls[1][1]
+    assert json.loads(index.read_text()) == [sha(target / n / "summary.json") for n in ("000", "001")]
+    with pytest.raises(FileExistsError):
+        gpu.main()
+
+
 def test_both_goal_conventions_use_their_own_window():
     x = sequences()
     x[4, 3:] = x[4, 2:3]  # Clamped tail.

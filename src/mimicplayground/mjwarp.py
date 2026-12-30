@@ -447,7 +447,7 @@ def report(identity, rows, profiles):
     }
 
 
-def evaluate(onnx, xml, store, out, split, profiles, batch, mode="strict"):
+def evaluate(onnx, xml, store, out, split, profiles, batch, mode="strict", *, select=None):
     import json
     import time
     from pathlib import Path
@@ -467,7 +467,7 @@ def evaluate(onnx, xml, store, out, split, profiles, batch, mode="strict"):
         raise ValueError("Invalid batch or profiles")
     started = time.monotonic()
     out.mkdir(parents=True, exist_ok=False)
-    identity, bounds = selection(store, split, False)
+    identity, bounds = (select or selection)(store, split, False)
     batch = min(batch, len(bounds))
     waves = motion_batches(store / "states.npy", bounds, batch)
     table, group = next(waves)
@@ -547,7 +547,7 @@ def main():
     from pathlib import Path
 
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("onnx", type=Path)
+    p.add_argument("onnx", type=Path, nargs="+", help="One policy or a series in replay order")
     p.add_argument("--xml", type=Path, default=Path("external/MimicNow/data/g1_description/g1_29dof.xml"))
     p.add_argument("--store", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
@@ -560,7 +560,31 @@ def main():
         default="strict",
         help="MJWarp determinism. Only strict includes reproducible atomic reductions",
     )
-    evaluate(**vars(p.parse_args()))
+    options = vars(p.parse_args())
+    policies = options.pop("onnx")
+    if len(policies) == 1:
+        evaluate(policies[0], **options)
+        return
+
+    from .data import sha
+    from .evaluate import save
+    from .replay_queue import verified_selections
+
+    root = options.pop("out")
+    root.mkdir(parents=True, exist_ok=False)
+    select = verified_selections()
+    digests = []
+    expected = None
+    for i, policy in enumerate(policies):
+        out = root / f"{i:03d}"
+        print(f"Policy {i + 1}/{len(policies)}", flush=True)
+        result = evaluate(policy, out=out, select=select, **options)
+        inputs = result["selection"], result["xml_sha256"]
+        if expected is not None and inputs != expected:
+            raise ValueError("Motion selection or robot changed during replay series")
+        expected = inputs
+        digests.append(sha(out / "summary.json"))
+    save(root / "series.json", digests)
 
 
 if __name__ == "__main__":
