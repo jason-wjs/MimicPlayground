@@ -1,0 +1,208 @@
+{
+  "schema": "bones-earlier-references-v1",
+  "diagnostic_only": true,
+  "method": "xmimic",
+  "policies_sha256": "9b2ed2b97b6306300eb9cc830dc63af36f86d4903f30aed38be42edaec53f4d7",
+  "first_passes": [
+    {
+      "method": "xmimic",
+      "recipe": "budget30",
+      "seed": 1,
+      "save": 2,
+      "saves": 70,
+      "seconds": 61.11122725531459,
+      "stage": "nominal",
+      "checkpoint_sha256": "c86610cdbd9d38bee61d5ebf700fdb5ca14b3b00784b5d973e90afb92b3246f4",
+      "policy_sha256": "f23b756e8a6e6d70b4b1f8a6c77c8bc2506396dd0a92177059fb1ea6ac4bc09c"
+    },
+    {
+      "method": "xmimic",
+      "recipe": "budget30",
+      "seed": 2,
+      "save": 4,
+      "saves": 70,
+      "seconds": 112.98329189419746,
+      "stage": "nominal",
+      "checkpoint_sha256": "2221cfc2af4b098cf29f8a551c616ba7845348ea03e525e0fca59858a634858a",
+      "policy_sha256": "63502b775fa01f7919a0cb049c54ca3c6fe2bd77cf3b5b1106941d93edfc07fd"
+    },
+    {
+      "method": "xmimic",
+      "recipe": "budget30",
+      "seed": 3,
+      "save": 3,
+      "saves": 68,
+      "seconds": 87.69641119986773,
+      "stage": "nominal",
+      "checkpoint_sha256": "a5d61560c0d2cfc1336afd118ea608a2a05582b95807cac696bb5abc442db879",
+      "policy_sha256": "dd38fbe89d8ee77f908889cbe5afb816580cac9bf8eb5f3ea7761a299a3ea05f"
+    }
+  ],
+  "common": 129512,
+  "official": {
+    "common": 129512,
+    "minimum_mm": {
+      "1": [
+        89299,
+        456
+      ],
+      "2": [
+        53611,
+        225
+      ],
+      "5": [
+        4609,
+        38
+      ]
+    }
+  },
+  "first_pass": {
+    "common": 129514,
+    "minimum_mm": {
+      "1": [
+        81285,
+        302
+      ],
+      "2": [
+        42671,
+        149
+      ],
+      "5": [
+        3035,
+        36
+      ]
+    }
+  },
+  "both": {
+    "1": [
+      77530,
+      234
+    ],
+    "2": [
+      39699,
+      111
+    ],
+    "5": [
+      2622,
+      23
+    ]
+  },
+  "root_direction": {
+    "lower_mpjpe": [
+      1385,
+      1182,
+      55
+    ],
+    "higher_mpjpe": [
+      4,
+      15,
+      4
+    ]
+  },
+  "duration_height": {
+    "under5": {
+      "low": [
+        1195,
+        1195,
+        117,
+        4
+      ],
+      "middle": [
+        3626,
+        3626,
+        78,
+        2
+      ],
+      "reference": [
+        46032,
+        46031,
+        464,
+        1
+      ],
+      "above": [
+        12,
+        12,
+        0,
+        0
+      ]
+    },
+    "5to10": {
+      "low": [
+        3461,
+        3461,
+        445,
+        8
+      ],
+      "middle": [
+        2832,
+        2832,
+        144,
+        0
+      ],
+      "reference": [
+        50616,
+        50615,
+        835,
+        6
+      ],
+      "above": [
+        13,
+        13,
+        0,
+        0
+      ]
+    },
+    "10to20": {
+      "low": [
+        1128,
+        1128,
+        125,
+        1
+      ],
+      "middle": [
+        457,
+        457,
+        12,
+        0
+      ],
+      "reference": [
+        16609,
+        16609,
+        327,
+        1
+      ],
+      "above": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "20plus": {
+      "low": [
+        4,
+        4,
+        0,
+        0
+      ],
+      "middle": [
+        16,
+        16,
+        0,
+        0
+      ],
+      "reference": [
+        3513,
+        3513,
+        75,
+        0
+      ],
+      "above": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

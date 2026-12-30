@@ -222,6 +222,11 @@ In [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/fail
 select a minimum change to compare the same six policies. The individual
 seed views show all changes, including those below 1 mm.
 
+Of the 36 motions with higher error by at least 5 mm, **23** also
+met that threshold against the Official policy at every seed.
+See the [nine-policy check](../../docs/after-coverage.md#which-changes-persisted-against-both-references)
+for the overlap with root drift and the breakdown by starting height.
+
 Each [paired result](comparison/conditions.json) uses the same 129,514
 motions at two saves of one training run. Changes subtract the first
 error from the last for each motion. These early policies have no

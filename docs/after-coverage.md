@@ -159,6 +159,50 @@ times and both policy digests must match the published evidence.
   --out runs/xm-earlier-references.json
 ```
 
+### Which changes persisted against both references?
+
+The same **23 motions** had at least 5 mm higher local MPJPE in all
+six comparisons. Of those, **13 started below 0.55 m** at the pelvis.
+Low starts accounted for 4.47% of the 129,512 shared completions and
+56.5% of those 23 increases. They also accounted for 687 of the
+2,622 persistent decreases. The [aggregate](../benchmarks/g1_curves_v1/checks/xm-earlier-references.json)
+contains the full cross-tabulation.
+
+Each cell counts lower / higher MPJPE for the last Budget30 policy.
+Both single-reference columns reproduce the original counts on their
+own eligible motions. The last column counts intersections by motion
+ID, with all nine policies completing each motion.
+
+| Minimum per comparison | First pass, 129,514 | Official, 129,512 | Both, 129,512 |
+|---|---:|---:|---:|
+| 1 mm | 81,285 / 302 | 89,299 / 456 | 77,530 / 234 |
+| 2 mm | 42,671 / 149 | 53,611 / 225 | 39,699 / 111 |
+| 5 mm | 3,035 / 36 | 4,609 / 38 | 2,622 / 23 |
+
+Horizontal root error also increased in every comparison on only
+**4** of the 23 motions. It decreased in all six comparisons on 4
+others. The remaining 15 had a tie or changes in both directions.
+Among the 2,622 MPJPE decreases, root error fell consistently on
+1,385, rose consistently on 55 and varied or tied on 1,182.
+
+| Starting height | Shared completions | ≥ 5 mm lower | ≥ 5 mm higher |
+|---|---:|---:|---:|
+| Below 0.55 m | 5,788 | 687 | 13 |
+| 0.55 to below 0.75 m | 6,931 | 234 | 2 |
+| 0.75 through 0.85 m | 116,768 | 1,701 | 8 |
+| Above 0.85 m | 25 | 0 | 0 |
+
+| Duration | Shared completions | ≥ 5 mm lower | ≥ 5 mm higher |
+|---|---:|---:|---:|
+| Below 5 s | 50,864 | 659 | 7 |
+| 5 to below 10 s | 56,921 | 1,424 | 14 |
+| 10 to below 20 s | 18,194 | 464 | 2 |
+| 20 s or more | 3,533 | 75 | 0 |
+
+These small counts suggest checking both gains and regressions on low
+starts in a future training experiment. They give no estimate of a
+causal effect of height or of failure risk on a physical robot.
+
 ## How much accuracy is gained before full coverage?
 
 This follow-up uses the original BONES Budget30 XMimic runs. We

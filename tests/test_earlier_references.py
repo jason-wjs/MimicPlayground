@@ -1,5 +1,6 @@
 """Exercise both choices of reference on exactly the same completed motions."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -10,6 +11,36 @@ from mimicplayground import recipe_strata
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools import earlier_references as study
+
+
+def test_published_overlap_reproduces_both_prior_comparisons():
+    root = Path(__file__).resolve().parents[1] / "benchmarks"
+    result = json.loads((root / "g1_curves_v1/checks/xm-earlier-references.json").read_bytes())
+    changes = json.loads((root / "g1_curves_v1/nominal/xm-bones-covered.json").read_bytes())
+    recipes = json.loads((root / "g1_recipe_pairs_v1/consistency/xm.json").read_bytes())
+    assert result["diagnostic_only"] and result["method"] == "xmimic"
+    assert result["policies_sha256"] == recipes["policies_sha256"]
+    assert result["first_passes"] == [s[0] for s in changes["series"]]
+    assert result["first_pass"] == {"common": 129514, "minimum_mm": changes["all"]["minimum_mm"]}
+    assert result["official"] == {
+        "common": 129512,
+        "minimum_mm": recipes["profiles"]["nominal"]["minimum_mm"],
+    }
+    assert result["common"] == 129512
+    assert result["both"] == {"1": [77530, 234], "2": [39699, 111], "5": [2622, 23]}
+    assert result["root_direction"] == {"lower_mpjpe": [1385, 1182, 55], "higher_mpjpe": [4, 15, 4]}
+    assert [sum(result["root_direction"][k]) for k in ("lower_mpjpe", "higher_mpjpe")] == result["both"]["5"]
+    groups = result["duration_height"]
+    recipe_strata.verify(groups, 129514, result["common"], result["both"]["5"])
+    assert recipe_strata.margins(groups) == {
+        "height": [[5788, 5788, 687, 13], [6931, 6931, 234, 2], [116770, 116768, 1701, 8], [25, 25, 0, 0]],
+        "duration": [
+            [50865, 50864, 659, 7],
+            [56922, 56921, 1424, 14],
+            [18194, 18194, 464, 2],
+            [3533, 3533, 75, 0],
+        ],
+    }
 
 
 def test_threshold_is_required_against_both_references_and_in_every_seed():
