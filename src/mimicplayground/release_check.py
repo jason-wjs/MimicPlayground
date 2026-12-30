@@ -12,6 +12,8 @@ from .data import sha
 from .nominations import valid_digest
 from .sim import PROFILES
 
+DOWNLOADS = ("dataset_manifest.json", "paired.json", "pareto.json", "fixed_budget.csv", "speedrun.csv")
+
 
 def _number(value):
     return type(value) in (int, float) and math.isfinite(value) and value >= 0
@@ -187,7 +189,7 @@ def verified_cohort(path, tmp, dev):
     """Use the same CSV emitter as the publisher to check every field and row."""
     data = read(path)
     directory = path.with_suffix("")
-    for name in ("dataset_manifest.json", "paired.json", "pareto.json", "fixed_budget.csv", "speedrun.csv"):
+    for name in DOWNLOADS:
         if not (directory / name).is_file():
             raise ValueError(f"Missing {name}")
     for name, rows in (

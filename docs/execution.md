@@ -389,6 +389,38 @@ of each available inventory. Its `replay_snapshots` count covers only
 runs with such a receipt. Rechecking the private file hashes requires
 `audit-replays` on the original storage.
 
+### Reproduce a published cohort from the private snapshots
+
+Add `--reproduce` to recalculate the scores from the private measurements
+and check every byte of the published cohort JSON and its JSON and CSV
+tables. Supply the snapshots in the original report order. This order
+resolves some ties and controls how Pareto points are listed. Use the
+same scoring revision as the release. A nearby replay inventory, if
+present, must match the snapshots too.
+
+For a cohort with two guarded latency measurements per policy, prepare
+parallel arrays of snapshot paths, primary timing directories and
+repeat directories. Use the same verified reference store as the
+original timing study.
+
+```bash
+timings=()
+for i in "${!snapshots[@]}"; do
+  timings+=(--latency-pair "${primary[i]}" "${repeat[i]}")
+done
+.venv/bin/mplay audit-replays "${snapshots[@]}" --link-root "$PERSISTENT" \
+  --reproduce benchmarks/official_g1_v1/comparison.json \
+  --latency-store "$BONES_STORE" "${timings[@]}"
+```
+
+Omit both latency options for a cohort that used one measurement in
+each snapshot. The command builds a temporary report using the release's
+baseline, quality gates and paired-condition setting. Any mismatch
+stops the check. On success it prints the same inventory as a plain
+audit. No new simulation or timing trial runs. This checks the scoring
+calculation and the published values. It cannot establish how faithfully
+the simulator represents the robot.
+
 ### Audit a collection without copying the weights
 
 For runs already on durable storage, supply one copy of each completed

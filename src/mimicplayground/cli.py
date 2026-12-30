@@ -37,6 +37,18 @@ def certify(args):
     return milestone(rows, allowed)
 
 
+def _add_latency_options(parser):
+    parser.add_argument("--latency-store", type=Path, help="Verify the quick split for --latency-pair")
+    parser.add_argument(
+        "--latency-pair",
+        action="append",
+        nargs=2,
+        type=Path,
+        metavar=("PRIMARY", "REPEAT"),
+        help="Use the first guarded core for every final policy. Repeat once per run",
+    )
+
+
 def main():
     p = argparse.ArgumentParser(prog="mplay")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -136,6 +148,8 @@ def main():
     c.add_argument("runs", type=Path, nargs="+")
     c.add_argument("--link-root", type=Path, help="Allow verified links under this directory")
     c.add_argument("--expect", type=Path, help="Check against a prior aggregate replay inventory")
+    c.add_argument("--reproduce", type=Path, help="Rebuild a public cohort and match every JSON and CSV byte")
+    _add_latency_options(c)
     c = sub.add_parser("audit-training", help="Read and verify completed training runs in place")
     c.add_argument("runs", type=Path, nargs="+")
     c.add_argument("--expect", type=Path, help="Check against an earlier aggregate training inventory")
@@ -367,15 +381,7 @@ def main():
     c.add_argument("--gates", type=Path)
     c.add_argument("--out", type=Path, help="Write aggregate tables and an offline HTML report")
     c.add_argument("--baseline", help="Pair other methods against this method in the release")
-    c.add_argument("--latency-store", type=Path, help="Verify the quick split for --latency-pair")
-    c.add_argument(
-        "--latency-pair",
-        action="append",
-        nargs=2,
-        type=Path,
-        metavar=("PRIMARY", "REPEAT"),
-        help="Use the first guarded core for every final policy. Repeat once per run",
-    )
+    _add_latency_options(c)
     c.add_argument(
         "--paired-conditions", action="store_true", help="Compare all three profiles on shared completions"
     )
@@ -433,7 +439,13 @@ def main():
     elif a.cmd == "audit-replays":
         from .replay_archive import audit
 
+        if not a.reproduce and (a.latency_pair or a.latency_store):
+            p.error("Latency options for audit-replays require --reproduce")
         result = audit(a.runs, link_root=a.link_root, expected=read(a.expect) if a.expect else None)
+        if a.reproduce:
+            from .reproduce import check
+
+            check(a.reproduce, a.runs, result, a.latency_pair, a.latency_store)
     elif a.cmd == "audit-training":
         from .archive import audit
 
