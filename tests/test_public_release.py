@@ -671,6 +671,7 @@ def test_xmimic_progress_matches_certified_pairs_and_counts_the_same_motions_acr
             assert run[key] == pytest.approx(pairs[name][key], abs=1e-10)
     counts = total["better_seed_counts"]
     assert counts == [909, 3322, 13677, 111606]
+    assert total["minimum_mm"] == {"1": [81285, 302], "2": [42671, 149], "5": [3035, 36]}
     assert sum(counts) == total["common"]
     assert (total["always_worse"], total["always_better"]) == (counts[0], counts[3])
     assert sum(i * n for i, n in enumerate(counts)) == sum(run["directions"][0] for run in total["runs"])

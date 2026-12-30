@@ -229,6 +229,7 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #sampling th{overflow-wrap:anywhere}
 #gains .axis label:first-child{flex:1;min-width:min(280px,100%)}
 #gains .axis label:last-child{max-width:270px}
+#gainThresholdLabel{max-width:265px}
 #gains .strip{display:flex;height:9px;border-radius:3px;overflow:hidden;margin:12px 0}
 #gainChanges{font-variant-numeric:tabular-nums}
 #gainChanges span{display:block;margin:5px 0}
@@ -855,6 +856,14 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </div>
         <p id="gainMean"></p>
         <h3 id="gainTitle"></h3>
+        <label class="stacked" id="gainThresholdLabel" hidden>Minimum change per interval
+          <select id="gainThreshold">
+            <option value="0">Any difference</option>
+            <option value="1">At least 1 mm</option>
+            <option value="2">At least 2 mm</option>
+            <option value="5">At least 5 mm</option>
+          </select>
+        </label>
         <div id="gainBar" class="strip" aria-hidden="true"></div>
         <p id="gainCounts"></p>
         <small id="gainChanges"></small>
@@ -3100,18 +3109,27 @@ if(dev.length){
       text("gainMean",n?trend:"No motion finished under every policy. Error changes are unavailable.");
       bar.hidden=!n;
       text("gainTitle",n?"Did the same motions improve"+(joint?" across seeds":"")+criterion+"?":"");
+      const size=get("gainThreshold"),allow=n&&(all||!many)&&data.minimum_mm;
+      get("gainThresholdLabel").hidden=!allow;
       if(!n){text("gainCounts","");return}
-      const lower=joint?data.always_better:three?row.directions[0][0]:row.directions[0];
-      const higher=joint?data.always_worse:three?row.directions[2][2]:row.directions[2];
-      const other=n-lower-higher;
-      for(const [count,color] of [[lower,"--c1"],[other,"--muted"],[higher,"--c3"]]){
-        const part=node("i",bar);
-        part.style.width=100*count/n+"%";part.style.background="var("+color+")";
+      size.value="0";
+      function countChanges(){
+        const minimum=size.value!=="0"&&allow;
+        const [lower,higher]=minimum?data.minimum_mm[size.value]:joint?[data.always_better,data.always_worse]:
+          three?[row.directions[0][0],row.directions[2][2]]:[row.directions[0],row.directions[2]];
+        const other=n-lower-higher;
+        bar.replaceChildren();
+        for(const [count,color] of [[lower,"--c1"],[other,"--muted"],[higher,"--c3"]]){
+          const part=node("i",bar);
+          part.style.width=100*count/n+"%";part.style.background="var("+color+")";
+        }
+        const share=count=>fmt(count)+" ("+fmt(100*count/n,2)+"%)";
+        const repeat=joint?" in every seed":"";
+        const middle=minimum?" below threshold or mixed":joint||three?" mixed or tied":" tied";
+        text("gainCounts",share(lower)+" lower"+repeat+criterion+" · "+share(other)+middle+" · "+
+          share(higher)+" higher"+repeat+criterion+".");
       }
-      const share=count=>fmt(count)+" ("+fmt(100*count/n,2)+"%)";
-      const repeat=joint?" in every seed":"";
-      text("gainCounts",share(lower)+" lower"+repeat+criterion+" · "+share(other)+(joint||three?" mixed or tied":" tied")+" · "+
-        share(higher)+" higher"+repeat+criterion+".");
+      size.onchange=countChanges;countChanges();
     }
     experiment.onchange=select;select();
   }

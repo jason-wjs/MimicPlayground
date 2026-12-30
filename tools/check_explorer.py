@@ -194,9 +194,17 @@ def check_nominal_progress(page, root, group):
                         assert f"{population[key]:,} (" in counts
                     assert page.locator("#gainBar i").count() == 3
                     assert "NaN" not in page.locator("#gains").inner_text()
+                    size = page.locator("#gainThreshold")
+                    assert size.is_visible() == ("minimum_mm" in population)
+                    for k, pair in population.get("minimum_mm", {}).items():
+                        size.select_option(k)
+                        content = page.locator("#gainCounts").inner_text()
+                        assert all(f"{v:,} (" in content for v in (*pair, n - sum(pair)))
         first = studies[0]
         page.locator("#devSeed").select_option(str(first["seeds"][0]))
         assert page.locator("#gainRows tr").count() == len(first["labels"])
+        if len(first["seeds"]) > 1:
+            assert not page.locator("#gainThreshold").is_visible()
         assert (
             page.locator("#gainRows th").first.inner_text() == f"s{first['seeds'][0]} · {first['labels'][0]}"
         )

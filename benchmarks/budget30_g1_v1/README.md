@@ -205,8 +205,22 @@ The remaining **909 (0.70%)** had higher MPJPE in every seed.
 There were no ties. These [matched counts](../g1_curves_v1/nominal/xm-bones-covered.json)
 include even very small changes. They describe the direction of
 change on this library, without a threshold for practical importance.
-Open [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/failed/gains)
-to compare seeds or select one seed to see its own lower and higher error counts.
+
+How large were these changes? At a 1 mm minimum, **81,285 motions**
+improved in every seed and 302 regressed in all three. At 5 mm the
+counts fall to 3,035 and 36. The thresholds overlap. A motion must
+meet the selected minimum in **each** run before it counts.
+
+| Minimum change per seed | Lower MPJPE in all three | Higher MPJPE in all three |
+|---|---:|---:|
+| Any difference | 111,606 | 909 |
+| 1 mm | 81,285 | 302 |
+| 2 mm | 42,671 | 149 |
+| 5 mm | 3,035 | 36 |
+
+In [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/failed/gains),
+select a minimum change to compare the same six policies. The individual
+seed views show all changes, including those below 1 mm.
 
 Each [paired result](comparison/conditions.json) uses the same 129,514
 motions at two saves of one training run. Changes subtract the first
