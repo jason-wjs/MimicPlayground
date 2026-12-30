@@ -585,6 +585,7 @@ def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=(), fail
     from . import failure_timing as horizons
     from . import latency_view, start_view
     from .conditions import checked_dev
+    from .coverage_view import sampling
     from .diagnostics import MEASURES
     from .evaluate import SIZES
     from .sim import PROFILES
@@ -665,6 +666,8 @@ def dev_groups(paths, latency_studies=(), *, ranked=None, start_studies=(), fail
                     ),
                 }
             )
+        for observation in rows:
+            observation.update(sampling(observation, spec))
         datasets[spec.scope] = {"title": spec.title, "scope": spec.scope, "clips": n, "runs": rows}
         sources[spec.scope] = data
     if trials:

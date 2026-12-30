@@ -224,6 +224,9 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #exposureBars .devBar{grid-template-columns:130px minmax(30px,1fr) 74px}
 #sharedFailures .axis label{min-width:min(180px,100%)}
 #dev .compactScores .axis label{min-width:min(190px,100%)}
+#sampling{--columns:2}
+#sampling .axis{max-width:310px}
+#sampling th{overflow-wrap:anywhere}
 .compactScores table{table-layout:fixed;white-space:normal}
 .compactScores th:first-child{width:24%}
 .compactScores :is(th,td){font-size:13px;padding:9px 8px}
@@ -785,6 +788,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     </div>
     <div id="devLinks" class="legend" role="navigation" aria-label="Development results">
       <a id="devLink" title="Keep the five filters above">Bookmark selection</a>
+      <a data-section="sampling">Random checks</a>
       <a data-section="devPairs">Changes from nominal</a>
       <a data-section="sharedErrors">Shared accuracy</a>
       <a data-section="retention">BONES after scaling</a>
@@ -804,6 +808,25 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     </div>
     <p id="devNote"></p>
     <p id="shardNote"></p>
+    <details id="sampling" class="compactScores" hidden>
+      <summary>How likely is a random check to catch a failure?</summary>
+      <p>Keep the results of every motion fixed. Draw distinct motions uniformly from the library. The bar shows the chance of finding at least one failure, from 0 to 100%.</p>
+      <div class="axis">
+        <label class="stacked">Motions in a hypothetical draw<select id="sampleDraw">
+          <option value="32">32 motions</option>
+          <option value="512" selected>512 motions</option>
+          <option value="4096">4,096 motions</option>
+        </select></label>
+      </div>
+      <p id="sampleScope" aria-live="polite"></p>
+      <div class="grid" role="region" aria-label="Measured failure counts and hypothetical uniform draws" tabindex="0">
+        <table>
+          <thead><tr><th>Policy</th><th>Failures on fixed 512</th><th>Failures on full library</th><th>Chance of finding one or more</th><th>Draw size for 95% chance</th></tr></thead>
+          <tbody id="sampleRows"></tbody>
+        </table>
+      </div>
+      <p>Counts come from completed replays under the selected condition. The minimum draw for 95% is undefined when the policy had no failures. The fixed development motions never change with draw size. Only a full replay can certify a pass.</p>
+    </details>
     <details id="devPairs" open hidden>
       <summary>Which outcomes changed from nominal control?</summary>
       <p id="devPairedNote"></p>
@@ -2944,6 +2967,29 @@ if(dev.length){
     }
     picker.onchange=draw;draw();
   }
+  function samplingView(rows,profile){
+    const complete=rows.filter(r=>r.sampling?.[profile]),picker=get("sampleDraw"),body=get("sampleRows");
+    get("sampling").hidden=!complete.length;
+    body.replaceChildren();
+    if(!complete.length)return;
+    function draw(){
+      const size=Number(picker.value),count=complete[0].sampling[profile].count;
+      text("sampleScope",complete.length+" of "+rows.length+" policies have complete results. Draw "+fmt(size)+" of "+fmt(count)+" motions without replacement.");
+      body.replaceChildren();
+      for(const r of complete){
+        const obs=r.sampling[profile],p=obs.probability[size],tr=node("tr",body);
+        const label=size>count-obs.failed?"100%":p>=0.99995?">99.99%":fmt(p*100,2)+"%";
+        node("th",tr,title(r));
+        node("td",tr,fmt(r.failed)).dataset.label="Fixed 512 failures";
+        node("td",tr,fmt(obs.failed)).dataset.label="Full failures";
+        const cell=node("td",tr,label);cell.dataset.label="Find at least one";
+        const mark=node("div",node("div",cell,undefined,"measure"));
+        mark.style.width=(100*p)+"%";mark.style.background=palette(r.method);
+        node("td",tr,fmt(obs.draw_95)).dataset.label="Draw for 95%";
+      }
+    }
+    picker.onchange=draw;draw();
+  }
   function devView(){
     const metric=get("devMetric").value,profile=get("devProfile").value,seed=get("devSeed").value;
     const rows=recipe().filter(r=>seed==="comparison"?r.seed>=1&&r.seed<=3:String(r.seed)===seed)
@@ -2984,6 +3030,7 @@ if(dev.length){
     }
     const sharded=rows.filter(r=>Number.isFinite(r.shards_loaded));
     text("shardNote",sharded.length?sharded.map(sampler).join(" ")+" Actual sampling can cover fewer motions.":"");
+    samplingView(rows,profile);
     devChanges(rows,profile);
     exposureView(rows,profile);
     startView(seed,profile);

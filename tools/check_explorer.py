@@ -128,6 +128,39 @@ def check_view_links(page, source, groups):
     page.locator("#group").select_option(index=0)
 
 
+def check_draws(page, selected, profile, layout):
+    panel = page.locator("#sampling")
+    relevant = [r for r in selected if profile in r.get("sampling", {})]
+    assert panel.is_visible() == bool(relevant)
+    assert page.locator("#sampleRows tr").count() == len(relevant)
+    if not relevant:
+        return
+    if not panel.evaluate("e=>e.open"):
+        panel.locator("summary").click()
+    for size in ("32", "4096", "512"):
+        page.locator("#sampleDraw").select_option(size)
+        expected = []
+        for row in relevant:
+            obs = row["sampling"][profile]
+            pct = 100 * obs["probability"][size]
+            chance = f"{pct:.2f}%"
+            if int(size) > obs["count"] - obs["failed"]:
+                chance = "100%"
+            elif pct >= 99.995:
+                chance = ">99.99%"
+            minimum = f"{obs['draw_95']:,}" if obs["draw_95"] else "—"
+            expected.append(
+                [f"{row['profiles'][profile]['failed']:,}", f"{obs['failed']:,}", chance, minimum]
+            )
+        actual = page.locator("#sampleRows tr").evaluate_all(
+            "rows=>rows.map(tr=>Array.from(tr.querySelectorAll('td'),td=>td.textContent))"
+        )
+        assert sorted(actual) == sorted(expected)
+    layout()
+    assert panel.locator(".grid").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    panel.locator("summary").click()
+
+
 def check_development_links(page, source, datasets):
     if not datasets:
         return
@@ -181,6 +214,14 @@ def check_development_links(page, source, datasets):
         page.locator("#starts summary").click()
         page.locator("#devLinks a[href='" + url + "']").click()
         page.locator("#starts[open]").wait_for()
+    for group in datasets:
+        first = next((r for r in group["runs"] if "sampling" in r), None)
+        if first:
+            url = f"#dev/{group['scope']}/{first['recipe']}/{first['seed']}/nominal/failed/sampling"
+            page.goto(root + url)
+            page.locator("#sampling[open]").wait_for()
+            assert page.locator("#sampleDraw").input_value() == "512"
+            assert page.locator("#devLinks a[href='" + url + "']").is_visible()
     page.goto("about:blank")
     page.goto(root)
 
@@ -1283,6 +1324,7 @@ def check(page, source, width):
             assert bool(linked) == page.locator("#devCrossCheck").is_visible()
             for condition in ("delay20", "dr", "nominal"):
                 page.locator("#devProfile").select_option(condition)
+                check_draws(page, selected_rows, condition, layout)
                 tables = [
                     r["failure_timing"][condition]
                     for r in selected_rows

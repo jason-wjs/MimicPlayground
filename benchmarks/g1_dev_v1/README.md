@@ -34,6 +34,40 @@ policy identities but includes every training motion. Inspect
 [failure counts and exposure by source](../index.html#dev/full323k/official/comparison/nominal/failed/exposure)
 under nominal control.
 
+### How often would a random sample catch a failure?
+
+MimicNow seed 3 in Budget30 finished all 512 development motions.
+The complete replay found three nominal failures. A uniform draw of
+512 distinct motions would have only a **1.18%** chance of including
+at least one of those three. Even 4,096 would give only 9.19%.
+
+These examples use the final saves under nominal control. The first
+two counts are observations. The last three columns describe hypothetical
+draws from the same library, holding the outcome of every motion fixed.
+The final column gives the smallest draw size with at least a 95% chance
+of finding one or more failures.
+
+| Policy and seed | Failed on fixed 512 | Failed on full library | Chance with 512 | Chance with 4,096 | Motions for 95% |
+|---|---:|---:|---:|---:|---:|
+| [BONES · XMimic Official 2](../index.html#dev/bones129k/official/2/nominal/failed/sampling) | 0 | 1 | 0.40% | 3.16% | 123,039 |
+| [BONES · MimicNow Budget30 3](../index.html#dev/bones129k/budget30/3/nominal/failed/sampling) | 0 | 3 | 1.18% | 9.19% | 81,801 |
+| [BONES · PartyMimic Budget30 2](../index.html#dev/bones129k/budget30/2/nominal/failed/sampling) | 0 | 108 | 34.82% | 96.90% | 3,542 |
+| [BONES · NablaMimic Official 1](../index.html#dev/bones129k/official/1/nominal/failed/sampling) | 10 | 1,819 | 99.93% | >99.99% | 212 |
+| [Full · XMimic Official 1](../index.html#dev/full323k/official/1/nominal/failed/sampling) | 0 | 55 | 8.35% | 50.39% | 17,145 |
+
+For a library of size `N` containing `F` failures, the chance that a
+uniform sample of `n` motions without replacement finds one or more is
+`1 − C(N − F, n) / C(N, n)`. Here `C(a, b)` counts ways to choose
+`b` of `a` motions. The [calculation](../../src/mimicplayground/coverage_view.py)
+compares integer counts before rounding. If the complete replay has no
+failures, the chance is zero and the 95% sample size is undefined.
+
+The fixed development set and [targeted checks](../cpu_replay_v1/#finding-counterexamples-on-bones-129k)
+use their own selections. The uniform calculation cannot tell us the
+probability that a new policy will pass, or certify coverage from a
+subset. A single nominal failure rules out 100%. Other targets allow
+more failures. Stress conditions have their own results.
+
 ## How much of the library was available during training?
 
 NablaMimic's two BONES recipes both run for up to 30 minutes. In seed 1,
