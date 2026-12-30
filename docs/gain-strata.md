@@ -84,7 +84,7 @@ error of the final policies.
 
 ## Reproduce the groups
 
-In [Gains across trackers](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains),
+In [Gains across trackers](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains),
 choose 5 mm, improvements and **Duration and height**. Switch to a
 single grouping to compare the expectations.
 

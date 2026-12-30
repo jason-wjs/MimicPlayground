@@ -64,8 +64,8 @@ direction, 1,445 of 2,414 motions repeated (**59.9%**). A fixed
 25 mm reference gave similar repeat rates of 83.7% and 60.1%.
 Improving just the mean error would miss this distinction.
 
-Explore [Budget30](../benchmarks/index.html#board/bones129k/budget30/comparison/robust/poseTail)
-and [Official](../benchmarks/index.html#board/bones129k/official/comparison/robust/poseTail)
+Explore [Budget30](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/budget30/comparison/robust/poseTail)
+and [Official](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/official/comparison/robust/poseTail)
 on the 129,124 and 129,071 shared completions, respectively.
 “Repeat” divides the second count by the first. A motion can appear
 in different rows across seeds. The three columns are nested.

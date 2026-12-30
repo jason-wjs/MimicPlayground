@@ -1,7 +1,7 @@
 # NablaMimic working sets on BONES-129K
 
-Open [Official robustness](../index.html#board/bones129k/official/comparison/robust)
-or [Budget30 robustness](../index.html#board/bones129k/budget30/comparison/robust) to
+Open [Official robustness](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/official/comparison/robust)
+or [Budget30 robustness](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/budget30/comparison/robust) to
 compare tracking on the same motions when different training seeds
 loaded them in a different order. The [analysis and reproduction
 guide](../../docs/nabla-access.md) defines the two directions,

@@ -210,7 +210,7 @@ Older results and partial journals cannot be combined with this version.
 
 ## Compare results across robots
 
-Open **Cross-robot transfer** in the [offline explorer](../benchmarks/index.html#morph)
+Open **Cross-robot transfer** in the [explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html#morph)
 to compare target counts, progress and completion under the two playback
 conditions. The [reporting guide](results.md) shows how to add a cohort.
 
@@ -296,7 +296,7 @@ durations. On two other intervals, H2 and A3 always finished but G1
 varied. Use the joint counts to distinguish changes with training seed
 from differences between robots.
 
-In the [explorer](../benchmarks/index.html#morph), choose **Changed
+In the [explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html#morph), choose **Changed
 outcomes only**. Each row groups source intervals with the same pattern
 of five results. This exposes wins and losses even when a robot’s
 completion count stays constant. Only aggregate counts are published.

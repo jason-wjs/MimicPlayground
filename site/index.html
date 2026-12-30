@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MimicPlayground · Humanoid motion tracking</title>
+<meta name="description" content="Compare training time and controller quality across 129,514 motions on Unitree G1. One H100, 30 minutes, three seeds.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="wordmark" href="./"><svg width="32" height="24" viewBox="0 0 32 24" aria-hidden="true"><path fill="currentColor" d="M0 23 8 1h6L6 23zm9 0L17 1h6l-8 22z"/><path fill="#c44920" d="M18 23 26 1h6l-8 22z"/></svg>MimicPlayground</a>
+  <div role="navigation" aria-label="Main">
+    <a href="./" aria-current="page">Leaderboard</a>
+    <a href="explorer.html">Explorer</a>
+    <a href="./#research">Research</a>
+    <a href="./#docs">Docs</a>
+    <a href="https://github.com/jason-wjs/MimicPlayground">GitHub ↗</a>
+  </div>
+</header>
+<main>
+  <h1>Training better humanoid controllers, faster.</h1>
+  <div class="context">BONES-129K <span>/</span> Unitree G1 <span>/</span> 1 × H100 <span>/</span> Budget30</div>
+  <section class="board" aria-label="Budget30 leaderboard">
+    <input type="radio" name="metric" id="speed" checked>
+    <input type="radio" name="metric" id="quality">
+    <figure>
+      <img src="g1.webp" width="2700" height="684" alt="Illustrated running sequence of the Unitree G1, posed for display">
+      <div class="ruler"></div>
+    </figure>
+    <div class="tabs">
+      <label for="speed">Time to full coverage</label>
+      <label for="quality">Final quality</label>
+    </div>
+    <!-- RESULTS -->
+  </section>
+  <div class="links">
+    <a href="explorer.html#board/bones129k/budget30/comparison/pareto">Explore the Pareto frontier →</a>
+    <a href="explorer.html#board/bones129k/budget30/comparison/curve">Learning curves →</a>
+    <a href="explorer.html#board/bones129k/budget30/comparison/robust">Robustness →</a>
+  </div>
+  <div class="sections">
+    <section id="research">
+      <h2>Research</h2>
+      <a href="explorer.html#board/bones129k/official/comparison/speed">How fast are the original recipes?</a>
+      <a href="explorer.html#dev/bones129k/budget30/comparison/nominal/failed/gains">What changes after full coverage?</a>
+      <a href="explorer.html#morph">How does robot design affect transfer?</a>
+      <a href="explorer.html#compute">What did training cost?</a>
+      <a href="https://github.com/jason-wjs/MimicPlayground/tree/main/benchmarks">All studies and data ↗</a>
+    </section>
+    <section id="docs">
+      <h2>Docs</h2>
+      <a href="https://github.com/jason-wjs/MimicPlayground#start-on-cpu">Get started on CPU</a>
+      <a href="https://github.com/jason-wjs/MimicPlayground/blob/main/docs/protocol.md">Understand the protocol and metrics</a>
+      <a href="https://github.com/jason-wjs/MimicPlayground/blob/main/docs/running.md">Reproduce a training run</a>
+      <a href="https://github.com/jason-wjs/MimicPlayground/blob/main/docs/adapters.md">Add a tracker</a>
+      <a href="https://github.com/jason-wjs/MimicPlayground/blob/main/docs/results.md">Verify and publish results</a>
+    </section>
+  </div>
+</main>
+<footer>
+  <span>Nominal replay · ONNX / CPU MuJoCo</span>
+  <a href="https://github.com/jason-wjs/MimicPlayground/tree/main/benchmarks/budget30_g1_v1">Source data ↗</a>
+  <a href="UNITREE-LICENSE.txt">G1 illustration · Unitree model license</a>
+</footer>
+</body>
+</html>
