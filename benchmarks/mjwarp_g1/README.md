@@ -1,0 +1,76 @@
+# GPU replay against CPU v1
+
+The [GPU runner](../../docs/running.md#experimental-mjwarp-replay)
+evaluates the exported controller in MJWarp 4.1.0. CPU MuJoCo 3.7.0
+remains the reference for v1. GPU results are diagnostic. A single
+changed failure can reverse a claim of perfect coverage even when
+aggregate errors are small.
+
+## First full-library check
+
+One H100 80 GB replayed the same XMimic Official seed 1 ONNX on all
+129,514 BONES motions in the nominal profile. The reference and all
+three GPU runs completed 47,204,016 control steps with zero failures
+and 100% progress. Mean CPU MPJPE was 15.49213 mm.
+
+| MJWarp mode | Batch | MultiCCD | Wall (s) | Replay (s) | Peak MiB | Mean Δ (mm) | P95 abs. Δ (mm) | Spearman ρ |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| Ordered | 4,096 | On | 374.91 | 350.41 | 10,191 | +0.00375 | 0.189 | 0.999866 |
+| Strict | 2,048 | On | 1,943.84 | 1,919.60 | 11,663 | +0.00361 | 0.187 | 0.999867 |
+| Ordered | 4,096 | Off | 374.38 | 348.41 | 5,981 | −0.00087 | 0.074 | 0.999943 |
+
+Compare the first and third rows for the contact setting. The strict
+row also uses a different batch size. Timings include startup, checking
+the motion array, graph setup, replay, output and process exit.
+Memory is sampled every three seconds. Error deltas are GPU minus CPU
+on the same successful motions. The P95 uses absolute per-motion
+differences. The [pilot CSV](pilot.csv) includes the policy and both
+summary digests. Both early runs used the 4.1 default at `6a576b5`.
+The runner now explicitly disables MultiCCD to follow the 3.7 model.
+
+For throughput studies we check an absolute mean MPJPE difference
+of at most 0.5 mm, an absolute coverage difference of at most 0.01
+percentage points, and per-motion Spearman ρ of at least 0.99. The
+nominal time targets on one H100 are 600 seconds for BONES and
+1,800 seconds for Full-323K. Passing these checks does not establish
+an identical set of failures or bitwise reproducibility.
+
+## Separating the engine version from the backend
+
+We recorded the four 5 ms actuator targets in each of the first 64
+control intervals for the 32 Quick motions. The controller was the
+XMimic Official seed 1 ONNX, running closed loop on CPU MuJoCo 3.7.0.
+Each profile has its own commands, initial states, gains and friction.
+Replaying the fixed targets one motion at a time reproduced both CPU
+versions' own interleaved trajectories exactly, including actuator forces
+and contact counts.
+
+The same XML selects different collision settings. MultiCCD is opt-in
+in MuJoCo 3.7 and opt-out in 4.1. On the first nominal substep, the
+two CPU versions reported 203 and 291 contacts across 32 motions with
+their defaults. Sphere–plane counts were identical (153). Mesh–mesh
+contacts rose from 22 to 76 and mesh–plane contacts from 28 to 62.
+We kept the CPU 3.7 evaluator unchanged and disabled MultiCCD in 4.1.
+
+| Comparison on fixed controls | Nominal | 20 ms delay | DR |
+|---|---:|---:|---:|
+| CPU 3.7 vs CPU 4.1, 4.1 defaults | 6 | 7 | 8 |
+| CPU 3.7 vs CPU 4.1, MultiCCD off | 2 | 2 | 2 |
+| CPU 4.1 vs strict MJWarp 4.1, MultiCCD off | 0 | 0 | 0 |
+| CPU 4.1 vs ordered MJWarp 4.1, MultiCCD off | 0 | 0 | 0 |
+
+Cells count motions that ever exceeded **1 mm root displacement or
+0.1° RMS joint difference** over 256 substeps. These thresholds locate
+divergence. They have no effect on closed-loop failure rules. The
+remaining CPU version differences preclude claiming identical physics.
+
+The [open-loop table](open_loop.csv) calls these comparisons
+`cpu_version` and `warp_backend`. Each `repeat` row compares two GPU
+executions after resetting the same batch. The strict repeats were
+bitwise identical for position, velocity, contact counts and forces.
+Ordered repeats varied. A blank first step means no crossing.
+Contact disagreements count differing **counts** among 8,192
+motion–substep pairs per condition. Rotation uses the shortest
+quaternion arc. Joint, joint speed and force errors are RMS over
+29 axes. Final means average all motions at substep 256. Maxima cover
+all motions and substeps.

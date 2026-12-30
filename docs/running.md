@@ -265,7 +265,10 @@ startup when timing a complete submission.
 
 The G1 model has 35 generalized velocities. CPU MuJoCo chooses a dense
 Jacobian, while MJWarp 4.1 defaults to sparse at this size. The runner
-selects dense explicitly. With 512 constraint slots per world, the strict
+selects dense explicitly and disables MultiCCD, which MuJoCo 3.7 leaves
+off by default. Check `multiccd` in the summary. The [version and backend
+comparison](../benchmarks/mjwarp_g1/) shows how the setting affects
+contact counts and closed-loop tracking. With 512 constraint slots per world, the strict
 sparse Newton path exceeded Warp's 32-bit workspace limit at 512 worlds.
 Dense worked through 4,096 worlds on our H100. Start with 2,048 and
 keep the batch size, device, model and mode fixed for repeatability checks.

@@ -153,7 +153,8 @@ def test_reproducibility_settings_are_explicit():
         gpu.determinism("unknown")
 
 
-def test_g1_jacobian_matches_the_cpu_layout_instead_of_backend_auto_selection():
+def test_g1_solver_and_collision_settings_match_the_cpu_v1_model():
+    pytest.importorskip("mujoco_warp")
     xml = Path("external/MimicNow/data/g1_description/g1_29dof.xml")
     if not xml.is_file():
         pytest.skip("requires G1 assets")
@@ -161,6 +162,8 @@ def test_g1_jacobian_matches_the_cpu_layout_instead_of_backend_auto_selection():
     assert cpu.nv == 35 and not mj.mj_isSparse(cpu)
     model = gpu.replay_model(xml)
     assert model.opt.jacobian == mj.mjtJacobian.mjJAC_DENSE
+    # MuJoCo 3.7 has an opt-in flag. MuJoCo 4.1 made MultiCCD opt-out.
+    assert model.opt.disableflags == cpu.opt.disableflags | mj.mjtDisableBit.mjDSBL_MULTICCD
     for key in ("solver", "iterations", "tolerance", "integrator", "timestep", "cone", "impratio"):
         assert getattr(model.opt, key) == getattr(cpu.opt, key)
 

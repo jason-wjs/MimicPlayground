@@ -236,13 +236,15 @@ def determinism(mode):
 
 
 def replay_model(xml):
-    """Resolve the CPU Jacobian layout before handing the G1 model to MJWarp."""
+    """Apply the CPU v1 solver and contact settings before conversion to MJWarp."""
     model = sim.build_model(xml)
     # AUTO chooses dense on CPU and sparse in MJWarp for nv=35. A deterministic
     # sparse Newton solve can exceed Warp's 32-bit workspace limit at 512 worlds.
     if sim.mj.mj_isSparse(model):
         raise ValueError("Expected a dense G1 Jacobian")
     model.opt.jacobian = sim.mj.mjtJacobian.mjJAC_DENSE
+    # MultiCCD was opt-in in 3.7. The same XML enables it by default in 4.1.
+    model.opt.disableflags |= sim.mj.mjtDisableBit.mjDSBL_MULTICCD
     return model
 
 
@@ -511,6 +513,7 @@ def evaluate(onnx, xml, store, out, split, profiles, batch, mode="strict"):
     summary.update(
         batch=batch,
         jacobian="dense",
+        multiccd=False,
         determinism=mode,
         deterministic_physics=mode == "strict",
         reference_bytes=allocated,
