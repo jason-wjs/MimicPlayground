@@ -113,6 +113,10 @@ the reference must use the chosen width and each batch must match the
 library order. For the first list use `--subset witness`. When an older
 list is present, use `--subset witness-<nomination_sha256>` instead.
 
+In a [check of 24 BONES policies](../benchmarks/cpu_replay_v1/#does-a-witness-with-the-original-neighbors-reproduce-a-full-replay),
+all 1,632 rows from the original batches matched the full replay.
+Seven of the 17 targets changed slightly when run alone.
+
 ### Check a counterexample in its full-library batch
 
 Use the original checkout environment and a single CPU thread.

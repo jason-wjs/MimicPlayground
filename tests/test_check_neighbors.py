@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from test_witness_pairs import make_witnesses
@@ -107,3 +108,45 @@ def test_replay_uses_temporaries_and_measures_all_the_neighbors(example, monkeyp
     assert row["together"]["both_failed"] == row["alone"]["both_failed"] == 1
     assert row["full_failed"] == 2 and row["batch"] == row["replayed"] == 2
     assert row["missing_metadata"] == ["check_sha256", "implementation", "numpy"]
+
+
+def test_neighbor_check_covers_all_bones_final_policies():
+    root = Path(__file__).resolve().parents[1] / "benchmarks"
+    data = read(root / "cpu_replay_v1/batch-context/bones-neighbors.json")
+    assert data["schema"] == "g1-neighbor-replay-v1" and data["diagnostic_only"] is True
+    runs = {(r["recipe"], r["method"], r["seed"]): r for r in data["runs"]}
+    assert len(runs) == len(data["runs"]) == 24
+    selected = []
+    for recipe in ("official", "budget30"):
+        directory = root / f"{recipe}_g1_v1"
+        manifest = read(directory / "comparison/dataset_manifest.json")
+        for key in ("protocol", "fixture_sha256", "xml_sha256", "ort", "mujoco"):
+            assert data[key] == manifest[key]
+        for final in read(directory / "comparison.json")["fixed_budget"]:
+            row = runs.pop((recipe, final["method"], final["seed"]))
+            source = manifest["runs"][final["run"]]
+            assert all(row[k] == source[k] for k in ("checkpoint_sha256", "policy_sha256"))
+            assert row["full_failed"] == final["failed"]
+            if not final["failed"]:
+                assert {"alone", "together", "target"}.isdisjoint(row)
+                continue
+            selected.append(row)
+            for key in ("alone", "together", "target"):
+                test = row[key]
+                n = row["replayed"] if key == "together" else 1
+                assert sum(test[k] for k in ("both_failed", "both_passed", "full_only", "subset_only")) == n
+                assert test["outside_failed"] + test["both_failed"] + test["full_only"] == final["failed"]
+                assert 0 <= test["step_changes"] <= test["changed"] <= n
+    assert not runs and len(selected) == 17
+    assert sum(bool(r["missing_metadata"]) for r in selected) == 11
+    assert all(r["alone"]["both_failed"] == r["target"]["both_failed"] == 1 for r in selected)
+    assert sum(r["alone"]["step_changes"] for r in selected) == 0
+    assert sum(r["alone"]["changed"] for r in selected) == 7
+    assert max(r["alone"]["max_mpjpe_delta_mm"] for r in selected) == pytest.approx(1.21728e-5, rel=1e-5)
+    assert all(r["batch"] == r["replayed"] == 96 for r in selected)
+    assert sum(r["together"]["both_failed"] for r in selected) == 19
+    for key in ("target", "together"):
+        for r in selected:
+            sample = r[key]
+            assert sample["changed"] == sample["max_mpjpe_delta_mm"] == sample["max_root_delta_cm"] == 0
+            assert sample["full_only"] == sample["subset_only"] == 0

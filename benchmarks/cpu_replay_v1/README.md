@@ -364,6 +364,27 @@ failure totals or a general rate of agreement.
 
 #### Does a witness with the original neighbors reproduce a full replay?
 
+**All 1,632 measurements matched** when we repeated each selected batch
+of 96. This includes the 17 targeted failures, two failures among their
+neighbors and 1,613 successful motions. Replaying the 17 targets alone
+preserved every failure and stopping step, but changed seven measurement
+records. The largest absolute change in local MPJPE was 0.0000122 mm.
+
+| Nominal replay | Policy and motion pairs | Failed | Changed decision | Changed stop | Any field changed |
+|---|---:|---:|---:|---:|---:|
+| Shortest failure alone | 17 | 17 | 0 | 0 | 7 |
+| Same target with neighbors | 17 | 17 | 0 | 0 | 0 |
+| Entire batches including targets | 1,632 | 19 | 0 | 0 | 0 |
+
+The [per-policy results](batch-context/bones-neighbors.json) include
+all 24 final policies. Six changed measurements came from NablaMimic
+and one from XMimic. Eleven of the 17 reference summaries lack the
+export check digest, implementation hashes and NumPy version. We can
+compare their measurements, but cannot confirm an identical software
+environment for those runs. The shortest failures are a selected sample.
+The [earlier disagreements](#does-changing-the-batch-ever-change-a-failure-decision)
+show why isolated replays can still change other failure decisions.
+
 We specified a separate test of the
 [library batch option](../../docs/queue.md#keep-the-original-neighbors-in-a-new-witness-replay)
 after observing the earlier disagreements. Start with all 24 BONES
