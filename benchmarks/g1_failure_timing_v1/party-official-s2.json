@@ -1,0 +1,259 @@
+{
+  "schema": "full323k-failure-timing-v1",
+  "diagnostic_only": true,
+  "protocol": "full323k-g1-h100-v1",
+  "fixture_sha256": "c6a90cbcfd8dfee76665f4d978ba6d180ae23634155ac18605df35f08a0e429e",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "policy_sha256": "22f81c45bd5e7a93d20d368d9aa04bbe783e092ee6a6ce21f0ca1907a4439cf4",
+  "horizon_steps": [
+    50,
+    100,
+    250,
+    500,
+    1000,
+    2000
+  ],
+  "profiles": {
+    "nominal": {
+      "bones_seed": [
+        {
+          "clips": 32,
+          "planned": 1240,
+          "steps": 1240,
+          "falls": [
+            0
+          ]
+        },
+        {
+          "clips": 1559,
+          "planned": 139693,
+          "steps": 139693,
+          "falls": [
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 49274,
+          "planned": 9022530,
+          "steps": 9012706,
+          "falls": [
+            31,
+            31,
+            29
+          ]
+        },
+        {
+          "clips": 56922,
+          "planned": 19654431,
+          "steps": 19617343,
+          "falls": [
+            23,
+            26,
+            106,
+            41
+          ]
+        },
+        {
+          "clips": 18194,
+          "planned": 11938542,
+          "steps": 11910855,
+          "falls": [
+            14,
+            9,
+            17,
+            21,
+            11
+          ]
+        },
+        {
+          "clips": 2715,
+          "planned": 3566861,
+          "steps": 3565563,
+          "falls": [
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "clips": 818,
+          "planned": 2880719,
+          "steps": 2880442,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        }
+      ],
+      "motion_decode": [
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0
+          ]
+        },
+        {
+          "clips": 7,
+          "planned": 610,
+          "steps": 610,
+          "falls": [
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 4774,
+          "planned": 967754,
+          "steps": 966534,
+          "falls": [
+            4,
+            1,
+            8
+          ]
+        },
+        {
+          "clips": 21005,
+          "planned": 7883647,
+          "steps": 7867893,
+          "falls": [
+            2,
+            3,
+            60,
+            46
+          ]
+        },
+        {
+          "clips": 141190,
+          "planned": 129378225,
+          "steps": 129233821,
+          "falls": [
+            3,
+            8,
+            36,
+            206,
+            221
+          ]
+        },
+        {
+          "clips": 23196,
+          "planned": 27220050,
+          "steps": 27161099,
+          "falls": [
+            3,
+            1,
+            2,
+            31,
+            59,
+            12
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "100style": [
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 176,
+          "planned": 68240,
+          "steps": 68240,
+          "falls": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 3577,
+          "planned": 3460901,
+          "steps": 3457880,
+          "falls": [
+            0,
+            0,
+            1,
+            2,
+            5
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

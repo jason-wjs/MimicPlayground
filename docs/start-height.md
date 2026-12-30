@@ -201,6 +201,8 @@ of its outcomes repeats exactly.
 | [MimicNow](../benchmarks/g1_starts_v1/population/mn-official-s2.json) | 2 | 5 clips, 3 recordings | 3 clips, 3 recordings | 11 | 0 |
 | [MimicNow](../benchmarks/g1_starts_v1/population/mn-official-s3.json) | 3 | 13 clips, 11 recordings | 2 clips, 2 recordings | 23 | 0 |
 | [PartyMimic](../benchmarks/g1_starts_v1/population/party-official-s1.json) | 1 | 0 | 7 clips, 3 recordings | 24 | 0 |
+| [PartyMimic](../benchmarks/g1_starts_v1/population/party-official-s2.json) | 2 | 2 clips, 2 recordings | 5 clips, 3 recordings | 20 | 0 |
+| [PartyMimic](../benchmarks/g1_starts_v1/population/party-official-s3.json) | 3 | 3 clips, 3 recordings | 3 clips, 2 recordings | 22 | 0 |
 
 The [first MimicNow replay](../benchmarks/g1_failure_timing_v1/#mimicnow-official)
 had five Motion Decode failures by two seconds. One belonged to a
@@ -222,6 +224,13 @@ two of the 26 early Motion Decode failures came from discovery recordings.
 Of the other 24, seven started slowly at reference height and 17 started
 faster. All 1,466 matched starts completed the first two seconds in both
 replays. Exact agreement on that sample therefore missed all 24 failures.
+
+In seeds 2 and 3 the paired starts captured one of 20 and zero of 22
+eligible failures. The single failure was a slow, low start. Across the
+three PartyMimic seeds, the pairs captured **1 of 66** failed policy
+and motion combinations. Short and full replays agreed on all 1,466
+paired motions per seed at every horizon. This sample can reproduce the
+outcomes for its own motions while missing most early failures elsewhere.
 
 ## Use low starts to check a saved policy
 

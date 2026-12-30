@@ -5,6 +5,10 @@ for Full-323K Official under nominal control. It uses all 323,439 training motio
 lets you vary the observation window. It is independent of the 512-clip
 development measures above it.
 
+For a comparison on identical motions, see the
+[nine-policy analysis](../../docs/shared-failures.md#results-for-the-nine-official-policies).
+It also pairs each Full policy with its BONES-trained counterpart.
+
 ## XMimic Official
 
 All three last saves reached 99.9% on the complete library under
@@ -134,29 +138,56 @@ cannot tell us which motions the two methods have in common.
 
 ## PartyMimic Official
 
-The [first seed](party-official-s1.json) completed 322,060 of 323,439
-motions under nominal control at its 1,549.57-second save. The fixed
-512-motion screen recorded one failure. The full replay recorded 1,379.
+| Seed | Completed | Failed | BONES-SEED | Motion Decode | 100STYLE | Save time |
+|---|---:|---:|---:|---:|---:|---:|
+| [1](party-official-s1.json) | 322,060 | 1,379 | 413 | 964 | 2 | 1,549.57 s |
+| [2](party-official-s2.json) | 322,363 | 1,076 | 362 | 706 | 8 | 1,574.93 s |
+| [3](party-official-s3.json) | 322,253 | 1,186 | 384 | 800 | 2 | 1,556.19 s |
 
 | Seed | Source | Failed / motions | Simulated hours | Failures per hour | Failed by 1 s / eligible | Failed by 2 s / eligible |
 |---|---|---:|---:|---:|---:|---:|
 | 1 | BONES-SEED | 413 / 129,514 | 261.79 | 1.5776 | 37 / 129,482 | 114 / 127,923 |
 | 1 | Motion Decode | 964 / 190,172 | 917.65 | 1.0505 | 10 / 190,172 | 26 / 190,165 |
 | 1 | 100STYLE | 2 / 3,753 | 19.60 | 0.1020 | 0 / 3,753 | 0 / 3,753 |
+| 2 | BONES-SEED | 362 / 129,514 | 261.82 | 1.3826 | 68 / 129,482 | 134 / 127,923 |
+| 2 | Motion Decode | 706 / 190,172 | 917.94 | 0.7691 | 12 / 190,172 | 25 / 190,165 |
+| 2 | 100STYLE | 8 / 3,753 | 19.59 | 0.4084 | 0 / 3,753 | 0 / 3,753 |
+| 3 | BONES-SEED | 384 / 129,514 | 261.84 | 1.4665 | 11 / 129,482 | 62 / 127,923 |
+| 3 | Motion Decode | 800 / 190,172 | 917.86 | 0.8716 | 10 / 190,172 | 22 / 190,165 |
+| 3 | 100STYLE | 2 / 3,753 | 19.60 | 0.1020 | 0 / 3,753 | 0 / 3,753 |
+
+The [three-seed counts](party-official-overlap.json) below describe
+nominal failures. The last column counts motions that failed in all
+three seeds as a fraction of those that failed in at least one.
+
+| Source and horizon | Never failed | One seed | Two seeds | Three seeds | Three / any |
+|---|---:|---:|---:|---:|---:|
+| Motion Decode, 1 s | 190,145 | 23 | 3 | 1 | 1 / 27 |
+| Motion Decode, 2 s | 190,105 | 49 | 9 | 2 | 2 / 60 |
+| Motion Decode, whole | 188,449 | 1,119 | 461 | 143 | 143 / 1,723 |
+| BONES-SEED, whole | 128,660 | 607 | 189 | 58 | 58 / 854 |
+| 100STYLE, whole | 3,741 | 12 | 0 | 0 | 0 / 12 |
+
+Of the 1,723 Motion Decode clips on which at least one PartyMimic
+policy failed, 143 failed for all three seeds. Only two had failed
+for all three by two seconds. For XMimic the corresponding counts
+were 29 and 27. Similar counts of early failures can hide different
+patterns of failure later in a motion.
 
 ## Would a two-second replay change the ordering?
 
-**Yes in seeds 1 and 2.** On Motion Decode, MimicNow lost 27 and 28
-fewer motions than XMimic through the first two seconds. By the end,
-it had lost 31 and 56 more. **Seed 3 did not reverse.** MimicNow lost
-six more motions early and 50 more by the end. In all three seeds,
-more motions failed after two seconds with MimicNow than with XMimic.
+**MimicNow and XMimic reversed order in seeds 1 and 2.** On Motion
+Decode, MimicNow lost 27 and 28 fewer motions than XMimic through
+the first two seconds. By the end, it had lost 31 and 56 more.
+**Seed 3 did not reverse.** MimicNow lost six more motions early
+and 50 more by the end. In all three seeds, more motions failed
+after two seconds with MimicNow than with XMimic.
 
 We selected the two-second cutoff after observing seed 1. The other
 two seeds provide one replication and one exception to the reversal.
 Every row uses the same 190,165 Motion Decode motions scheduled to
-reach two seconds. All seven policies completed the seven shorter
-motions. The PartyMimic result is descriptive.
+reach two seconds. All nine policies completed the seven shorter
+motions.
 
 | Seed | Tracker | Eligible | Through 2 s | Later | By the end |
 |---|---|---:|---:|---:|---:|
@@ -164,9 +195,16 @@ motions. The PartyMimic result is descriptive.
 | 1 | PartyMimic | 190,165 | 26 | 938 | 964 |
 | 1 | XMimic | 190,165 | 32 | 17 | 49 |
 | 2 | MimicNow | 190,165 | 16 | 113 | 129 |
+| 2 | PartyMimic | 190,165 | 25 | 681 | 706 |
 | 2 | XMimic | 190,165 | 44 | 29 | 73 |
+| 3 | PartyMimic | 190,165 | 22 | 778 | 800 |
 | 3 | XMimic | 190,165 | 32 | 24 | 56 |
 | 3 | MimicNow | 190,165 | 38 | 68 | 106 |
+
+PartyMimic lost fewer motions than XMimic by two seconds in all
+three seeds, then lost more by the end in all three. The early
+advantage ranged from 6 to 19 motions. By the end the gap ranged
+from 633 to 915 in the other direction. This comparison is descriptive.
 
 The [timing panel](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/official/comparison/nominal/failed/exposure)
 splits each bar at the selected time. Both segments show failures

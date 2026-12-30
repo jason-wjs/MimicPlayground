@@ -701,23 +701,24 @@ The pair counts above use the actual fixed development set.
 
 ### Full-323K under nominal control
 
-All six policies below completed the fixed 512 development motions.
-Across 3,072 comparisons on those motions, the full-library pass
-reproduced every success and step count. It also found **551 failures**
-outside the development set. These are policy and motion pairs. The
-[same motion can fail at several seeds](../g1_failure_timing_v1/).
+The 512 development motions gave **7 failures in 4,608 replays** across
+the nine final policies. Both passes agreed on the outcome and number of
+executed steps for every one of these pairs. Replaying the rest of the
+library found **4,185 more failures**. Each count describes a policy and
+motion pair. The [same motion can fail at several seeds](../g1_failure_timing_v1/).
 
 | Official tracker | Paired replays | Any numerical difference | Failed in both | Failed outside the 512 |
 |---|---:|---:|---:|---:|
 | [XMimic](subsets/full-xm-official.json) | 1,536 | 45 | 0 | 194 |
 | [MimicNow](subsets/full-mn-official.json) | 1,536 | 0 | 0 | 357 |
+| [PartyMimic](subsets/full-party-official.json) | 1,536 | 0 | 7 | 3,634 |
 
 Both passes used batches of 96. The largest absolute change in
 XMimic local MPJPE was below 0.000001 mm. Its earlier replays lack
 a shared record of the evaluator fingerprint, parity fixture hash
-and NumPy version. For MimicNow all three fields matched and all
-1,536 paired records agreed exactly. Use `--reference nominal`
-for this check.
+and NumPy version. For MimicNow and PartyMimic all three fields
+matched and all 3,072 paired records agreed exactly.
+Use `--reference nominal` for this check.
 
 ## Batch size
 

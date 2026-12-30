@@ -45,6 +45,7 @@ recommendation.
 | Which early failures would a paired test miss? | [All Motion Decode starts](../docs/start-height.md#which-starts-do-the-pairs-miss) · [Counts by policy](g1_starts_v1/population/) |
 | Do failures occur early or late in a motion? | [Full-323K timing](g1_failure_timing_v1/) · [Window definitions](../docs/failure-timing.md) |
 | Which motions fail across training seeds? | [Three-seed overlap](g1_failure_timing_v1/#which-motions-fail-repeatedly) · [Joint timing histogram](g1_failure_timing_v1/xm-official-overlap.json) |
+| Do the same motions defeat different trackers? | [Nine Official policies](../docs/shared-failures.md#results-for-the-nine-official-policies) · [Effect on BONES](../docs/shared-failures.md#changes-on-the-bones-block) |
 | What did training cost and which weights were retained? | [Compute and archives](compute_v1/) · [Explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html#compute) |
 | What limits replay throughput and controller latency? | [CPU measurements](cpu_replay_v1/) · [Queue guide](../docs/queue.md) |
 

@@ -112,6 +112,125 @@ as the cause. The [six-policy comparison](full323k.md) uses a separate
 intersection for each method and condition. Only complete three-condition
 replays can enter that comparison or the ranked results.
 
+## Results for the nine Official policies
+
+The [joint counts and errors](../benchmarks/g1_failure_timing_v1/shared-official.json)
+cover the complete nominal replays of seeds 1, 2 and 3. Throughout the
+tables a triplet gives the individual seeds in that order. The results
+describe tracking on the training set.
+
+### Which trackers failed on the same motion?
+
+On Motion Decode, **653 of 190,172** motions failed in at least
+two seeds for one or more trackers. Of those motions, **2**
+(0.31%) met the criterion for all three trackers.
+Each motion appears in exactly one row. A pair excludes the third tracker.
+
+| Trackers with at least two failures | Motions |
+|---|---:|
+| None | 189,519 |
+| XMimic only | 25 |
+| MimicNow only | 19 |
+| PartyMimic only | 584 |
+| XMimic + MimicNow | 5 |
+| XMimic + PartyMimic | 3 |
+| MimicNow + PartyMimic | 15 |
+| All three | 2 |
+
+Only **25** motions met the criterion for exactly two methods. A further
+**626** met it for just one. Changing the threshold to a single seed
+raised the three-way count to 27. Requiring all three seeds reduced it
+to zero. Pooling every motion that failed once would give a different
+picture of what recurs.
+
+The [shared failure view](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/official/comparison/nominal/failed/sharedFailures)
+lets you change the window and the minimum number of failing seeds
+per method. The denominator for the last column includes every motion
+on which at least one tracker meets the selected criterion.
+
+| Source | Through | Min seeds | Eligible | Any tracker | All three | All / any |
+|---|---|---:|---:|---:|---:|---:|
+| Motion Decode | End | 1 | 190,172 | 1,902 | 27 | 1.42% |
+| Motion Decode | End | 2 | 190,172 | 653 | 2 | 0.31% |
+| Motion Decode | End | 3 | 190,172 | 175 | 0 | 0.00% |
+| Motion Decode | 2 s | 2 | 190,165 | 41 | 0 | 0.00% |
+| BONES-SEED | End | 1 | 129,514 | 881 | 0 | 0.00% |
+| BONES-SEED | End | 2 | 129,514 | 250 | 0 | 0.00% |
+| BONES-SEED | End | 3 | 129,514 | 60 | 0 | 0.00% |
+| BONES-SEED | 2 s | 2 | 127,923 | 53 | 0 | 0.00% |
+| 100STYLE | End | 1 | 3,753 | 12 | 0 | 0.00% |
+| 100STYLE | End | 2 | 3,753 | 0 | 0 | — |
+| 100STYLE | End | 3 | 3,753 | 0 | 0 | — |
+| 100STYLE | 2 s | 2 | 3,753 | 0 | 0 | — |
+
+### Pose and root errors on identical motions
+
+All nine policies completed **320,644 of 323,439**
+motions. The first table uses that set for both errors. Failures refer
+to the entire library. Times give the elapsed training time at the
+last eligible checkpoint.
+
+| Method | Save times (s) | Failed | Local MPJPE (mm) | Median (mm) | Root XY (cm) | Median (cm) |
+|---|---:|---:|---:|---:|---:|---:|
+| XMimic | 81.62 / 87.40 / 86.23 | 55 / 75 / 64 | 13.50 / 13.66 / 13.59 | 13.59 | 6.73 / 6.82 / 6.71 | 6.73 |
+| MimicNow | 892.79 / 892.76 / 892.83 | 90 / 150 / 117 | 20.43 / 20.48 / 19.81 | 20.43 | 12.23 / 12.94 / 12.19 | 12.23 |
+| PartyMimic | 1,549.57 / 1,574.93 / 1,556.19 | 1,379 / 1,076 / 1,186 | 12.27 / 12.15 / 12.17 | 12.17 | 23.41 / 23.07 / 23.27 | 23.27 |
+
+PartyMimic had the lowest median pose error and the largest median
+horizontal root error. XMimic had the lowest root error and the fewest
+failures in every seed. The two error orderings persisted on each
+source and when the calculation included the failed replays.
+
+The [accuracy comparison](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/official/comparison/nominal/failed/sharedErrors)
+also includes the sensitivity check. Each error below is the median
+of three seed means for the given source. Shared motions require all
+nine completions. All motions include the observed prefixes of failures.
+
+| Source | Method | Shared / all | Shared MPJPE (mm) | All MPJPE (mm) | Shared root (cm) | All root (cm) |
+|---|---|---:|---:|---:|---:|---:|
+| All | XMimic | 320,644 / 323,439 | 13.59 | 13.86 | 6.73 | 6.90 |
+| Motion Decode | XMimic | 188,270 / 190,172 | 11.86 | 12.10 | 7.07 | 7.29 |
+| BONES-SEED | XMimic | 128,633 / 129,514 | 15.97 | 16.24 | 6.05 | 6.14 |
+| 100STYLE | XMimic | 3,741 / 3,753 | 16.66 | 16.67 | 14.51 | 14.55 |
+| All | MimicNow | 320,644 / 323,439 | 20.43 | 20.73 | 12.23 | 12.51 |
+| Motion Decode | MimicNow | 188,270 / 190,172 | 18.34 | 18.64 | 13.08 | 13.47 |
+| BONES-SEED | MimicNow | 128,633 / 129,514 | 22.65 | 22.96 | 10.57 | 10.69 |
+| 100STYLE | MimicNow | 3,741 / 3,753 | 23.12 | 23.15 | 28.64 | 28.63 |
+| All | PartyMimic | 320,644 / 323,439 | 12.17 | 12.72 | 23.27 | 23.69 |
+| Motion Decode | PartyMimic | 188,270 / 190,172 | 10.95 | 11.49 | 26.17 | 26.74 |
+| BONES-SEED | PartyMimic | 128,633 / 129,514 | 13.92 | 14.44 | 18.55 | 18.74 |
+| 100STYLE | PartyMimic | 3,741 / 3,753 | 13.18 | 13.21 | 39.64 | 39.71 |
+
+### Changes on the BONES block
+
+All 18 policies completed **128,455 of 129,514**
+BONES motions. Each difference below subtracts the BONES-trained
+policy's error from the Full-trained policy's error. A positive value
+means higher error with Full training. The triplets use the shared
+motions. Both mean columns give equal weight to each seed.
+
+| Method | Δ MPJPE (mm) | Shared mean | All mean | Δ root (cm) | Shared mean | All mean |
+|---|---:|---:|---:|---:|---:|---:|
+| XMimic | +0.575 / +0.403 / +0.654 | +0.544 | +0.565 | +0.886 / +0.767 / +0.759 | +0.804 | +0.822 |
+| MimicNow | +0.617 / +2.983 / +0.820 | +1.474 | +1.509 | +3.895 / +4.740 / +3.873 | +4.169 | +4.230 |
+| PartyMimic | +1.146 / +1.505 / +1.316 | +1.323 | +1.461 | +3.001 / +3.350 / +3.097 | +3.149 | +3.121 |
+
+Both errors rose in all nine matched seed pairs on the shared BONES
+motions. Each method also lost more completions than it recovered
+in every seed. Including failed replays kept the direction of all
+six mean differences. This comparison cannot isolate the effect of
+adding data from other changes in training.
+
+[Coverage changes](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/official/comparison/nominal/failed/retention)
+use every BONES motion. A loss is a success after BONES training and
+a failure after Full training. A recovery is the opposite transition.
+
+| Method | Lost | Recovered | Failed both times |
+|---|---:|---:|---:|
+| XMimic | 6 / 2 / 8 | 0 / 1 / 1 | 0 / 0 / 0 |
+| MimicNow | 10 / 21 / 11 | 3 / 0 / 1 | 0 / 0 / 0 |
+| PartyMimic | 364 / 277 / 311 | 82 / 182 / 98 | 49 / 85 / 73 |
+
 ## Reproduce the comparison
 
 Build the [individual and within-method tables](failure-timing.md#reproduce-the-overlap-table)

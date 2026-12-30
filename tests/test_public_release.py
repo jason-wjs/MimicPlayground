@@ -64,6 +64,8 @@ def test_full_xmimic_nominal_failure_timing_matches_recorded_exposure(
         ("mimicnow", 2, 216_140_908, [21, 129, 0], 16, 113, 0, [11, 5, 3, 0]),
         ("mimicnow", 3, 216_135_775, [11, 106, 0], 38, 68, 0, [23, 13, 2, 1]),
         ("partymimic", 1, 215_828_296, [413, 964, 2], 26, 938, 0, [24, 0, 7, 0]),
+        ("partymimic", 2, 215_883_919, [362, 706, 8], 25, 681, 0, [20, 2, 5, 1]),
+        ("partymimic", 3, 215_875_346, [384, 800, 2], 22, 778, 0, [22, 3, 3, 0]),
     ],
 )
 def test_full_replays_use_the_same_denominator_on_both_sides_of_two_seconds(
@@ -114,6 +116,14 @@ def test_full_replays_use_the_same_denominator_on_both_sides_of_two_seconds(
             [190111, 49, 5, 0],
             [189902, 229, 37, 4],
         ),
+        (
+            "partymimic",
+            [128660, 607, 189, 58],
+            [3741, 12, 0, 0],
+            [190145, 23, 3, 1],
+            [190105, 49, 9, 2],
+            [188449, 1119, 461, 143],
+        ),
     ],
 )
 def test_full_three_seed_overlap_distinguishes_early_and_late_failures(
@@ -141,6 +151,7 @@ def test_full_three_seed_overlap_distinguishes_early_and_late_failures(
         ("xmimic", "delay20", [321927, 1084, 301, 127], [529, 845, 693]),
         ("xmimic", "dr", [322916, 372, 96, 55], [241, 247, 241]),
         ("mimicnow", "nominal", [323129, 267, 39, 4], [90, 150, 117]),
+        ("partymimic", "nominal", [320850, 1738, 650, 201], [1379, 1076, 1186]),
     ],
 )
 def test_full_failure_histograms_match_all_policies(full_studies, method, profile, histogram, failures):
@@ -164,6 +175,7 @@ def test_full_failure_histograms_match_all_policies(full_studies, method, profil
     [
         ("xmimic", 45, 0, 194),
         ("mimicnow", 0, 0, 357),
+        ("partymimic", 0, 7, 3634),
     ],
 )
 def test_full_development_subset_reproduces_outcomes_on_shared_motions(
@@ -182,6 +194,44 @@ def test_full_development_subset_reproduces_outcomes_on_shared_motions(
     assert sum(v["changed"] for v in pairs.values()) == changed
     assert sum(v["both_failed"] for v in pairs.values()) == both_failed
     assert sum(v["outside_failed"] for v in pairs.values()) == outside_failed
+
+
+def test_full_shared_failures_use_the_same_motion_ids_and_a_common_completion_set(full_studies):
+    (row,) = [r for r in full_studies["runs"] if "shared_failures" in r]
+    overlap = row["shared_failures"]
+    decode = overlap["motion_decode"]
+    assert decode["full"][1] == [189519, 25, 19, 5, 584, 3, 15, 2]
+    assert [counts[-1] for counts in decode["full"]] == [27, 2, 0]
+    assert decode["windows"][1][1] == [190124, 25, 2, 3, 10, 1, 0, 0]
+    errors = row["shared_errors"]
+    for source, counts in overlap.items():
+        assert errors[source]["common_clips"] == counts["full"][0][0]
+        assert all(sum(cells) == errors[source]["clips"] for cells in counts["full"])
+    library = errors["library"]
+    assert library["clips"] == 323439
+    assert library["common_clips"] == sum(errors[k]["common_clips"] for k in overlap) == 320644
+    for metric, expected in (("mpjpe_mm", [13.59, 20.43, 12.17]), ("root_xy_cm", [6.73, 12.23, 23.27])):
+        values = library["common"][metric]
+        assert len(values) == 9
+        assert [round(median(values[i : i + 3]), 2) for i in (0, 3, 6)] == expected
+
+
+def test_full_retention_pairs_all_eighteen_policies_but_counts_losses_on_every_bones_motion(full_studies):
+    (retention,) = [r["retention"] for r in full_studies["runs"] if "retention" in r]
+    assert (retention["common_clips"], retention["clips"]) == (128455, 129514)
+    assert retention["lost"] == [6, 2, 8, 10, 21, 11, 364, 277, 311]
+    assert retention["recovered"] == [0, 1, 1, 3, 0, 1, 82, 182, 98]
+    assert retention["both_failed"] == [0, 0, 0, 0, 0, 0, 49, 85, 73]
+    for view, metric, expected in (
+        ("common", "mpjpe_mm", [0.544, 1.474, 1.323]),
+        ("common", "root_xy_cm", [0.804, 4.169, 3.149]),
+        ("all", "mpjpe_mm", [0.565, 1.509, 1.461]),
+        ("all", "root_xy_cm", [0.822, 4.230, 3.121]),
+    ):
+        values = retention[view]
+        delta = [a - b for a, b in zip(values["full"][metric], values["bones"][metric], strict=True)]
+        assert len(delta) == 9 and min(delta) > 0
+        assert [round(sum(delta[i : i + 3]) / 3, 3) for i in (0, 3, 6)] == expected
 
 
 def test_full_xmimic_start_population_reconciles_each_seed_with_its_paired_prefixes(full_studies):
