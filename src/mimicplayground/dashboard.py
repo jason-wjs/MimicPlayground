@@ -785,7 +785,8 @@ def release_inputs(root):
         "studies": sorted((root / "g1_studies_v1").glob("*.json")),
         "curves": sorted((root / "g1_curves_v1").glob("*.json")),
         "nominal_progress": sorted((root / "g1_curves_v1/nominal").glob("*.json"))
-        + sorted((root / "g1_curves_v1/checks").glob("*-late-failures.json")),
+        + sorted((root / "g1_curves_v1/checks").glob("*-late-failures.json"))
+        + sorted((root / "g1_curves_v1/checks").glob("*-shared-gains.json")),
         "nabla_traces": sorted((root / "g1_curves_v1/traces").glob("*.json")),
         "research": sorted((root / "g1_research_v1").glob("*.json")),
         "research_repeats": sorted((root / "g1_research_v1/repeats").glob("*.json")),

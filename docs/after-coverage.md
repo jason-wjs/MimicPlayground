@@ -458,3 +458,17 @@ Each motion in the common set occupies exactly one cell. For example,
 the upper left 2 × 2 corner counts improvements of at least 2 mm for
 both trackers in all seeds. `means` follows method order, then seed
 order. Each pair gives the first pass followed by the last save.
+
+To include a study in the explorer, put the file in
+`benchmarks/g1_curves_v1/checks/` with a name ending in
+`-shared-gains.json`. Include the two first-pass comparisons under
+`g1_curves_v1/nominal/`, the complete ranked report and the
+corresponding development history. The explorer checks the twelve
+checkpoint records and the six final policies. It also checks the
+limits on every row and column from the two individual studies.
+
+In **Gains across trackers**, select the minimum change, then choose
+improvements or regressions. The shaded row and column cover motions
+that met the selected criterion for at least one tracker. The
+darker cell counts those meeting it for both. Regressions at the
+other end of an improvement row count toward opposite changes.

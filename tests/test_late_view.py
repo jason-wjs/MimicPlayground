@@ -20,7 +20,9 @@ def test_release_only_pairs_nominal_progress_with_late_followups(tmp_path):
         path.parent.mkdir(parents=True)
         path.touch()
     (history.parent / "xm-earlier-references.json").touch()
-    assert dashboard.release_inputs(tmp_path)["nominal_progress"] == [progress, history]
+    pair = history.parent / "xm-mn-shared-gains.json"
+    pair.touch()
+    assert dashboard.release_inputs(tmp_path)["nominal_progress"] == [progress, history, pair]
 
 
 @pytest.fixture

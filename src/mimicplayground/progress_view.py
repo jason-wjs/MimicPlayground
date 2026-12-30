@@ -213,14 +213,14 @@ def _study(data, source, ranked):
 
 
 def attach(paths, datasets, sources, ranked):
-    from . import late_view
+    from . import late_view, shared_gain_view
 
     seen = set()
     studies, followups = [], []
     for path in paths:
         try:
             data = read(path)
-            if data.get("schema") == late_view.SCHEMA:
+            if data.get("schema") in (late_view.SCHEMA, shared_gain_view.SCHEMA):
                 followups.append(data)
                 continue
             scope = data["scope"]
@@ -240,6 +240,9 @@ def attach(paths, datasets, sources, ranked):
             raise ValueError("Invalid nominal progress record") from error
     for data in followups:
         try:
-            late_view.attach(data, studies)
+            if data["schema"] == shared_gain_view.SCHEMA:
+                shared_gain_view.attach(data, studies, datasets, ranked)
+            else:
+                late_view.attach(data, studies)
         except (KeyError, TypeError, AttributeError, IndexError, OverflowError) as error:
-            raise ValueError("Invalid history of final failures") from error
+            raise ValueError("Invalid checkpoint follow-up") from error
