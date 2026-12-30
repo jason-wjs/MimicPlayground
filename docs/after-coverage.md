@@ -329,3 +329,34 @@ points the rows describe the first transition and columns the second.
 every transition in exactly k seeds. Histograms start at zero.
 `initial_failure_counts` uses the same indexing for failures at the
 initial save. None of these diagnostics updates a ranking.
+
+## When did the motions lost at the deadline start failing?
+
+MimicNow Budget30 seed 3 first completed all 129,514 BONES motions at
+save 25 and missed three at the last save, number 60. We specified
+this follow-up after observing those two endpoints and before running
+the intermediate policies on the three final failures.
+
+1. Select exactly the three motions that failed under nominal control
+   at the final save. Hold the set fixed throughout. Use the original
+   full-library batch of 96 for each motion, including all its neighbors.
+   Keep the same XML, store, controller and simulation settings. Reuse
+   completed matching full replays where available.
+2. Count failures in the selected set at every save from 25 through
+   60. Record transitions from success to failure and back, the number
+   of failing saves per motion, the first observed failure and the
+   beginning of the uninterrupted failure sequence ending at save 60.
+   The primary question is how many of the three motions ever recover
+   after their first observed failure. A recovery followed by another
+   loss still counts as a recovery.
+3. As a sensitivity check use the same motions, batches and ordinal
+   save numbers in seeds 1 and 2. Keep the individual training times.
+   Compare how many of the selected motions ever failed over those
+   36 saves. Record an initial failure separately from subsequent
+   losses. Do not assume identical initialization or training speed.
+
+The endpoints select a small group with a known outcome in seed 3.
+This check describes persistence on that group. A clean intermediate
+save for those motions leaves full-library coverage unknown. Counts
+are over saved policies, with no interpolation between measurements.
+No new rollout from this study can change a published score.
