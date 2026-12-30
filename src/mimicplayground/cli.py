@@ -91,6 +91,13 @@ def main():
         "--limit", type=int, default=256, help="Select the shortest remaining motions, up to 4,096"
     )
     c.add_argument("--out", type=Path, required=True)
+    c = sub.add_parser("check-subset", help="Compare a subset to the same policy on the whole library")
+    c.add_argument("runs", type=Path, nargs="+")
+    c.add_argument("--store", type=Path, required=True)
+    c.add_argument("--out", type=Path, required=True)
+    c.add_argument("--subset", default="dev", help="quick, dev, screen, tail, witness or witness-<digest>")
+    c.add_argument("--reference", choices=("nominal", "final"), default="final")
+    c.add_argument("--checkpoint", help="One exact ledger filename, defaults to the last save")
     c = sub.add_parser("coverage", help="Audit nominal speedrun evidence without starting a replay")
     c.add_argument("run", type=Path)
     c.add_argument("--costs", action="store_true", help="Include measured subset work and unique exclusions")
@@ -487,6 +494,10 @@ def main():
         save(a.out, summary)
         count = len(a.pair) if a.cmd == "latency-study" else len(a.runs)
         result = {"runs": count, "clips": summary["clips"], "out": str(a.out)}
+    elif a.cmd == "check-subset":
+        from .subset_check import publish
+
+        result = publish(a)
     elif a.cmd == "coverage":
         gates = read(a.gates) if a.gates else None
         if a.gates and not quality.valid(gates):

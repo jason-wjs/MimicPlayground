@@ -17,6 +17,38 @@ Reissue the command after an interruption. The worker count can change. The firs
 
 Only a complete replay is published by directory rename. The published directory contains the usual `summary.json` and `clips.jsonl`. The summary records the number of attempts and reused clips. Active seconds across recovered attempts exclude downtime and are a lower bound after an abrupt exit. They never enter the training clock. The queue and all partial results belong on private storage.
 
+### Do the same motions give the same answers in different batches?
+
+After the final replay finishes, compare it with the 512-motion
+development check of the same policy. To check several runs together,
+list them after `check-subset`. Use one library and evaluator throughout.
+This command reads saved CPU results and needs no new simulation.
+
+```bash
+.venv/bin/mplay check-subset "$RUN" --store "$STORE" --out runs/dev-check.json
+```
+
+By default this compares `dev` and `final` at the last eligible save.
+For an earlier save, pass the exact ledger filename with `--checkpoint`.
+Use `--reference nominal` when only a full nominal replay is available.
+Choose `--subset quick`, `screen`, `tail`, `witness` or the exact
+`witness-<digest>` directory name to check a different selection.
+Only conditions present in both replays enter the comparison.
+
+The command verifies each weight, export and selection, recomputes the
+aggregates and checks the planned duration of every rollout. A different
+batch size or membership is allowed. If either replay lacks a NumPy
+version, evaluator fingerprint or parity fixture hash, the record lists
+the missing fields. Conflicting values stop the comparison.
+
+Read `subset_only` and `full_only` as failures in just one replay among
+the **same** motions. Failures on motions absent from the subset have
+their own `outside_failed` count. The `changed` count includes any
+difference between the decoded measurements. Check `step_changes` and
+the largest absolute changes in local MPJPE and horizontal root drift
+to judge the size of a discrepancy. This diagnostic never changes
+scores or allows a subset to certify a pass.
+
 ### Recover from another copy of the same run
 
 If one copy already finished while another stopped partway through,
