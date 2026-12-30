@@ -43,7 +43,7 @@ The matching `.check.npz` file provides FP32 parity inputs and expected outputs.
 
 ## Reading the results
 
-[Three-seed results](benchmarks/official_g1_v1/) · [Offline report](benchmarks/official_g1_v1/comparison/report.html)
+[Official stopping points](benchmarks/official_g1_v1/) · [30-minute runs](benchmarks/budget30_g1_v1/)
 
 - **Speedrun** reports the earliest saved policy with zero nominal failures. A subset can rule out an earlier checkpoint. A full run is required to certify a pass. Unresolved times stay blank.
 - **Fixed budget** uses the last durable save within 1,800 s, including initialization and any runtime compilation. The official recipes can finish early. Compare the separate `budget30` runs to study extended training.

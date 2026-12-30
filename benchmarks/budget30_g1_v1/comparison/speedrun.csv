@@ -1,0 +1,10 @@
+run,method,seed,time_to_coverage_s,resolution_s,time_to_quality_s,t99_seconds,t99_observed_s,t99_status,t99.9_seconds,t99.9_observed_s,t99.9_status,t99.99_seconds,t99.99_observed_s,t99.99_status,t100_seconds,t100_observed_s,t100_status
+xmimic-budget30-s1,xmimic,1,61.11122725531459,30.2416225746274,,,61.11122725531459,unresolved,,61.11122725531459,unresolved,,61.11122725531459,unresolved,61.11122725531459,61.11122725531459,certified
+xmimic-budget30-s3,xmimic,3,87.69641119986773,26.62952059879899,,,61.066890601068735,unresolved,,61.066890601068735,unresolved,,61.066890601068735,unresolved,87.69641119986773,87.69641119986773,certified
+xmimic-budget30-s2,xmimic,2,112.98329189419746,25.450039885938168,,,112.98329189419746,unresolved,,112.98329189419746,unresolved,,112.98329189419746,unresolved,112.98329189419746,112.98329189419746,certified
+mimicnow-budget30-s3,mimicnow,3,750.5086195655167,22.141483396291733,,,750.5086195655167,unresolved,,750.5086195655167,unresolved,,750.5086195655167,unresolved,750.5086195655167,750.5086195655167,certified
+mimicnow-budget30-s2,mimicnow,2,750.8415745683014,30.057294875383377,,,720.7842796929181,unresolved,,720.7842796929181,unresolved,,720.7842796929181,unresolved,750.8415745683014,750.8415745683014,certified
+mimicnow-budget30-s1,mimicnow,1,861.5174006074667,49.71356421709061,,,861.5174006074667,unresolved,,861.5174006074667,unresolved,,861.5174006074667,unresolved,861.5174006074667,861.5174006074667,certified
+partymimic-budget30-s1,partymimic,1,,,,,1784.9058928601444,unresolved,,,unresolved,,,not_reached,,,not_reached
+partymimic-budget30-s2,partymimic,2,,,,,1782.2270173691213,unresolved,,1782.2270173691213,unresolved,,,not_reached,,,not_reached
+partymimic-budget30-s3,partymimic,3,,,,,1782.0258030630648,unresolved,,,unresolved,,,not_reached,,,not_reached
