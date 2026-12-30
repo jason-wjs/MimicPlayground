@@ -43,7 +43,7 @@ Run the following in a checkout of the tag. The
 [checksums](../benchmarks/bones-g1-v1.sha256) cover the frozen
 protocol and the two formal reports, including their six companion
 files and private snapshot inventory digests. The public archive
-contains aggregates only. Opening [the explorer](../benchmarks/index.html)
+contains aggregates only. Opening [the explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html)
 locally needs no service or training environment.
 
 ```bash

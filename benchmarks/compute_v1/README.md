@@ -5,7 +5,7 @@ accounted for **68.688 of 72.318 GPU hours**. This covers 94.98% of
 the measured allocation. The mean device utilization was 85.30%.
 The two quantities answer different questions.
 
-Open **Compute** in the [offline explorer](../index.html#compute) to
+Open **Compute** in the [explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html#compute) to
 inspect a slot or time interval. The [aggregate record](reservation.json)
 covers 23:55:14 on December 28 through 18:00:00 on December 29, 2026
 in Beijing time. The last training process finished at 17:53:37.

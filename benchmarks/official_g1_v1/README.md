@@ -1,6 +1,6 @@
 # BONES-129K official results
 
-Use the [offline explorer](../index.html) to switch between calibration
+Use the [explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html) to switch between calibration
 and comparison, filter by seed and inspect each policy. These results
 use one H100 per run and the full 129,514-motion library. Training ends
 at each method's official stopping point or the 1,800-second cap.
@@ -50,13 +50,13 @@ to study what happens if each trainer uses the full 1,800 s.
 Among 129,071 motions that all six XMimic and PartyMimic policies
 completed, 6,132 exceeded the paired PartyMimic P95 for XMimic
 alone in at least one seed. Of those, 4,309 repeated in another seed
-(70.3%). See the [interactive breakdown](../index.html#board/bones129k/official/comparison/robust/poseTail)
+(70.3%). See the [interactive breakdown](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/official/comparison/robust/poseTail)
 and the [fixed 25 mm check](../../docs/pose-tail.md#results).
 
 For starts below 0.75 m, even taking the smaller error of the pair
 on each motion would meet the P95 limit in just one seed. See the
 [sensitivity study](../../docs/pose-target.md#results) or
-[change the assumptions](../index.html#board/bones129k/official/comparison/robust/poseTarget).
+[change the assumptions](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/official/comparison/robust/poseTarget).
 
 In seed 1, XMimic first completed the entire library at 52.11 seconds.
 Its final checkpoint reached 100% nominal coverage, including 131 clips
@@ -222,7 +222,7 @@ new DR failures, yet the count was 3,463 pairs.
 
 See the [paired outcomes](comparison/conditions.json),
 [analysis plan](../../docs/stress-overlap.md) and
-[interactive counts](../index.html#board/bones129k/official/comparison/robust/stress).
+[interactive counts](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/bones129k/official/comparison/robust/stress).
 DR changes gains, friction and delay together, so this comparison
 cannot identify which change caused a failure.
 
@@ -274,7 +274,7 @@ For motions that passed all three seeds in a row, the range is the
 largest local MPJPE minus the smallest. The percentiles measure variation
 among successful replays. A policy can have a narrow range and many
 failures. The [counts by seed combination](comparison/conditions.json)
-feed the **Robustness** panel of the [offline explorer](../index.html).
+feed the **Robustness** panel of the [explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html).
 See [how to read these counts](../../docs/results.md#check-whether-failures-repeat-across-seeds).
 
 ## Rebuild the explorer from aggregates

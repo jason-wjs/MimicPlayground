@@ -145,7 +145,7 @@ Among the 733 paired low starts, one failed by two seconds. The other
 3,311 slow, low starts contributed 11 failures. The two replay lengths
 agreed for all 1,466 paired clips at all three horizons. Here the
 selection changed which failures were visible, even though the measured
-outcomes for the shared starts agreed. Open [Paired starts](../benchmarks/index.html#dev/full323k/official/comparison/nominal/failed/starts)
+outcomes for the shared starts agreed. Open [Paired starts](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/official/comparison/nominal/failed/starts)
 to change the time window and inspect each policy.
 
 ### Does the low-start pattern repeat?

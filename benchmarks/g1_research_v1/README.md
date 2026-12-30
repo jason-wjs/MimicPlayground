@@ -134,7 +134,7 @@ will face and how much horizontal drift the task permits.
 The 1,000-update saves had different success sets. In seeds 1 and 3,
 the delay policy lost one nominal motion, one delayed motion and two
 randomized motions relative to the control. The combined policy recovered
-each of those losses. In the [explorer](../index.html#studies), select
+each of those losses. In the [explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html#studies), select
 **Joint reward with delay training**, choose a seed and switch between
 conditions to see the shared motion count for each comparison.
 
@@ -178,7 +178,7 @@ The joint-reward arm had no second-card repeat. A delay policy that
 appears in two contrasts counts once here.
 
 Open **Second H100** under **Training studies** in the
-[explorer](../index.html#studies). The [reproduction guide](../../docs/research.md#repeat-a-seed-on-a-second-h100)
+[explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html#studies). The [reproduction guide](../../docs/research.md#repeat-a-seed-on-a-second-h100)
 explains how to check the two policies and their action fixtures.
 
 ## Read a report

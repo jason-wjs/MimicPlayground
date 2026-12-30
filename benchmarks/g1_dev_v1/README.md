@@ -1,6 +1,6 @@
 # G1 development replays
 
-Open [Development results](../index.html#dev) to compare policies while the
+Open [Development results](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev) to compare policies while the
 full-library CPU replays are in progress. Each row describes the **last
 eligible save** of one training run. The two **Full** columns link to
 independent [full-library results](../official_g1_v1/) for the exact
@@ -31,7 +31,7 @@ do not estimate a failure rate for unseen policies.
 
 The [Full-323K timing analysis](../g1_failure_timing_v1/) uses the same
 policy identities but includes every training motion. Inspect
-[failure counts and exposure by source](../index.html#dev/full323k/official/comparison/nominal/failed/exposure)
+[failure counts and exposure by source](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/official/comparison/nominal/failed/exposure)
 under nominal control.
 
 ### How often would a random sample catch a failure?
@@ -49,11 +49,11 @@ of finding one or more failures.
 
 | Policy and seed | Failed on fixed 512 | Failed on full library | Chance with 512 | Chance with 4,096 | Motions for 95% |
 |---|---:|---:|---:|---:|---:|
-| [BONES · XMimic Official 2](../index.html#dev/bones129k/official/2/nominal/failed/sampling) | 0 | 1 | 0.40% | 3.16% | 123,039 |
-| [BONES · MimicNow Budget30 3](../index.html#dev/bones129k/budget30/3/nominal/failed/sampling) | 0 | 3 | 1.18% | 9.19% | 81,801 |
-| [BONES · PartyMimic Budget30 2](../index.html#dev/bones129k/budget30/2/nominal/failed/sampling) | 0 | 108 | 34.82% | 96.90% | 3,542 |
-| [BONES · NablaMimic Official 1](../index.html#dev/bones129k/official/1/nominal/failed/sampling) | 10 | 1,819 | 99.93% | >99.99% | 212 |
-| [Full · XMimic Official 1](../index.html#dev/full323k/official/1/nominal/failed/sampling) | 0 | 55 | 8.35% | 50.39% | 17,145 |
+| [BONES · XMimic Official 2](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/official/2/nominal/failed/sampling) | 0 | 1 | 0.40% | 3.16% | 123,039 |
+| [BONES · MimicNow Budget30 3](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/3/nominal/failed/sampling) | 0 | 3 | 1.18% | 9.19% | 81,801 |
+| [BONES · PartyMimic Budget30 2](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/budget30/2/nominal/failed/sampling) | 0 | 108 | 34.82% | 96.90% | 3,542 |
+| [BONES · NablaMimic Official 1](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/bones129k/official/1/nominal/failed/sampling) | 10 | 1,819 | 99.93% | >99.99% | 212 |
+| [Full · XMimic Official 1](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/official/1/nominal/failed/sampling) | 0 | 55 | 8.35% | 50.39% | 17,145 |
 
 For a library of size `N` containing `F` failures, the chance that a
 uniform sample of `n` motions without replacement finds one or more is
