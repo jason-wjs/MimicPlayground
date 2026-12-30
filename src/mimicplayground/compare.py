@@ -25,6 +25,11 @@ def read(path):
 def replay(path):
     """Rebuild the metrics from private evidence, checking the saved aggregate."""
     summary = read(path / "summary.json")
+    return summary, checked_rows(path, summary)
+
+
+def checked_rows(path, summary):
+    """Verify clip measurements against the selection and reported aggregates."""
     rows = {}
     with (path / "clips.jsonl").open() as f:
         for line in f:
@@ -77,7 +82,7 @@ def replay(path):
             or not math.isclose(float(np.percentile(samples, 99)), latency["p99_ms"])
         ):
             raise ValueError("Latency differs from raw samples")
-    return summary, rows
+    return rows
 
 
 def paired(a, b, profile):

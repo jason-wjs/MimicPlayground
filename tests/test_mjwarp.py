@@ -1,0 +1,220 @@
+"""Compare tensor operations to the frozen scalar evaluator without a GPU."""
+
+from pathlib import Path
+
+import mujoco as mj
+import numpy as np
+import pytest
+
+from mimicplayground import g1, nabla, sim
+
+torch = pytest.importorskip("torch")
+from mimicplayground import mjwarp as gpu
+
+
+def sequences():
+    rng = np.random.default_rng(21)
+    x = rng.normal(size=(5, 11, 76)).astype("f")
+    for row in x.reshape(-1, 76):
+        q = rng.normal(size=4)
+        r = np.empty(9)
+        mj.mju_quat2Mat(r, q / np.linalg.norm(q))
+        row[3:12] = r
+    return x
+
+
+def test_both_goal_conventions_use_their_own_window():
+    x = sequences()
+    x[4, 3:] = x[4, 2:3]  # Clamped tail.
+    frames = torch.from_numpy(x)
+    np.testing.assert_allclose(gpu.goals(frames), g1.goal(x), atol=2e-6)
+    np.testing.assert_allclose(
+        gpu.reference(frames, frames.new_tensor(g1.Q0)), nabla.reference(x[:, :10]), atol=2e-6
+    )
+
+
+@pytest.mark.parametrize("profile", sim.PROFILES)
+def test_start_states_and_physical_randomization_match_unbatched(profile):
+    xml = Path("external/MimicNow/data/g1_description/g1_29dof.xml")
+    if not xml.is_file():
+        pytest.skip("requires G1 assets")
+    m = sim.build_model(xml)
+    x = sequences()
+    clips = [
+        (gid, seq[: n + 2], seq[0, 18:47] + 0.05) for n, (gid, seq) in enumerate(zip([17, 1, 0, 5, 634], x))
+    ]
+    a = gpu.starts(clips, profile)
+    for i, clip in enumerate(clips):
+        gid, frames, initial = clip
+        step = sim.Episode(m, frames, initial, gid, profile)
+        for key in ("kp", "kd", "friction"):
+            np.testing.assert_allclose(a[key][i], getattr(step, key), atol=1e-6)
+        for key in ("qpos", "qvel"):
+            np.testing.assert_allclose(a[key][i], getattr(step.d, key), atol=1e-6)
+        np.testing.assert_array_equal(a["delays"][i, : i + 1], step.delays)
+
+
+def test_full_pose_and_action_feedback_across_reset():
+    x = sequences()
+    frames = torch.from_numpy(x)
+    n = len(x)
+    rng = np.random.default_rng(731)
+    q = frames[:, 0, 18:47]
+    v = torch.tensor(rng.normal(size=(n, 35)), dtype=torch.float32)
+    r = frames[:, 1, 3:12].reshape(-1, 3, 3)
+    h = torch.randn(n, 10, 99)
+    q0 = q.new_tensor(g1.Q0)
+    raw = torch.zeros_like(q)
+    for t in range(2):
+        prev = h.clone()
+        h, pose = gpu.observe(h, raw, q, v, r, frames[:, t], q0, torch.tensor(t == 0))
+        for i in range(n):
+            expected = np.r_[
+                q[i].numpy() - g1.Q0,
+                v[i, 6:],
+                v[i, 3:6],
+                -r[i, 2],
+                raw[i],
+                (r[i].T @ frames[i, t, 3:12].reshape(3, 3))[:, :2].flatten(),
+            ]
+            np.testing.assert_allclose(h[i, -1], expected, atol=1e-6)
+            np.testing.assert_allclose(pose[i], np.r_[r[i].flatten(), x[i, t, 3:12], x[i, t, 18:47]])
+        torch.testing.assert_close(h[:, :-1], prev[:, 1:] if t else h[:, -1:].expand(-1, 9, -1))
+        raw = torch.randn_like(q)
+
+
+def test_cuda_replay_refuses_cpu_fallback(monkeypatch):
+    monkeypatch.setattr(sim.ort, "get_available_providers", lambda: ["CPUExecutionProvider"])
+    with pytest.raises(RuntimeError, match="CUDAExecutionProvider"):
+        gpu.DevicePolicy(Path("missing.onnx"), 8)
+
+
+@pytest.mark.parametrize(("n", "failed"), [(1, True), (4, True), (6, False)])
+def test_online_metrics_match_episode_through_the_failing_step(n, failed):
+    from types import SimpleNamespace
+
+    rng = np.random.default_rng(8)
+    x = sequences()[0]
+    b = SimpleNamespace(
+        x=x,
+        pos=rng.normal(size=(6, 14, 3)),
+        rot=sequences()[1, :6, 3:12].reshape(-1, 3, 3),
+        feet=rng.normal(size=(6, 8, 3)),
+        q=rng.normal(size=(6, 29)),
+        targets=rng.normal(size=(6, 29)),
+        ref=rng.normal(size=(6, 14, 3)),
+        saturated=3 * n,
+    )
+    b.ref[:, 0] = x[1:7, :3]
+    b.feet[:, 0, 2] = 0.005
+    expected = sim.Episode.metrics(b, n, failed)
+    total = torch.zeros((1, 8), dtype=torch.float64)
+    for t in range(n):
+        row = x[t + 1]
+        relative = (b.ref[t] - row[:3]) @ row[3:12].reshape(3, 3)
+        args = [
+            b.pos[t],
+            b.rot[t],
+            b.q[t],
+            relative,
+            row,
+            b.feet[t],
+            b.feet[t - 1],
+            b.targets[t],
+            b.targets[t - 1],
+        ]
+        sums = gpu.statistics(
+            *[torch.as_tensor(v[None]).double() for v in args], torch.tensor([3]), torch.tensor(t == 0)
+        )
+        total += sums
+    actual = gpu.metrics(total[0].tolist(), n, 6, failed)
+    assert actual.keys() == expected.keys()
+    for key, value in expected.items():
+        if value is None:
+            assert actual[key] is None
+        else:
+            assert actual[key] == pytest.approx(value, rel=2e-6, abs=1e-6)
+
+
+def test_strict_termination_thresholds_include_last_step():
+    x = torch.zeros((4, 76), dtype=torch.float64)
+    x[:, 2] = 0.75
+    z = torch.tensor([1.0, 1.0001, 0.75, 0.75], dtype=torch.float64)
+    zz = torch.tensor([0.8, 0.8, -0.80001, -0.8], dtype=torch.float64)
+    assert gpu.failed(z, zz, x).tolist() == [False, True, True, False]
+
+
+def test_compact_table_preserves_selection_and_initial_states(tmp_path):
+    # Original clip addresses must not change when compacting a sparse, permuted selection.
+    x = sequences()
+    path = tmp_path / "states.npy"
+    np.save(path, np.vstack(x))
+    bounds = [(42, 33, 38, x[3, 0, 18:47] + 0.1), (7, 11, 22, x[1, 0, 18:47])]
+    table, spans = gpu.motion_table(path, bounds)
+    assert table.shape == (16, 76)
+    for i, (gid, start, stop, init) in enumerate(spans):
+        assert gid == bounds[i][0]
+        np.testing.assert_array_equal(init, bounds[i][3])
+        np.testing.assert_array_equal(table[start:stop], np.vstack(x)[slice(*bounds[i][1:3])])
+    with pytest.raises(ValueError, match="duplicate"):
+        gpu.motion_table(path, bounds * 2)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="requires a CUDA-equipped MJWarp environment")
+def test_graph_restarts_cleanly_and_counts_final_step_failure():
+    from types import SimpleNamespace
+
+    import warp as wp
+
+    from mimicplayground.data import examples
+
+    xml = Path("external/MimicNow/data/g1_description/g1_29dof.xml")
+    if not xml.is_file():
+        pytest.skip("requires G1 assets")
+    wp.init()
+    stream = torch.cuda.Stream()
+    with torch.cuda.stream(stream), wp.ScopedStream(wp.stream_from_torch(stream)):
+        table = next(examples())[1][:8].copy()
+        table[3, 2] += 1
+        bounds = [(5, 0, 4, g1.Q0), (75, 5, 7, g1.Q0)]
+        pi = SimpleNamespace(
+            inputs={
+                "history": torch.empty(2, 10, 99, device="cuda"),
+                "goal": torch.empty(2, 730, device="cuda"),
+            },
+            outputs={"action": torch.zeros(2, 29, device="cuda")},
+            pose=False,
+            residual=False,
+            run=lambda: None,
+        )
+        replay = gpu.Replay(sim.build_model(xml), pi, table, 2, 3)
+        replay.capture(bounds, "nominal")
+        results = replay.run(bounds, "nominal")
+        assert results[5]["failed"] and results[5]["steps"] == 3
+        assert not results[75]["failed"] and results[75]["steps"] == 1
+        replay.run(bounds, "dr")
+        for gid, row in replay.run(bounds, "nominal").items():
+            assert row == pytest.approx(results[gid], abs=1e-4)
+
+
+def test_free_joint_quaternions_follow_mujoco_scalar_first_order():
+    rng = np.random.default_rng(45)
+    q = rng.normal(size=(20, 4))
+    q /= np.linalg.norm(q, axis=1, keepdims=True)
+    expected = np.empty((len(q), 9))
+    for mat, quat in zip(expected, q, strict=True):
+        mj.mju_quat2Mat(mat, quat)
+    np.testing.assert_allclose(gpu.rotation(torch.from_numpy(q)), expected.reshape(-1, 3, 3), atol=1e-12)
+
+
+def test_experimental_report_is_disjoint_from_cpu_certification():
+    from mimicplayground.catalog import BONES, for_evidence
+
+    source = {"protocol": BONES.protocol, "scope": BONES.scope, "ids_sha256": "ids"}
+    summary = gpu.report(source, [{"id": 15, "nominal": gpu.metrics([0] * 8, 3, 3, True)}], ["nominal"])
+    assert summary["diagnostic_only"]
+    assert summary["selection"] == source and summary["profiles"]["nominal"]["failed"] == 1
+    with pytest.raises(ValueError, match="protocol"):
+        for_evidence(summary["scope"], summary["protocol"])
+    with pytest.raises(ValueError, match="duplicate"):
+        gpu.report(source, [{"id": 15}, {"id": 15}], ["nominal"])

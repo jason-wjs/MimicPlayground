@@ -216,3 +216,47 @@ the earliest unresolved save (`quality_next_save_s`). The
 also supports exploratory bounds. An older gated report without
 checkpoint checks remains readable, but needs regeneration for offline
 verification of its quality timing.
+
+## Experimental MJWarp replay
+
+Keep the CPU evaluator and its pinned MuJoCo 3.7 environment for v1 scores.
+The optional GPU runner uses the same G1 XML, initialization fixture, PD
+limits, 50 Hz observation windows, four physics substeps and per-clip
+randomization. It runs the exported ONNX with FP32 CUDA inference and
+checks its native fixture before capturing a fixed-size CUDA graph. The
+motion IDs determine randomization even after sorting by length. An error
+on the final step still counts as a failure.
+
+Use a separate Python 3.12 environment with the CUDA libraries on the
+loader path. The example assumes a CUDA 13 driver and the same ONNX
+Runtime version in the CPU and GPU environments.
+
+```bash
+uv venv --python 3.12 environments/mjwarp
+GPU=$PWD/environments/mjwarp/bin/python
+uv pip install --python "$GPU" torch==2.11.0 mujoco==4.1.0 mujoco-warp==4.1.0 \
+  warp-lang==1.20.1 onnxruntime-gpu==1.32.0 pyyaml pytest
+export PYTHONPATH="$PWD/src"
+CUDA_VISIBLE_DEVICES=0 "$GPU" -m pytest -q tests/test_mjwarp.py
+
+# Set STORE to the prepared library and EXPORT to the verified checkpoint export.
+OUT=runs/gpu-dev
+CUDA_VISIBLE_DEVICES=0 "$GPU" -m mimicplayground.mjwarp "$EXPORT/policy.onnx" \
+  --store "$STORE" --out "$OUT" --split dev --profiles nominal delay20 dr --batch 512
+.venv/bin/python -m mimicplayground.backend_parity "$EXPORT/dev" "$OUT" --out "$OUT/paired.json"
+```
+
+Match `quick`, `dev` and `screen` to the corresponding CPU stages. Match
+`--split full` to a CPU `nominal` or `final` directory. The GPU profiles must
+be a subset of the CPU profiles. Keep the ONNX file and its sibling
+`policy.check.npz` together. Older CPU reports that lack a check digest
+also need their original sibling `export.json`.
+
+The paired report verifies both sets of per-clip measurements, their
+aggregate metrics and the model, fixture and motion identities. It reports
+coverage changes in percentage points, both directions of failure changes,
+and MPJPE differences and Spearman correlation on shared successes. Positive
+error deltas mean larger GPU errors. Keep all per-clip evidence private.
+GPU coverage has a separate diagnostic protocol and cannot certify CPU
+coverage. Inspect `setup_s` and `replay_s` separately and include process
+startup when timing a complete submission.
