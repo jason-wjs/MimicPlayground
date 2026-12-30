@@ -28,6 +28,22 @@ but failures rose to 17. A lower error alone cannot establish coverage.
 Replaying the original full-library batches containing the 14 Sprint-88
 Screen failures reproduced all 14 at the same failure steps.
 
+## Did an earlier save reach 99.99%?
+
+The v1 limit is 12 failures in 129,514 motions. Across **all 179
+seed 0 saves**, the smallest number of failures witnessed at any
+save was 15 for Aligned, 13 for Sprint and 13 for Sprint-88.
+This rules out both 99.99% and 100% under the
+[v1 witness rules](../../docs/protocol.md). The times to 99% and
+99.9% remain unresolved.
+
+The [witness counts](witnesses.csv) use the largest nominal failure
+count from any one verified subset per save. Subsets can overlap.
+For saves still in contention we replayed motions selected from
+seed 0 failures, including Dev and Screen, from frame zero on CPU.
+The numbers are lower bounds within this protocol. Batch composition
+can affect marginal failures. A full replay takes precedence.
+
 ## Reproduction
 
 Follow the [adapter setup](../../docs/adapters.md#flashmimic-on-bones-129k)

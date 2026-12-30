@@ -1,0 +1,4 @@
+method,seed,saves,min_witnessed_failures,last_witnessed_failures,unresolved_99,unresolved_99_9,unresolved_99_99,unresolved_100,checkpoints_sha256
+flashmimic,0,59,15,27,59,57,0,0,698f019b74edfb8941488dc87cf52a33823a87a09bda6f030ede6ccf34fec4bb
+flashmimic-sprint,0,60,13,30,60,59,0,0,22f95d69867faf8c5a9a695a65a9e92d469a53d5988783d9aed0f03cd74867bb
+flashmimic-sprint-88,0,60,13,32,60,59,0,0,c19336836e5e8ea491437275ba1bd1eb520afcb7da1a50eb0c2c565862cb36ac
