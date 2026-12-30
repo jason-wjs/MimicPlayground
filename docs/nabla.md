@@ -211,6 +211,25 @@ with `--unresolved 99.9`, `--select all` and `--batch 96`. Report how
 many saves are excluded at each threshold and the range of failures in
 this one list. Never sum counts across overlapping lists. The subset
 cannot rule out 99%, which allows 1,295 failures, or certify a pass.
+
+#### Results on earlier saves
+
+The [Official comparison](../benchmarks/official_g1_v1/#nablamimic)
+rules out both targets at all 34 saves. The table counts **earlier**
+saves only. The ranges count failures among the 576 selected motions.
+The 31 earlier saves took 17,856 replays and 3,338,903 control steps.
+Their replay times sum to 2,869.15 seconds, including time sharing a
+CPU with other evaluations.
+
+| Recipe | Seed | Earlier saves | Failures per save | Missed 99.99% | Missed 99.9% |
+|---|---:|---:|---:|---:|---:|
+| Official | 1 | 11 | 378–548 | 11 | 11 |
+| Official | 2 | 10 | 358–556 | 10 | 10 |
+| Official | 3 | 10 | 395–562 | 10 | 10 |
+
+These motions were chosen because several trained policies found
+them difficult. Applying their failure rates to the entire library
+would overstate what this test can show.
 Training revisions differ across recipes. Use these results to test
 coverage claims only.
 

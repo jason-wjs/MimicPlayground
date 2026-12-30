@@ -78,6 +78,12 @@ per-policy means. The first includes the executed part of each failure.
 | 20 ms delay | 3,781 / 4,339 / 3,795 | 30.75 | 27.15 |
 | Randomized | 3,169 / 3,795 / 3,393 | 30.02 | 26.53 |
 
+None of the 34 saved policies reached 99.9% nominal coverage. The
+[earlier checks](../../docs/nabla.md#can-any-earlier-policy-reach-999-on-bones)
+found at least 358 failures at each earlier save. The three complete
+final replays also missed 99%. The 99% target remains unresolved for
+the earlier saves.
+
 On the nominal motions completed by both policies within each seed,
 XMimic reduced local MPJPE by 41.8–45.3% relative to NablaMimic. On
 motions with shared foot contacts it reduced foot slide by 14.9–20.5%.

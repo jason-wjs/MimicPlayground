@@ -7652,57 +7652,57 @@
       "nominal_trace": [
         {
           "seconds": 346.2982099726796,
-          "failure_floor": 6,
+          "failure_floor": 548,
           "full_nominal": false
         },
         {
           "seconds": 474.73223051428795,
-          "failure_floor": 5,
+          "failure_floor": 455,
           "full_nominal": false
         },
         {
           "seconds": 604.8503449372947,
-          "failure_floor": 5,
+          "failure_floor": 397,
           "full_nominal": false
         },
         {
           "seconds": 734.2635912634432,
-          "failure_floor": 3,
+          "failure_floor": 378,
           "full_nominal": false
         },
         {
           "seconds": 863.9626762345433,
-          "failure_floor": 6,
+          "failure_floor": 450,
           "full_nominal": false
         },
         {
           "seconds": 994.029786106199,
-          "failure_floor": 6,
+          "failure_floor": 438,
           "full_nominal": false
         },
         {
           "seconds": 1124.2007157616317,
-          "failure_floor": 7,
+          "failure_floor": 425,
           "full_nominal": false
         },
         {
           "seconds": 1259.1892001479864,
-          "failure_floor": 6,
+          "failure_floor": 396,
           "full_nominal": false
         },
         {
           "seconds": 1391.0157498121262,
-          "failure_floor": 4,
+          "failure_floor": 421,
           "full_nominal": false
         },
         {
           "seconds": 1520.899687025696,
-          "failure_floor": 5,
+          "failure_floor": 413,
           "full_nominal": false
         },
         {
           "seconds": 1650.8007245473564,
-          "failure_floor": 5,
+          "failure_floor": 435,
           "full_nominal": false
         },
         {
@@ -7742,15 +7742,16 @@
         },
         "witness": {
           "saves": 11,
-          "clip_replays": 110,
-          "steps": 23453,
-          "replay_s": 45.63885051757097,
+          "replays": 22,
+          "clip_replays": 6446,
+          "steps": 1233376,
+          "replay_s": 1342.065514151007,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
             "99": 0,
-            "99.9": 0,
-            "99.99": 0,
+            "99.9": 11,
+            "99.99": 11,
             "100": 11
           }
         }
@@ -7833,52 +7834,52 @@
       "nominal_trace": [
         {
           "seconds": 379.743534874171,
-          "failure_floor": 7,
+          "failure_floor": 556,
           "full_nominal": false
         },
         {
           "seconds": 507.23984398692846,
-          "failure_floor": 5,
+          "failure_floor": 498,
           "full_nominal": false
         },
         {
           "seconds": 636.3869010731578,
-          "failure_floor": 6,
+          "failure_floor": 473,
           "full_nominal": false
         },
         {
           "seconds": 764.8503734916449,
-          "failure_floor": 6,
+          "failure_floor": 447,
           "full_nominal": false
         },
         {
           "seconds": 893.6952595859766,
-          "failure_floor": 3,
+          "failure_floor": 375,
           "full_nominal": false
         },
         {
           "seconds": 1029.1360198892653,
-          "failure_floor": 6,
+          "failure_floor": 358,
           "full_nominal": false
         },
         {
           "seconds": 1169.634754050523,
-          "failure_floor": 8,
+          "failure_floor": 474,
           "full_nominal": false
         },
         {
           "seconds": 1309.5978760011494,
-          "failure_floor": 3,
+          "failure_floor": 390,
           "full_nominal": false
         },
         {
           "seconds": 1447.093370936811,
-          "failure_floor": 6,
+          "failure_floor": 468,
           "full_nominal": false
         },
         {
           "seconds": 1585.7581398971379,
-          "failure_floor": 4,
+          "failure_floor": 408,
           "full_nominal": false
         },
         {
@@ -7918,15 +7919,16 @@
         },
         "witness": {
           "saves": 10,
-          "clip_replays": 130,
-          "steps": 41694,
-          "replay_s": 69.14034536853433,
+          "replays": 20,
+          "clip_replays": 5890,
+          "steps": 1127645,
+          "replay_s": 870.6970698572695,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
             "99": 0,
-            "99.9": 0,
-            "99.99": 0,
+            "99.9": 10,
+            "99.99": 10,
             "100": 10
           }
         }
@@ -8009,52 +8011,52 @@
       "nominal_trace": [
         {
           "seconds": 370.3421108312905,
-          "failure_floor": 6,
+          "failure_floor": 562,
           "full_nominal": false
         },
         {
           "seconds": 508.15419314056635,
-          "failure_floor": 3,
+          "failure_floor": 487,
           "full_nominal": false
         },
         {
           "seconds": 636.7146432884037,
-          "failure_floor": 3,
+          "failure_floor": 427,
           "full_nominal": false
         },
         {
           "seconds": 767.1403725072742,
-          "failure_floor": 4,
+          "failure_floor": 429,
           "full_nominal": false
         },
         {
           "seconds": 906.4586581587791,
-          "failure_floor": 5,
+          "failure_floor": 423,
           "full_nominal": false
         },
         {
           "seconds": 1043.9345827512443,
-          "failure_floor": 5,
+          "failure_floor": 421,
           "full_nominal": false
         },
         {
           "seconds": 1188.4439397193491,
-          "failure_floor": 4,
+          "failure_floor": 398,
           "full_nominal": false
         },
         {
           "seconds": 1338.4583971686661,
-          "failure_floor": 3,
+          "failure_floor": 485,
           "full_nominal": false
         },
         {
           "seconds": 1480.2967859506607,
-          "failure_floor": 5,
+          "failure_floor": 404,
           "full_nominal": false
         },
         {
           "seconds": 1619.682774797082,
-          "failure_floor": 5,
+          "failure_floor": 395,
           "full_nominal": false
         },
         {
@@ -8094,15 +8096,16 @@
         },
         "witness": {
           "saves": 10,
-          "clip_replays": 80,
-          "steps": 18042,
-          "replay_s": 32.013632357120514,
+          "replays": 20,
+          "clip_replays": 5840,
+          "steps": 1061071,
+          "replay_s": 803.1765031851828,
           "min_workers": 1,
           "max_workers": 1,
           "unique_exclusions": {
             "99": 0,
-            "99.9": 0,
-            "99.99": 0,
+            "99.9": 10,
+            "99.99": 10,
             "100": 10
           }
         }

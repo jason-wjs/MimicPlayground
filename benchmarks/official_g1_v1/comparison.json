@@ -500,12 +500,12 @@
         "99.9": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "99.99": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "100": {
           "seconds": null,
@@ -531,12 +531,12 @@
         "99.9": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "99.99": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "100": {
           "seconds": null,
@@ -562,12 +562,12 @@
         "99.9": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "99.99": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "100": {
           "seconds": null,

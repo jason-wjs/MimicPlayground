@@ -89,10 +89,21 @@ The final official NablaMimic policies missed 10, 13 and 8 motions on
 the 512-motion development set. We replayed each seed's missed motions
 on every earlier save of that seed. All 31 earlier saves failed at
 least one, ruling out perfect coverage for every saved policy across
-the three runs. The [development audit](../g1_dev_v1/bones129k.json)
-records 320 single-worker rollouts, 83,189 control steps and 146.79
+the three runs. The initial round used
+320 single-worker rollouts, 83,189 control steps and 146.79
 seconds of replay. These checks alone cannot settle the 99.99% target,
 which allows 12 failures on BONES.
+
+We then [selected 576 motions](../../docs/nabla.md#can-any-earlier-policy-reach-999-on-bones)
+using nominal failures across six final NablaMimic policies. On this
+list the 31 earlier Official saves failed 358–562 motions apiece. Each
+result alone exceeds the 129 failures allowed at 99.9%. The new check
+used 17,856 replays and 3,338,903 control steps. Replaying the entire
+library at each of those saves would schedule 1,463,324,496 steps
+before early termination. This comparison describes the work scheduled
+for complete motions. Failed trajectories can end much sooner.
+The [development audit](../g1_dev_v1/bones129k.json) charges both
+rounds and uses the larger failure count at each save.
 
 For XMimic the same idea had a different outcome. We took 24 distinct
 motions that failed under at least one condition across the six final

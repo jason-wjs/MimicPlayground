@@ -616,17 +616,29 @@ def test_full_budget30_replays_cover_six_runs_with_a_22_motion_screen():
 def test_official_nabla_candidates_have_replayed_counterexamples_on_bones():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/bones129k.json").read_bytes())["runs"]
-    for seed, earlier, motions in ((1, 11, 10), (2, 10, 13), (3, 10, 8)):
+    group = dashboard.load_group(root / "official_g1_v1/comparison.json")
+    speed = {s["run"]: s["milestones"] for s in group["speed"]}
+    checks = ((1, 11, 10, 378, 548), (2, 10, 13, 358, 556), (3, 10, 8, 395, 562))
+    steps = replays = 0
+    for seed, earlier, motions, lo, hi in checks:
         row = next(
             r for r in rows if (r["method"], r["seed"], r["recipe"]) == ("nablamimic", seed, "official")
         )
         trace = row["nominal_trace"]
         assert len(trace) == earlier + 1
-        assert all(point["failure_floor"] > 0 for point in trace)
+        assert trace[-1]["full_nominal"] and trace[-1]["failure_floor"] > 1295
+        bounds = [point["failure_floor"] for point in trace[:-1]]
+        assert (min(bounds), max(bounds)) == (lo, hi)
+        milestones = speed[f"nablamimic-official-s{seed}"]
+        assert all(milestones[k]["status"] == "not_reached" for k in ("99.9", "99.99", "100"))
+        assert milestones["99"]["status"] == "unresolved"
         witness = row["subset_costs"]["witness"]
         assert witness["saves"] == earlier
-        assert witness["clip_replays"] == earlier * motions
+        assert witness["clip_replays"] == earlier * (motions + 576)
         assert witness["min_workers"] == witness["max_workers"] == 1
+        steps += witness["steps"]
+        replays += witness["clip_replays"]
+    assert (replays, steps) == (320 + 17_856, 83_189 + 3_338_903)
 
 
 def test_bones_cross_condition_witnesses_account_for_unsuccessful_screening():
