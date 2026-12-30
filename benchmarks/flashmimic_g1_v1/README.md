@@ -61,10 +61,18 @@ is private. Its SHA-256 is
 | 2 | 289 | 285 | 276 | 9 | 13 |
 | 3 | 344 | 336 | 333 | 3 | 11 |
 
-Only CPU failures count toward v1. All three checks exceeded the
-129 failures allowed at 99.9%. The targeted subset cannot estimate
-library-wide failure rates. CPU witness batches used 96 motions and
-can differ from the original full-library batches.
+Only CPU failures count toward v1. We used this list to check other
+saves still in contention, with fresh CPU rollouts from frame zero.
+For every one of the **180 formal saves**, at least one CPU subset
+exceeded the 129 failures allowed at 99.9%. The smallest verified lower
+bounds across the 60 saves per seed were 183, 235 and 229. This rules
+out an earlier 99.9%, 99.99% or perfect pass under the v1 witness rules.
+The time to 99% remains unresolved.
+
+The [witness counts](witnesses.csv) include the saved checkpoint ledger
+digest for each run. The targeted subset cannot estimate library-wide
+failure rates. CPU witness batches used 96 motions and can differ from
+the original full-library batches. A complete CPU score takes precedence.
 
 ## Choosing a recipe
 
