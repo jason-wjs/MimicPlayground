@@ -78,6 +78,45 @@ XMimic finished Screen in every seed by 10 minutes. At 30 minutes,
 FlashMimic had the lowest local error on common successes. XMimic
 had less than half its root drift. Screen cannot certify full coverage.
 
+### Does training with delay help?
+
+We kept **Sprint-88**. With a fixed 20 ms delay, the variant failed
+on fewer motions in all three seeds. Without delay, horizontal drift
+exceeded the 5% regression limit in every seed. On nominal successes
+shared by each pair, drift increased by 16.1%, 10.9% and 17.1% on CPU
+Dev and by 15.6%, 7.9% and 20.7% on GPU BONES.
+
+Each arrow goes from Sprint-88 to the [delay variant](../../docs/adapters.md#flashmimic-on-bones-129k).
+The probability of a 20 ms command delay throughout an episode rose
+from 0 to 15% during training. Within each seed the two policies trained
+on the same physical H100. All six formal runs kept physical randomization,
+used all 129,514 motions and recorded 60 saves in 30 minutes.
+
+| Replay | Profile | Failures | MPJPE (mm) | Root XY (cm) | Target rate (rad/s) | Foot sliding (cm/s) |
+|---|---|---:|---:|---:|---:|---:|
+| CPU Dev | Nominal | 1 → 1 | 11.83 → 12.16 | 8.43 → 9.71 | 2.56 → 2.53 | 1.99 → 1.93 |
+| CPU Dev | 20 ms | 5 → 2 | 17.50 → 13.44 | 10.54 → 7.38 | 5.27 → 2.68 | 4.04 → 2.05 |
+| CPU Dev | DR | 2 → 2 | 13.18 → 12.98 | 7.65 → 8.28 | 2.98 → 2.62 | 2.89 → 2.49 |
+| CPU Screen | Nominal | 14 → 10 | 12.58 → 12.52 | 8.86 → 10.19 | 2.54 → 2.49 | 2.00 → 1.94 |
+| GPU BONES | Nominal | 417 → 351 | 12.11 → 12.21 | 8.58 → 9.90 | 2.51 → 2.46 | 1.94 → 1.88 |
+| GPU BONES | 20 ms | 825 → 478 | 16.75 → 13.49 | 10.63 → 7.36 | 4.96 → 2.58 | 3.65 → 1.98 |
+| GPU BONES | DR | 634 → 438 | 13.48 → 13.13 | 7.66 → 8.14 | 2.91 → 2.53 | 2.75 → 2.40 |
+
+The table shows medians of seeds 1–3. Failures count all motions.
+Accuracy and control use the same successes across both recipes,
+all three seeds and all profiles within each split. That leaves
+500 of 512 Dev motions, 4,066 of 4,096 Screen motions and 127,117 of
+129,514 BONES motions. Foot sliding requires contact in every replay.
+
+The median hides a reversal. Seed 1 improved from 12 to 10 failures
+on CPU Screen, yet went from 252 to 470 in the full nominal GPU replay.
+It lost 299 successes and recovered 81 failures. These are different
+backends and selections. See the [per-seed results](delay.csv) for
+both counts, the paired checks and separate seed 0 calibration.
+BONES here uses ordered MJWarp, batch 4,096 and EPA capacity 128.
+We replayed each pair in the same process. Ordered reruns
+can differ from the [original GPU results](../mjwarp_g1/).
+
 ### Finding counterexamples with MJWarp
 
 After training, we replayed all three final ONNX policies in
