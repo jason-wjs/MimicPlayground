@@ -101,6 +101,22 @@ def test_full_xmimic_three_seed_overlap_distinguishes_early_and_late_failures():
     assert decode["windows"][-1] == [0, 0, 0, 0]
     assert sum(i * n for i, n in enumerate(decode["full"])) == 49 + 73 + 56
 
+    policies = sorted(
+        (r for r in dev["runs"] if (r["method"], r["recipe"]) == ("xmimic", "official") and r["seed"]),
+        key=lambda r: r["seed"],
+    )
+    assert [r["seed"] for r in policies] == [1, 2, 3]
+    for profile, histogram, failures in [
+        ("nominal", [323313, 89, 6, 31], [55, 75, 64]),
+        ("delay20", [321927, 1084, 301, 127], [529, 845, 693]),
+        ("dr", [322916, 372, 96, 55], [241, 247, 241]),
+    ]:
+        blocks = row["failure_overlap"][profile].values()
+        assert [sum(b["full"][i] for b in blocks) for i in range(4)] == histogram
+        assert sum(histogram) == 323439
+        assert sum(i * n for i, n in enumerate(histogram)) == sum(failures)
+        assert [sum(b["failed"] for b in r["failure_timing"][profile].values()) for r in policies] == failures
+
 
 def test_full_xmimic_start_population_reconciles_each_seed_with_its_paired_prefixes():
     root = COHORTS.parents[1]

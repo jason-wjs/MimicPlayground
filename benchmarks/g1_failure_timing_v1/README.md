@@ -43,6 +43,26 @@ last at least one second. Seven are shorter than two seconds. A clip
 can share a source recording with others, so this comparison cannot
 establish how often failures recur on unseen recordings.
 
+### How often does the same motion fail under a perturbation?
+
+For each condition, count the number of seeds that fail each of the
+323,439 motions. Each row uses the same three final policies. A motion
+that fails in every seed contributes once to the **3 seeds** column
+and three times to the last column.
+
+| Condition | 0 seeds | 1 seed | 2 seeds | 3 seeds | Failed policy and motion pairs |
+|---|---:|---:|---:|---:|---:|
+| Nominal | 323,313 | 89 | 6 | 31 | 194 |
+| 20 ms delay | 321,927 | 1,084 | 301 | 127 | 2,067 |
+| Randomized dynamics | 322,916 | 372 | 96 | 55 | 729 |
+
+Under fixed delay, 1,512 distinct motions failed at least once and
+127 failed for all three seeds. On Motion Decode alone, 106 of the
+1,161 affected motions failed for all three. The
+[per-source counts](xm-official-overlap.json) group failures by
+condition. To identify a new failure on a previously successful
+motion, [match outcomes across conditions](../../docs/stress-overlap.md).
+
 ### How much of the difference is exposure?
 
 | Seed | Source | Failed / motions | Simulated hours | Failures per hour | Failed by 1 s / eligible | Failed by 2 s / eligible |
