@@ -61,6 +61,18 @@ def require_policy(stamp, failed, policy, earlier):
         raise ValueError("Replay does not match the certified first pass or the ranked final policy")
 
 
+def checked_replay(path, policy, earlier, identity, lengths, methods):
+    manifest, _, source = policy
+    run = read(path.parents[2] / "run.json")
+    if (run["commit"], run["adapter_sha256"]) != (source["upstream"], source["adapter_sha256"]):
+        raise ValueError("Training implementation differs from the comparison report")
+    stamp, env, failed, metrics = nominal_progress._load(path, identity, lengths, methods)
+    if env != {k: manifest[k] for k in IDENTITY}:
+        raise ValueError("Different library or evaluator")
+    require_policy(stamp, int(failed.sum()), policy, earlier)
+    return stamp, failed, metrics
+
+
 def collect(store, method, reports, series):
     ranked = {}
     for path in reports:
@@ -70,7 +82,6 @@ def collect(store, method, reports, series):
     identity, bounds = nominal_progress.selection(store, "full", False)
     lengths = {i: end - start - 1 for i, start, end, _ in bounds}
     del bounds
-    runtime = {k: manifest[k] for k in IDENTITY}
     if len(series) != len(RULES["formal_seeds"]):
         raise ValueError("Expected three triples ordered by seed")
     flags, measurements, passes, methods = [], [], [], {}
@@ -81,13 +92,7 @@ def collect(store, method, reports, series):
             raise ValueError("The first pass and last save need the same training ledger")
         failures, errors = [], []
         for index, (path, policy) in enumerate(zip((a, b, c), (official, budget, budget), strict=True)):
-            run = read(path.parents[2] / "run.json")
-            if (run["commit"], run["adapter_sha256"]) != (policy[2]["upstream"], policy[2]["adapter_sha256"]):
-                raise ValueError("Training implementation differs from the comparison report")
-            stamp, env, failed, metrics = nominal_progress._load(path, identity, lengths, methods)
-            if env != runtime:
-                raise ValueError("Different library or evaluator")
-            require_policy(stamp, int(failed.sum()), policy, index == 1)
+            stamp, failed, metrics = checked_replay(path, policy, index == 1, identity, lengths, methods)
             if index == 1:
                 passes.append(stamp)
             failures.append(failed)

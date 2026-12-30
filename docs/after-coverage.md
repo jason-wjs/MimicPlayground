@@ -425,3 +425,36 @@ As a separate sensitivity check, repeat the [two-reference analysis](#does-the-c
 for MimicNow with its three Official final policies and the same
 Budget30 saves. This puts the methods on the same analysis protocol,
 with each method's own set of common successes.
+
+### Rebuild the cross-tracker counts
+
+Use one Budget30 report and its six private run directories. The report
+must record the first certified pass separately from the last save for
+every run. The command checks both checkpoint hashes and the identities
+of the exported policies, the motion selection and evaluator. It reads
+existing measurements and writes no per-motion data.
+
+```bash
+.venv/bin/python -m tools.shared_gains \
+  --report benchmarks/budget30_g1_v1/comparison.json --store "$BONES_STORE" \
+  "$X1" "$X2" "$X3" "$M1" "$M2" "$M3" --out runs/bones-shared-gains.json
+```
+
+The first method supplied gives the rows, the other method the columns.
+The 7 × 7 table `bins` retains the strictest threshold met in every seed.
+Read both axes in the same order.
+
+| Index | Local MPJPE in the last save, relative to the first pass |
+|---:|---|
+| 0 | Lower by at least 5 mm at every seed |
+| 1 | Lower by at least 2 mm at every seed, falls short of 5 mm in at least one seed |
+| 2 | Lower by at least 1 mm at every seed, falls short of 2 mm in at least one seed |
+| 3 | Mixed direction, tie or a change smaller than 1 mm in at least one seed |
+| 4 | Higher by at least 1 mm at every seed, falls short of 2 mm in at least one seed |
+| 5 | Higher by at least 2 mm at every seed, falls short of 5 mm in at least one seed |
+| 6 | Higher by at least 5 mm at every seed |
+
+Each motion in the common set occupies exactly one cell. For example,
+the upper left 2 × 2 corner counts improvements of at least 2 mm for
+both trackers in all seeds. `means` follows method order, then seed
+order. Each pair gives the first pass followed by the last save.
