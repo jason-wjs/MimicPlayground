@@ -16,9 +16,10 @@ h1{font-size:clamp(18px,2vw,24px);font-weight:550;letter-spacing:-.045em;margin:
 .board{display:grid;grid-template-columns:39% 61%;margin-top:32px}
 input{position:absolute;clip-path:inset(50%)}
 figure{grid-area:1/2;margin:auto 0;position:relative}
-img{display:block;width:100%;height:auto;mask-image:linear-gradient(90deg,#0003,#000 85%)}
-.ruler{height:13px;border-top:1px solid var(--dim);background:repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 10%) top/100% 100%,repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 1%) top/100% 42%;background-repeat:no-repeat}
-figure:after{content:"";position:absolute;right:0;top:3%;bottom:-4px;width:3px;background:var(--hot)}
+figure img{display:block;width:100%;height:auto}
+figcaption{font-size:12px;color:var(--dim);margin-top:9px}
+.ruler{height:13px;border-top:1px solid var(--dim);background:repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 22.6%) top/100% 100%,repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 2.26%) top/100% 42%;background-repeat:no-repeat}
+figure:after{content:"";position:absolute;right:0;top:3%;height:calc(100% - 45px);width:3px;background:var(--hot)}
 figure:before{content:"";position:absolute;right:-12px;top:3%;border:7px solid transparent;border-top-color:var(--hot);border-left-color:var(--hot)}
 .record{grid-area:1/1;align-self:center}
 h2{font-size:26px;letter-spacing:-.04em;margin:0}

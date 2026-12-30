@@ -4,7 +4,7 @@ import csv
 import re
 from statistics import median
 
-from tools.build_site import ROOT, build, chart, results
+from tools.build_site import ASSETS, CREDIT, ROOT, build, chart, results
 
 
 def test_published_site(tmp_path):
@@ -13,10 +13,15 @@ def test_published_site(tmp_path):
     explorer = (tmp_path / "explorer.html").read_text()
     rows = {key.lower(): value for key, value in results(explorer).items()}
     assert (
-        explorer.split("</header>", 1)[1]
+        explorer.replace(CREDIT, "", 1).split("</header>", 1)[1]
         == (ROOT / "benchmarks/index.html").read_text().split("</header>", 1)[1]
     )
-    for path in ["style.css", "g1.webp", "UNITREE-LICENSE.txt"]:
+    for page in (home, explorer):
+        assert 'rel="icon" href="icon.svg"' in page and CREDIT.strip() in page
+    assert "img-src 'self'" in explorer
+    # The runner is the policy behind the headline time.
+    assert f"seed 3 after {rows['xmimic'][2][0]['seconds']:.2f} s" in home
+    for path in ASSETS:
         assert path in home and (tmp_path / path).stat().st_size
     base = ROOT / "benchmarks/budget30_g1_v1/comparison"
     with (base / "fixed_budget.csv").open() as f:
