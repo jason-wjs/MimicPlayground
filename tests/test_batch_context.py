@@ -200,3 +200,33 @@ def test_full_batch_includes_the_neighbors_and_reproduces_all_three_larger_scree
     assert all(r["matches_larger"] == r["tested"] == 1 and not r["matches_smaller"] for r in rows)
     assert sum(r["steps"] for r in rows) == 332664
     assert all(r["clips"] == 96 and r["batches"] == 1 and not r["legacy"] for r in rows)
+
+
+def check_before_results(name):
+    d = result("before", name, "bones129k")
+    assert d["lists"] == []
+    dev = read(Path(__file__).resolve().parents[1] / "benchmarks/g1_dev_v1/bones129k.json")
+    rows = []
+    for run in d["runs"]:
+        (match,) = [t for t in dev["runs"] if all(t[k] == run[k] for k in ("method", "seed", "recipe"))]
+        trace = match["nominal_trace"]
+        first, pending = audit.before(trace)
+        assert run["first_pass"] == first
+        positions = [check["save"] for check in run["checks"]]
+        # A later complete replay may have superseded the original subset.
+        assert set(pending) <= set(positions)
+        assert sorted(set(positions)) == positions
+        assert all(0 < i < first and trace[i - 1]["failure_floor"] > 0 for i in positions)
+        rows.extend(run["checks"])
+    return rows
+
+
+def test_batch_context_confirms_the_initial_seven_certified_first_passes():
+    checks = check_before_results("bones-before.json")
+    assert len(checks) == 73
+    assert sum(r["selected"] for r in checks) == 6866
+    assert sum(r["selected"] == 1 for r in checks) == 5
+    assert all(r["legacy"] and r["clips"] == 96 and r["batches"] == 1 for r in checks)
+    assert all(0 < r["tested"] == r["failed"] for r in checks)
+    assert sum(r["tested"] for r in checks) == 98
+    assert sum(r["steps"] for r in checks) == 1247675

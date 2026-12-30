@@ -335,6 +335,33 @@ size and membership together. They cannot isolate the source of the
 numerical change or establish a preferred batch size for other policies.
 See the [replay commands](../../docs/queue.md#check-a-counterexample-in-its-full-library-batch).
 
+#### Did each early exclusion before a BONES pass hold up?
+
+For the [first seven certified passes](batch-context/bones-before.json),
+**all 73 earlier subset exclusions reproduced**. The first selected
+batch at each save contained at least one previously failing motion
+that failed again. Five saves had just one such candidate. Two other
+earlier saves already had complete nominal replays and needed no check.
+
+| Recipe | Policy | First passing save | Subset saves checked | Failure candidates | Tested | Failed again | Control steps |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Official | XMimic 1 | 19 | 18 | 1,092 | 29 | 29 | 320,169 |
+| Official | XMimic 3 | 18 | 17 | 1,045 | 25 | 25 | 336,226 |
+| Official | MimicNow 2 | 8 | 7 | 1,855 | 8 | 8 | 64,353 |
+| Budget30 | XMimic 1 | 2 | 1 | 18 | 1 | 1 | 16,796 |
+| Budget30 | XMimic 2 | 4 | 2 | 17 | 4 | 4 | 46,141 |
+| Budget30 | XMimic 3 | 3 | 1 | 17 | 2 | 2 | 22,004 |
+| Budget30 | MimicNow 1 | 28 | 27 | 2,822 | 29 | 29 | 441,986 |
+
+A candidate is one previously failed motion at one save. We repeated
+98 of the 6,866 candidates. The other 6,768 remain untested in their
+full batches. Including neighboring motions, the check used 7,008
+rollouts and 1,247,675 control steps. All 73 saves had at least one
+older evidence file without evaluator hashes or a NumPy version.
+The new runs record the evaluator hashes. They independently verify
+exclusions at **100%** only. These counts cannot establish the full
+failure totals or a general rate of agreement.
+
 ### Do failures from the official recipe transfer to longer runs?
 
 We kept the same 16 motions from the official XMimic runs and replayed
