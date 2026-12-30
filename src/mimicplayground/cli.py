@@ -125,6 +125,13 @@ def main():
     c = sub.add_parser("archive", help="Copy a completed training run to private storage or verify a copy")
     c.add_argument("run", type=Path)
     c.add_argument("--to", type=Path, help="Fresh destination. Omit to verify an existing archive")
+    c = sub.add_parser("archive-replay", help="Preserve or verify private published CPU replay evidence")
+    c.add_argument("run", type=Path)
+    c.add_argument("--to", type=Path, help="New snapshot directory. Omit to verify a snapshot")
+    c.add_argument("--link-root", type=Path, help="Allow links only to verified files below this directory")
+    c.add_argument("--reuse", type=Path, action="append", default=[], help="Another persistent run to search")
+    c.add_argument("--max-copy-mib", type=int, help="Limit new file content, excluding the manifest")
+    c.add_argument("--expect", help="Previously recorded SHA-256 of the private replay manifest")
     c = sub.add_parser("audit-training", help="Read and verify completed training runs in place")
     c.add_argument("runs", type=Path, nargs="+")
     c.add_argument("--expect", type=Path, help="Check against an earlier aggregate training inventory")
@@ -415,6 +422,10 @@ def main():
         from .archive import publish, verify
 
         result = publish(a.run, a.to) if a.to else verify(a.run)
+    elif a.cmd == "archive-replay":
+        from .replay_archive import archive
+
+        result = archive(a)
     elif a.cmd == "audit-training":
         from .archive import audit
 

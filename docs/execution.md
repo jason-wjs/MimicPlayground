@@ -308,6 +308,50 @@ ranked tables.
 
 Use a completed local training run and a private destination outside it. The first command checks the timed saves in order, inventories top-level files and the entire `weights/` subtree, copies and reads back every byte, and renames the verified staging directory into place. A repeated invocation verifies the existing destination and refuses to overwrite a mismatch. Keep the reported manifest SHA-256 with your experiment ledger. CPU replay can add `eval/` to the durable copy without changing the training inventory. The archive excludes evaluation directories, external datasets, toolchains and caches. Preserve those separately where authorized. Keep these private artifacts out of public reports.
 
+### Preserve the inputs to a CPU report
+
+Use `archive-replay` on a trusted private experiment directory. The
+default snapshot is self-contained for the selected run. It records
+timed weights, the run and checkpoint ledgers, training metrics, available
+training logs and configuration, and the exports and raw evidence for
+each published replay stage. Unfinished journals, temporary directories,
+external motion stores, nomination files and separate latency repetitions
+remain outside this snapshot. Preserve those separately when needed.
+
+```sh
+snapshot="$PERSISTENT/replay-copy"
+.venv/bin/mplay archive-replay "$RUN" --to "$snapshot"
+# Keep the reported manifest_sha256 outside the snapshot.
+.venv/bin/mplay archive-replay "$snapshot" --expect "$DIGEST"
+```
+
+When the weights or earlier evaluations already live on durable storage,
+use an explicitly trusted root. The example below limits new file
+content to 512 MiB plus a private manifest.
+
+```sh
+snapshot="$PERSISTENT/replay-view"
+.venv/bin/mplay archive-replay "$RUN" --to "$snapshot" \
+  --link-root "$PERSISTENT" --reuse "$PERSISTENT/previous-run" --max-copy-mib 512
+.venv/bin/mplay archive-replay "$snapshot" --link-root "$PERSISTENT" --expect "$DIGEST"
+```
+
+This version depends on the existing files. Keep their absolute paths
+stable and treat them as read-only. Only a byte-identical file below
+the specified root can be linked. Each optional `--reuse` directory
+uses the same relative filenames as the original run. A mismatched
+candidate or a link back to a scratch disk outside that root forces
+a copy. Set `--max-copy-mib 0` to allow links only. Verification reads
+the files again, including linked targets. For an independent portable
+copy, pass a verified view as the source of another snapshot without
+`--link-root`.
+
+Use the snapshot as the run argument to `mplay report`. The archive
+checks bytes and the connection between each export and its weights.
+Only the reporting step recomputes the scores. Finish scoring before
+publishing a snapshot, or repeat into a fresh destination when new
+stages become available. Keep the snapshot and manifest private.
+
 ### Audit a collection without copying the weights
 
 For runs already on durable storage, supply one copy of each completed
