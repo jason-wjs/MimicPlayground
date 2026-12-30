@@ -360,3 +360,20 @@ This check describes persistence on that group. A clean intermediate
 save for those motions leaves full-library coverage unknown. Counts
 are over saved policies, with no interpolation between measurements.
 No new rollout from this study can change a published score.
+
+Run from a checkout with all timed weights and ONNX exports present.
+The first pass in the reference run must already be certified. The
+last save must have a complete three-condition replay.
+
+```sh
+export CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+.venv/bin/python -m tools.late_failures --reference "$MN3" \
+  --store "$BONES_STORE" --xml "$XML" "$MN1" "$MN2" "$MN3" \
+  > runs/mimicnow-late-failures.json
+```
+
+`first_failure` counts the first observed failure within this interval.
+`suffix_start` counts the first save of the final uninterrupted failure
+sequence. Its sum is the number of selected motions failing at the last
+save. The `failed_saves` histogram starts with motions that never failed.
+The replay cost counts only fresh batches and includes their neighbors.
