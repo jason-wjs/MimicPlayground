@@ -3,7 +3,7 @@
 import json
 import math
 
-from . import final_pairs
+from . import final_pairs, recipe_strata
 from .compare import RULES
 from .recipe_consistency import MINIMUM_MM
 
@@ -35,6 +35,38 @@ def _collapse(rows, width):
     return cells
 
 
+def _verify_bins(rows):
+    _check(isinstance(rows, list) and len(rows) == WIDTH)
+    _check(all(isinstance(r, list) and len(r) == WIDTH for r in rows))
+    _check(all(type(v) is int and v >= 0 for row in rows for v in row))
+
+
+def _strata(data):
+    groups = data["duration_height"]
+    _check(
+        isinstance(groups, list) and len(groups) == len(recipe_strata.DURATION) * len(recipe_strata.HEIGHT)
+    )
+    totals = [[0] * WIDTH for _ in range(WIDTH)]
+    result = {str(k): {"lower": [], "higher": []} for k in MINIMUM_MM}
+    for group in groups:
+        _check(isinstance(group, dict) and set(group) == {"clips", "bins"})
+        bins = group["bins"]
+        _verify_bins(bins)
+        common = sum(map(sum, bins))
+        _check(type(group["clips"]) is int and common <= group["clips"])
+        for i, row in enumerate(bins):
+            for j, n in enumerate(row):
+                totals[i][j] += n
+        for width, minimum in enumerate(reversed(MINIMUM_MM), 1):
+            table = _collapse(bins, width)
+            for key, k in (("lower", 0), ("higher", 2)):
+                result[str(minimum)][key].append(
+                    [common, sum(table[k]), sum(row[k] for row in table), table[k][k]]
+                )
+    _check(totals == data["bins"] and sum(r["clips"] for r in groups) == data["clips"])
+    return result
+
+
 def _means(means, population, common):
     _check(isinstance(means, dict) and set(means) == {"mpjpe_mm", "root_xy_cm"})
     for metric in ("mpjpe_mm", "root_xy_cm"):
@@ -61,8 +93,7 @@ def attach(data, studies, groups, ranked):
     n, common = data["clips"], data["common"]
     _check(type(n) is int and type(common) is int and 0 <= common <= n)
     rows = data["bins"]
-    _check(len(rows) == WIDTH and all(len(r) == WIDTH for r in rows))
-    _check(all(type(v) is int and v >= 0 for row in rows for v in row))
+    _verify_bins(rows)
     _check(sum(map(sum, rows)) == common)
     means = data["means"]
     _check(len(means) == 2 if common else means is None)
@@ -95,8 +126,10 @@ def attach(data, studies, groups, ranked):
     _check(data["policies_sha256"] == digest)
     target = groups[scope].setdefault("shared_gains", [])
     _check(all(x["recipe"] != recipe or set(x["methods"]) != set(names) for x in target))
+    extra = {"duration_height": _strata(data)} if "duration_height" in data else {}
     target.append(
         {
+            **extra,
             "recipe": recipe,
             "methods": names,
             "common": common,

@@ -52,6 +52,21 @@ def test_joint_bins_record_the_weakest_change_in_all_three_seeds():
     assert json.loads(json.dumps(data, allow_nan=False)) == data
 
 
+def test_conditioning_keeps_all_motion_counts_and_both_axes_in_every_bin():
+    groups = np.array([0, 0, 2, 2, 4, 8, 9, 15, 15, 3])
+    raw = shared_gains.summarize(*example(), groups)
+    rows = raw["duration_height"]
+    assert len(rows) == 16 and sum(r["clips"] for r in rows) == 10
+    assert sum(np.asarray(r["bins"]) for r in rows).tolist() == raw["bins"]
+    assert rows[0]["bins"][0][2] == rows[0]["bins"][1][0] == 1
+    assert rows[15]["bins"][2][0] == rows[15]["bins"][4][3] == 1
+    assert rows[3]["clips"] == 1 and np.sum(rows[3]["bins"]) == 0
+    assert rows[1]["clips"] == 0 and np.sum(rows[1]["bins"]) == 0
+    for bad in (groups[:-1], -groups, groups + 1, groups.astype(float)):
+        with pytest.raises(ValueError, match="indices"):
+            shared_gains.summarize(*example(), bad)
+
+
 def test_reversing_tracker_order_transposes_the_counts():
     failed, errors = example()
     ab = shared_gains.summarize(failed, errors)
@@ -130,6 +145,36 @@ def replays(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(shared_gains.nominal_progress, "_load", lambda path, *_: loaded[path])
     return roots, manifest
+
+
+def test_by_start_matches_the_same_ranked_library(replays, tmp_path, monkeypatch):
+    roots, manifest = replays
+    path = tmp_path / "cells.json"
+
+    def groups(store, reference):
+        assert store == tmp_path and reference is manifest
+        return np.zeros(10, int)
+
+    monkeypatch.setattr(shared_gains.recipe_strata, "groups", groups)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "gains",
+            "--by-start",
+            "--store",
+            str(tmp_path),
+            "--report",
+            "report",
+            "--out",
+            str(path),
+            *map(str, roots),
+        ],
+    )
+    shared_gains.main()
+    row = read(path)
+    assert row.pop("duration_height")[0] == {"clips": 10, "bins": row["bins"]}
+    assert row == shared_gains.collect("report", tmp_path, roots)
 
 
 def test_private_measurements_are_sorted_by_seed_and_leak_no_paths(replays, tmp_path, monkeypatch):

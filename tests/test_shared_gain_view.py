@@ -61,6 +61,45 @@ def test_view_reduces_each_table_and_minimizes_embedded_identifiers(sample):
         shared_gain_view.attach(data, studies, groups, {})
 
 
+def test_strata_keep_only_the_public_counts_and_reconcile_the_complete_matrix(sample):
+    import numpy as np
+
+    data, studies, groups = sample
+    indices = np.array([0, 0, 2, 2, 4, 8, 9, 15, 15, 3])
+    data.update(summarize(*example(), indices))
+    shared_gain_view.attach(data, studies, groups, {})
+    (report,) = groups["bones129k"]["shared_gains"]
+    strata = report["duration_height"]
+    # Each row gives eligible, XMimic, MimicNow, and both. The same cell may contribute at several cutoffs.
+    assert strata["1"]["lower"][0] == [2, 2, 2, 2]
+    assert strata["5"]["lower"][0] == [2, 1, 1, 0]
+    assert strata["2"]["higher"][9] == [1, 1, 1, 1]
+    assert strata["1"]["lower"][3] == [0] * 4
+    assert sum(x[3] for x in strata["1"]["lower"]) == 3
+
+    for case in ("total", "size", "negative", "float", "clip_count", "type", "group_count"):
+        bad = deepcopy(data)
+        cells = bad["duration_height"]
+        if case == "total":
+            cells[0]["bins"][0][2] -= 1
+            cells[0]["bins"][1][2] += 1
+        elif case == "size":
+            cells[1]["bins"].pop()
+        elif case == "negative":
+            cells[1]["bins"][0][2] = -1
+        elif case == "float":
+            cells[0]["bins"][1][0] = 1.0
+        elif case == "clip_count":
+            cells[0]["clips"] -= 1
+            cells[3]["clips"] += 1
+        elif case == "type":
+            cells[1]["clips"] = False
+        else:
+            cells.pop()
+        with pytest.raises(ValueError, match="gains"):
+            shared_gain_view.attach(bad, studies, {"bones129k": {}}, {})
+
+
 def test_reject_unexpected_content_in_released_metric_arrays(sample):
     data, studies, groups = sample
     data["means"][0]["name"] = "private"
