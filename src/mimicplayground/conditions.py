@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from . import method_pairs, pair_decisions
+from . import method_pairs, pair_decisions, stress_overlap
 from .catalog import for_scope
 from .compare import IDENTITY, RULES, replay
 from .sim import PROFILES
@@ -238,7 +238,9 @@ def _check_repeats(data, points, n, common):
                 raise ValueError("MPJPE range requires shared successes")
 
 
-def collect(paths, manifest, points, *, frontier=(), include_decisions=False, first_passes=None):
+def collect(
+    paths, manifest, points, *, frontier=(), include_decisions=False, first_passes=None, include_stress=False
+):
     spec = for_scope(manifest["scope"])
     if (
         not paths
@@ -291,6 +293,7 @@ def collect(paths, manifest, points, *, frontier=(), include_decisions=False, fi
     if pairs:
         schema = WITH_DECISIONS if samples else WITH_PAIRS
     inputs = pair_decisions.collect(pairs, repeats, failed, samples) if samples else []
+    stress = stress_overlap.collect(groups, failed) if include_stress else {}
     return checked(
         {
             "schema": schema,
@@ -298,6 +301,7 @@ def collect(paths, manifest, points, *, frontier=(), include_decisions=False, fi
             **({"decision_inputs": inputs} if inputs else {}),
             **({"method_pairs": pairs} if pairs else {}),
             **({"repeatability": repeats} if repeats else {}),
+            **({"stress_overlap": stress} if stress else {}),
             **({"earlier": earlier} if earlier else {}),
             "manifest_sha256": _stamp(manifest),
             "common": int(common.sum()),
@@ -382,6 +386,8 @@ def checked(data, manifest, points, *, frontier=()):
         fields.add("method_pairs")
     if has_repeats:
         fields.add("repeatability")
+        if "stress_overlap" in data:
+            fields.add("stress_overlap")
     if has_earlier:
         fields.add("earlier")
     if (
@@ -442,4 +448,6 @@ def checked(data, manifest, points, *, frontier=()):
                 raise ValueError("No common trajectories for a paired change")
     if n - common > max_excluded:
         raise ValueError("Too few shared completions for these outcomes")
+    if "stress_overlap" in fields:
+        stress_overlap.check(data, n)
     return data

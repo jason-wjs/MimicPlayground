@@ -105,6 +105,7 @@ def common_shift(before, after, added_failures):
     if not after or not 0 <= before["common"] - after["common"] <= added_failures:
         raise ValueError("Inconsistent common motion count")
     _preserved(before.get("repeatability", {}), after.get("repeatability", {}), "seed outcomes")
+    _preserved(before.get("stress_overlap", {}), after.get("stress_overlap", {}), "stress outcomes")
     _preserved(before.get("after_coverage", {}), after.get("after_coverage", {}), "first-pass comparison")
     for key in ("method_pairs", "decision_inputs"):
         old, new = ({tuple(p["methods"]): p for p in c.get(key, [])} for c in (before, after))

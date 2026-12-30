@@ -117,7 +117,9 @@ def _earlier_frontier(root, last, frontier, device):
     return records
 
 
-def release(out, roots, result, baseline, *, paired_conditions=False, timing_sources=None):
+def release(
+    out, roots, result, baseline, *, paired_conditions=False, timing_sources=None, include_stress=True
+):
     if result["scope"] == "smoke" or out.exists():
         raise ValueError("Use a fresh release directory and real runs")
     dataset = for_scope(result["scope"])
@@ -218,6 +220,7 @@ def release(out, roots, result, baseline, *, paired_conditions=False, timing_sou
                 frontier=result["pareto"],
                 include_decisions=True,
                 first_passes=first,
+                include_stress=include_stress,
             )
             pair_decisions.attach(panel, pairs)
             save(dest / "conditions.json", panel["conditions"])

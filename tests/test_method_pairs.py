@@ -12,7 +12,7 @@ from mimicplayground.sim import PROFILES
 
 @pytest.fixture
 def release(monkeypatch):
-    def build(methods=("zeta", "alpha")):
+    def build(methods=("zeta", "alpha"), *, stress=False):
         points, trials = {}, {}
         manifest = {"scope": "test", "clips": 8, "protocol": "test", "runs": {}}
         for method in methods:
@@ -65,11 +65,48 @@ def release(monkeypatch):
 
         monkeypatch.setattr(conditions, "measure", measure)
         monkeypatch.setattr(conditions, "for_scope", lambda _: SimpleNamespace(clips=8, protocol="test"))
-        data = conditions.collect({k: k for k in points}, manifest, points)
+        data = conditions.collect({k: k for k in points}, manifest, points, include_stress=stress)
         assert not trials
         return data, manifest, points
 
     return build
+
+
+def test_stress_counts_bind_all_profiles_in_seed_order_and_preserve_historical_reports(release):
+    data, manifest, points = release(stress=True)
+    assert data["stress_overlap"] == {
+        "alpha": [[0, 0, 7, 6], [1, 1, 7, 1], [7, 7, 7, 1]],
+        "zeta": [[0, 0, 0, 6], [2, 2, 2, 1], [7, 7, 7, 1]],
+    }
+    old, *_ = release()
+    assert {k: v for k, v in data.items() if k != "stress_overlap"} == old
+    assert conditions.checked(data, manifest, points) == data
+
+
+@pytest.mark.parametrize("case", ["missing", "mask", "bool", "repeat", "order", "extra", "weight", "swap"])
+def test_stress_check_requires_exact_counts_and_the_original_per_seed_switches(release, case):
+    data, manifest, points = release(stress=True)
+    table = data["stress_overlap"]
+    rows = table["zeta"]
+    if case == "missing":
+        table.pop("alpha")
+    elif case == "mask":
+        rows[0][0] = 8
+    elif case == "bool":
+        rows[0][0] = False
+    elif case == "repeat":
+        rows.insert(1, rows[0][:])
+    elif case == "order":
+        rows.reverse()
+    elif case == "extra":
+        rows[0].append(42)
+    elif case == "weight":
+        rows[0][-1] += 1
+    elif case == "swap":
+        # Preserve every three-seed histogram but exchange two delay outcomes.
+        rows[:] = [[0, 0, 0, 5], [0, 2, 0, 1], [2, 0, 2, 1], [7, 7, 7, 1]]
+    with pytest.raises(ValueError, match="stress"):
+        conditions.checked(data, manifest, points)
 
 
 def test_pairs_keep_failures_and_distinguish_better_pose_from_better_root_tracking(release):

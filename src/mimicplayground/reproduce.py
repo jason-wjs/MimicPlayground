@@ -32,7 +32,13 @@ def check(path, roots, inventory, pairs, store):
         paired = (directory / "conditions.json").is_file()
         output = rebuilt.with_suffix("")
         report.release(
-            output, roots, data, manifest["baseline"], paired_conditions=paired, timing_sources=timings
+            output,
+            roots,
+            data,
+            manifest["baseline"],
+            paired_conditions=paired,
+            timing_sources=timings,
+            include_stress="stress_overlap" in cohort.group.get("conditions", {}),
         )
         files = (*DOWNLOADS, "conditions.json") if paired else DOWNLOADS
         for name in files:

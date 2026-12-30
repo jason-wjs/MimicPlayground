@@ -54,9 +54,10 @@ def reproduction(tmp_path, monkeypatch):
         calls.append("scores")
         return {k: v for k, v in result.items() if k != "scope"}
 
-    def emit(out, paths, data, baseline, *, paired_conditions, timing_sources):
+    def emit(out, paths, data, baseline, *, paired_conditions, timing_sources, include_stress):
         assert not out.exists() and paths == roots and data == result
         assert baseline == "partymimic" and paired_conditions and timing_sources is sources
+        assert include_stress == ("stress_overlap" in read(directory / "conditions.json"))
         calls.append("tables")
         shutil.copytree(ROOT / "comparison", out)
 

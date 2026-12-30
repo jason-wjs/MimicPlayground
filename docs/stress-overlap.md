@@ -43,3 +43,28 @@ across training seeds. This check measures the additional failures
 found by each test. It cannot isolate a cause, estimate an independent
 per-trial failure probability or establish safety on a real robot.
 The comparison uses completed replays and has no effect on scoring.
+
+## Rebuild and read the counts
+
+Use `mplay report --paired-conditions` with the same releases,
+timing evidence and baseline as the original report. For each method
+with three formal seeds, `conditions.json` includes a `stress_overlap`
+table. Each nonempty row has four integers in this order.
+
+1. Nominal failure mask
+2. Fixed delay failure mask
+3. Randomized dynamics failure mask
+4. Number of motions with that exact combination
+
+Each failure mask uses bit 0 for seed 1, bit 1 for seed 2 and bit 2 for
+seed 3. For example, `[0, 5, 4, 2]` represents two motions completed
+by all nominal policies of this method, lost under delay at seeds 1
+and 3, and lost under randomization only at seed 3. They contribute
+two paired failures under both tests, two under delay alone and two
+under neither.
+
+The counts are assembled while reading the paired conditions. The
+explorer checks every projection against the three separate failure
+histograms, and each seed's losses and recoveries against the nominal
+comparison. Missing joint counts in older reports cannot be inferred
+from those projections.
