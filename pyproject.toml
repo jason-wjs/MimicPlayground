@@ -20,7 +20,7 @@ mimicplayground = ["dashboard.html", "*.yaml", "step_probe.c"]
 dev = ["pytest>=8", "ruff>=0.10"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 
 [tool.ruff]

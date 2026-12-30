@@ -213,10 +213,16 @@ def _study(data, source, ranked):
 
 
 def attach(paths, datasets, sources, ranked):
+    from . import late_view
+
     seen = set()
+    studies, followups = [], []
     for path in paths:
         try:
             data = read(path)
+            if data.get("schema") == late_view.SCHEMA:
+                followups.append(data)
+                continue
             scope = data["scope"]
             item = _study(data, sources.get(scope), ranked or {})
             key = (
@@ -229,5 +235,11 @@ def attach(paths, datasets, sources, ranked):
             _check(key not in seen)
             seen.add(key)
             datasets[scope].setdefault("progress", []).append(item)
+            studies.append((item, data, sources[scope]))
         except (KeyError, TypeError, AttributeError, IndexError, OverflowError) as error:
             raise ValueError("Invalid nominal progress record") from error
+    for data in followups:
+        try:
+            late_view.attach(data, studies)
+        except (KeyError, TypeError, AttributeError, IndexError, OverflowError) as error:
+            raise ValueError("Invalid history of final failures") from error
