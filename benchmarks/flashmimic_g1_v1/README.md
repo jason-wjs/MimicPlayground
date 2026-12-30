@@ -1,6 +1,6 @@
 # FlashMimic on BONES-129K
 
-## Sprint-88 at five training budgets
+## Sprint-88 at eight training budgets
 
 We froze Sprint-88 after seed 0 and trained seeds 1–3 independently.
 Each run kept all 129,514 motions active on one H100 80 GB, with 60
@@ -26,22 +26,28 @@ variation between cores.
 
 ### CPU learning curve
 
-| Budget (s) | Quick failures | Dev failures | Dev MPJPE (mm) | Mean Dev progress |
-|---:|---:|---:|---:|---:|
-| 60 | 31 / 31 / 31 | 499 / 498 / 500 | 125.89 | 20.47% |
-| 180 | 1 / 1 / 2 | 17 / 17 / 19 | 34.50 | 97.98% |
-| 300 | 1 / 0 / 1 | 18 / 16 / 17 | 28.43 | 98.03% |
-| 600 | 0 / 0 / 0 | 11 / 13 / 12 | 24.78 | 98.53% |
-| 1,800 | 0 / 0 / 0 | 1 / 1 / 3 | 12.57 | 99.91% |
+| Budget (s) | Quick failures | Dev failures | Screen failures | Dev MPJPE (mm) | Mean Dev progress |
+|---:|---:|---:|---:|---:|---:|
+| 60 | 31 / 31 / 31 | 499 / 498 / 500 | 4012 / 3989 / 4009 | 125.89 | 20.47% |
+| 180 | 1 / 1 / 2 | 17 / 17 / 19 | 161 / 162 / 159 | 34.50 | 97.98% |
+| 300 | 1 / 0 / 1 | 18 / 16 / 17 | 155 / 146 / 145 | 28.43 | 98.03% |
+| 600 | 0 / 0 / 0 | 11 / 13 / 12 | 103 / 96 / 112 | 24.78 | 98.53% |
+| 900 | 0 / 0 / 0 | 7 / 10 / 7 | 62 / 54 / 50 | 18.87 | 99.05% |
+| 1,200 | 0 / 0 / 0 | 2 / 4 / 3 | 30 / 29 / 19 | 14.76 | 99.59% |
+| 1,500 | 0 / 0 / 0 | 1 / 3 / 1 | 9 / 24 / 11 | 12.78 | 99.91% |
+| 1,800 | 0 / 0 / 0 | 1 / 1 / 3 | 12 / 14 / 15 | 12.57 | 99.91% |
 
 These are CPU MuJoCo nominal replays. Counts follow seed order.
 The last two columns show the median of the three per-seed means,
 including the executed part of each failed motion. The
 [per-seed data](formal.csv) include save times, updates, policy
-digests, 20 ms and randomized Dev results, and Screen at 1,800 s.
+digests, 20 ms and randomized Dev results, and nominal Screen scores
+at every budget. Quick uses 32 motions, Dev 512 and Screen 4,096.
 
-On Screen the three policies missed 12, 14 and 15 motions. Their
-mean MPJPE on the same 4,070 successes was 12.08, 12.68 and 12.85 mm
+From 1,500 to 1,800 seconds, median Dev MPJPE improved, yet seeds
+1 and 3 missed more Screen motions. We kept the last eligible save
+for every seed. The final policies' mean MPJPE on the same 4,070
+Screen successes was 12.08, 12.68 and 12.85 mm
 (1,475,399 control steps per policy). All three passed Quick by
 600 seconds. Quick alone cannot establish full-library coverage.
 
@@ -139,7 +145,7 @@ Each run used one H100 80 GB for up to 1,800 seconds, including imports,
 reference transfer and saves. All 129,514 clips stayed active and no actor
 updates were skipped. Select the last observed save by each budget.
 Aligned first saved at 60.161 seconds, so the 60-second row has no score.
-Screen was run only at 1,800 seconds. The CSV includes digests for the
+Seed 0 used Screen only at 1,800 seconds. The CSV includes digests for the
 selected ONNX and replay summaries. The source states have SHA-256
 `088d5caaa935ca1fad9c6f09d0145fad12af1a97f2d5437b592a95cd5a5098ce`.
 
