@@ -180,3 +180,59 @@ def test_unmatched_or_incompatible_lists_cannot_create_agreement(example, issue)
         witness.rename(folder / "not_a_replay")
     with pytest.raises(ValueError):
         study.collect([run], run, xml, small, large)
+
+
+def check_witness_release(path, library, method, counts):
+    root = Path(__file__).resolve().parents[1] / "benchmarks"
+    report = read(root / "cpu_replay_v1/witness-pairs" / path)
+    dev = read(root / "g1_dev_v1" / (library + ".json"))
+    assert report["schema"] == "g1-witness-pairs-v1" and report["diagnostic_only"]
+    for field in ("protocol", "fixture_sha256", "xml_sha256", "mujoco", "ort"):
+        assert report[field] == dev[field]
+    assert [r["seed"] for r in report["runs"]] == [1, 2, 3]
+    outcomes = []
+    for row, count in zip(report["runs"], counts, strict=True):
+        assert (row["method"], row["recipe"]) == (method, "official")
+        policy = next(p for p in dev["runs"] if all(row[k] == p[k] for k in ("method", "seed", "recipe")))
+        trace = policy["nominal_trace"]
+        pairs = row["pairs"]
+        assert trace[-1]["full_nominal"] and len(trace) == row["saves"]
+        assert len(pairs) == len({p["save"] for p in pairs}) == count
+        for pair in pairs:
+            assert 1 <= pair["save"] < row["saves"]
+            save = trace[pair["save"] - 1]
+            assert save["seconds"] == pair["seconds"]
+            flips = pair["failed_smaller_only"] + pair["failed_larger_only"]
+            assert pair["both_passed"] + pair["both_failed"] + flips == report["smaller"]
+            assert 0 <= max(flips, pair["step_changes"]) <= pair["changed"]
+            assert 0 <= pair["outside_failed"] <= report["larger"] - report["smaller"]
+            assert (
+                pair["both_failed"] + pair["outside_failed"] + pair["failed_larger_only"]
+                == save["failure_floor"]
+            )
+            assert 0 <= pair["changed"] <= report["smaller"]
+            assert not pair["missing_metadata"]
+        outcomes.extend(pairs)
+    return report, outcomes
+
+
+def test_full_xmimic_different_batch_outcomes_do_not_decide_the_threshold():
+    data, pairs = check_witness_release("full-xm-official.json", "full323k", "xmimic", [19, 20, 19])
+    assert (data["smaller"], data["larger"]) == (16, 81)
+    assert sum(p["both_failed"] for p in pairs) == 740
+    assert sum(p["both_passed"] for p in pairs) == 185
+    assert sum(p["outside_failed"] for p in pairs) == 2101
+    assert sum(p["changed"] for p in pairs) == 161
+    assert sum(p["step_changes"] for p in pairs) == 14
+    assert {(p["smaller_batch"], p["larger_batch"]) for p in pairs} == {(16, 81)}
+    assert max(p["max_root_delta_cm"] for p in pairs) == pytest.approx(39.177425)
+    assert max(p["max_mpjpe_delta_mm"] for p in pairs) == pytest.approx(10.0658891)
+    discordant = [
+        (run["seed"], p["save"], p["failed_smaller_only"], p["failed_larger_only"])
+        for run in data["runs"]
+        for p in run["pairs"]
+        if p["failed_smaller_only"] or p["failed_larger_only"]
+    ]
+    assert discordant == [(1, 8, 1, 0), (1, 11, 0, 1), (1, 12, 1, 0)]
+    assert min(p["both_failed"] for p in pairs) == 9
+    assert min(p["both_failed"] + p["outside_failed"] for p in pairs) == 34

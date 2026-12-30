@@ -37,6 +37,13 @@ An unfinished replay or a failure under perturbation can help choose
 motions. Only a fresh nominal failure on the candidate counts toward
 its exclusion. A successful subset never certifies a full-library pass.
 
+An exclusion records a failure in the test that was run. Different
+batch membership can change the outcome of a marginal rollout, even
+with the same policy and initial state. See the
+[paired screens](../benchmarks/cpu_replay_v1/#does-changing-the-batch-ever-change-a-failure-decision)
+on Full-323K. Use complete replay results whenever available and
+preserve their batch composition during resumption.
+
 The nested real subsets use systematic sampling across category, duration, height excursion and angular speed. Preserve global clip IDs. A complete zero-failure pass executes 47,204,016 control cycles. The latency check uses batch size one on a single pinned CPU. Time observation construction, ONNX inference and joint-target calculation together, excluding physics. Report P99 over all measured cycles.
 
 ### Reference checks for the public weights

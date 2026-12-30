@@ -75,6 +75,10 @@ on the newly added motions. Read `changed`, `step_changes` and the error
 differences on shared motions just as for the full replay check above.
 For a coverage bound, use the largest verified count from any single
 screen. Never sum the two failure counts or infer a pass from a subset.
+On [two Full-323K screens](../benchmarks/cpu_replay_v1/#does-changing-the-batch-ever-change-a-failure-decision),
+the failure decision changed three times on the same motion at
+different checkpoints. Keep the original batch membership and order
+when verifying or resuming a score.
 
 ### Recover from another copy of the same run
 

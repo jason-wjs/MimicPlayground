@@ -251,6 +251,72 @@ seeds 1, 2 and 3. All three passed 99.9% by their last save. Open
 [the full audit](../g1_dev_v1/full323k.json) for the lower bound at
 each save. The first pass at 99.9% remains unresolved.
 
+### Does changing the batch ever change a failure decision?
+
+**Yes.** The [16-motion and 81-motion screens](witness-pairs/full-xm-official.json)
+above tested 58 of the same XMimic Official saves on Full-323K.
+Each larger screen contained all 16 original motions. The same
+checkpoint and policy were used for each pair. Both screens ran
+with one worker. The effective batches contained 16 and 81 motions.
+
+| Seed | Paired saves | Repeated outcomes | Changed measurements | Changed step counts | Changed failure flags |
+|---|---:|---:|---:|---:|---:|
+| 1 | 19 | 304 | 54 | 9 | 3 |
+| 2 | 20 | 320 | 55 | 3 | 0 |
+| 3 | 19 | 304 | 52 | 2 | 0 |
+| Total | 58 | 928 | 161 | 14 | 3 |
+
+One motion accounts for all three disagreements. It ran for 1,156
+control steps on success. At saves 8 and 12 of seed 1 it failed only
+in the smaller batch, after 907 and 875 steps. At save 11 it failed
+only in the larger batch, after 892 steps. Across all pairs the largest
+absolute difference was 10.07 mm in local MPJPE and 39.18 cm in
+horizontal root error. The maxima can refer to different motions.
+
+Excluding all three disputed results leaves **48, 49 and 51**
+observed failures in the larger screen at those saves. All exceed
+the limit of 32 at 99.99%. Even the smallest count among the 58
+paired saves remains 34. Each pair has at least nine failures common
+to the two screens. These counts describe the actual screens.
+Batch-dependent outcomes limit how precisely a screen can predict
+the full replay. The selected motions are unusually hard and the
+928 observations are not independent.
+
+The [audit command](../../docs/queue.md#did-a-larger-screen-change-the-outcomes-of-the-original-motions)
+requires the same saved policy in both checks. Two BONES selections
+of 24 and 1,370 motions also have nested IDs but were used on disjoint
+sets of XMimic checkpoints. They supply no paired outcomes.
+
+#### Checks with the full-library batch order
+
+After finding the three flips, we specified the following independent
+checks. They use the original simulator and ONNX policies. Sort the
+entire library by decreasing duration as in the evaluator, preserve
+the original order for ties and split at 96 motions. Replay selected
+batches from their first frame, keeping all neighboring motions until
+they individually finish or fail. No batch supplies a full score.
+
+1. Repeat both original screens at each of the three affected saves.
+   Compare every recorded value. For the disputed motion, also run
+   the complete batch it would occupy in the library. Record the
+   stopping step and which previous decision it matches.
+2. On Full-323K, check every earlier XMimic Official save with a failure
+   count within four of the 99.99% limit in the 81-motion screen.
+   All five such saves had 34–36 failures. Run the library batches
+   containing **all** those failures. Count how many of the original
+   failures recur. At least 33 are needed to confirm the exclusion.
+3. On BONES, check the subset exclusions preceding each certified
+   first 100% pass of XMimic or MimicNow. Leave earlier complete replays
+   intact. At each earlier subset-only save, take the union of nominal
+   failure IDs solely to select batches. Run batches in increasing
+   planned control steps, breaking ties by batch index. Stop after a
+   previously failing motion fails again. Ignore failures on neighbors.
+   Report any exclusion that this check cannot confirm.
+
+The last two checks address sensitivity to batch composition at
+specific thresholds. They leave the scoring protocol and the
+original experimental records unchanged.
+
 ### Do failures from the official recipe transfer to longer runs?
 
 We kept the same 16 motions from the official XMimic runs and replayed
