@@ -65,3 +65,35 @@ def test_timing_requires_byte_match_on_each_public_file(tmp_path, monkeypatch, a
         assert result["runs"] == 2 and result["matched_files"] == 7
         assert result["wall_s"] == 4.0 and result["final_readers"] == 3
         assert "secret" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("recipe", ["official", "budget30"])
+def test_published_timings_use_one_complete_paired_cohort_and_match_the_table(recipe):
+    from mimicplayground.data import sha
+
+    root = Path(__file__).resolve().parents[1] / "benchmarks"
+    cohort = root / f"{recipe}_g1_v1" / "comparison"
+    manifest = cohort / "dataset_manifest.json"
+    data = json.loads(manifest.read_bytes())
+    name = "Official" if recipe == "official" else "Budget30"
+    report = root / "cpu_replay_v1"
+    for readers in (0, 1, 3):
+        path = f"report/{recipe}-readers-{readers}.json"
+        record = json.loads((report / path).read_bytes())
+        wall, cpu, rss = (record.pop(k) for k in ("wall_s", "cpu_s", "sampled_rss_mib"))
+        assert 0 < cpu <= 4 * wall and 0 < rss < float("inf")
+        assert record == {
+            "schema": "g1-report-timing-v1",
+            "scope": "bones129k",
+            "recipe": recipe,
+            "clips": 129514,
+            "runs": 12,
+            "final_readers": readers,
+            "affinity_cpus": 4,
+            "matched_files": 7,
+            "manifest_sha256": sha(manifest),
+        }
+        assert data["scope"] == record["scope"] and data["recipe"] == recipe
+        assert data["clips"] == record["clips"] and len(data["runs"]) == record["runs"]
+        row = f"| [{name}]({path}) | {readers} | {wall:.1f} | {cpu:.1f} | {rss:,.0f} |"
+        assert row in (report / "README.md").read_text().splitlines()

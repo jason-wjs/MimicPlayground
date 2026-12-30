@@ -87,6 +87,16 @@ This checks consistency across the published files. Verifying the actual
 trajectories, looking for omitted checkpoints and reproducing per-motion
 statistics still require the private evidence.
 
+### Rebuild a report with fewer reads
+
+If comparing the same final replays across many method pairs dominates
+the build, use `mplay report --final-readers 1` with the original
+report options. This retains columns of verified final measurements
+in memory. Choose a larger limit only with spare cores and memory.
+The [reproduction guide](execution.md#read-each-final-replay-once)
+shows how to compare the results byte for byte and measure the cost.
+This option affects reporting after simulation.
+
 ### Check an expanded leaderboard
 
 When adding a method, adding seeds or finishing earlier replays, check

@@ -1,0 +1,14 @@
+{
+  "schema": "g1-report-timing-v1",
+  "scope": "bones129k",
+  "recipe": "official",
+  "clips": 129514,
+  "runs": 12,
+  "final_readers": 3,
+  "affinity_cpus": 4,
+  "matched_files": 7,
+  "manifest_sha256": "4ae3dd3f3a4003bb111b1895ccd3ee8bed8f7b582a03759c2ac9f7772a7f4386",
+  "wall_s": 308.5435790270567,
+  "cpu_s": 125.15236200000001,
+  "sampled_rss_mib": 1900.8828125
+}

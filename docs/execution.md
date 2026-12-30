@@ -421,6 +421,43 @@ audit. No new simulation or timing trial runs. This checks the scoring
 calculation and the published values. It cannot establish how faithfully
 the simulator represents the robot.
 
+### Read each final replay once
+
+For a paired G1 report covering several methods, `--final-readers 1`
+loads and validates the final replays in sequence, retaining the
+measurements as columns indexed by motion ID. Later comparisons reuse
+those measurements. A larger argument allows concurrent readers.
+Leave the option out to use the original report reader. Either path
+checks the same motion evidence. The option leaves earlier checkpoint
+checks, policy timings and simulation unchanged.
+
+Use a positive limit with `report --out` and a baseline or
+`--paired-conditions`, or with `audit-replays --reproduce`. Every
+run needs a complete final replay. Use stable private inputs. If an
+input changes during the read, check the snapshots before retrying.
+The reader checks the CPU quota with a one-core reserve where possible.
+The memory check allows for a 2 GiB reserve, space for
+two copies of the retained columns and a per-worker allowance of
+256 MiB plus 16 KiB per motion in the largest replay. A low memory
+budget can reduce concurrency or stop the read.
+
+To time the rebuild with the arrays above on Linux, use a fresh output
+path in each trial. Zero selects the original reader in this timing
+tool. It uses the published baseline and quality gates and checks the
+cohort JSON plus all six companion files before saving a measurement.
+
+```bash
+for readers in 3 0 1; do
+  .venv/bin/python -m tools.time_report "${snapshots[@]}" \
+    --expect benchmarks/official_g1_v1/comparison.json \
+    --latency-store "$BONES_STORE" "${timings[@]}" \
+    --final-readers "$readers" --out "runs/official-readers-$readers.json"
+done
+```
+
+See [the measured cost](../benchmarks/cpu_replay_v1/#how-long-does-a-report-take)
+for the wall time, process CPU time and memory measurements.
+
 ### Check selected training histories in a mixed release
 
 The BONES [development file](../benchmarks/g1_dev_v1/bones129k.json)

@@ -747,6 +747,44 @@ ONNX policy for each run. Worker throughput can vary with memory locality,
 host load and policy size. Do not multiply a single-worker result by the
 host core count to predict a full run.
 
+## How long does a report take?
+
+For each recipe we rebuilt the published comparison from the same
+twelve private run snapshots in their original order. All six builds
+matched the public result JSON and its six companion files byte for
+byte. The timings cover the report command, including verification,
+latency evidence and table generation. They exclude the independent
+file comparison, snapshot creation, training and CPU simulation.
+
+| Recipe | Final readers | Wall time (s) | CPU time (s) | Sampled peak RSS (MiB) |
+|---|---:|---:|---:|---:|
+| [Official](report/official-readers-0.json) | 0 | 603.3 | 314.0 | 942 |
+| [Official](report/official-readers-1.json) | 1 | 477.6 | 139.9 | 929 |
+| [Official](report/official-readers-3.json) | 3 | 308.5 | 125.2 | 1,901 |
+| [Budget30](report/budget30-readers-0.json) | 0 | 1005.0 | 401.2 | 941 |
+| [Budget30](report/budget30-readers-1.json) | 1 | 868.8 | 181.3 | 836 |
+| [Budget30](report/budget30-readers-3.json) | 3 | 714.3 | 174.6 | 1,992 |
+
+Zero uses the standard path. One retains the verified final metrics
+as columns without spawning a pool. Three allows up to three concurrent
+readers. In these runs, moving from the standard reader to three
+cut wall time by factors of 1.96× and 1.41× for Official and Budget30
+respectively. The ratios of process CPU times were 2.51× and 2.30×.
+The lower CPU costs reflect reuse of the same measurements in multiple
+comparisons. With one reader the compact representation avoids most
+of the additional memory observed with three readers.
+
+We ran one trial per setting in the order 3, 0, 1 for each recipe
+on a shared Xeon Platinum 8468 host. Each had the same four logical
+CPUs available alongside running replay workers. Trials had no
+exclusive CPU, storage or file cache reservation. CPU time sums
+user and system time across the report and its children. Resident
+memory was sampled about twice a second across that process tree.
+It can count shared pages more than once and miss short peaks.
+These single observations do not predict speedups on another host.
+Use the [timing procedure](../../docs/execution.md#read-each-final-replay-once)
+with a separate output path for each measurement.
+
 ## Where does a single replay thread spend its time?
 
 The [component explorer](../index.html#compute) shows time measured by
