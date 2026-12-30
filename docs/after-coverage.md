@@ -387,3 +387,41 @@ to the training history, checks the reference endpoints, and reconciles
 losses and recoveries against the number failing at every save. The
 timeline displays only counts, training times and the type of replay.
 It cannot establish coverage between the two full replays.
+
+## Do the same motions improve for two trackers?
+
+This follow-up uses the two BONES Budget30 methods with a distinct
+first certified pass in every formal seed. We specified it after
+reading the separate results for XMimic and MimicNow, before matching
+their changes by motion. For each method we already knew the counts
+at 1, 2 and 5 mm. We also knew that the last MimicNow policy in seed 3
+lost three motions.
+
+Take the first certified pass and the last eligible save from each
+of the six runs. Require all twelve policies to complete a motion
+under nominal control before comparing its local MPJPE. Count the
+excluded motions separately. For each method, a motion improves
+when its error falls by **at least 1 mm in every seed**. It regresses
+when its error rises by that amount in every seed. Place all other
+motions in a third group. Tabulate all nine combinations of the two
+methods' outcomes. Repeat at 2 and 5 mm.
+
+The primary comparison is the number improving for both methods
+divided by the number improving for either method at 1 mm. Report
+the raw counts, the two conditional fractions and the number moving
+in opposite directions. Repeat for regressions. Leave fractions with
+empty denominators undefined. For scale, also report the overlap
+expected under independent assignment with the same marginal counts,
+the product of the two counts divided by the eligible population.
+This is a descriptive reference. Related motions can share a recording.
+
+Use the same twelve-policy intersection for each of the six paired
+changes in mean pose and root error. Show the time between the saves
+for each run. These intervals differ, as do the methods' training
+schedules and initial errors. The analysis cannot measure the causal
+effect of one extra second of training.
+
+As a separate sensitivity check, repeat the [two-reference analysis](#does-the-choice-of-earlier-policy-change-the-conclusion)
+for MimicNow with its three Official final policies and the same
+Budget30 saves. This puts the methods on the same analysis protocol,
+with each method's own set of common successes.
