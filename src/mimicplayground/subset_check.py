@@ -52,8 +52,27 @@ def _measure(run, info, checkpoint, subset, reference, identity, lengths, fixed)
     if any(part.get(k) != v for k, v in subset_meta.items()):
         raise ValueError("Different subset selection")
     full, rows = replay_evidence(folder, reference, ck, info)
+    if any(full.get(k) != v for k, v in identity.items()):
+        raise ValueError("Different policy, library or evaluator")
+    environment, missing, profiles = compare_replays(folder, part, sample, full, rows, lengths)
+    return environment, {
+        **{key: info[key] for key in ("method", "recipe", "seed")},
+        "checkpoint_sha256": ck["sha256"],
+        "seconds": ck["seconds"],
+        "policy_sha256": full["policy_sha256"],
+        "subset_count": len(sample),
+        "full_count": len(rows),
+        "subset_batch": part["batch"],
+        "full_batch": full["batch"],
+        "missing_metadata": missing,
+        "profiles": profiles,
+    }
+
+
+def compare_replays(folder, part, sample, full, rows, lengths):
+    """Compare verified replays when the second selection contains every ID in the first."""
     if (
-        any(full.get(k) != v for k, v in identity.items())
+        not sample.keys() <= rows.keys()
         or any(part[k] != full[k] for k in (*IDENTITY, "policy_sha256"))
         or not valid_digest(full["xml_sha256"])
         or any(k in full and k in part and full[k] != part[k] for k in OPTIONAL)
@@ -69,22 +88,16 @@ def _measure(run, info, checkpoint, subset, reference, identity, lengths, fixed)
         for i, profiles in data.items():
             for value in profiles.values():
                 _failure(value, lengths[i])
-    return environment, {
-        **{key: info[key] for key in ("method", "recipe", "seed")},
-        "checkpoint_sha256": ck["sha256"],
-        "seconds": ck["seconds"],
-        "policy_sha256": full["policy_sha256"],
-        "subset_count": len(sample),
-        "full_count": len(rows),
-        "subset_batch": part["batch"],
-        "full_batch": full["batch"],
-        "missing_metadata": [k for k in OPTIONAL if k not in part or k not in full],
-        "profiles": {
+    missing = [k for k in OPTIONAL if k not in part or k not in full]
+    return (
+        environment,
+        missing,
+        {
             p: _overlap(sample, rows, p, full["profiles"][p]["failed"])
             for p in PROFILES
             if p in full["profiles"] and p in part["profiles"]
         },
-    }
+    )
 
 
 def collect(runs, store, *, subset="dev", reference="final", checkpoint=None):

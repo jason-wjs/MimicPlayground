@@ -49,6 +49,33 @@ the largest absolute changes in local MPJPE and horizontal root drift
 to judge the size of a discrepancy. This diagnostic never changes
 scores or allows a subset to certify a pass.
 
+### Did a larger screen change the outcomes of the original motions?
+
+When a second frozen list contains every motion from a smaller one,
+check the repeated rollouts before interpreting the new failures.
+Run this from a checkout with the original private nomination files
+and the same robot XML. The check needs no new simulation.
+
+```sh
+.venv/bin/python tools/witness_pairs.py "$RUN1" "$RUN2" "$RUN3" \
+  --store "$STORE" --xml "$XML" --smaller "$FIRST_LIST" --larger "$SECOND_LIST" \
+  > runs/witness-pairs.json
+```
+
+The script verifies strict inclusion and finds both lists by file
+digest. Each pair uses the same timed checkpoint and export. It checks
+both summaries against the underlying trajectories and matches motions
+by ID. The one-based `save` number refers to the training ledger.
+`only_smaller` and `only_larger` count saves with just one of the two
+directories present. These unpaired saves contribute no outcomes.
+
+Within a pair, `failed_smaller_only` and `failed_larger_only` count
+disagreements on the original motions. `outside_failed` counts failures
+on the newly added motions. Read `changed`, `step_changes` and the error
+differences on shared motions just as for the full replay check above.
+For a coverage bound, use the largest verified count from any single
+screen. Never sum the two failure counts or infer a pass from a subset.
+
 ### Recover from another copy of the same run
 
 If one copy already finished while another stopped partway through,
