@@ -35,6 +35,37 @@ nominal time targets on one H100 are 600 seconds for BONES and
 1,800 seconds for Full-323K. Passing these checks does not establish
 an identical set of failures or bitwise reproducibility.
 
+## Do the same motions fail?
+
+The [subset comparison](subsets.csv) pairs five seed 1 policies on
+Quick and Screen under nominal control and on Dev under all three
+profiles. We used the Official XMimic, MimicNow, PartyMimic and
+NablaMimic policies and the Budget30 FlashMimic Sprint-88 policy.
+Compare each policy to itself across backends. The recipes have
+different training budgets.
+
+Ordered MJWarp used one batch per subset, with MultiCCD disabled.
+Of 25 comparisons, 20 had identical failure sets. These five differed.
+
+| Policy and subset | CPU failures | GPU failures | Lost | Recovered | Both failed at different steps |
+|---|---:|---:|---:|---:|---:|
+| NablaMimic Dev | 10 | 10 | 2 | 2 | 3 |
+| NablaMimic Dev, 20 ms | 13 | 18 | 5 | 0 | 6 |
+| NablaMimic Dev, DR | 15 | 14 | 1 | 2 | 4 |
+| NablaMimic Screen | 54 | 56 | 8 | 6 | 18 |
+| FlashMimic Dev, 20 ms | 5 | 4 | 0 | 1 | 1 |
+
+Lost means a CPU success failed on GPU. Recovered means the reverse.
+The first row passes all three aggregate checks despite four changed
+outcomes. All 25 rank correlations exceed 0.995. FlashMimic Quick
+exceeded the 0.5 mm mean error tolerance with a +0.5022 mm change
+across 32 successful motions. On Screen its mean change was +0.0498 mm
+over 4,084 shared successes, with the same 12 failures.
+
+Each policy ran the three stages in one process. In the CSV, `stage_s`
+covers the whole stage across profiles. `guard_s` and peak memory refer
+to the whole process and repeat across its rows.
+
 ## Separating the engine version from the backend
 
 We recorded the four 5 ms actuator targets in each of the first 64
