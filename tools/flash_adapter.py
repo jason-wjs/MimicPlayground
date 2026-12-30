@@ -23,7 +23,7 @@ from mimicplayground.g1 import JOINTS, Q0, SCALE
 
 
 class Controller(torch.nn.Module):
-    def __init__(self, decoder):
+    def __init__(self, decoder, scale=contract.SONIC_ACTION_SCALE_SDK):
         super().__init__()
         if list(contract.SONIC_JOINT_ORDER) != JOINTS:
             raise ValueError("Unexpected G1 SDK order")
@@ -31,9 +31,7 @@ class Controller(torch.nn.Module):
         self.decoder = decoder
         self.register_buffer("order", torch.tensor(contract.POLICY_TO_JOINT_ARR, dtype=torch.long))
         self.register_buffer("sdk", torch.tensor(contract.JOINT_TO_POLICY_ARR, dtype=torch.long))
-        self.register_buffer(
-            "ratio", torch.tensor(SCALE / contract.SONIC_ACTION_SCALE_SDK, dtype=torch.float32)
-        )
+        self.register_buffer("ratio", torch.tensor(SCALE / scale, dtype=torch.float32))
 
     def observation(self, history, goal, pose):
         # Keep history in the actor's action units even when the two hip scales differ.
@@ -72,13 +70,19 @@ def aligned_config(method="flashmimic"):
 
     if method == "flashmimic":
         cfg = load_config(REPO / "configs/g1_default.yaml")
-    elif method == "flashmimic-sprint":
+    elif method in ("flashmimic-sprint", "flashmimic-sprint-88"):
         cfg = load_config(REPO / "configs/g1_h200_10m.yaml")
         # Preserve the preset's two sampled transitions per newly collected transition.
         cfg["algo"].update(num_envs=6144, learning_starts=98, updates_per_env_step=3)
         cfg["flashmimic"]["updates_per_env_step"] = 3
     else:
         raise ValueError(f"Unknown FlashMimic method: {method}")
+    if method == "flashmimic-sprint-88":
+        from flashmimic.engine.hardware_dr import G1_HIP_PITCH_JOINTS, G1_LOW_HIP_SCALE
+
+        action = cfg["env"]["actions"]["joint_pos"]
+        action["actuator_profile"] = "g1_low_hip_stiffness"
+        action["scale"].update(dict.fromkeys(G1_HIP_PITCH_JOINTS, G1_LOW_HIP_SCALE))
     # Reserve headroom for the 42.3 GiB reference, learner graphs and replay sampling.
     cfg["algo"]["replay_buffer_n"] = 384
     cfg["algo"]["algo_params"]["compact_replay"] = True
@@ -142,14 +146,28 @@ def smoke(store, path, seed, method="flashmimic"):
 
 
 def export(checkpoint, path):
-    from export_onnx import DeterministicPolicyWithDecoderExportModule, load_actor_and_config
+    from export_onnx import DeterministicPolicyWithDecoderExportModule
+    from flashmimic.algorithms.checkpoint import load_actor_checkpoint
+    from flashmimic.robots import G1, from_cfg
 
-    actor, norm, doc, _ = load_actor_and_config(checkpoint, None)
-    check_config(doc["config"])
+    saved = load_actor_checkpoint(checkpoint)
+    cfg = saved.config
+    check_config(cfg)
+    action = cfg["env"]["actions"]["joint_pos"]
+    if from_cfg(cfg) != G1 or list(action["actuator_names"]) != JOINTS:
+        raise ValueError("Unexpected G1 SDK order")
+    profile = action.get("actuator_profile")
+    if profile not in (None, "g1_low_hip_stiffness"):
+        raise ValueError("Unexpected hip actuator profile")
+    scale = np.array([action["scale"][j] for j in JOINTS])
+    expected = SCALE if profile else contract.SONIC_ACTION_SCALE_SDK
+    if not np.allclose(scale, expected, rtol=1e-6, atol=1e-7):
+        raise ValueError("Unexpected G1 action scale for this profile")
     decoder = DeterministicPolicyWithDecoderExportModule(
-        actor, norm, contract.ActionDecoderConfig.from_run_config(doc)
+        saved.actor, saved.obs_normalizer, contract.ActionDecoderConfig.from_run_config(cfg)
     )
-    model = Controller(decoder).eval()
+    decoder.scale_pol.copy_(torch.tensor(scale[contract.POLICY_TO_JOINT_ARR]))
+    model = Controller(decoder, scale).eval()
     rng = torch.Generator().manual_seed(42)
     inputs = {
         k: torch.randn(8, *shape, generator=rng)

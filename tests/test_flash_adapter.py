@@ -7,6 +7,7 @@ import mujoco
 import numpy as np
 import pytest
 
+from mimicplayground import data, g1, sim
 from mimicplayground.g1 import Q0, SCALE, goal
 
 upstream = Path(__file__).resolve().parents[1] / "external/FlashMimic"
@@ -20,7 +21,8 @@ import flashmimic_contract as contract
 from tools import flash_adapter as flash
 
 
-def test_actor_observation_matches_upstream():
+@pytest.mark.parametrize("scale", [contract.SONIC_ACTION_SCALE_SDK, SCALE])
+def test_actor_observation_matches_upstream(scale):
     # SDK channels have distinct values, including hip pitch and a nonzero action history.
     rng = np.random.default_rng(18)
     x = rng.normal(size=(11, 76)).astype("f")
@@ -44,14 +46,14 @@ def test_actor_observation_matches_upstream():
             pelvis_ang_vel_b=row[58:61],
             joint_pos_sdk=Q0 + row[:29],
             joint_vel_sdk=row[29:58],
-            last_physical_action_policy=(row[64:93] * SCALE / contract.SONIC_ACTION_SCALE_SDK)[order],
+            last_physical_action_policy=(row[64:93] * SCALE / scale)[order],
             ref_root_quat_wxyz=quat[0],
             ref_joint_pos_policy=x[0, 18:47][order],
             goal_vec=ref,
         )
     pose = np.r_[np.eye(3).ravel(), x[0, 3:12], x[0, 18:47]].astype("f")
     inputs = [torch.from_numpy(a) for a in (h[None], goal(x), pose[None])]
-    actual = flash.Controller(None).observation(*inputs)
+    actual = flash.Controller(None, scale).observation(*inputs)
     np.testing.assert_allclose(actual[0].numpy(), expected, atol=3e-6)
 
 
@@ -66,11 +68,8 @@ def test_sparse_native_lookahead_is_not_silently_relabelled():
 def test_smoke_checkpoint_to_dynamic_policy(tmp_path):
     from export_onnx import DeterministicPolicyWithDecoderExportModule, load_actor_and_config
 
-    from mimicplayground.data import smoke_store
-    from mimicplayground.sim import Policy
-
     store = tmp_path / "data"
-    smoke_store(store)
+    data.smoke_store(store)
     ckpt = tmp_path / "smoke.pt"
     flash.smoke(store, ckpt, 3)
     pack = torch.load(ckpt, weights_only=True)
@@ -82,7 +81,7 @@ def test_smoke_checkpoint_to_dynamic_policy(tmp_path):
     ).eval()
     path = tmp_path / "policy.onnx"
     flash.export(ckpt, path)
-    policy = Policy(path)
+    policy = sim.Policy(path)
     with np.load(path.with_suffix(".check.npz")) as fixture:
         args = {k: fixture[k] for k in ("history", "goal", "pose")}
     with torch.no_grad():
@@ -94,9 +93,7 @@ def test_smoke_checkpoint_to_dynamic_policy(tmp_path):
 def test_packed_motion_and_clock(tmp_path):
     from flashmimic.engine.runner import TrainingRunner
 
-    from mimicplayground.data import smoke_store
-
-    smoke_store(tmp_path / "store")
+    data.smoke_store(tmp_path / "store")
     store = tmp_path / "store"
     states = np.load(store / "states.npy")
     states[:, 12:18] = np.arange(6)
@@ -141,11 +138,65 @@ def test_sprint_preserves_per_transition_reuse_and_dr():
         flash.resolve(3, "other")
 
 
-def test_cache_rejects_mutation_even_at_same_size(tmp_path):
-    from mimicplayground.data import smoke_store
+def test_hip_pitch_changes_only_the_two_drives(tmp_path):
+    from flashmimic.assets.scene import materialize_scene
+    from flashmimic.engine.sim import model
+    from flashmimic.robots import G1
+
+    before = flash.aligned_config("flashmimic-sprint")
+    after = flash.aligned_config("flashmimic-sprint-88")
+    original = before["env"]["actions"].pop("joint_pos")
+    adjusted = after["env"]["actions"].pop("joint_pos")
+    assert before == after
+    meshes = upstream.parent / "MimicNow/data/g1_description/meshes"
+    if not meshes.is_dir():
+        pytest.skip("requires the G1 mesh assets")
+    xml = materialize_scene(tmp_path, mesh_dir=meshes)
+    _, old = model(xml, original, spec=G1)
+    _, new = model(xml, adjusted, spec=G1)
+    np.testing.assert_array_equal(old[3, [0, 6]], [139, 139])
+    assert np.array_equal(np.flatnonzero((new != old).any(axis=0)), [0, 6])
+    for candidate, target in zip(
+        new, (g1.KP, g1.KD, -g1.LIMIT, g1.LIMIT, g1.ARMATURE, g1.SCALE, g1.Q0), strict=True
+    ):
+        np.testing.assert_allclose(candidate[[0, 6]], target[[0, 6]], atol=1e-4)
+    cfg = flash.resolve(0, "flashmimic-sprint-88")
+    assert cfg.raw_config["env"]["actions"]["joint_pos"] == adjusted
+
+
+def test_decoded_joint_targets_follow_the_matched_profile(tmp_path):
+    from flashmimic.algorithms.checkpoint import load_actor_checkpoint
 
     store = tmp_path / "data"
-    smoke_store(store)
+    data.smoke_store(store)
+    checkpoint = tmp_path / "actor.pt"
+    flash.smoke(store, checkpoint, 7, "flashmimic-sprint-88")
+    path = tmp_path / "policy.onnx"
+    flash.export(checkpoint, path)
+    saved = load_actor_checkpoint(checkpoint)
+    decoder = contract.FlashMimicActionDecoder(
+        contract.ActionDecoderConfig.from_run_config(saved.config),
+        action_scale_policy=g1.SCALE[contract.POLICY_TO_JOINT_ARR],
+    )
+    model = sim.Policy(path)
+    with np.load(path.with_suffix(".check.npz")) as record:
+        inp = {k: record[k] for k in ("history", "goal", "pose")}
+    obs = flash.Controller(None, g1.SCALE).observation(**{k: torch.from_numpy(v) for k, v in inp.items()})
+    action = saved.deterministic_action(obs).numpy()
+    expected = np.stack(
+        [decoder.decode(a, obs_1749=x).joint_pos_target_sdk for a, x in zip(action, obs.numpy())]
+    )
+    np.testing.assert_allclose(g1.Q0 + g1.SCALE * model.run(inp), expected, atol=1e-4, rtol=1e-5)
+    bad = torch.load(checkpoint, weights_only=True)
+    bad["config"]["env"]["actions"]["joint_pos"]["scale"]["left_hip_pitch_joint"] = 0.35
+    torch.save(bad, checkpoint)
+    with pytest.raises(ValueError, match="scale"):
+        flash.export(checkpoint, tmp_path / "wrong.onnx")
+
+
+def test_cache_rejects_mutation_even_at_same_size(tmp_path):
+    store = tmp_path / "data"
+    data.smoke_store(store)
     flash.prepare(store, smoke=True)
     ref = np.load(store / "flashmimic/reference.npy", mmap_mode="r+")
     ref[-1, -1] += 2
@@ -155,10 +206,8 @@ def test_cache_rejects_mutation_even_at_same_size(tmp_path):
 
 
 def test_verified_cache_does_not_hash_the_motion_table_twice(tmp_path, monkeypatch):
-    from mimicplayground.data import smoke_store
-
     store = tmp_path / "data"
-    smoke_store(store)
+    data.smoke_store(store)
     flash.prepare(store, smoke=True)
     paths = []
     real = flash.sha

@@ -218,22 +218,27 @@ CUDA_VISIBLE_DEVICES=0 .venv/bin/mplay train flashmimic --recipe budget30 --seed
   --repo "$REPO" --store "$STORE" --out runs/flash-s0 --python "$PY" --adapter "$FILE"
 ```
 
-Use `flashmimic-sprint` with a separate output directory for the second recipe.
+Choose one method per output directory. Replay with the same adapter file used
+for training. Its SHA-256 is part of the run record.
 
-| Method ID | Starting point | Batch | Critic updates per environment step |
-|---|---|---:|---:|
-| `flashmimic` | `g1_default.yaml` | 8,192 | 2 |
-| `flashmimic-sprint` | `g1_h200_10m.yaml` | 4,096 | 3 |
+| Method ID | Starting point | Batch | Critic updates per environment step | Hip pitch limit |
+|---|---|---:|---:|---:|
+| `flashmimic` | `g1_default.yaml` | 8,192 | 2 | 139 Nm |
+| `flashmimic-sprint` | `g1_h200_10m.yaml` | 4,096 | 3 | 139 Nm |
+| `flashmimic-sprint-88` | `g1_h200_10m.yaml` | 4,096 | 3 | 88 Nm |
 
-Both use all 129,514 motions, GPU-resident references, compact replay,
-6,144 environments and 384 replay steps per environment. Sprint retains
+All three use all 129,514 motions, GPU-resident references, compact replay,
+6,144 environments and 384 replay steps per environment. The Sprint recipes retain
 the paired actor, single-batch critic normalization and two sampled
-transitions per new transition. Both use upstream failure-bin and inverse
+transitions per new transition. All use upstream failure-bin and inverse
 square-root coverage sampling without a prototype index or blacklist.
 The actor sees the next ten consecutive frames. The exporter rejects the native
-sparse one-second lookahead and converts both action history and decoded targets
-between the two G1 scales. Training retains FlashMimic physics. Evaluation uses
-the shared G1 actuators, limits and perturbations.
+sparse one-second lookahead and checks scales against the declared actuator
+profile. Sprint-88 selects upstream `g1_low_hip_stiffness` to match the two
+hip pitch drives to the evaluator during training. Its other 27 drives and
+randomization settings match Sprint. All controllers use the same G1 physics
+and perturbations in replay. The ONNX wrapper converts both action history and
+decoded targets between training and replay scales.
 
 The internal 30-minute schedule starts after setup. The outer observer includes
 imports, GPU transfer, startup and saves. A prepared cache records the source
