@@ -23,6 +23,33 @@ A lower rate at a longer horizon need not reflect recovery. The initial
 two seconds match the primary window in the [paired starts study](start-height.md).
 No height, speed or source filters from that study apply here.
 
+### Does the order of trackers change after two seconds?
+
+In the first complete Full-323K Official MimicNow replay, fewer
+Motion Decode motions failed by two seconds than in the corresponding
+XMimic replay. More failed by the end. Before inspecting MimicNow
+seeds 2 and 3, we specified the following check of that pattern.
+
+Use only the 190,165 Motion Decode references scheduled for at least
+100 control steps. Compare last Official saves under nominal control.
+For each policy, partition failures into those through step 100 and
+those strictly later. Count both against the **same initial set**.
+This describes the number of motions lost in each period. It does
+not measure the later risk conditional on surviving the first period.
+The later period also spans different lengths of time.
+
+Report the two counts and their sum for each seed. Check whether
+MimicNow loses strictly fewer early motions and strictly more later
+motions than XMimic within each remaining seed. Separately check
+whether the cumulative ordering also reverses. A tie does not count
+as a reversal. Include PartyMimic descriptively as results arrive.
+Use other cutoffs and sources only as sensitivity checks.
+
+For each cutoff, sum the later failure intervals among eligible
+references. The difference between total failures and the sum of
+the two periods must equal failures on shorter references. Counting
+those as late failures would assign them to a time they cannot reach.
+
 ## Interpretation
 
 Use only complete, validated Full-323K replays. Report the three
