@@ -701,15 +701,23 @@ The pair counts above use the actual fixed development set.
 
 ### Full-323K under nominal control
 
-The [three Official XMimic policies](subsets/full-xm-official.json)
-finished the entire development set under nominal control. All 194
-failed replays in the complete library occurred on other motions.
-On the 1,536 common pairs, no failure flag or step count changed.
-Both passes used batches of 96. Of the 45 pairs with any numerical
-difference, the largest absolute change in local MPJPE was below
-0.000001 mm. The two reports in each pair lack a shared record of
-the evaluator fingerprint, parity fixture hash and NumPy version.
-Use `--reference nominal` for this check.
+All six policies below completed the fixed 512 development motions.
+Across 3,072 comparisons on those motions, the full-library pass
+reproduced every success and step count. It also found **551 failures**
+outside the development set. These are policy and motion pairs. The
+[same motion can fail at several seeds](../g1_failure_timing_v1/).
+
+| Official tracker | Paired replays | Any numerical difference | Failed in both | Failed outside the 512 |
+|---|---:|---:|---:|---:|
+| [XMimic](subsets/full-xm-official.json) | 1,536 | 45 | 0 | 194 |
+| [MimicNow](subsets/full-mn-official.json) | 1,536 | 0 | 0 | 357 |
+
+Both passes used batches of 96. The largest absolute change in
+XMimic local MPJPE was below 0.000001 mm. Its earlier replays lack
+a shared record of the evaluator fingerprint, parity fixture hash
+and NumPy version. For MimicNow all three fields matched and all
+1,536 paired records agreed exactly. Use `--reference nominal`
+for this check.
 
 ## Batch size
 

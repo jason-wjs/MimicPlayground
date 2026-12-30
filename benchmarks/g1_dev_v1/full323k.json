@@ -5476,8 +5476,8 @@
         },
         {
           "seconds": 892.7603463754058,
-          "failure_floor": 2,
-          "full_nominal": false
+          "failure_floor": 150,
+          "full_nominal": true
         }
       ],
       "subset_costs": {
@@ -5520,7 +5520,7 @@
             "99": 0,
             "99.9": 0,
             "99.99": 1,
-            "100": 3
+            "100": 2
           }
         },
         "witness": {
@@ -5647,8 +5647,8 @@
         },
         {
           "seconds": 892.8284370191395,
-          "failure_floor": 3,
-          "full_nominal": false
+          "failure_floor": 117,
+          "full_nominal": true
         }
       ],
       "subset_costs": {
@@ -5691,7 +5691,7 @@
             "99": 0,
             "99.9": 0,
             "99.99": 0,
-            "100": 2
+            "100": 1
           }
         },
         "witness": {

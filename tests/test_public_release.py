@@ -10,6 +10,22 @@ from mimicplayground import dashboard, replay_archive, research_view
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
 
 
+@pytest.fixture(scope="module")
+def full_studies():
+    root = COHORTS.parents[1]
+    starts = root / "g1_starts_v1"
+    ranked = {}
+    dashboard.load_group(root / "official_g1_v1/comparison.json", ranked=ranked)
+    (dev,) = dashboard.dev_groups(
+        [root / "g1_dev_v1/full323k.json"],
+        ranked=ranked,
+        subset_checks=sorted((root / "cpu_replay_v1/subsets").glob("full-*.json")),
+        failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
+        start_studies=[starts / "official.json", *sorted((starts / "population").glob("*.json"))],
+    )
+    return dev
+
+
 @pytest.mark.parametrize(
     "seed,failed,steps,bones_two,decode_one,decode_two,hour_ratio,clip_ratio",
     [
@@ -19,15 +35,12 @@ COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohort
     ],
 )
 def test_full_xmimic_nominal_failure_timing_matches_recorded_exposure(
-    seed, failed, steps, bones_two, decode_one, decode_two, hour_ratio, clip_ratio
+    full_studies, seed, failed, steps, bones_two, decode_one, decode_two, hour_ratio, clip_ratio
 ):
-    root = COHORTS.parents[1]
-    (dev,) = dashboard.dev_groups(
-        [root / "g1_dev_v1/full323k.json"],
-        failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
-    )
     row = next(
-        r for r in dev["runs"] if (r["method"], r["recipe"], r["seed"]) == ("xmimic", "official", seed)
+        r
+        for r in full_studies["runs"]
+        if (r["method"], r["recipe"], r["seed"]) == ("xmimic", "official", seed)
     )
     data = row["failure_timing"]["nominal"]
     assert row["nominal_trace"][-1]["full_nominal"]
@@ -42,24 +55,23 @@ def test_full_xmimic_nominal_failure_timing_matches_recorded_exposure(
 
 
 @pytest.mark.parametrize(
-    ("method", "steps", "by_source", "early", "late", "starts_at_two_seconds"),
+    ("method", "seed", "steps", "by_source", "early", "late", "short", "starts_at_two_seconds"),
     [
-        ("xmimic", 216_153_497, [6, 49, 0], 32, 17, [15, 12, 0, 1]),
-        ("mimicnow", 216_157_703, [10, 80, 0], 5, 75, [4, 2, 0, 1]),
-        ("partymimic", 215_828_296, [413, 964, 2], 26, 938, [24, 0, 7, 0]),
+        ("xmimic", 1, 216_153_497, [6, 49, 0], 32, 17, 0, [15, 12, 0, 1]),
+        ("xmimic", 2, 216_142_874, [2, 73, 0], 44, 29, 0, [28, 13, 14, 1]),
+        ("xmimic", 3, 216_155_311, [8, 56, 0], 32, 24, 0, [17, 12, 2, 1]),
+        ("mimicnow", 1, 216_157_703, [10, 80, 0], 5, 75, 0, [4, 2, 0, 1]),
+        ("mimicnow", 2, 216_140_908, [21, 129, 0], 16, 113, 0, [11, 5, 3, 0]),
+        ("mimicnow", 3, 216_135_775, [11, 106, 0], 38, 68, 0, [23, 13, 2, 1]),
+        ("partymimic", 1, 215_828_296, [413, 964, 2], 26, 938, 0, [24, 0, 7, 0]),
     ],
 )
-def test_first_full_replays_use_the_same_denominator_on_both_sides_of_two_seconds(
-    method, steps, by_source, early, late, starts_at_two_seconds
+def test_full_replays_use_the_same_denominator_on_both_sides_of_two_seconds(
+    full_studies, method, seed, steps, by_source, early, late, short, starts_at_two_seconds
 ):
-    root = COHORTS.parents[1]
-    starts = root / "g1_starts_v1"
-    (dev,) = dashboard.dev_groups(
-        [root / "g1_dev_v1/full323k.json"],
-        failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
-        start_studies=[starts / "official.json", *sorted((starts / "population").glob("*.json"))],
+    row = next(
+        r for r in full_studies["runs"] if (r["method"], r["recipe"], r["seed"]) == (method, "official", seed)
     )
-    row = next(r for r in dev["runs"] if (r["method"], r["recipe"], r["seed"]) == (method, "official", 1))
     assert row["nominal_trace"][-1]["full_nominal"]
     assert row["nominal_trace"][-1]["failure_floor"] == sum(by_source)
     table = row["failure_timing"]["nominal"]
@@ -68,9 +80,11 @@ def test_first_full_replays_use_the_same_denominator_on_both_sides_of_two_second
     decode = table["motion_decode"]
     assert decode["windows"][1] == [190165, early]
     assert decode["later"][1] == late
-    assert decode["failed"] == early + late
+    assert decode["failed"] == early + late + short
     start = next(
-        s for s in dev["starts"]["official"]["population"] if s["method"] == method and s["seed"] == 1
+        s
+        for s in full_studies["starts"]["official"]["population"]
+        if (s["method"], s["seed"]) == (method, seed)
     )
     for horizon in ("25", "50", "100"):
         assert start["windows"][horizon]["disagreements"] == 0
@@ -81,53 +95,100 @@ def test_first_full_replays_use_the_same_denominator_on_both_sides_of_two_second
     ] == starts_at_two_seconds
 
 
-def test_full_xmimic_three_seed_overlap_distinguishes_early_and_late_failures():
-    root = COHORTS.parents[1]
-    (dev,) = dashboard.dev_groups(
-        [root / "g1_dev_v1/full323k.json"],
-        failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
-    )
+@pytest.mark.parametrize(
+    ("method", "bones", "style", "one", "two", "whole"),
+    [
+        (
+            "xmimic",
+            [129502, 10, 0, 2],
+            [3753, 0, 0, 0],
+            [190133, 11, 1, 27],
+            [190113, 23, 2, 27],
+            [190058, 79, 6, 29],
+        ),
+        (
+            "mimicnow",
+            [129474, 38, 2, 0],
+            [3753, 0, 0, 0],
+            [190126, 44, 2, 0],
+            [190111, 49, 5, 0],
+            [189902, 229, 37, 4],
+        ),
+    ],
+)
+def test_full_three_seed_overlap_distinguishes_early_and_late_failures(
+    full_studies, method, bones, style, one, two, whole
+):
     (row,) = [
         r
-        for r in dev["runs"]
-        if (r["method"], r["recipe"]) == ("xmimic", "official") and "failure_overlap" in r
+        for r in full_studies["runs"]
+        if (r["method"], r["recipe"]) == (method, "official") and "failure_overlap" in r
     ]
     counts = row["failure_overlap"]["nominal"]
-    assert counts["bones_seed"]["full"] == [129502, 10, 0, 2]
-    assert counts["100style"]["full"] == [3753, 0, 0, 0]
+    assert counts["bones_seed"]["full"] == bones
+    assert counts["100style"]["full"] == style
     decode = counts["motion_decode"]
-    assert decode["full"] == [190058, 79, 6, 29]
-    assert decode["windows"][:2] == [[190133, 11, 1, 27], [190113, 23, 2, 27]]
+    assert decode["full"] == whole
+    assert decode["windows"][:2] == [one, two]
     assert decode["windows"][-1] == [0, 0, 0, 0]
-    assert sum(i * n for i, n in enumerate(decode["full"])) == 49 + 73 + 56
+    assert [sum(v) for v in (one, two, whole)] == [190172, 190165, 190172]
 
+
+@pytest.mark.parametrize(
+    ("method", "profile", "histogram", "failures"),
+    [
+        ("xmimic", "nominal", [323313, 89, 6, 31], [55, 75, 64]),
+        ("xmimic", "delay20", [321927, 1084, 301, 127], [529, 845, 693]),
+        ("xmimic", "dr", [322916, 372, 96, 55], [241, 247, 241]),
+        ("mimicnow", "nominal", [323129, 267, 39, 4], [90, 150, 117]),
+    ],
+)
+def test_full_failure_histograms_match_all_policies(full_studies, method, profile, histogram, failures):
     policies = sorted(
-        (r for r in dev["runs"] if (r["method"], r["recipe"]) == ("xmimic", "official") and r["seed"]),
+        (r for r in full_studies["runs"] if (r["method"], r["recipe"]) == (method, "official") and r["seed"]),
         key=lambda r: r["seed"],
     )
     assert [r["seed"] for r in policies] == [1, 2, 3]
-    for profile, histogram, failures in [
-        ("nominal", [323313, 89, 6, 31], [55, 75, 64]),
-        ("delay20", [321927, 1084, 301, 127], [529, 845, 693]),
-        ("dr", [322916, 372, 96, 55], [241, 247, 241]),
-    ]:
-        blocks = row["failure_overlap"][profile].values()
-        assert [sum(b["full"][i] for b in blocks) for i in range(4)] == histogram
-        assert sum(histogram) == 323439
-        assert sum(i * n for i, n in enumerate(histogram)) == sum(failures)
-        assert [sum(b["failed"] for b in r["failure_timing"][profile].values()) for r in policies] == failures
+    (overlap,) = [r["failure_overlap"][profile] for r in policies if "failure_overlap" in r]
+    assert [sum(b["full"][i] for b in overlap.values()) for i in range(4)] == histogram
+    assert sum(histogram) == 323439
+    assert sum(i * n for i, n in enumerate(histogram)) == sum(failures)
+    assert [sum(b["failed"] for b in r["failure_timing"][profile].values()) for r in policies] == failures
+    for source, counts in overlap.items():
+        observed = sum(r["failure_timing"][profile][source]["failed"] for r in policies)
+        assert sum(i * n for i, n in enumerate(counts["full"])) == observed
 
 
-def test_full_xmimic_start_population_reconciles_each_seed_with_its_paired_prefixes():
-    root = COHORTS.parents[1]
-    starts = root / "g1_starts_v1"
-    (dev,) = dashboard.dev_groups(
-        [root / "g1_dev_v1/full323k.json"],
-        failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
-        start_studies=[starts / "official.json", *sorted((starts / "population").glob("*.json"))],
-    )
+@pytest.mark.parametrize(
+    ("method", "changed", "both_failed", "outside_failed"),
+    [
+        ("xmimic", 45, 0, 194),
+        ("mimicnow", 0, 0, 357),
+    ],
+)
+def test_full_development_subset_reproduces_outcomes_on_shared_motions(
+    full_studies, method, changed, both_failed, outside_failed
+):
+    pairs = {
+        r["seed"]: r["sampling"]["nominal"]["agreement"]
+        for r in full_studies["runs"]
+        if (r["method"], r["recipe"]) == (method, "official") and r["seed"]
+    }
+    assert pairs.keys() == {1, 2, 3}
+    for check in pairs.values():
+        assert check["subset_batch"] == check["full_batch"] == 96
+        assert check["both_passed"] + check["both_failed"] == 512
+        assert check["subset_only"] == check["full_only"] == check["step_changes"] == 0
+    assert sum(v["changed"] for v in pairs.values()) == changed
+    assert sum(v["both_failed"] for v in pairs.values()) == both_failed
+    assert sum(v["outside_failed"] for v in pairs.values()) == outside_failed
+
+
+def test_full_xmimic_start_population_reconciles_each_seed_with_its_paired_prefixes(full_studies):
     rows = {
-        r["seed"]: r["windows"] for r in dev["starts"]["official"]["population"] if r["method"] == "xmimic"
+        r["seed"]: r["windows"]
+        for r in full_studies["starts"]["official"]["population"]
+        if r["method"] == "xmimic"
     }
     for seed, low, ref_first, ref_two, total in [(1, 12, 0, 0, 15), (2, 13, 1, 14, 28), (3, 12, 0, 2, 17)]:
         windows = rows[seed]

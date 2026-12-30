@@ -198,6 +198,8 @@ of its outcomes repeats exactly.
 | Method | Seed | Slow, low | Slow, reference | All eligible | Paired disagreements |
 |---|---:|---:|---:|---:|---:|
 | [MimicNow](../benchmarks/g1_starts_v1/population/mn-official-s1.json) | 1 | 2 clips, 2 recordings | 0 | 4 | 0 |
+| [MimicNow](../benchmarks/g1_starts_v1/population/mn-official-s2.json) | 2 | 5 clips, 3 recordings | 3 clips, 3 recordings | 11 | 0 |
+| [MimicNow](../benchmarks/g1_starts_v1/population/mn-official-s3.json) | 3 | 13 clips, 11 recordings | 2 clips, 2 recordings | 23 | 0 |
 | [PartyMimic](../benchmarks/g1_starts_v1/population/party-official-s1.json) | 1 | 0 | 7 clips, 3 recordings | 24 | 0 |
 
 The [first MimicNow replay](../benchmarks/g1_failure_timing_v1/#mimicnow-official)
@@ -206,6 +208,14 @@ discovery recording. Two started low and slowly. The other two
 started faster and outside both height bands. Only one of the four
 eligible failures appeared in the paired sample. Every shorter run
 agreed with its full replay through the tested horizons.
+
+The other two MimicNow seeds lost 11 and 23 eligible clips by two
+seconds. The pairs caught zero and one of these failures, respectively.
+Across all three seeds the short and full replays agreed on every
+paired start at every horizon. Even so, the paired set included just
+**2 of 38** failed policy and motion combinations. The pairs were
+selected to compare two start heights at similar speeds. Using them
+alone to find failing clips would miss most of the observed cases.
 
 For [PartyMimic seed 1](../benchmarks/g1_failure_timing_v1/#partymimic-official),
 two of the 26 early Motion Decode failures came from discovery recordings.
