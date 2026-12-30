@@ -6,6 +6,35 @@ remains the reference for v1. GPU results are diagnostic. A single
 changed failure can reverse a claim of perfect coverage even when
 aggregate errors are small.
 
+## How does one cycle of delay affect tracking?
+
+We replayed the last eligible saves from five Budget30 methods and
+three seeds under nominal control, a fixed 20 ms delay, and randomized
+dynamics. All 45 runs used the same 129,514 motions, ordered mode,
+batch 4,096, dense Jacobians and MultiCCD off. The [per-seed data](budget30.csv)
+identify each policy and replay by SHA-256.
+
+| Method | Nominal failures, seeds 1 / 2 / 3 | Nominal MPJPE (mm) | Root XY (cm) | Delay Δ MPJPE (mm) | Delay Δ target rate | Delay Δ foot sliding |
+|---|---:|---:|---:|---:|---:|---:|
+| XMimic | 0 / 0 / 0 | 11.74 | 2.95 | +2.51 | +14.1% | +11.3% |
+| MimicNow | 0 / 0 / 3 | 18.84 | 5.02 | +1.40 | +18.2% | +17.7% |
+| PartyMimic | 217 / 104 / 164 | 11.12 | 13.19 | +0.22 | +11.1% | +9.7% |
+| FlashMimic Sprint-88 | 255 / 418 / 512 | 10.44 | 7.52 | +4.52 | +101.4% | +89.7% |
+| NablaMimic | 1,314 / 1,919 / 2,686 | 23.66 | 11.89 | +2.16 | +18.2% | +20.7% |
+
+Failures, executed steps and progress use the full library. Accuracy
+and control metrics use the same **118,272 successes across all 45
+replays**, with 42,495,419 control steps per run. Foot sliding uses
+117,829 motions with contact in every replay. Compute a mean per motion,
+average the motions and take the median across seeds. For each delay
+column, compute the change from nominal within each seed first.
+
+FlashMimic tracked local poses most closely on this intersection.
+With one cycle of delay, its target rate more than doubled in all
+three seeds. It lost 491, 515 and 437 nominal successes while recovering
+82, 113 and 109 failures. Net failure counts hide these changes.
+Only XMimic finished all nominal motions in all three seeds.
+
 ## First full-library check
 
 One H100 80 GB replayed the same XMimic Official seed 1 ONNX on all
