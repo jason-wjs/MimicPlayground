@@ -105,7 +105,9 @@ taskset -c 0 "${SCORE[@]}" --stage latency
 "${SCORE[@]}" --stage nominal --certify 100 --workers 40
 ```
 
-Final and latency stages default to the last eligible save. A report requires both for every training run. After these stages, `--certify 100` checks earlier saves in timestamp order, skipping proven failures and stopping at the first full pass. The same command accepts `99`, `99.9` and `99.99`. Lower thresholds may require many additional full replays. Inspect `eval/<checkpoint>/<stage>/summary.json` and keep `clips.jsonl` and `latency_ms.npy` private.
+Final and latency stages default to the last eligible save. A report requires both for every training run. After these stages, `--certify 100` checks earlier saves in timestamp order, skipping proven failures and stopping at the first full pass.
+
+Use `--fail-fast` only with `--stage nominal --certify 100`. The evaluator submits the same batches in the same order and stops a candidate when a completed batch contains a failure. An incomplete replay goes under `witness/` and can only rule out zero failures. Successful certification still requires every motion. Omit the flag for a full failure count or to certify `99`, `99.9` or `99.99`. Inspect `eval/<checkpoint>/<stage>/summary.json` and keep `clips.jsonl` and `latency_ms.npy` private.
 
 For native diagnostics, run MimicNow's `scripts/evaluate.py` with `--start-gap 0.01`. XMimic uses its upstream NPZ converter and `tools/mimicnow_actor.py` in the same Newton evaluator. This checks the published scoring path. It does not measure direct transfer from NablaEngine. PartyMimic's native evaluator allocates one simulation per motion, so `tools/party_train.py --dev-eval` uses the 512-motion dev set.
 

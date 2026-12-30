@@ -1,16 +1,13 @@
 """Export each timed checkpoint once. Publish only completed replay directories."""
 
-import hashlib
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-import numpy as np
-
 from .compare import read, replay
 from .data import sha
-from .evaluate import evaluate, save, selection
+from .evaluate import evaluate, ids_digest, save, selection
 from .sim import PROFILES
 
 STAGES = {
@@ -79,7 +76,7 @@ def tail_selection(store, source, xml):
         scope="subset",
         split="tail",
         baseline_sha256=d["policy_sha256"],
-        ids_sha256=hashlib.sha256(np.asarray(ids, dtype="<i8").tobytes()).hexdigest(),
+        ids_sha256=ids_digest(ids),
     )
     return identity, [bounds[i] for i in ids]
 
@@ -125,13 +122,24 @@ def score_run(args):
         with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
             pending = Path(tmp) / "pending"
             result = evaluate(
-                policy, args.xml, pending, args.store, workers, split, profiles, batch, prepared=prepared
+                policy,
+                args.xml,
+                pending,
+                args.store,
+                workers,
+                split,
+                profiles,
+                batch,
+                prepared=prepared,
+                fail_fast=getattr(args, "fail_fast", False),
             )
             if result["states"] != info["states"]:
                 raise ValueError("Evaluation store differs from training store")
+            if result.get("split") == "witness":
+                folder = policy.parent / "witness"
             pending.rename(folder)
         print(
-            f"{record['file']} {args.stage} failed={result['profiles']['nominal']['failed']}",
+            f"{record['file']} {folder.name} failed={result['profiles']['nominal']['failed']}",
             file=sys.stderr,
             flush=True,
         )

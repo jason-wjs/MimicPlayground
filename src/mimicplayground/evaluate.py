@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import multiprocessing
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -24,6 +25,10 @@ def save(path, obj):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(obj, indent=2, allow_nan=False) + "\n")
     tmp.replace(path)
+
+
+def ids_digest(ids):
+    return hashlib.sha256(np.fromiter(ids, dtype="<i8").tobytes()).hexdigest()
 
 
 def selection(store, split, raw):
@@ -59,7 +64,7 @@ def selection(store, split, raw):
         "scope": "bones129k" if split == "full" else "subset",
         "revision": meta["revision"],
         "split": split,
-        "ids_sha256": hashlib.sha256(ids.astype("<i8").tobytes()).hexdigest(),
+        "ids_sha256": ids_digest(ids),
         "states": meta["states_sha256"],
         "fixture_sha256": sha(fixture),
         "init": "raw" if raw else "p_init",
@@ -112,10 +117,18 @@ def evaluate(
     raw=False,
     *,
     prepared=None,
+    fail_fast=False,
 ):
     if workers < 1 or batch < 1 or not profiles or not set(profiles) <= set(PROFILES):
         raise ValueError("Invalid workers, batch or profile")
     identity, bounds = prepared or selection(store, split, raw)
+    if fail_fast and (
+        tuple(profiles) != ("nominal",)
+        or identity.get("scope") != "bones129k"
+        or identity.get("split") != "full"
+        or len(bounds) != CLIPS
+    ):
+        raise ValueError("Early stopping requires a full nominal replay")
     _worker.cache_clear()
     parity = Policy(onnx).parity
     out.mkdir(parents=True, exist_ok=False)
@@ -126,9 +139,18 @@ def evaluate(
     rows = []
     timings = [] if workers == batch == 1 and tuple(profiles) == ("nominal",) else None
     start = time.monotonic()
-    with (out / "clips.jsonl").open("x") as f, ProcessPoolExecutor(max_workers=workers) as pool:
+    # A Pool terminates outstanding batches on context exit. Keep the regular executor
+    # and all batch boundaries unchanged for complete measurements.
+    pool = (
+        multiprocessing.get_context("spawn").Pool(workers)
+        if fail_fast and workers > 1
+        else ProcessPoolExecutor(workers)
+    )
+    with pool, (out / "clips.jsonl").open("x") as f:
         if workers == 1:
             results = (_batch(job, timings) for job in jobs)
+        elif fail_fast:
+            results = pool.imap_unordered(_batch, jobs, chunksize=1)
         else:
             futures = [pool.submit(_batch, job) for job in jobs]
             results = (f.result() for f in as_completed(futures))
@@ -137,9 +159,18 @@ def evaluate(
                 print(json.dumps(row, allow_nan=False), file=f)
             f.flush()
             rows.extend(group)
+            if fail_fast and any(r["nominal"]["failed"] for r in group):
+                break
     elapsed = time.monotonic() - start
-    if {r["id"] for r in rows} != {i[0] for i in bounds} or len(rows) != len(bounds):
-        raise ValueError("Incomplete replay")
+    ids = {r["id"] for r in rows}
+    if len(ids) != len(rows) or not ids <= {i[0] for i in bounds}:
+        raise ValueError("Unexpected or duplicate motion")
+    if len(rows) < len(bounds):
+        if not fail_fast or not any(r["nominal"]["failed"] for r in rows):
+            raise ValueError("Incomplete replay")
+        identity = dict(
+            identity, scope="subset", split="witness", ids_sha256=ids_digest(r["id"] for r in rows)
+        )
     rows.sort(key=lambda r: r["id"])
     totals = {k: aggregate([r[k] for r in rows]) for k in profiles}
     summary = {

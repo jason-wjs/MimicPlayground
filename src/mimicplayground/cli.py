@@ -27,7 +27,10 @@ def certify(args):
             break
         score_run(argparse.Namespace(**(vars(args) | {"select": [row["file"]]})))
         scored = True
-        result = read(args.run / "eval" / row["file"] / "nominal/summary.json")
+        folder = args.run / "eval" / row["file"]
+        if (folder / "witness").is_dir() and not (folder / "nominal").exists():
+            continue
+        result = read(folder / "nominal/summary.json")
         if result["profiles"]["nominal"]["failed"] <= allowed:
             break
     if scored:
@@ -61,6 +64,9 @@ def main():
             saves = c.add_mutually_exclusive_group()
             saves.add_argument("--select", nargs="+", help="last, all or explicit checkpoint filenames")
             saves.add_argument("--certify", choices=RULES["milestones"], help="Resolve a nominal milestone")
+            c.add_argument(
+                "--fail-fast", action="store_true", help="Stop on a failed batch for --certify 100"
+            )
         c.add_argument("--batch", type=int, default=96)
         c.add_argument("--workers", type=int, default=1)
         c.add_argument("--xml", type=Path, default=MN / "data/g1_description/g1_29dof.xml")
@@ -103,6 +109,8 @@ def main():
     elif a.cmd == "score-run":
         if a.certify and (a.stage != "nominal" or a.smoke):
             p.error("--certify requires --stage nominal and --store")
+        if a.fail_fast and a.certify != "100":
+            p.error("--fail-fast requires --certify 100")
         result = certify(a) if a.certify else score_run(a)
     else:
         gates = read(a.gates) if a.gates else None

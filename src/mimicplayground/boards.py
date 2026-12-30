@@ -4,7 +4,7 @@ import math
 
 from .compare import IDENTITY, RULES, read, replay
 from .data import CLIPS, sha
-from .evaluate import PROTOCOL, SIZES
+from .evaluate import PROTOCOL, SIZES, ids_digest
 from .score import STAGES, verified_policy
 from .train import training_metrics
 
@@ -13,7 +13,7 @@ def evidence(folder, stage, ck, info):
     path = folder / stage
     d, clips = replay(path)
     smoke = info["scope"] == "smoke"
-    split, profiles = STAGES[stage]
+    split, profiles = ("witness", ("nominal",)) if stage == "witness" else STAGES[stage]
     full = split == "full"
     expected = info["scope"] if full else "subset"
     size = 4 if smoke else SIZES.get(split, len(clips))
@@ -35,6 +35,13 @@ def evidence(folder, stage, ck, info):
         raise ValueError("Incomplete or incompatible checkpoint evidence")
     if min(clips) < 0 or max(clips) >= CLIPS or (full and set(clips) != set(range(4 if smoke else CLIPS))):
         raise ValueError("Incomplete motion coverage")
+    if stage == "witness" and (
+        smoke
+        or len(clips) >= CLIPS
+        or not d["profiles"]["nominal"]["failed"]
+        or d["ids_sha256"] != ids_digest(clips)
+    ):
+        raise ValueError("Invalid early failure evidence")
     return d
 
 
@@ -71,7 +78,7 @@ def load_runs(roots, smoke):
             }
             rows.append(row)
             folder = root / "eval" / ck["file"]
-            for stage in ("screen", "final", "nominal", "dev", "tail", "quick"):
+            for stage in ("screen", "final", "nominal", "dev", "tail", "quick", "witness"):
                 if not (folder / stage / "summary.json").exists():
                     continue
                 d = evidence(folder, stage, ck, info)
@@ -88,7 +95,7 @@ def load_runs(roots, smoke):
                     }
                 if stage not in ("final", "nominal"):
                     # Subsets may overlap. The largest witnessed count is a conservative lower bound.
-                    row["failed"] = max(row["failed"], n["failed"])
+                    row["failed"] = max(row["failed"], 1 if stage == "witness" else n["failed"])
                     continue
                 row.update(failed=n["failed"], full=True, count=d["count"])
                 if stage == "final":

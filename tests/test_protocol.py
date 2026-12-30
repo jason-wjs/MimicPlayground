@@ -159,6 +159,116 @@ def test_store_validation(tmp_path, monkeypatch):
         data.library(root)
 
 
+def measurement(failed=False):
+    return {
+        "failed": failed,
+        "steps": 2,
+        "progress": 1,
+        "saturation": 0,
+        "contact_pairs": 0,
+        "foot_slide_cm_s": None,
+    }
+
+
+def test_first_failure_preserves_batch_order_and_cannot_certify(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from mimicplayground import evaluate as engine
+
+    seen = []
+    failed_id = 0
+
+    def batch(job, timings):
+        ids = [b[0] for b in job[3]]
+        seen.append(ids)
+        return [{"id": j, "nominal": measurement(j == failed_id)} for j in ids]
+
+    monkeypatch.setattr(engine, "Policy", lambda _: SimpleNamespace(parity=0))
+    monkeypatch.setattr(engine, "_batch", batch)
+    monkeypatch.setattr(engine, "CLIPS", 6)
+    bounds = [(j, 0, n, None) for j, n in enumerate([4, 5, 3, 7, 5, 2])]
+    full = {
+        "scope": "bones129k",
+        "split": "full",
+        "init": "p_init",
+        "states": "s",
+        "revision": "test",
+        "fixture_sha256": "f",
+        "ids_sha256": "all",
+    }
+
+    def run(label, fast):
+        return evaluate(
+            __file__,
+            __file__,
+            tmp_path / label,
+            tmp_path,
+            batch=2,
+            profiles=("nominal",),
+            prepared=(full, bounds.copy()),
+            fail_fast=fast,
+        )
+
+    run("normal", False)
+    assert seen == [[3, 1], [4, 0], [2, 5]]
+    seen.clear()
+    result = run("witness", True)
+    assert seen == [[3, 1], [4, 0]]
+    assert result["scope"] == "subset" and result["split"] == "witness"
+    assert result["profiles"]["nominal"]["failed"] == 1
+    assert full["scope"] == "bones129k" and full["ids_sha256"] == "all"
+    monkeypatch.setattr(boards, "verified_policy", lambda *_: __file__)
+    assert boards.evidence(tmp_path, "witness", {}, full)["count"] < len(bounds)
+    result["ids_sha256"] = "all"
+    save(tmp_path / "witness/summary.json", result)
+    with pytest.raises(ValueError):
+        boards.evidence(tmp_path, "witness", {}, full)
+    failed_id = None
+    seen.clear()
+    success = run("pass", True)
+    assert seen == [[3, 1], [4, 0], [2, 5]]
+    assert success["scope"] == "bones129k" and success["count"] == 6
+    with pytest.raises(ValueError, match="nominal"):
+        evaluate(__file__, __file__, tmp_path / "invalid", prepared=(full, bounds), fail_fast=True)
+
+
+def test_parallel_first_failure_and_full_pass(tmp_path, monkeypatch):
+    from mimicplayground import evaluate as engine
+
+    policy = Path("runs/v2/mimicnow.onnx")
+    if not policy.exists() or not XML.exists():
+        pytest.skip("optional downloaded policy")
+    monkeypatch.setattr(engine, "CLIPS", 12)
+    store = tmp_path / "store"
+    data.smoke_store(store)
+    identity = {"scope": "bones129k", "split": "full"}
+    bounds = [(i, 0, 31, None) for i in range(12)]
+
+    def run(label, fast):
+        return evaluate(
+            policy,
+            XML,
+            tmp_path / label,
+            store,
+            workers=2 if fast else 1,
+            batch=2,
+            profiles=("nominal",),
+            prepared=(identity, bounds.copy()),
+            fail_fast=fast,
+        )
+
+    complete = run("complete", False)
+    assert complete["profiles"]["nominal"]["failed"] == 0
+    assert run("certify", True)["profiles"] == complete["profiles"]
+    frames = np.load(store / "states.npy", mmap_mode="r+")
+    frames[1, 2] += 1
+    frames.flush()
+    failed = run("miss", True)
+    assert failed["split"] == "witness" and failed["count"] == 2
+    assert failed["profiles"]["nominal"]["failed"] == 2
+    assert run("all", False)["profiles"]["nominal"]["failed"] == 12
+
+
 def test_score_resumes_after_interrupted_replay(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
@@ -327,14 +437,7 @@ def test_evidence_recomputed_from_steps_and_latency(tmp_path):
     from mimicplayground.compare import replay
     from mimicplayground.evaluate import PROTOCOL, aggregate
 
-    m = {
-        "failed": False,
-        "steps": 2,
-        "progress": 1,
-        "saturation": 0,
-        "contact_pairs": 0,
-        "foot_slide_cm_s": None,
-    }
+    m = measurement()
     path = tmp_path / "clips.jsonl"
     path.write_text(json.dumps({"id": 0, "nominal": m}))
     np.save(tmp_path / "latency_ms.npy", [1.0, 2.0])

@@ -105,7 +105,8 @@ def test_public_release_does_not_copy_run_paths_or_clip_ids(tmp_path, monkeypatc
         report.release(tmp_path / "mixed", roots, data, "a")
 
 
-def test_certification_uses_earliest_missing_evidence_and_stops(tmp_path, monkeypatch):
+@pytest.mark.parametrize("miss", ["nominal", "witness"])
+def test_certification_uses_earliest_missing_evidence_and_stops(tmp_path, monkeypatch, miss):
     from argparse import Namespace
 
     from mimicplayground import cli
@@ -119,10 +120,10 @@ def test_certification_uses_earliest_missing_evidence_and_stops(tmp_path, monkey
         (name,) = args.select
         calls.append(name)
         count = 1 if name == "2" else 0
-        folder = args.run / "eval" / name / "nominal"
+        folder = args.run / "eval" / name / (miss if count else "nominal")
         folder.mkdir(parents=True)
         save(folder / "summary.json", {"profiles": {"nominal": {"failed": count}}})
-        rows[int(name) - 1].update(full=True, failed=count)
+        rows[int(name) - 1].update(full=folder.name == "nominal", failed=count)
 
     monkeypatch.setattr(cli, "load_runs", lambda *a: [[r.copy() for r in rows]])
     monkeypatch.setattr(cli, "score_run", score)
