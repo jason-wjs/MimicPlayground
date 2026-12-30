@@ -7,6 +7,40 @@ from pathlib import Path
 from statistics import mean, median
 
 
+def check_exposure(page, tables, index):
+    split = index >= 0
+    assert page.locator("#exposureLegend").is_visible() == split
+    expected = []
+    for table in tables:
+        for s in table.values():
+            n, early = s["windows"][index] if split else (s["clips"], s["failed"])
+            late = s["later"][index] if split else 0
+            shorter = s["failed"] - early - late
+            assert 0 <= late <= n - early and 0 <= shorter <= s["clips"] - n
+            counts = [f"{early:,} / {n:,}" if n else "—"]
+            if split:
+                counts.extend([f"{late:,}" if n else "—", f"{shorter:,}"])
+            counts.append(f"{s['failed']:,}")
+            expected.append(counts)
+    actual = page.locator("#exposureRows tr").evaluate_all(
+        "rows => rows.map(r => Array.from(r.children).slice(2,-2).map(c=>c.textContent))"
+    )
+    assert sorted(actual) == sorted(expected)
+    segments = page.locator("#exposureBars .measure").evaluate_all(
+        "bars => bars.map(b => Array.from(b.children).map(c=>parseFloat(c.style.width)))"
+    )
+    assert len(segments) == len(actual)
+    rates = []
+    for row in actual:
+        n = 0 if row[0] == "—" else int(row[0].split(" / ")[1].replace(",", ""))
+        values = row[:2] if split else row[:1]
+        rates.append([int(s.split(" / ")[0].replace(",", "")) / n if n else 0 for s in values])
+    maximum = max(map(sum, rates)) or 1
+    for widths, values in zip(segments, rates, strict=True):
+        for width, rate in zip(widths, values, strict=True):
+            assert abs(width - rate * 100 / maximum) < 0.001
+
+
 def check_retention(page, rows, data):
     times = {(r["method"], r["seed"]): r["checkpoint_s"] for r in rows}
     ordered = [times[m, s] for m in ("xmimic", "mimicnow", "partymimic") for s in (1, 2, 3)]
@@ -1441,17 +1475,7 @@ def check(page, source, width):
                     horizons = page.locator("#exposureWindow")
                     for index in (*range(6), -1):
                         horizons.select_option(str(index))
-                        expected = []
-                        for table in tables:
-                            for s in table.values():
-                                eligible, failed = (
-                                    s["windows"][index] if index >= 0 else (s["clips"], s["failed"])
-                                )
-                                expected.append(f"{failed:,} / {eligible:,}" if eligible else "—")
-                        assert sorted(page.locator("#exposureRows .counts").all_text_contents()) == sorted(
-                            expected
-                        )
-                        assert page.locator("#exposureBars .measure").count() == len(expected)
+                        check_exposure(page, tables, index)
                         if overlaps:
                             repeated = page.locator("#overlapRows tr").evaluate_all(
                                 "rows => rows.map(r => Array.from(r.children).slice(2).map(c=>c.textContent))"

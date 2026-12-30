@@ -23,6 +23,13 @@ beside it open individual panels with the same five filters. For example,
 opens all three formal seeds under nominal control. Filters inside a
 panel, such as the time window, start at their defaults on a fresh page.
 
+Under **Split failures at**, choose a cutoff to see failures through
+that time and later in the same set of references. The table separates
+failures on motions too short to reach the cutoff. Select **Whole motion**
+for a single bar covering every motion in each source. The
+[two-second example](../benchmarks/g1_failure_timing_v1/#would-a-two-second-replay-change-the-ordering)
+shows why a short trial can favor a different policy.
+
 Open [Random checks](../benchmarks/index.html#dev/bones129k/official/comparison/nominal/failed/sampling)
 to compare measured failure counts with three hypothetical sample
 sizes. A policy appears only with evidence covering the entire library

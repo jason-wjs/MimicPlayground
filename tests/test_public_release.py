@@ -41,6 +41,43 @@ def test_full_xmimic_nominal_failure_timing_matches_recorded_exposure(
     assert decode["failed"] * bones["clips"] / bones["failed"] / decode["clips"] == pytest.approx(clip_ratio)
 
 
+def test_first_mimicnow_full_replay_uses_the_same_denominator_on_both_sides_of_two_seconds():
+    root = COHORTS.parents[1]
+    starts = root / "g1_starts_v1"
+    (dev,) = dashboard.dev_groups(
+        [root / "g1_dev_v1/full323k.json"],
+        failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
+        start_studies=[starts / "official.json", *sorted((starts / "population").glob("*.json"))],
+    )
+    mn, xm = [
+        next(r for r in dev["runs"] if (r["method"], r["recipe"], r["seed"]) == (name, "official", 1))
+        for name in ("mimicnow", "xmimic")
+    ]
+    table = mn["failure_timing"]["nominal"]
+    assert mn["nominal_trace"][-1]["full_nominal"]
+    assert mn["nominal_trace"][-1]["failure_floor"] == 90
+    assert sum(block["steps"] for block in table.values()) == 216_157_703
+    assert [table[source]["failed"] for source in ("bones_seed", "motion_decode", "100style")] == [10, 80, 0]
+    for row, early, late in [(mn, 5, 75), (xm, 32, 17)]:
+        decode = row["failure_timing"]["nominal"]["motion_decode"]
+        assert decode["windows"][1] == [190165, early]
+        assert decode["later"][1] == late
+        assert decode["failed"] == early + late
+    start = next(
+        s for s in dev["starts"]["official"]["population"] if s["method"] == "mimicnow" and s["seed"] == 1
+    )
+    for seconds in ("25", "50", "100"):
+        assert start["windows"][seconds]["disagreements"] == 0
+    w = start["windows"]["100"]
+    assert [w[k] for k in ("eligible", "failed", "low_failed", "reference_failed", "paired_low_failed")] == [
+        190050,
+        4,
+        2,
+        0,
+        1,
+    ]
+
+
 def test_full_xmimic_three_seed_overlap_distinguishes_early_and_late_failures():
     root = COHORTS.parents[1]
     (dev,) = dashboard.dev_groups(

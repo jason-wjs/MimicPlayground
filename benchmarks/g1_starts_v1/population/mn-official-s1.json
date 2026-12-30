@@ -1,0 +1,302 @@
+{
+  "schema": "full-start-population-v1",
+  "diagnostic_only": true,
+  "protocol": "full323k-g1-h100-v1",
+  "policy_sha256": "f6447e88f04901be1e13229296b5f3ea73ba28034882d8214a86de25cda86082",
+  "runtime": {
+    "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+    "mujoco": "3.7.0",
+    "ort": "1.32.0",
+    "numpy": "2.5.5",
+    "implementation": {
+      "g1.py": "ba5d749b6f80e97eb2595ab46ed2b64f350ecde99da2d7ed28d40fdc7c607e32",
+      "sim.py": "b5264b5354d937ee0644ac87c00501473475353811528faed3cd66f61565969e",
+      "evaluate.py": "773d0b5e61b695040ce25c0e6c0df09e5063f05bde7ab973d3ea5c239d324e75",
+      "shards.py": "c2350b0bdc7bcb02709956cf007f9761e75b28328a55d6b7406820438bf43030",
+      "nabla.py": "8ca5c7044565b8d032cb333be8205d0d18f998e625161e6e47658fb61ac68e32"
+    }
+  },
+  "selection_sha256": "00d4fbd05c012fb1441e6e5505229f3faa3bfd33a107e9b46b1f507d1a02f2f2",
+  "pairs": 733,
+  "profile": "nominal",
+  "control_hz": 50,
+  "primary_step": 100,
+  "groups": {
+    "short": {
+      "25": {
+        "clips": 7,
+        "failed": 0,
+        "recordings": 7,
+        "failed_recordings": 0
+      },
+      "50": {
+        "clips": 7,
+        "failed": 0,
+        "recordings": 7,
+        "failed_recordings": 0
+      },
+      "100": {
+        "clips": 0,
+        "failed": 0,
+        "recordings": 0,
+        "failed_recordings": 0
+      },
+      "full": {
+        "clips": 7,
+        "failed": 0,
+        "recordings": 7,
+        "failed_recordings": 0
+      }
+    },
+    "discovery": {
+      "25": {
+        "clips": 115,
+        "failed": 0,
+        "recordings": 14,
+        "failed_recordings": 0
+      },
+      "50": {
+        "clips": 115,
+        "failed": 0,
+        "recordings": 14,
+        "failed_recordings": 0
+      },
+      "100": {
+        "clips": 115,
+        "failed": 1,
+        "recordings": 14,
+        "failed_recordings": 1
+      },
+      "full": {
+        "clips": 115,
+        "failed": 5,
+        "recordings": 14,
+        "failed_recordings": 5
+      }
+    },
+    "slow_low": {
+      "25": {
+        "clips": 4044,
+        "failed": 0,
+        "recordings": 1197,
+        "failed_recordings": 0
+      },
+      "50": {
+        "clips": 4044,
+        "failed": 1,
+        "recordings": 1197,
+        "failed_recordings": 1
+      },
+      "100": {
+        "clips": 4044,
+        "failed": 2,
+        "recordings": 1197,
+        "failed_recordings": 2
+      },
+      "full": {
+        "clips": 4044,
+        "failed": 10,
+        "recordings": 1197,
+        "failed_recordings": 10
+      }
+    },
+    "slow_reference": {
+      "25": {
+        "clips": 111273,
+        "failed": 0,
+        "recordings": 82183,
+        "failed_recordings": 0
+      },
+      "50": {
+        "clips": 111273,
+        "failed": 0,
+        "recordings": 82183,
+        "failed_recordings": 0
+      },
+      "100": {
+        "clips": 111273,
+        "failed": 0,
+        "recordings": 82183,
+        "failed_recordings": 0
+      },
+      "full": {
+        "clips": 111273,
+        "failed": 47,
+        "recordings": 82183,
+        "failed_recordings": 47
+      }
+    },
+    "slow_other": {
+      "25": {
+        "clips": 1658,
+        "failed": 0,
+        "recordings": 714,
+        "failed_recordings": 0
+      },
+      "50": {
+        "clips": 1658,
+        "failed": 0,
+        "recordings": 714,
+        "failed_recordings": 0
+      },
+      "100": {
+        "clips": 1658,
+        "failed": 0,
+        "recordings": 714,
+        "failed_recordings": 0
+      },
+      "full": {
+        "clips": 1658,
+        "failed": 6,
+        "recordings": 714,
+        "failed_recordings": 6
+      }
+    },
+    "faster_low": {
+      "25": {
+        "clips": 599,
+        "failed": 0,
+        "recordings": 508,
+        "failed_recordings": 0
+      },
+      "50": {
+        "clips": 599,
+        "failed": 0,
+        "recordings": 508,
+        "failed_recordings": 0
+      },
+      "100": {
+        "clips": 599,
+        "failed": 0,
+        "recordings": 508,
+        "failed_recordings": 0
+      },
+      "full": {
+        "clips": 599,
+        "failed": 4,
+        "recordings": 508,
+        "failed_recordings": 4
+      }
+    },
+    "faster_reference": {
+      "25": {
+        "clips": 69591,
+        "failed": 0,
+        "recordings": 23230,
+        "failed_recordings": 0
+      },
+      "50": {
+        "clips": 69591,
+        "failed": 0,
+        "recordings": 23230,
+        "failed_recordings": 0
+      },
+      "100": {
+        "clips": 69591,
+        "failed": 0,
+        "recordings": 23230,
+        "failed_recordings": 0
+      },
+      "full": {
+        "clips": 69591,
+        "failed": 5,
+        "recordings": 23230,
+        "failed_recordings": 5
+      }
+    },
+    "faster_other": {
+      "25": {
+        "clips": 2885,
+        "failed": 0,
+        "recordings": 2550,
+        "failed_recordings": 0
+      },
+      "50": {
+        "clips": 2885,
+        "failed": 2,
+        "recordings": 2550,
+        "failed_recordings": 2
+      },
+      "100": {
+        "clips": 2885,
+        "failed": 2,
+        "recordings": 2550,
+        "failed_recordings": 2
+      },
+      "full": {
+        "clips": 2885,
+        "failed": 3,
+        "recordings": 2550,
+        "failed_recordings": 3
+      }
+    }
+  },
+  "prefix_vs_full": {
+    "25": {
+      "low": [
+        [
+          733,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "reference": [
+        [
+          733,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "50": {
+      "low": [
+        [
+          733,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "reference": [
+        [
+          733,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "100": {
+      "low": [
+        [
+          732,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "reference": [
+        [
+          733,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    }
+  }
+}

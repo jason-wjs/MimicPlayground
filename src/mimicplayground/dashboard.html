@@ -221,7 +221,17 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #held .axis label:first-child{flex-basis:210px}
 #devBars,#heldBars,#exposureBars{display:grid;gap:11px;padding:12px 0}
 #exposureBars b{font-size:13px}
-#exposureBars .devBar{grid-template-columns:130px minmax(30px,1fr) 74px}
+#exposureBars .devBar{grid-template-columns:130px minmax(30px,1fr) 162px}
+#exposureBars .measure{display:flex}
+#exposureBars .measure div{border-radius:0;flex:none}
+#exposureBars .measure .early{background:var(--c1)}
+#exposureBars .measure .later{background:var(--c2)}
+#exposureBars strong{display:flex;align-items:center;gap:12px;font-size:13px}
+#exposureBars strong span,#exposureLegend span{white-space:nowrap}
+#exposure :is(strong,.legend) .period::before{content:"";display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:2px;background:var(--c1)}
+#exposure :is(strong,.legend) .period.later::before{background:var(--c2)}
+#exposure.whole :is(#exposureLegend,.split){display:none}
+#exposure .axis label{max-width:250px}
 #sharedFailures .axis label{min-width:min(180px,100%)}
 #dev .compactScores .axis label{min-width:min(190px,100%)}
 #sampling{--columns:2}
@@ -255,7 +265,11 @@ tbody tr[data-selected=true]{background:var(--wash)}
 @media(max-width:520px){
   #sharedFailures :is(th,td){font-size:12px;padding:8px 5px}
 }
-@media(max-width:640px){#exposureBars .devBar{grid-template-columns:1fr 74px}}
+@media(max-width:640px){
+  #exposureBars .devBar{grid-template-columns:1fr auto}
+  #exposureBars .measure{grid-column:1/3;grid-row:2}
+  #exposureBars strong{gap:7px;font-size:12px;flex-wrap:wrap;justify-content:end}
+}
 #cpuBars{display:grid;gap:12px;margin-top:17px}
 #cpuBars .devBar{grid-template-columns:minmax(0,1fr) 85px;gap:3px 9px}
 #cpuBars .measure{display:flex;grid-row:2;grid-column:1/3;height:15px}
@@ -966,7 +980,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       <summary>When does tracking fail on Full-323K?</summary>
       <p id="exposureScope"></p>
       <div class="axis">
-        <label class="stacked">Count failures through<select id="exposureWindow">
+        <label class="stacked">Split failures at<select id="exposureWindow">
           <option value="-1">Whole motion</option>
           <option value="0">1 second</option>
           <option value="1" selected>2 seconds</option>
@@ -977,17 +991,22 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </select></label>
         <span>Failures per 10,000 eligible motions</span>
       </div>
+      <div class="legend" id="exposureLegend">
+        <span class="period" id="throughLabel"></span>
+        <span class="period later" id="afterLabel"></span>
+      </div>
       <div id="exposureBars" aria-live="polite"></div>
       <div class="grid" role="region" aria-label="Failure windows and total simulated time" tabindex="0">
         <table>
-          <thead><tr><th>Policy</th><th>Source</th><th>Failed / eligible</th><th>All failures</th><th>Simulated h</th><th>Failures per h</th></tr></thead>
+          <thead><tr><th>Policy</th><th>Source</th><th id="timingCount">Failed / eligible</th><th class="split">Later</th><th class="split">On shorter clips</th><th>All failures</th><th>Simulated h</th><th>Failures per h</th></tr></thead>
           <tbody id="exposureRows"></tbody>
         </table>
       </div>
-      <p>A motion qualifies if the reference reaches the selected time, even if the policy fell earlier. A dash indicates no eligible motions. The last three columns always use whole replays, counting simulated time up to termination.</p>
+      <p class="split">Both parts of each bar use the same motions, those scheduled to reach the cutoff. The first part includes failures exactly at that time. The second covers the rest of each motion. The table counts failures on shorter clips separately. A dash indicates no eligible motions.</p>
+      <p>The last three columns use all motions, counting simulated time up to termination.</p>
       <section id="overlap" hidden>
         <h3>Do the same motions fail across seeds?</h3>
-        <p>Each eligible motion counts once. The last column gives the fraction of motions with a failure that failed at all three seeds. A dash means none failed in the selected window.</p>
+        <p>Each eligible motion counts once. For a time cutoff, only failures through that time count here. The last column gives the fraction of motions with a failure that failed at all three seeds. A dash means none failed in the selected window.</p>
         <div class="grid" role="region" aria-label="Number of training seeds failing on the same motion" tabindex="0">
           <table>
             <thead><tr><th>Tracker</th><th>Source</th><th>Never</th><th>One seed</th><th>Two seeds</th><th>All three</th><th>All / any</th></tr></thead>
@@ -2981,24 +3000,44 @@ if(dev.length){
     function draw(){
       bars.replaceChildren();body.replaceChildren();
       const k=Number(picker.value),marks=[];
+      get("exposure").classList.toggle("whole",k<0);
+      const when=picker.selectedOptions[0].text;
+      text("throughLabel","Through "+when);
+      text("afterLabel","After "+when);
+      text("timingCount",k<0?"Failed / eligible":"Through "+when+" / eligible");
       for(const r of included){
         node("b",bars,title(r));
         for(const [key,name] of Object.entries(names)){
           const s=r.failure_timing[profile][key];
           const [n,count]=k<0?[s.clips,s.failed]:s.windows[k];
-          const rate=n?count*10000/n:null,bar=node("div",bars,undefined,"devBar");
+          const late=k<0?0:s.later[k],bar=node("div",bars,undefined,"devBar");
           node("span",bar,name);
-          const mark=node("div",node("div",bar,undefined,"measure"));
-          mark.style.background=palette(r.method); marks.push({mark,rate});
-          node("strong",bar,fmt(rate,2));
+          const measure=node("div",bar,undefined,"measure"),values=node("strong",bar);
+          const parts=[];
+          for(const [i,value] of (k<0?[count]:[count,late]).entries()){
+            const key=i?"later":"early",rate=n?value*10000/n:0;
+            const mark=node("div",measure,undefined,key);
+            if(k<0)mark.style.background=palette(r.method);
+            parts.push({mark,rate});
+            if(n){
+              const label=node("span",values,fmt(rate,2),k<0?"":"period "+key);
+              if(k>=0)label.setAttribute("aria-label",(i?"After ":"Through ")+when+", "+fmt(rate,2)+" per 10,000");
+            }
+          }
+          if(!n)values.textContent="—";
+          marks.push(parts);
           const tr=node("tr",body);
           node("th",tr,title(r));node("td",tr,name);
           node("td",tr,n?fmt(count)+" / "+fmt(n):"—","counts");
+          if(k>=0){
+            node("td",tr,n?fmt(late):"—","laterCount");
+            node("td",tr,fmt(s.failed-count-late),"shortCount");
+          }
           for(const v of [fmt(s.failed),fmt(s.steps/180000,2),fmt(s.failed_per_hour,3)])node("td",tr,v);
         }
       }
-      const high=Math.max(0,...marks.map(m=>m.rate||0));
-      for(const {mark,rate} of marks)mark.style.width=(high&&rate?100*rate/high:0)+"%";
+      const high=Math.max(0,...marks.map(parts=>parts.reduce((total,p)=>total+p.rate,0)));
+      for(const {mark,rate} of marks.flat())mark.style.width=(high?100*rate/high:0)+"%";
       const overlap=get("overlapRows");
       overlap.replaceChildren();
       for(const r of cohorts){

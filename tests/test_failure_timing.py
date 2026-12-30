@@ -47,6 +47,8 @@ def test_eligible_uses_scheduled_length_and_counts_a_failure_on_the_boundary(rep
     result = timing.checked(data)["nominal"]["bones_seed"]
     assert (result["clips"], result["steps"], result["failed"]) == (7, 602, 5)
     assert result["windows"] == [[6, 2], [4, 2], [2, 1], [1, 1], [1, 1], [1, 1]]
+    # The 50-step and 99-step references cannot have a late failure after step 100.
+    assert result["later"] == [3, 1, 0, 0, 0, 0]
     assert result["failed_per_hour"] == pytest.approx(50 * 3600 * 5 / 602)
 
 
@@ -58,6 +60,7 @@ def test_zero_eligible_and_zero_failures_are_distinct(replays):
     timing.SOURCES["bones_seed"] = (7, 1149)
     result = timing.checked(timing.collect(None, None))["nominal"]["bones_seed"]
     assert result["windows"][-3:] == [[1, 0], [0, 0], [0, 0]]
+    assert result["later"][-3:] == [0, 0, 0]
 
 
 @pytest.fixture
@@ -375,6 +378,8 @@ def test_bin_reduction_matches_direct_step_comparison_at_every_boundary(replays)
         "steps": sum(k for _, k, _ in cases),
     }
     bins = timing.checked(timing.collect(None, None))["nominal"]["bones_seed"]
-    for t, window in zip(timing.HORIZONS, bins["windows"], strict=True):
+    for t, window, later in zip(timing.HORIZONS, bins["windows"], bins["later"], strict=True):
         eligible = [(k, f) for n, k, f in cases if n >= t]
         assert window == [len(eligible), sum(f and k <= t for k, f in eligible)]
+        assert later == sum(f and k > t for k, f in eligible)
+        assert bins["failed"] - window[1] - later == sum(f for n, k, f in cases if n < t)

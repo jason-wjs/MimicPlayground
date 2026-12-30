@@ -71,3 +71,37 @@ even if the policy fell earlier. No Motion Decode or 100STYLE clip reaches
 40 seconds. The rate there is undefined. See the [analysis plan and
 reproduction steps](../../docs/failure-timing.md) before comparing sources
 or seeds. All rates describe the observed motions under CPU MuJoCo.
+
+
+## MimicNow Official
+
+The [first seed](mn-official-s1.json) finished 323,349 of 323,439 motions
+under nominal control at the 892.79-second save. It missed 10 on
+BONES-SEED, 80 on Motion Decode and none on 100STYLE. The fixed
+512-clip development set had no nominal failures at that save.
+
+| Seed | Source | Failed / motions | Simulated hours | Failures per hour | Failed by 1 s / eligible | Failed by 2 s / eligible |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | BONES-SEED | 10 / 129,514 | 262.24 | 0.0381 | 0 / 129,482 | 4 / 127,923 |
+| 1 | Motion Decode | 80 / 190,172 | 919.03 | 0.0870 | 3 / 190,172 | 5 / 190,165 |
+| 1 | 100STYLE | 0 / 3,753 | 19.61 | 0 | 0 / 3,753 | 0 / 3,753 |
+
+### Would a two-second replay change the ordering?
+
+**Yes, for Motion Decode at seed 1.** In the first two seconds,
+MimicNow lost 27 fewer motions than XMimic. It lost another 75 motions
+after the cutoff, compared with 17 for XMimic. All seven shorter
+references succeeded under both policies and are excluded throughout
+the table.
+
+| Seed | Tracker | Eligible | Through 2 s | Later | By the end |
+|---|---|---:|---:|---:|---:|
+| 1 | MimicNow | 190,165 | 5 | 75 | 80 |
+| 1 | XMimic | 190,165 | 32 | 17 | 49 |
+
+The [timing panel](../index.html#dev/full323k/official/1/nominal/failed/exposure)
+splits each bar at the selected time. Both segments show failures
+per 10,000 eligible motions. The later segment spans the rest of each
+motion, which can be much longer than two seconds. These are different
+training schedules and a single matched seed. See the
+[follow-up plan](../../docs/failure-timing.md#does-the-order-of-trackers-change-after-two-seconds).

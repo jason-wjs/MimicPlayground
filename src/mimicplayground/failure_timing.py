@@ -115,17 +115,20 @@ def _summarize(bins, sizes):
     if (clips, planned) != sizes:
         raise ValueError("Timing does not cover the full source")
     failed = sum(sum(b["falls"]) for b in bins)
-    windows = []
+    windows, later = [], []
     for k in range(1, len(bins)):
         eligible = sum(b["clips"] for b in bins[k:])
         early = sum(sum(b["falls"][:k]) for b in bins[k:])
         windows.append([eligible, early])
+        # Exclude shorter references from both periods, including those that failed.
+        later.append(sum(sum(b["falls"][k:]) for b in bins[k:]))
     return {
         "clips": clips,
         "steps": steps,
         "failed": failed,
         "failed_per_hour": failed * 50 * 3600 / steps,
         "windows": windows,
+        "later": later,
     }
 
 

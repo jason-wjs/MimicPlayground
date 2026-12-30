@@ -5319,8 +5319,8 @@
         },
         {
           "seconds": 892.7931988090277,
-          "failure_floor": 2,
-          "full_nominal": false
+          "failure_floor": 90,
+          "full_nominal": true
         }
       ],
       "subset_costs": {
@@ -5363,7 +5363,7 @@
             "99": 0,
             "99.9": 0,
             "99.99": 1,
-            "100": 3
+            "100": 2
           }
         }
       },

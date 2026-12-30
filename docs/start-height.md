@@ -195,6 +195,17 @@ with its complete replay at all three horizons. Report differences in
 both directions. A paired sample can miss failures even if every one
 of its outcomes repeats exactly.
 
+| Method | Seed | Slow, low | Slow, reference | All eligible | Paired disagreements |
+|---|---:|---:|---:|---:|---:|
+| [MimicNow](../benchmarks/g1_starts_v1/population/mn-official-s1.json) | 1 | 2 clips, 2 recordings | 0 | 4 | 0 |
+
+The [first MimicNow replay](../benchmarks/g1_failure_timing_v1/#mimicnow-official)
+had five Motion Decode failures by two seconds. One belonged to a
+discovery recording. Two started low and slowly. The other two
+started faster and outside both height bands. Only one of the four
+eligible failures appeared in the paired sample. Every shorter run
+agreed with its full replay through the tested horizons.
+
 ## Use low starts to check a saved policy
 
 The first complete policy suggests a way to test the remaining Full
