@@ -910,6 +910,21 @@ The builder checks every seed's failure total against the fixed-budget
 table and verifies the full motion count. Versions 1 and 2 still load
 without this panel.
 
+### Do high pose errors recur?
+
+Open [High pose error](../benchmarks/index.html#board/bones129k/budget30/comparison/robust/poseTail)
+to compare XMimic with PartyMimic on shared nominal completions.
+The seed selector leaves this three-seed diagnosis intact. Both
+methods must be visible. Switch between the paired reference and
+a fixed 25 mm cutoff, then group motions by starting height or duration.
+The first table measures repetition among motions above the reference
+at least once in each category. The second uses all shared completions
+in a group as its denominator.
+
+The optional `comparison-pose-tail.json` next to `comparison.json`
+must match all six final policies, the paired P95 results and the
+shared completion counts. See the [study and reproduction command](pose-tail.md).
+
 ### Compare two methods on six final policies
 
 In **Robustness**, choose a method pair and a replay condition under

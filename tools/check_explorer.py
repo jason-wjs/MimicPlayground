@@ -7,6 +7,47 @@ from pathlib import Path
 from statistics import mean, median
 
 
+def check_pose_tail(page, data, layout):
+    assert page.locator("#poseTail").is_visible() == bool(data)
+    if not data:
+        return
+
+    def verify(selector, expected):
+        actual = page.locator(selector + " tr").evaluate_all(
+            "rows=>rows.map(r=>Array.from(r.querySelectorAll('td'),c=>c.textContent))"
+        )
+        assert len(actual) == len(expected)
+        for row, (base, two, three) in zip(actual, expected, strict=True):
+            assert row[:3] == [f"{x:,}" for x in (base, two, three)]
+            if base:
+                assert abs(float(row[-1].removesuffix("%")) - 100 * two / base) < 0.05001
+            else:
+                assert row[-1] == "—"
+
+    assert f"{data['common']:,}" in page.locator("#poseSample").inner_text()
+    for cutoff in ("fixed25", "p95"):
+        page.locator("#poseReference").select_option(cutoff)
+        reference = page.locator("#poseCutoffs").inner_text()
+        if cutoff == "p95":
+            for _, value in data["p95_mm"]:
+                assert f"{value:.2f} mm" in reference
+        else:
+            assert "25 mm in every seed" in reference
+        bins = data[cutoff]
+        totals = [[sum(sum(r[j][k:]) for r in bins) for k in range(3)] for j in (1, 2, 3)]
+        verify("#poseTotals", totals)
+        for j, by in ((3, "height"), (2, "duration"), (1, "duration"), (1, "height")):
+            page.locator("#poseWhich").select_option(str(j))
+            page.locator("#poseSplit").select_option(by)
+            groups = [bins[i::4] if by == "height" else bins[4 * i : 4 * i + 4] for i in range(4)]
+            rows = [
+                [sum(r[0] for r in g), sum(sum(r[j][1:]) for r in g), sum(r[j][2] for r in g)] for g in groups
+            ]
+            verify("#poseGroups", rows)
+            assert sum(row[1] for row in rows) == totals[j - 1][1]
+        layout()
+
+
 def check_stress(page, detail, keep, layout):
     tables = detail.get("stress_overlap", {})
     active = {row["method"] for row in keep}
@@ -209,7 +250,7 @@ def check_view_links(page, source, groups):
         page.wait_for_function("i=>document.getElementById('group').value===String(i)", arg=i)
         nav = page.locator("#conditionLinks")
         nav.wait_for()
-        for target in ("conditions", "stress", "seedRepeat", "nablaOrder", "methodPairBlock"):
+        for target in ("conditions", "stress", "seedRepeat", "nablaOrder", "poseTail", "methodPairBlock"):
             route = start + "/" + target
             item = nav.locator(f"a[href='{route}']")
             panel = page.locator("#" + target)
@@ -927,10 +968,13 @@ def check(page, source, width):
             access = group.get("nabla_access")
             order = page.locator("#nablaOrder")
             assert order.is_visible() == bool(access and "nablamimic" in methods)
+            pose = group.get("pose_tail")
+            assert page.locator("#poseTail").is_visible() == bool(pose and set(pose["methods"]) <= methods)
             pairs = [q for q in detail.get("method_pairs", []) if set(q["methods"]) <= methods]
             assert page.locator("#methodPairBlock").is_visible() == bool(pairs)
             budget.fill("")
             check_stress(page, detail, policies, layout)
+            check_pose_tail(page, pose, layout)
             assert order.is_visible() == bool(access)
             if access:
                 for condition in ("dr", "delay20", "nominal"):

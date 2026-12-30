@@ -47,6 +47,12 @@ any other tracker under the [published rules](../../docs/protocol.md#ranking-and
 The official stopping points differ. Use the separate Budget30 runs
 to study what happens if each trainer uses the full 1,800 s.
 
+Among 129,071 motions that all six XMimic and PartyMimic policies
+completed, 6,132 exceeded the paired PartyMimic P95 for XMimic
+alone in at least one seed. Of those, 4,309 repeated in another seed
+(70.3%). See the [interactive breakdown](../index.html#board/bones129k/official/comparison/robust/poseTail)
+and the [fixed 25 mm check](../../docs/pose-tail.md#results).
+
 In seed 1, XMimic first completed the entire library at 52.11 seconds.
 Its final checkpoint reached 100% nominal coverage, including 131 clips
 that PartyMimic failed. On the 129,383 motions both completed, local MPJPE

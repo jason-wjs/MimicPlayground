@@ -371,6 +371,12 @@ seed. The [paired results](comparison/paired.json) retain the coverage
 and stress improvements. See the [P95 breakdown](../../docs/pose-tail.md)
 for the matched populations and values in millimeters.
 
+Among the 129,124 motions completed by all six policies, only XMimic
+exceeded the reference in at least two seeds on 3,123 motions. Of
+these, 2,146 started below 0.75 m. See [repeated errors by height and duration](../index.html#board/bones129k/budget30/comparison/robust/poseTail)
+or [read the counts](../../docs/pose-tail.md#results). This check
+excludes falls and has no effect on the recommendation.
+
 ### Does XMimic qualify against NablaMimic?
 
 **Yes, on BONES Budget30.** The [paired decision](comparison/conditions.json)

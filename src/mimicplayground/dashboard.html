@@ -365,7 +365,13 @@ tbody tr[data-selected=true]{background:var(--wash)}
 @media(max-width:620px){
   #orderSummary :is(th,td){padding:8px 3px;font-size:clamp(10px,3.3vw,13px)}
 }
-#methodPairBlock{border-top:1px solid var(--rule);margin-top:24px;padding-top:6px}
+:is(#methodPairBlock,#poseTail){border-top:1px solid var(--rule);margin-top:24px;padding-top:6px}
+#poseTail :is(td,th){overflow-wrap:anywhere}
+#poseTail .stacked{min-width:min(172px,100%);grid-template-columns:minmax(0,1fr)}
+#poseTail .measure{margin:6px 0 0}
+#poseTail td:last-child{font-weight:650}
+#poseTail tr[data-focus] .measure div{background:var(--c1)}
+#poseTail tr[data-focus] th{font-weight:700}
 #methodPairBlock .grid{margin:12px 0}
 #pairDirections small{display:block;font-size:12px;color:var(--muted)}
 #methodPairBlock :is(th,td){white-space:normal;overflow-wrap:anywhere}
@@ -663,6 +669,37 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </div>
       <div id="orderDetail" aria-live="polite"></div>
       <p>Failure differences use percentage points (pp). Error means use motions completed by all three seeds in this condition. A motion can contribute to several pairs. The logs record when sampling was possible. They cannot establish which motions were sampled or why the scores changed.</p>
+    </div>
+    <div id="poseTail" class="compactScores" hidden>
+      <h3>Which motions repeatedly have high pose error?</h3>
+      <p id="poseSample"></p>
+      <div class="axis">
+        <label class="stacked">Local MPJPE threshold<select id="poseReference">
+          <option value="p95">Paired baseline P95</option>
+          <option value="fixed25">Fixed 25 mm</option>
+        </select></label>
+        <label class="stacked">Show groups for<select id="poseWhich"></select></label>
+        <label class="stacked">Group motions by<select id="poseSplit">
+          <option value="height">Starting pelvis height</option>
+          <option value="duration">Motion duration</option>
+        </select></label>
+      </div>
+      <p id="poseCutoffs" aria-live="polite"></p>
+      <div class="grid">
+        <table aria-label="Motions above the threshold in one or more paired seeds">
+          <thead><tr><th>Above in a seed</th><th>≥1 seed</th><th>≥2 seeds</th><th>All 3</th><th>Repeat rate</th></tr></thead>
+          <tbody id="poseTotals"></tbody>
+        </table>
+      </div>
+      <p>Repeat rate is the share of motions seen at least once that meet the same condition again. A motion may appear in different rows across seeds.</p>
+      <h4 id="poseGroupName" aria-live="polite"></h4>
+      <div class="grid">
+        <table aria-labelledby="poseGroupName">
+          <thead><tr><th>Group</th><th>Completed</th><th>≥2 seeds</th><th>All 3</th><th>≥2 / completed</th></tr></thead>
+          <tbody id="poseGroups"></tbody>
+        </table>
+      </div>
+      <p>The group rate includes all shared completions in the denominator. The bars in both tables run from 0 to 100%. This check excludes falls and has no effect on rankings.</p>
     </div>
     <div id="methodPairBlock" hidden>
       <h3>Does the same method track both pose and root more closely?</h3>
@@ -2364,6 +2401,54 @@ function pairChecks(pair,index){
     sizes.map(s=>"s"+s.seed+" · "+fmt(s.common_success)+" / "+fmt(s.contact_clips)).join(", ")+".");
   picker.onchange=show;show();
 }
+function poseTailTable(list,data){
+  const box=get("poseTail"),visible=new Set(list.map(r=>r.method));
+  box.hidden=!data||!data.methods.every(m=>visible.has(m));
+  if(box.hidden)return;
+  const [a,b]=data.methods.map(display),labels=[a+" only",b+" only","Both"];
+  const ref=get("poseReference"),which=get("poseWhich"),split=get("poseSplit");
+  options("poseWhich",labels.map((s,i)=>[i+1,s]),which.value||"1");
+  text("poseSample",fmt(data.common)+" motions completed under nominal control by all three seeds of "+a+
+    " and "+b+". Each seed compares both methods with the same threshold. This analysis always uses all three paired seeds.");
+  function row(body,label,cells,headers,denom,focus){
+    const tr=node("tr",body);
+    if(focus)tr.dataset.focus="true";
+    node("th",tr,label).scope="row";
+    cells.forEach((n,i)=>{node("td",tr,fmt(n)).dataset.label=headers[i]});
+    const pct=denom?100*cells[1]/denom:null;
+    const rate=node("td",tr,pct===null?"—":fmt(pct,body.id==="poseTotals"?1:2)+"%");
+    rate.dataset.label=headers[3];
+    if(pct!==null)node("div",node("div",rate,undefined,"measure")).style.width=pct+"%";
+  }
+  function draw(){
+    const k=Number(which.value),bins=data[ref.value],byHeight=split.value==="height";
+    const totals=get("poseTotals"),groups=get("poseGroups");
+    totals.replaceChildren();groups.replaceChildren();
+    const threshold=ref.value==="fixed25"?"25 mm in every seed.":b+" P95 by seed, "+
+      data.p95_mm.map((v,i)=>"s"+(i+1)+" "+fmt(v[1],2)+" mm").join(" · ")+
+      ". Each P95 uses that seed’s shared completions before intersecting the three seeds.";
+    text("poseCutoffs","Count a motion only when its error is strictly above the threshold. Reference is "+threshold);
+    function counts(rows,index){
+      let n=0,one=0,two=0,three=0;
+      for(const record of rows){
+        const [x,y,z]=record[index];
+        n+=record[0];one+=x+y+z;two+=y+z;three+=z;
+      }
+      return [n,one,two,three];
+    }
+    labels.forEach((label,i)=>{
+      const [,one,two,three]=counts(bins,i+1);
+      row(totals,label,[one,two,three],["≥1 seed","≥2 seeds","All 3","Repeat"],one,k===i+1);
+    });
+    text("poseGroupName",labels[k-1]+" above the threshold by "+(byHeight?"starting height":"duration"));
+    motionBands[split.value].forEach((label,i)=>{
+      const part=bins.filter((_,j)=>(byHeight?j%4:Math.floor(j/4))===i);
+      const [n,,two,three]=counts(part,k);
+      row(groups,label,[n,two,three],["Completed","≥2 seeds","All 3","Rate"],n,true);
+    });
+  }
+  ref.onchange=which.onchange=split.onchange=draw;draw();
+}
 function methodPairTable(list,pairs=[]){
   const visible=new Set(list.map(r=>r.method));
   const shown=pairs.filter(p=>p.methods.every(m=>visible.has(m)));
@@ -2405,7 +2490,8 @@ function methodPairTable(list,pairs=[]){
 }
 const conditionSections=new Map([
   ["conditions","Losses and recoveries"],["stress","Overlap of stress tests"],
-  ["seedRepeat","Across seeds"],["nablaOrder","NablaMimic sampling"],["methodPairBlock","Compare trackers"]
+  ["seedRepeat","Across seeds"],["nablaOrder","NablaMimic sampling"],
+  ["poseTail","High pose error"],["methodPairBlock","Compare trackers"]
 ]);
 function conditionTable(list){
   const g=current(),d=g.conditions,section=get("conditions");
@@ -2418,6 +2504,7 @@ function conditionTable(list){
   stressTable(list,d.stress_overlap);
   seedRepeats(list,d.repeatability);
   orderTable(list,g);
+  poseTailTable(list,g.pose_tail);
   methodPairTable(list,d.method_pairs);
   for(const [key,label] of conditionSections){
     if(get(key).hidden)continue;

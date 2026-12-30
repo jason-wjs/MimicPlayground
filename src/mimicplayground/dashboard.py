@@ -318,10 +318,21 @@ def load_group(path, *, ranked=None):
             read(conditions), source, {r["run"]: r for r in panel["fixed"]}, frontier=panel["pareto"]
         )
         pair_decisions.attach(panel, comparisons)
-    if ranked is not None and source:
-        for point in panel["fixed"]:
-            key = panel["scope"], point["method"], point["recipe"], point["seed"]
-            ranked[key] = source, point
+    local = {
+        (panel["scope"], point["method"], point["recipe"], point["seed"]): (source, point)
+        for point in panel["fixed"]
+        if source
+    }
+    diagnostic = folder.with_name(folder.name + "-pose-tail.json")
+    if diagnostic.is_file():
+        from . import pose_tail_view
+
+        try:
+            panel["pose_tail"] = pose_tail_view.checked(read(diagnostic), panel, local, comparisons)
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"Invalid pose tail data in {diagnostic}") from exc
+    if ranked is not None:
+        ranked.update(local)
     return panel
 
 
