@@ -628,6 +628,31 @@ sealed batches from live journals. When a journal finishes, use the
 published directory for future lists. A single full baseline is also
 available directly through the `tail` stage.
 
+### Use MJWarp to find candidates for CPU replay
+
+A completed [MJWarp replay](running.md#experimental-mjwarp-replay) can
+also supply a vote. Use the same splits and profiles as a completed CPU
+source. The reader checks the diagnostic protocol, motion selection, XML,
+per-motion digest and aggregates. A CPU and GPU replay of the same policy
+share one vote, so choose only one as a source.
+
+```bash
+ids="$PRIVATE/gpu-candidates.json"
+.venv/bin/mplay nominate-failures "$GPU_RUN_1" "$GPU_RUN_2" "$GPU_RUN_3" \
+  --store "$STORE" --out "$ids" --limit 384
+.venv/bin/mplay queue add "$Q" "$RUN" --store "$STORE" --python "$EXPORT_PY" \
+  --stage witness --failures-from "$ids" --unresolved 99.9
+.venv/bin/mplay queue run "$Q" --workers 1 --cache-selections
+```
+
+The private list identifies each GPU source by `diagnostic_protocol`.
+It selects motion IDs only. For BONES, 130 fresh nominal CPU failures
+in one replay rule out 99.9% at that save. Do not add failures from
+overlapping subsets or count a GPU failure toward the CPU threshold.
+A CPU pass still requires the full library.
+
+### Select failures by condition
+
 By default the command uses only nominal failures. Choose
 `--from-profile delay20` or `--from-profile dr` to nominate motions that
 failed under one perturbation. Use `stress` for either perturbation and

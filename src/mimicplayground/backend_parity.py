@@ -81,22 +81,28 @@ def verified_fixture(stage, cpu):
     return cpu | {"check_sha256": digest}
 
 
-def compare(cpu_path, gpu_path):
-    cpu, base = replay(cpu_path)
-    gpu = read(gpu_path / "summary.json")
+def diagnostic_rows(gpu_path, gpu):
+    """Check the diagnostic envelope before using its nested motion selection."""
     if (
         gpu["protocol"] != "g1-mjwarp-experimental-v1"
         or gpu.get("diagnostic_only") is not True
         or gpu.get("scope") != "diagnostic"
+        or not gpu.get("profiles")
     ):
         raise ValueError("Expected experimental MJWarp replay")
-    check_inputs(verified_fixture(cpu_path, cpu), gpu)
     path = gpu_path / "clips.jsonl"
     if sha(path) != gpu["clips_sha256"]:
         raise ValueError("GPU results changed")
-    if not gpu["profiles"] or not gpu["profiles"].keys() <= cpu["profiles"].keys():
+    return checked_rows(gpu_path, gpu["selection"] | {"count": gpu["count"], "profiles": gpu["profiles"]})
+
+
+def compare(cpu_path, gpu_path):
+    cpu, base = replay(cpu_path)
+    gpu = read(gpu_path / "summary.json")
+    rows = diagnostic_rows(gpu_path, gpu)
+    check_inputs(verified_fixture(cpu_path, cpu), gpu)
+    if not gpu["profiles"].keys() <= cpu["profiles"].keys():
         raise ValueError("Missing replay profiles")
-    rows = checked_rows(gpu_path, gpu["selection"] | {"count": gpu["count"], "profiles": gpu["profiles"]})
     return {
         "diagnostic_only": True,
         "cpu_summary": sha(cpu_path / "summary.json"),
