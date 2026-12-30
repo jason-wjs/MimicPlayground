@@ -21,6 +21,42 @@ and horizontal root error agree as well. The Official final policy
 that first passed at its last save is already counted in the final
 comparison.
 
+## Four-tracker snapshot
+
+Use the [`bones-g1-v1` tag](https://github.com/jason-wjs/MimicPlayground/tree/bones-g1-v1)
+to compare a later release with this exact set of policies. The tag
+identifies the benchmark results independently of the Python package
+version. It retains both recipes and all four methods at seeds 1–3.
+The 24 final policies cover 9,325,008 CPU MuJoCo replays, counting
+129,514 motions under nominal control, 20 ms delay and randomized
+dynamics per policy. Calibration and earlier saves are separate.
+
+The three-condition error comparison uses 118,260 motions for
+Official and 118,824 for Budget30. Each motion in a set was completed
+by all twelve final policies in all three conditions of that recipe.
+Keep those populations in mind when comparing releases. Adding a
+method can change both the set and the reported errors for the
+previous policies. The per-policy and two-policy tables remain
+available for comparisons on their original populations.
+
+Run the following in a checkout of the tag. The
+[checksums](../benchmarks/bones-g1-v1.sha256) cover the frozen
+protocol and the two formal reports, including their six companion
+files and private snapshot inventory digests. The public archive
+contains aggregates only. Opening [the explorer](../benchmarks/index.html)
+locally needs no service or training environment.
+
+```bash
+sha256sum --check --strict benchmarks/bones-g1-v1.sha256
+uv sync --locked --python 3.12
+.venv/bin/mplay verify-results benchmarks
+```
+
+For a later release, [check the expansion](results.md#check-an-expanded-leaderboard)
+against each of these two reports separately. Full-323K development
+measurements are separate from the BONES results. Full-323K requires
+its own complete replays and latency evidence.
+
 ## What changed
 
 * The eighteen formal final policies use the first of [two controlled

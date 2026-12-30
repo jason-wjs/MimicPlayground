@@ -4,7 +4,7 @@
 
 MimicPlayground is an open benchmark and research platform for large-scale humanoid motion tracking. Inspired by [SuperMimic](https://github.com/HybridRobotics/supermimic) and [its growing ecosystem](https://github.com/miao-org/awesome-supermimic), it measures how training time, data and robot design affect controller quality.
 
-[Interactive leaderboard](benchmarks/index.html) · [Results by question](benchmarks/README.md) · [Full-library results](benchmarks/official_g1_v1/) · [Motion scaling](benchmarks/scaling_g1_v1/) · [Add a tracker](docs/adapters.md) · [Run experiments](docs/running.md)
+[Interactive leaderboard](benchmarks/index.html) · [BONES Official](benchmarks/official_g1_v1/) · [BONES Budget30](benchmarks/budget30_g1_v1/) · [Motion scaling](benchmarks/scaling_g1_v1/) · [Add a tracker](docs/adapters.md) · [Run experiments](docs/running.md)
 
 <picture>
   <source media="(max-width: 600px)" srcset="benchmarks/bones-mobile.svg">
@@ -18,6 +18,11 @@ and [Budget30](benchmarks/budget30_g1_v1/comparison/fixed_budget.csv) tables.
 For errors on exactly the same successful motions within each recipe,
 use the [Official comparison](benchmarks/official_g1_v1/#three-seed-results)
 or [Budget30 comparison](benchmarks/budget30_g1_v1/).
+
+The [four-tracker snapshot](docs/initial-results.md#four-tracker-snapshot)
+fixes the comparison populations and scores for this release.
+[Results by question](benchmarks/README.md) links to the separate
+scaling and research studies.
 
 Across three XMimic Budget30 runs, the first policy to complete all
 129,514 motions under nominal control took **87.70 seconds** of training
