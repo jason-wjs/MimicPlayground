@@ -105,6 +105,15 @@ for complete motions. Failed trajectories can end much sooner.
 The [development audit](../g1_dev_v1/bones129k.json) charges both
 rounds and uses the larger failure count at each save.
 
+We applied the same list to all 131 earlier Budget30 saves.
+The fewest observed failures on a single save was 349. Across the
+two recipes, testing these 576 motions at every earlier save took
+**93,312 replays**, 16,660,811 control steps and 12,799.59 recorded
+seconds on one worker. This settled 99.9% and 99.99% for all 162
+earlier saves. Full replays would schedule 7,647,050,592 steps before
+early termination. The check gives a lower bound on the number of
+failures. It cannot estimate full-library accuracy.
+
 For XMimic the same idea had a different outcome. We took 24 distinct
 motions that failed under at least one condition across the six final
 official and Budget30 policies. We reran them under **nominal** control
@@ -138,6 +147,13 @@ bound and never add them. These 5,480 rollouts cost 2,137,289 control
 steps and 3,986.24 recorded seconds. The [development audit](../g1_dev_v1/bones129k.json)
 includes both rounds. A full replay can resolve a threshold even if
 neither screen rules it out.
+
+The full follow-up at update 1,200 in seed 2 found exactly one
+failure in 129,514 motions. This took 47,203,889 control steps and
+18,575.77 seconds with two workers. It certified 99.99% at 61.65
+seconds of training. The previous save already had at least 15
+failures. See the [matched update](../budget30_g1_v1/#what-if-all-three-runs-stop-at-update-1200)
+for all three seeds.
 
 Matching motion IDs after the test shows why the distinction matters.
 The old tail and the 1,370-motion list shared 130 motions, and the two
@@ -315,12 +331,13 @@ A single nominal failure rules a save out of the 100% speedrun.
 | 4,181 | 7 | 0 | 7 | 154 | 40,943 | 89.94 |
 | 4,359 | 7 | 0 | 7 | 1,246 | 1,472,345 | 2,720.71 |
 | 4,467 | 7 | 0 | 7 | 756 | 909,951 | 853.13 |
+| 4,598 | 7 | 0 | 7 | 917 | 844,557 | 633.19 |
 
 Each row gives incremental cost and the resulting common set. The
 initial alignment took two passes. Each replay used one worker except
 the round ending at 4,159, which used two. Across all nine runs, the
-initial selections and these rounds together used 47,638 rollouts,
-41,517,319 steps and 31,458.15 seconds summed across replays. This
+initial selections and these rounds together used 48,555 rollouts,
+42,361,876 steps and 32,091.35 seconds summed across replays. This
 sum measures elapsed time per replay, including periods of contention.
 
 - From 32 to 76 motions, nominations used 16 development policies and
@@ -353,6 +370,10 @@ sum measures elapsed time per replay, including periods of contention.
   MimicNow Official seeds and PartyMimic Official seed 1. Of 189
   motions failed by at least one of these policies, 81 were already
   in the list. All seven candidates finished the other 108.
+- At 4,598 the three XMimic Official stress replays had 3,993
+  sealed batches. The 351 motions with a failure under delay or
+  randomized dynamics included 220 already tested. All seven saves
+  passed the other 131 motions under nominal control.
 
 The [development audit](../g1_dev_v1/full323k.json) records the
 accumulated costs. Of 568 Budget30 saves across seeds 1–3, **561**

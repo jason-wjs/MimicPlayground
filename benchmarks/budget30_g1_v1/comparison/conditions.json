@@ -1,6 +1,23 @@
 {
   "schema": "g1-paired-conditions-v5",
   "after_coverage": {
+    "mimicnow-budget30-s1": {
+      "lost": 0,
+      "recovered": 0,
+      "common": 129514,
+      "mpjpe_mm": [
+        21.431382111815573,
+        20.115423633682852
+      ],
+      "root_xy_cm": [
+        7.17204670950553,
+        5.657337977319668
+      ],
+      "better": 81174,
+      "worse": 48340,
+      "median_delta_mm": -0.6594489089499485,
+      "p95_delta_mm": 3.201820324500258
+    },
     "xmimic-budget30-s1": {
       "lost": 0,
       "recovered": 0,
@@ -3041,7 +3058,7 @@
       }
     }
   },
-  "manifest_sha256": "45d1cd3e8f56a88dbc9c64622b6e89c06c5674f69d1817d2809b789e40977977",
+  "manifest_sha256": "cdab1820c2876d35d5b5c84ea338a27328b1ca7bb8504db185ae5bd21eb85837",
   "common": 118824,
   "runs": {
     "mimicnow-budget30-s1": {

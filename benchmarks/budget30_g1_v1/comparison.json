@@ -105,18 +105,18 @@
       "milestones": {
         "99": {
           "seconds": null,
-          "observed_s": 112.98329189419746,
+          "observed_s": 61.65026327967644,
           "status": "unresolved"
         },
         "99.9": {
           "seconds": null,
-          "observed_s": 112.98329189419746,
+          "observed_s": 61.65026327967644,
           "status": "unresolved"
         },
         "99.99": {
-          "seconds": null,
-          "observed_s": 112.98329189419746,
-          "status": "unresolved"
+          "seconds": 61.65026327967644,
+          "observed_s": 61.65026327967644,
+          "status": "certified"
         },
         "100": {
           "seconds": 112.98329189419746,
@@ -146,29 +146,29 @@
       "run": "mimicnow-budget30-s1",
       "method": "mimicnow",
       "seed": 1,
-      "time_to_coverage_s": null,
-      "resolution_s": null,
+      "time_to_coverage_s": 861.5174006074667,
+      "resolution_s": 49.71356421709061,
       "time_to_quality_s": null,
       "milestones": {
         "99": {
           "seconds": null,
-          "observed_s": 1793.840721745044,
+          "observed_s": 861.5174006074667,
           "status": "unresolved"
         },
         "99.9": {
           "seconds": null,
-          "observed_s": 1793.840721745044,
+          "observed_s": 861.5174006074667,
           "status": "unresolved"
         },
         "99.99": {
           "seconds": null,
-          "observed_s": 1793.840721745044,
+          "observed_s": 861.5174006074667,
           "status": "unresolved"
         },
         "100": {
-          "seconds": null,
-          "observed_s": 1793.840721745044,
-          "status": "unresolved"
+          "seconds": 861.5174006074667,
+          "observed_s": 861.5174006074667,
+          "status": "certified"
         }
       },
       "screen": [
@@ -225,12 +225,12 @@
         "99.9": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "99.99": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "100": {
           "seconds": null,
@@ -297,17 +297,17 @@
       "milestones": {
         "99": {
           "seconds": null,
-          "observed_s": 1792.8944191597402,
+          "observed_s": 720.7842796929181,
           "status": "unresolved"
         },
         "99.9": {
           "seconds": null,
-          "observed_s": 1792.8944191597402,
+          "observed_s": 720.7842796929181,
           "status": "unresolved"
         },
         "99.99": {
           "seconds": null,
-          "observed_s": 1792.8944191597402,
+          "observed_s": 720.7842796929181,
           "status": "unresolved"
         },
         "100": {
@@ -484,12 +484,12 @@
         "99.9": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "99.99": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "100": {
           "seconds": null,
@@ -562,12 +562,12 @@
         "99.9": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "99.99": {
           "seconds": null,
           "observed_s": null,
-          "status": "unresolved"
+          "status": "not_reached"
         },
         "100": {
           "seconds": null,

@@ -353,6 +353,14 @@
       "policy_sha256": "dd38fbe89d8ee77f908889cbe5afb816580cac9bf8eb5f3ea7761a299a3ea05f",
       "mpjpe_mm": 15.371177318154013,
       "root_xy_cm": 4.850321075009429
+    },
+    "mimicnow-budget30-s1": {
+      "seconds": 861.5174006074667,
+      "stage": "nominal",
+      "checkpoint_sha256": "9968b6d1f2ea2ef9ab4ada98c516bf6eb5446d8330be10c29fac58d3289b4976",
+      "policy_sha256": "cdabd2a16acdf59b9cce9c4f74c6c512d23d5ca8fd818dcc29875d0d3f75a518",
+      "mpjpe_mm": 21.431382111815523,
+      "root_xy_cm": 7.172046709505494
     }
   }
 }

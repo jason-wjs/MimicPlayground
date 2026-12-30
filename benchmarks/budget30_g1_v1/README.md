@@ -56,6 +56,13 @@ were 12 and one. The [failure patterns](comparison/conditions.json)
 count each motion once per condition. Seed 1 dominates seed 3 under
 the [seven frontier criteria](../../docs/protocol.md#ranking-and-recommendation).
 
+MimicNow seed 1 first completed every nominal motion at **861.52 s**.
+The last save retained coverage and reduced mean MPJPE from 21.43 to
+20.12 mm and horizontal root error from 7.17 to 5.66 cm. Of 129,514
+motions, 81,174 had lower MPJPE and 48,340 had higher MPJPE at the
+last save. This [paired change](comparison/conditions.json) describes
+one training seed.
+
 In seed 2, MimicNow completed all nominal motions under both recipes.
 The [paired replays](../g1_recipe_pairs_v1/#mimicnow-on-bones-129k)
 show that extending the budget reduced mean nominal error by 1.03 mm.
@@ -97,6 +104,13 @@ analysis](../../docs/nabla-access.md#budget30-results), early access
 corresponded to 0.043–0.106 percentage points fewer nominal failures
 on average across the two directions of each seed pair. The direction
 of the difference reversed when the seeds exchanged roles.
+
+The [same 576 motions](../../docs/nabla.md#results-on-earlier-saves)
+ruled out 99.9% coverage at all 131 earlier NablaMimic saves. Each
+save failed at least 349 of them, more than the 129 allowed. Together
+with the three final policies this settles the 99.9%, 99.99% and
+100% targets for all 134 Budget30 saves. The 99% target allows
+1,295 failures and requires separate evidence.
 
 ### Common successes
 
@@ -169,12 +183,13 @@ table](comparison/speedrun.csv) keeps 99.99% and 100% separate.
 | Seed | First 99.99% | First 100% | Update at 100% | Time since prior save |
 |---|---:|---:|---:|---:|
 | 1 | 61.11 s | 61.11 s | 1,200 | 30.24 s |
-| 2 | Unresolved | 112.98 s | 2,400 | 25.45 s |
+| 2 | 61.65 s | 112.98 s | 2,400 | 25.45 s |
 | 3 | 61.07 s | 87.70 s | 1,800 | 26.63 s |
 
 BONES permits 12 failures at 99.99%. The first save in each seed
-had at least 16, 15 and 16 failures respectively. The next two saves
-in seed 2 had at least one and two. The [additional screening
+had at least 16, 15 and 16 failures respectively. In seed 2,
+the complete replay of update 1,200 found exactly one failure.
+Update 1,800 had at least two. The [additional screening
 round](../cpu_replay_v1/#can-a-larger-screen-rule-out-9999) ruled out
 99.99% on both first saves that were still in contention. A first
 passing time names a durable checkpoint. It cannot locate convergence
@@ -234,6 +249,28 @@ stress or latency measurements in this report. The [analysis
 plan](../../docs/after-coverage.md) excludes incomplete certificates.
 Open [Speedrun](../index.html#board/bones129k/budget30/comparison/speed)
 at 100% to inspect each pair.
+
+### What if all three runs stop at update 1,200?
+
+The second timed save reached 99.99% in each run after **61.07–61.65
+seconds**. Training to the last eligible save recovered two different
+motions, one each in seeds 2 and 3, and lost none. All six policies
+completed the same 129,512 other motions. On that set, the arithmetic
+mean across seeds fell from **15.68 to 12.78 mm** for local MPJPE
+(18.5%) and from **5.25 to 3.31 cm** for horizontal root error (37.0%).
+
+| Seed | Failures at 1,200 → last | MPJPE, mm | Root XY, cm |
+|---|---:|---:|---:|
+| 1 | 0 → 0 | 15.44 → 12.81 | 5.11 → 3.30 |
+| 2 | 1 → 0 | 15.84 → 12.68 | 5.30 → 3.33 |
+| 3 | 1 → 0 | 15.77 → 12.85 | 5.35 → 3.30 |
+
+This [fixed-update comparison](../g1_curves_v1/nominal/xm-bones-update1200.json)
+uses the earliest update with a complete nominal replay at all three
+seeds when we checked 99.99% coverage. It is retrospective. Choosing
+the first perfect save instead changes two starting policies and the
+set of shared completions. In [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/failed/gains),
+select **Save 2 → Last save** to compare the common update.
 
 ### Does XMimic qualify against MimicNow?
 

@@ -230,6 +230,18 @@ def test_official_nabla_has_three_formal_seeds_and_distinguishes_failure_and_err
         assert f"| {label} | {losses} | {overall:.2f} | {common:.2f} |" in text
 
 
+def test_mimicnow_budget30_seed_one_retained_its_first_full_pass():
+    root = COHORTS.parents[1]
+    group = dashboard.load_group(root / "budget30_g1_v1/comparison.json")
+    run = "mimicnow-budget30-s1"
+    time = next(s for s in group["speed"] if s["run"] == run)
+    assert time["time_to_coverage_s"] == pytest.approx(861.5174006)
+    pair = group["conditions"]["after_coverage"][run]
+    assert (pair["common"], pair["lost"], pair["better"], pair["worse"]) == (129514, 0, 81174, 48340)
+    assert pair["mpjpe_mm"] == pytest.approx([21.4313821, 20.1154236])
+    assert pair["root_xy_cm"] == pytest.approx([7.1720467, 5.6573380])
+
+
 def test_budget30_first_pass_is_distinct_from_the_nominal_quality_gain_at_the_last_save():
     root = COHORTS.parents[1]
     group = dashboard.load_group(root / "budget30_g1_v1/comparison.json")
@@ -237,6 +249,8 @@ def test_budget30_first_pass_is_distinct_from_the_nominal_quality_gain_at_the_la
     runs = {r["seed"]: times[r["run"]] for r in group["fixed"] if r["method"] == "xmimic"}
     assert runs[1]["milestones"]["99.99"]["status"] == "certified"
     assert runs[1]["milestones"]["99.99"]["seconds"] == runs[1]["time_to_coverage_s"]
+    assert runs[2]["milestones"]["99.99"]["status"] == "certified"
+    assert runs[2]["milestones"]["99.99"]["seconds"] == pytest.approx(61.65026328)
     assert runs[3]["milestones"]["99.99"]["status"] == "certified"
     assert runs[3]["milestones"]["99.99"]["seconds"] == pytest.approx(61.06689060)
     assert median(r["time_to_coverage_s"] for r in runs.values()) == pytest.approx(87.6964112)
@@ -641,6 +655,56 @@ def test_official_nabla_candidates_have_replayed_counterexamples_on_bones():
     assert (replays, steps) == (320 + 17_856, 83_189 + 3_338_903)
 
 
+def test_nabla_budget30_excludes_every_save_at_999_without_assuming_the_outcome_at_99():
+    root = COHORTS.parents[1]
+    rows = json.loads((root / "g1_dev_v1/bones129k.json").read_bytes())["runs"]
+    group = dashboard.load_group(root / "budget30_g1_v1/comparison.json")
+    speed = {s["run"]: s["milestones"] for s in group["speed"]}
+    checks = ((1, 44, 3, 378, 558), (2, 44, 6, 368, 552), (3, 43, 9, 349, 562))
+    steps = replays = 0
+    for seed, earlier, motions, lo, hi in checks:
+        row = next(
+            r for r in rows if (r["method"], r["seed"], r["recipe"]) == ("nablamimic", seed, "budget30")
+        )
+        trace = row["nominal_trace"]
+        assert len(trace) == earlier + 1 and trace[-1]["full_nominal"]
+        assert trace[-1]["failure_floor"] == (1292, 1913, 2647)[seed - 1]
+        bounds = [point["failure_floor"] for point in trace[:-1]]
+        assert (min(bounds), max(bounds)) == (lo, hi)
+        milestones = speed[f"nablamimic-budget30-s{seed}"]
+        assert all(milestones[k]["status"] == "not_reached" for k in ("99.9", "99.99", "100"))
+        assert milestones["99"]["status"] == "unresolved"
+        witness = row["subset_costs"]["witness"]
+        assert witness["saves"] == earlier and witness["clip_replays"] == earlier * (motions + 576)
+        assert witness["min_workers"] == witness["max_workers"] == 1
+        steps += witness["steps"]
+        replays += witness["clip_replays"]
+    assert (replays, steps) == (783 + 75456, 182172 + 13321908)
+
+
+def test_xmimic_second_timed_save_reached_four_nines_with_two_distinct_misses():
+    root = COHORTS.parents[1]
+    path = root / "g1_curves_v1/nominal/xm-bones-update1200.json"
+    data = json.loads(path.read_bytes())
+    (group,) = dashboard.dev_groups([root / "g1_dev_v1/bones129k.json"], nominal_progress=[path])
+    (study,) = group["progress"]
+    assert study["labels"] == ["Save 2", "Last save"]
+    assert study["seeds"] == [1, 2, 3]
+    budget = dashboard.load_group(root / "budget30_g1_v1/comparison.json")
+    milestones = {r["run"]: r["milestones"] for r in budget["speed"]}
+    for s, (first, last) in enumerate(data["series"], 1):
+        certified = milestones[f"xmimic-budget30-s{s}"]["99.99"]
+        assert certified["status"] == "certified" and certified["seconds"] == first["seconds"]
+        assert first["save"] == 2 and last["save"] == last["saves"]
+    all_runs = study["all"]
+    assert all_runs["initial_failure_counts"] == [129512, 2, 0, 0]
+    assert all_runs["common"] == 129512
+    assert [r["failed"] for r in all_runs["runs"]] == [[0, 0], [1, 0], [1, 0]]
+    assert all_runs["mpjpe_mm"] == pytest.approx([15.6810212834, 12.7805060488])
+    assert all_runs["root_xy_cm"] == pytest.approx([5.2529930855, 3.3119473796])
+    assert all_runs["minimum_mm"] == {"1": [88160, 408], "2": [51826, 196], "5": [4442, 36]}
+
+
 def test_xmimic_progress_matches_certified_pairs_and_counts_the_same_motions_across_seeds():
     root = COHORTS.parents[1]
     progress = json.loads((root / "g1_curves_v1/nominal/xm-bones-covered.json").read_bytes())
@@ -732,7 +796,7 @@ def test_full_witness_table_accounts_for_every_round_after_alignment():
     assert counts[-1][3] == sum(not p["failure_floor"] for r in runs for p in r["nominal_trace"])
 
 
-def test_full_candidates_share_at_least_4467_motion_checks_without_certifying_them():
+def test_full_candidates_share_at_least_4598_motion_checks_without_certifying_them():
     root = COHORTS.parents[1]
     rows = json.loads((root / "g1_dev_v1/full323k.json").read_bytes())["runs"]
     formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
@@ -743,7 +807,7 @@ def test_full_candidates_share_at_least_4467_motion_checks_without_certifying_th
         ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5 + 3 * 9, 0),
         ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + (4159 - 69), 0),
         ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 19, 0),
-        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (4467 - 69), 7),
+        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (4598 - 69), 7),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"

@@ -226,6 +226,16 @@ CPU with other evaluations.
 | Official | 1 | 11 | 378–548 | 11 | 11 |
 | Official | 2 | 10 | 358–556 | 10 | 10 |
 | Official | 3 | 10 | 395–562 | 10 | 10 |
+| Budget30 | 1 | 44 | 378–558 | 44 | 44 |
+| Budget30 | 2 | 44 | 368–552 | 44 | 44 |
+| Budget30 | 3 | 43 | 349–562 | 43 | 43 |
+
+The 131 earlier [Budget30 saves](../benchmarks/budget30_g1_v1/comparison/speedrun.csv)
+used 75,456 replays, 13,321,908 control steps and
+9,930.45 seconds. Counting the six full final results and these
+162 earlier checks, **none of the 168 saved policies** reached 99.9%.
+At 99%, the Budget30 seed 1 last save passed with 1,292 failures.
+This check cannot tell whether an earlier policy reached 99%.
 
 These motions were chosen because several trained policies found
 them difficult. Applying their failure rates to the entire library
