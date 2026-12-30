@@ -116,6 +116,11 @@ files.
 
 The [verification procedure](../../docs/execution.md#verify-a-cohort-of-replay-snapshots)
 checks the private snapshots and the identities of the final policies.
+We ran `mplay audit-replays --reproduce` on all twelve Official snapshots.
+All seven comparison files matched the report at `288efa9` byte for
+byte. A separate rebuild from the same snapshots reproduced all twelve
+training histories exactly. The independent inventory also matched.
+
 Rebuilding a paired latency result also uses the two guarded CPU trials
 per policy and the matching motion store. These external inputs must
 be kept separately. The public aggregate contains no motion identifiers,
