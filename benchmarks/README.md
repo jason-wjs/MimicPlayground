@@ -34,6 +34,8 @@ recommendation.
 
 | Question | Start here |
 | --- | --- |
+| How did FlashMimic perform on one H100? | [BONES calibration](flashmimic_g1_v1/) · [Training adapter](../docs/adapters.md#flashmimic-on-bones-129k) |
+| Does the same controller fail on the same motions on CPU and GPU? | [Paired MJWarp replays](mjwarp_g1/) · [Run a comparison](../docs/running.md#experimental-mjwarp-replay) |
 | Where are failures already known? | [Development replays](g1_dev_v1/) · [BONES Budget30 coverage](index.html#dev/bones129k/budget30/comparison/nominal/failed/audit) · [Full-323K Budget30 coverage](index.html#dev/full323k/budget30/comparison/nominal/failed/audit) |
 | How often would a random check miss every failure? | [Sample sizes](g1_dev_v1/#how-often-would-a-random-sample-catch-a-failure) · [Random checks](index.html#dev/bones129k/budget30/comparison/nominal/failed/sampling) |
 | Which Full-323K Budget30 saves could still pass every motion? | [Screening costs and unresolved saves](cpu_replay_v1/#what-remains-after-screening-all-nine-full-budget30-runs) · [How to nominate motions](../docs/queue.md#test-slow-low-starts-from-motion-decode) |

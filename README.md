@@ -24,6 +24,10 @@ fixes the comparison populations and scores for this release.
 [Results by question](benchmarks/README.md) links to the separate
 scaling and research studies.
 
+Two experiments extend this snapshot. The [FlashMimic study](benchmarks/flashmimic_g1_v1/)
+tests off-policy training on one H100. The [MJWarp study](benchmarks/mjwarp_g1/)
+checks how often GPU replay changes a CPU pass or failure for the same ONNX controller.
+
 Across three XMimic Budget30 runs, the first policy to complete all
 129,514 motions under nominal control took **87.70 seconds** of training
 at the median, with a range of 61.11–112.98 seconds. By the last save,
