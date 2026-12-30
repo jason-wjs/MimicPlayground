@@ -379,6 +379,15 @@ batch members. Preserve discrepancies even if the original failure
 decision repeats. Use isolated copies of the evaluation directories
 so the new replays cannot change published scores or costs.
 
+Run the check from a checkout with all final weights, exports and
+three-condition evidence available. Give each training run once.
+
+```sh
+export CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+.venv/bin/python -m tools.check_neighbors "${official[@]}" "${budget30[@]}" \
+  --store "$STORE" --xml "$XML" > runs/check-neighbors.json
+```
+
 ### Do failures from the official recipe transfer to longer runs?
 
 We kept the same 16 motions from the official XMimic runs and replayed
