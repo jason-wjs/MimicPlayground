@@ -12,6 +12,8 @@ from tools.readme_chart import SEEDS, TRACKERS
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
+ASSETS = ("style.css", "g1.webp", "icon.svg", "icon.png", "social.jpg", "UNITREE-LICENSE.txt")
+CREDIT = ' <a href="https://bones.studio/">Motion Data by Bones Studio</a>'
 
 
 def results(explorer):
@@ -118,10 +120,16 @@ def build(dest):
     .wordmark{gap:10px;font-weight:750;letter-spacing:-1px;font-size:22px}
     header [role=navigation]{font-size:clamp(11px,3.3vw,15px);flex-wrap:wrap}
     header [aria-current]{color:var(--c3);font-weight:700}
+    nav{flex-wrap:wrap;row-gap:0}
+    nav a{white-space:nowrap}
     """
     explorer = explorer[: explorer.index("<header>")] + header + explorer[explorer.index("</header>") :]
-    (dest / "explorer.html").write_text(explorer.replace("</style>", css + "</style>", 1))
-    for name in ("style.css", "g1.webp", "UNITREE-LICENSE.txt"):
+    icons = "".join(line for line in home.splitlines(True) if 'icon" href="icon.' in line)
+    explorer = explorer.replace("</style>", css + "</style>\n" + icons, 1).replace("</footer>", CREDIT + "</footer>", 1)
+    # The offline page loads nothing. The hosted copy may load its own icon.
+    explorer = explorer.replace("default-src 'none'", "default-src 'none'; img-src 'self'", 1)
+    (dest / "explorer.html").write_text(explorer)
+    for name in ASSETS:
         copyfile(SITE / name, dest / name)
     (dest / ".nojekyll").touch()
 
