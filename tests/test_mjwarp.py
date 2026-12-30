@@ -144,22 +144,6 @@ def test_strict_termination_thresholds_include_last_step():
     assert gpu.failed(z, zz, x).tolist() == [False, True, True, False]
 
 
-def test_compact_table_preserves_selection_and_initial_states(tmp_path):
-    # Original clip addresses must not change when compacting a sparse, permuted selection.
-    x = sequences()
-    path = tmp_path / "states.npy"
-    np.save(path, np.vstack(x))
-    bounds = [(42, 33, 38, x[3, 0, 18:47] + 0.1), (7, 11, 22, x[1, 0, 18:47])]
-    table, spans = gpu.motion_table(path, bounds)
-    assert table.shape == (16, 76)
-    for i, (gid, start, stop, init) in enumerate(spans):
-        assert gid == bounds[i][0]
-        np.testing.assert_array_equal(init, bounds[i][3])
-        np.testing.assert_array_equal(table[start:stop], np.vstack(x)[slice(*bounds[i][1:3])])
-    with pytest.raises(ValueError, match="duplicate"):
-        gpu.motion_table(path, bounds * 2)
-
-
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires a CUDA-equipped MJWarp environment")
 def test_graph_restarts_cleanly_and_counts_final_step_failure():
     from types import SimpleNamespace
@@ -193,8 +177,14 @@ def test_graph_restarts_cleanly_and_counts_final_step_failure():
         assert results[5]["failed"] and results[5]["steps"] == 3
         assert not results[75]["failed"] and results[75]["steps"] == 1
         replay.run(bounds, "dr")
-        for gid, row in replay.run(bounds, "nominal").items():
-            assert row == pytest.approx(results[gid], abs=1e-4)
+        changed = table[:4].copy()
+        changed[3, 2] -= 1
+        replay.load(changed)
+        short = replay.run(bounds[:1], "nominal")
+        assert set(short) == {5} and not short[5]["failed"] and short[5]["steps"] == 3
+        replay.load(table)
+        assert replay.run(bounds, "nominal") == results
+        assert replay.run(bounds, "nominal") == results
 
 
 def test_free_joint_quaternions_follow_mujoco_scalar_first_order():
@@ -218,3 +208,26 @@ def test_experimental_report_is_disjoint_from_cpu_certification():
         for_evidence(summary["scope"], summary["protocol"])
     with pytest.raises(ValueError, match="duplicate"):
         gpu.report(source, [{"id": 15}, {"id": 15}], ["nominal"])
+
+
+def test_streamed_batches_keep_global_ids_and_bound_staging_memory(tmp_path):
+    x = np.vstack(sequences())
+    path = tmp_path / "states.npy"
+    np.save(path, x)
+    bounds = [(42, 0, 4, x[0, 18:47]), (7, 10, 18, x[10, 18:47]), (15, 40, 51, x[40, 18:47])]
+    it = gpu.motion_batches(path, bounds, 2)
+    table, spans = next(it)
+    assert table.shape == (19, 76)
+    assert [s[:3] for s in spans] == [(15, 0, 11), (7, 11, 19)]
+    np.testing.assert_array_equal(table, np.vstack([x[40:51], x[10:18]]))
+    tail, final = next(it)
+    assert np.shares_memory(tail, table)
+    assert final[0][:3] == (42, 0, 4)
+    np.testing.assert_array_equal(final[0][3], bounds[0][3])
+    np.testing.assert_array_equal(tail, x[:4])
+    with pytest.raises(StopIteration):
+        next(it)
+    with pytest.raises(ValueError, match="duplicate"):
+        next(gpu.motion_batches(path, bounds * 2, 2))
+    with pytest.raises(ValueError, match="bounds"):
+        next(gpu.motion_batches(path, [(3, 0, len(x) + 1, None)], 2))

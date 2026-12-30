@@ -224,8 +224,8 @@ The optional GPU runner uses the same G1 XML, initialization fixture, PD
 limits, 50 Hz observation windows, four physics substeps and per-clip
 randomization. It runs the exported ONNX with FP32 CUDA inference and
 checks its native fixture before capturing a fixed-size CUDA graph. The
-motion IDs determine randomization even after sorting by length. An error
-on the final step still counts as a failure.
+motion IDs determine randomization even after sorting by length. Crossing
+a termination threshold on the final step still counts as a failure.
 
 Use a separate Python 3.12 environment with the CUDA libraries on the
 loader path. The example assumes a CUDA 13 driver and the same ONNX
@@ -255,8 +255,23 @@ also need their original sibling `export.json`.
 The paired report verifies both sets of per-clip measurements, their
 aggregate metrics and the model, fixture and motion identities. It reports
 coverage changes in percentage points, both directions of failure changes,
-and MPJPE differences and Spearman correlation on shared successes. Positive
+differences in failure timing, and MPJPE differences and Spearman
+correlation on shared successes. The paired control metrics use this
+intersection too. Foot sliding requires contact in both runs. Positive
 error deltas mean larger GPU errors. Keep all per-clip evidence private.
 GPU coverage has a separate diagnostic protocol and cannot certify CPU
 coverage. Inspect `setup_s` and `replay_s` separately and include process
 startup when timing a complete submission.
+
+The default enables MJWarp's deterministic contact and constraint ordering
+and reproducible atomic reductions. Use `--no-deterministic` only to measure
+the impact of these settings. Keep the batch size and device fixed when
+checking repeatability. Compare `deterministic_physics` before pooling results.
+
+The graph reuses one reference buffer sized for the longest group of
+clips. Later groups replace its contents and reset physics, delays and
+controller histories. `reference_bytes` is the buffer size on each side
+of the transfer. `steps_per_s` counts executed control steps, including
+the step that triggers a failure. Divide their sum across profiles by
+`scheduled_steps` to measure the fraction of GPU work used for active
+clips. Padding and inactive lanes cannot earn coverage.

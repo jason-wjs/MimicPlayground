@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .compare import checked_rows, read, replay
+from .compare import checked_rows, paired, read, replay
 from .data import sha
 from .evaluate import save
 
@@ -30,17 +30,26 @@ def ranks(x):
 def agreement(cpu, gpu, profile):
     if not cpu or cpu.keys() != gpu.keys():
         raise ValueError("Different motion selection")
-    a, b = [{i for i, r in rows.items() if r[profile]["failed"]} for rows in (cpu, gpu)]
-    ids = sorted(cpu.keys() - a - b)
+    for i, row in cpu.items():
+        x, y = row[profile], gpu[i][profile]
+        length = round(x["steps"] / x["progress"])
+        if any(abs(m["steps"] / m["progress"] - length) > 1e-7 for m in (x, y)):
+            raise ValueError(f"Different motion length at clip {i}")
+    diff = paired(cpu, gpu, profile)
+    lost, recovered, common = diff["lost"], diff["recovered"], diff["common_failed"]
+    ids = sorted(cpu.keys() - set(common) - set(lost) - set(recovered))
+    quality = diff["paired"]
     result = {
         "count": len(cpu),
-        "cpu_failures": len(a),
-        "gpu_failures": len(b),
-        "coverage_delta_pp": 100 * (len(a) - len(b)) / len(cpu),
-        "lost": sorted(b - a),
-        "recovered": sorted(a - b),
-        "failures_match": a == b,
+        "cpu_failures": len(common) + len(recovered),
+        "gpu_failures": len(common) + len(lost),
+        "coverage_delta_pp": 100 * (len(recovered) - len(lost)) / len(cpu),
+        "lost": lost,
+        "recovered": recovered,
+        "failures_match": not lost and not recovered,
+        "different_failure_step": sum(cpu[i][profile]["steps"] != gpu[i][profile]["steps"] for i in common),
         "common_success": len(ids),
+        "paired": {"cpu": quality["baseline"], "gpu": quality["candidate"]} if ids else {},
         "delta_mm": None,
         "spearman": None,
     }

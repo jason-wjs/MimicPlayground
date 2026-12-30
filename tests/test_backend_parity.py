@@ -6,7 +6,16 @@ from mimicplayground.backend_parity import agreement, check_inputs
 
 
 def sample(error, failed=False):
-    return {"nominal": {"mpjpe_mm": error, "failed": failed}}
+    return {
+        "nominal": {
+            "mpjpe_mm": error,
+            "failed": failed,
+            "steps": 5,
+            "progress": 1,
+            "foot_slide_cm_s": None,
+            "contact_pairs": 0,
+        }
+    }
 
 
 def test_lost_and_recovered_do_not_cancel_or_skew_error_means():
@@ -78,7 +87,9 @@ def test_legacy_cpu_summary_requires_an_intact_sibling_export(tmp_path):
         verified_fixture(stage, cpu)
 
 
-@pytest.mark.parametrize("tamper", ["valid", "ort", "count", "summary", "bad_progress", "empty_profiles"])
+@pytest.mark.parametrize(
+    "tamper", ["valid", "ort", "count", "summary", "bad_progress", "length", "empty_profiles"]
+)
 def test_backend_pair_validates_measurements_and_provenance(tmp_path, tamper):
     import json
 
@@ -131,13 +142,30 @@ def test_backend_pair_validates_measurements_and_provenance(tmp_path, tamper):
     if tamper == "bad_progress":
         clip["progress"] = 0.9
         profiles["nominal"] = aggregate([clip])
+    if tamper == "length":
+        clip.update(failed=True, progress=1, steps=4)
+        profiles["nominal"] = aggregate([clip])
     if tamper == "empty_profiles":
         profiles.clear()
     path = gpu / "clips.jsonl"
     path.write_text(json.dumps({"id": 7, **{p: clip for p in profiles}}))
     save(gpu / "summary.json", info | {"clips_sha256": sha(path)})
     if tamper == "valid":
-        assert compare(cpu, gpu)["profiles"]["nominal"]["common_success"] == 1
+        result = compare(cpu, gpu)["profiles"]["nominal"]
+        assert result["common_success"] == 1
+        assert result["paired"]["cpu"] == result["paired"]["gpu"]
+        assert result["paired"]["gpu"]["foot_slide_cm_s"] is None
     else:
         with pytest.raises(ValueError):
             compare(cpu, gpu)
+
+
+def test_same_failures_can_have_different_failure_times():
+    a, b = {1: sample(3, True)}, {1: sample(4, True)}
+    a[1]["nominal"].update(steps=3, progress=0.6)
+    result = agreement(a, b, "nominal")
+    assert result["failures_match"] and result["different_failure_step"] == 1
+    assert not result["paired"]
+    a[1]["nominal"].update(progress=0.62)
+    with pytest.raises(ValueError, match="length"):
+        agreement(a, b, "nominal")

@@ -203,26 +203,30 @@ def metrics(totals, n, length, stopped):
     }
 
 
-def motion_table(path, bounds):
-    """Compact small subsets before the host-to-device copy, retaining original clip IDs."""
+def motion_batches(path, bounds, batch):
+    """Yield views into one host buffer, largest batch first. Consume each before advancing."""
     if not bounds or len({b[0] for b in bounds}) != len(bounds):
         raise ValueError("Empty or duplicate motion selection")
-    states = np.load(path, mmap_mode="c", allow_pickle=False)
-    if any(lo < 0 or hi > len(states) or hi - lo < 2 for _, lo, hi, _ in bounds):
-        raise ValueError("Invalid motion bounds")
-    if sum(hi - lo for _, lo, hi, _ in bounds) >= len(states) // 2:
-        return states, bounds
-    spans, offset = [], 0
-    for gid, lo, hi, initial in bounds:
-        spans.append((gid, offset, offset + hi - lo, initial))
-        offset += hi - lo
-    return np.concatenate([states[lo:hi] for _, lo, hi, _ in bounds]), spans
+    states = np.load(path, mmap_mode="r", allow_pickle=False)
+    if batch < 1 or any(lo < 0 or hi > len(states) or hi - lo < 2 for _, lo, hi, _ in bounds):
+        raise ValueError("Invalid motion bounds or batch size")
+    ordered = sorted(bounds, key=lambda b: b[1] - b[2])
+    capacity = sum(hi - lo for _, lo, hi, _ in ordered[:batch])
+    table = np.empty((capacity, states.shape[1]), dtype=states.dtype)
+    for start in range(0, len(ordered), batch):
+        spans, offset = [], 0
+        for gid, lo, hi, initial in ordered[start : start + batch]:
+            end = offset + hi - lo
+            table[offset:end] = states[lo:hi]
+            spans.append((gid, offset, end, initial))
+            offset = end
+        yield table[:offset], spans
 
 
 class Replay:
     """One graph per fixed batch size. Reset all dynamics and feedback between waves."""
 
-    def __init__(self, model, policy, table, batch, longest):
+    def __init__(self, model, policy, table, batch, longest, *, deterministic=True):
         import mujoco_warp as mw
         import warp as wp
 
@@ -230,6 +234,8 @@ class Replay:
         self.frames = torch.as_tensor(table, device="cuda")
         sizes = dict.fromkeys(("actuator_gainprm", "actuator_biasprm", "geom_friction"), batch)
         self.m = mw.put_model(model, batch_sizes=sizes)
+        # Contact ordering and parallel constraint reductions can otherwise vary across identical resets.
+        self.m.opt.deterministic = mw.DeterminismType.ALL if deterministic else mw.DeterminismType.NONE
         self.d = mw.make_data(model, nworld=batch, nconmax=96, njmax=512)
         self.q, self.v, self.ctrl = (wp.to_torch(getattr(self.d, name)) for name in ("qpos", "qvel", "ctrl"))
         bodies = np.array([model.body(name).id for name in g1.TRACKED])
@@ -252,6 +258,11 @@ class Replay:
         self.history = policy.inputs["history"]
         self.identity = self.q.new_tensor([0, 0, 0, 1, 0, 0, 0])
         self.idle = self.q.new_tensor([0, 0, 2, 1, 0, 0, 0, *g1.Q0])
+
+    def load(self, table):
+        """Retain the device address captured by the graph when staging a new wave."""
+        self.table = table
+        self.frames[: len(table)].copy_(torch.from_numpy(table))
 
     def reset(self, bounds, profile):
         import mujoco_warp as mw
@@ -411,7 +422,7 @@ def report(identity, rows, profiles):
     }
 
 
-def evaluate(onnx, xml, store, out, split, profiles, batch):
+def evaluate(onnx, xml, store, out, split, profiles, batch, deterministic=True):
     import json
     import time
     from pathlib import Path
@@ -432,23 +443,32 @@ def evaluate(onnx, xml, store, out, split, profiles, batch):
     started = time.monotonic()
     out.mkdir(parents=True, exist_ok=False)
     identity, bounds = selection(store, split, False)
-    table, bounds = motion_table(store / "states.npy", bounds)
-    bounds.sort(key=lambda b: b[1] - b[2])
     batch = min(batch, len(bounds))
+    waves = motion_batches(store / "states.npy", bounds, batch)
+    table, group = next(waves)
+    allocated = table.nbytes
+    scheduled = 0
     wp.init()
     wp.set_device("cuda:0")
     stream = torch.cuda.Stream()
     rows = []
     with torch.cuda.stream(stream), wp.ScopedStream(wp.stream_from_torch(stream)):
         policy = DevicePolicy(onnx, batch)
-        sim_gpu = Replay(sim.build_model(xml), policy, table, batch, max(b[2] - b[1] - 1 for b in bounds))
-        sim_gpu.capture(bounds[:batch], profiles[0])
+        sim_gpu = Replay(
+            sim.build_model(xml),
+            policy,
+            table,
+            batch,
+            max(b[2] - b[1] - 1 for b in bounds),
+            deterministic=deterministic,
+        )
+        sim_gpu.capture(group, profiles[0])
         stream.synchronize()
         ready = time.monotonic()
         print(f"Ready in {ready - started:.2f}s, parity {policy.parity:.3g}", flush=True)
         with (out / "clips.jsonl").open("x") as log:
-            for start in range(0, len(bounds), batch):
-                group = bounds[start : start + batch]
+            while True:
+                scheduled += batch * (group[0][2] - group[0][1] - 1) * len(profiles)
                 results = {p: sim_gpu.run(group, p) for p in profiles}
                 for gid, *_ in group:
                     row = {"id": gid, **{p: results[p][gid] for p in profiles}}
@@ -456,12 +476,20 @@ def evaluate(onnx, xml, store, out, split, profiles, batch):
                     rows.append(row)
                 log.flush()
                 print(f"Replayed {len(rows)}/{len(bounds)} in {time.monotonic() - ready:.2f}s", flush=True)
+                next_wave = next(waves, None)
+                if next_wave is None:
+                    break
+                table, group = next_wave
+                sim_gpu.load(table)
     elapsed = time.monotonic() - ready
     if len(rows) != len(bounds):
         raise ValueError("Incomplete replay")
     summary = report(identity, rows, profiles)
     summary.update(
         batch=batch,
+        deterministic_physics=deterministic,
+        reference_bytes=allocated,
+        scheduled_steps=scheduled,
         setup_s=ready - started,
         replay_s=elapsed,
         steps_per_s=sum(values["steps"] for values in summary["profiles"].values()) / elapsed,
@@ -498,6 +526,12 @@ def main():
     p.add_argument("--split", choices=["quick", "dev", "screen", "full"], default="quick")
     p.add_argument("--profiles", nargs="+", choices=sim.PROFILES, default=["nominal"])
     p.add_argument("--batch", type=int, default=2048)
+    p.add_argument(
+        "--deterministic",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Use stable MJWarp contact ordering, constraint ordering and atomic reductions",
+    )
     evaluate(**vars(p.parse_args()))
 
 
