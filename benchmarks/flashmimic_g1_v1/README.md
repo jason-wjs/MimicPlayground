@@ -8,6 +8,24 @@ timely EMA saves and no skipped actor updates. The last saves reached
 disk at 1,796.49, 1,796.35 and 1,797.58 seconds, respectively.
 Each final policy passed the three-profile Quick controller check.
 
+The three runs each peaked at 63,935 MiB of sampled GPU memory and
+averaged 96.47–96.65% GPU utilization. The exported controllers met
+the 20 ms control deadline in both pinned CPU measurements.
+
+| Seed | P99, primary (ms) | P99, repeat (ms) | Slowest call across both (ms) |
+|---:|---:|---:|---:|
+| 1 | 2.482 | 5.876 | 13.194 |
+| 2 | 2.662 | 6.900 | 10.272 |
+| 3 | 6.026 | 5.806 | 15.153 |
+
+Each measurement covers 9,413 batch-one calls on a Xeon Platinum 8468.
+The timer includes observation construction, ONNX inference and target
+calculation. Physics is excluded. These are observed latencies on a
+shared host. Small differences between policies can fall within the
+variation between cores.
+
+### CPU learning curve
+
 | Budget (s) | Quick failures | Dev failures | Dev MPJPE (mm) | Mean Dev progress |
 |---:|---:|---:|---:|---:|
 | 60 | 31 / 31 / 31 | 499 / 498 / 500 | 125.89 | 20.47% |

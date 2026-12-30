@@ -83,6 +83,17 @@ Each policy ran the three stages in one process. In the CSV, `stage_s`
 covers the whole stage across profiles. `guard_s` and peak memory refer
 to the whole process and repeat across its rows.
 
+### Reusing the motion selection
+
+We also replayed Quick in strict mode with batch 32 in one process.
+The sequence was FlashMimic, XMimic, NablaMimic, MimicNow, PartyMimic,
+then the same FlashMimic policy again. Both FlashMimic runs produced
+byte-identical motion records (SHA-256
+`f7d921423111920b21886e0c7370068fa9ad72f540898140fcfe68cf56dbe67f`).
+Setup took 18.13 s for the first policy and 0.68–1.24 s for each
+subsequent policy. This checks isolation on Quick. The time targets
+above use a separate cold process for each controller.
+
 ## Separating the engine version from the backend
 
 We recorded the four 5 ms actuator targets in each of the first 64
