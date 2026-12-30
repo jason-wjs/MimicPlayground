@@ -125,14 +125,22 @@ to the whole process and repeat across its rows.
 
 ### Reusing the motion selection
 
-We also replayed Quick in strict mode with batch 32 in one process.
-The sequence was FlashMimic, XMimic, NablaMimic, MimicNow, PartyMimic,
-then the same FlashMimic policy again. Both FlashMimic runs produced
-byte-identical motion records (SHA-256
-`f7d921423111920b21886e0c7370068fa9ad72f540898140fcfe68cf56dbe67f`).
-Setup took 18.13 s for the first policy and 0.68–1.24 s for each
-subsequent policy. This checks isolation on Quick. The time targets
-above use a separate cold process for each controller.
+In three separate processes we ran Quick with strict mode and batch
+32. Each process loaded FlashMimic, XMimic, NablaMimic, MimicNow,
+PartyMimic, then the same FlashMimic ONNX again. Within each profile
+the two FlashMimic runs produced byte-identical motion records.
+
+| Profile | First setup (s) | Later setups (s) | Total (s) | Matching SHA-256 prefix |
+|---|---:|---:|---:|---|
+| Nominal | 18.13 | 0.68–1.24 | 91.33 | `f7d921423111920b` |
+| 20 ms | 15.85 | 0.62–1.06 | 71.91 | `23719ab3025868e2` |
+| DR | 15.96 | 0.64–1.10 | 73.02 | `3206ba5f0801bc47` |
+
+Total time includes all six policies and process startup. The nominal
+test used the original 24-edge EPA buffer. The 20 ms and randomized
+tests used 128. These checks cover isolation on Quick. They do not
+establish repeatability across devices or full-library runs. The
+throughput targets above use a separate cold process for each policy.
 
 ## Separating the engine version from the backend
 

@@ -139,12 +139,27 @@ For every one of the **180 formal saves**, at least one CPU subset
 exceeded the 129 failures allowed at 99.9%. The smallest verified lower
 bounds across the 60 saves per seed were 183, 235 and 229. This rules
 out an earlier 99.9%, 99.99% or perfect pass under the v1 witness rules.
-The time to 99% remains unresolved.
 
-The [witness counts](witnesses.csv) include the saved checkpoint ledger
-digest for each run. The targeted subset cannot estimate library-wide
-failure rates. CPU witness batches used 96 motions and can differ from
-the original full-library batches. A complete CPU score takes precedence.
+For **99%**, at most 1,295 motions may fail. For each seed we used
+its 600 and 900 second GPU replays to choose another 2,560 motions.
+We checked all 30 saves through 900 seconds on CPU. In each seed,
+Screen alone ruled out the save selected at 60 seconds. The other
+29 saves failed on more than 1,295 motions in the new subset.
+
+| Seed | Fewest failures witnessed by 900 s | At the 900 s budget | Next eligible save (s) |
+|---:|---:|---:|---:|
+| 1 | 1,656 | 1,668 | 927.27 |
+| 2 | 1,354 | 1,516 | 926.20 |
+| 3 | 1,443 | 1,445 | 927.56 |
+
+These [subset results](witnesses.csv) freeze the evidence before full
+CPU scoring. The next eligible save is the earliest one still in
+contention at that point. It has no implied pass. Each row records
+the checkpoint ledger digest and, for seeds 1–3, the digest of the
+2,560-motion selection. We use the largest count from a single subset
+per save because subsets can overlap. Targeted failures cannot estimate
+library-wide failure rates. CPU witness batches used 96 motions.
+Batch composition can change outcomes. A full CPU score takes precedence.
 
 ## Choosing a recipe
 
