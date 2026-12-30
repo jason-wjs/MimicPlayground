@@ -300,6 +300,21 @@ Use the last two modes for throughput studies. Numerical variation can
 change a fall decision. Keep the modes separate and check `determinism`,
 `jacobian` and `batch` in the summary.
 
+To check repeatability, run the same command twice with fresh output
+directories. To compare modes, change only `--mode` between runs.
+Use the same physical GPU and record its UUID privately. The summaries
+identify the GPU model but cannot distinguish two cards of the same model.
+
+```bash
+.venv/bin/python -m mimicplayground.backend_parity "$A" "$B" --gpu-pair --out "$B/pair.json"
+```
+
+The report uses A as the reference. `lost` lists successes in A that
+failed in B. `recovered` lists the reverse. `identical` counts equal
+per-motion measurements within each profile. `same_clip_bytes` checks
+the entire clip file. Compare independent runs with the same controller,
+motion order, profiles, software, physics settings and batch size.
+
 An overflow stops the run. Discard partial scores and rerun the full
 selection in a fresh directory. The pinned MJWarp 4.1 rigid collision
 code defaults to 24 edges for the expanding polytope algorithm (EPA).

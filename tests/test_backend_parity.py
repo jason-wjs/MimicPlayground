@@ -87,22 +87,10 @@ def test_legacy_cpu_summary_requires_an_intact_sibling_export(tmp_path):
         verified_fixture(stage, cpu)
 
 
-@pytest.mark.parametrize(
-    "tamper", ["valid", "ort", "count", "summary", "bad_progress", "length", "empty_profiles"]
-)
-def test_backend_pair_validates_measurements_and_provenance(tmp_path, tamper):
-    import json
-
-    from mimicplayground.backend_parity import compare
+def selection():
     from mimicplayground.catalog import BONES
-    from mimicplayground.data import sha
-    from mimicplayground.evaluate import aggregate, save
 
-    cpu = tmp_path / "cpu"
-    gpu = tmp_path / "gpu"
-    cpu.mkdir()
-    gpu.mkdir()
-    identity = {
+    return {
         "scope": "subset",
         "protocol": BONES.protocol,
         "revision": "v",
@@ -112,6 +100,23 @@ def test_backend_pair_validates_measurements_and_provenance(tmp_path, tamper):
         "ids_sha256": "ids",
         "init": "p_init",
     }
+
+
+@pytest.mark.parametrize(
+    "tamper", ["valid", "ort", "count", "summary", "bad_progress", "length", "empty_profiles"]
+)
+def test_backend_pair_validates_measurements_and_provenance(tmp_path, tamper):
+    import json
+
+    from mimicplayground.backend_parity import compare
+    from mimicplayground.data import sha
+    from mimicplayground.evaluate import aggregate, save
+
+    cpu = tmp_path / "cpu"
+    gpu = tmp_path / "gpu"
+    cpu.mkdir()
+    gpu.mkdir()
+    identity = selection()
     common = {"policy_sha256": "p", "xml_sha256": "x", "check_sha256": "c", "ort": "1.32.0", "count": 1}
     clip = {
         "failed": False,
@@ -169,3 +174,95 @@ def test_same_failures_can_have_different_failure_times():
     a[1]["nominal"].update(progress=0.62)
     with pytest.raises(ValueError, match="length"):
         agreement(a, b, "nominal")
+
+
+def gpu_run(path, failure, mode="ordered", **changes):
+    import json
+
+    from mimicplayground.data import sha
+    from mimicplayground.evaluate import aggregate, save
+
+    path.mkdir()
+    clips = [sample(float(i), i == failure)["nominal"] | {"saturation": 0.2} for i in range(4)]
+    records = path / "clips.jsonl"
+    records.write_text("".join(json.dumps({"id": i, "nominal": c}) + "\n" for i, c in enumerate(clips)))
+    summary = dict(
+        scope="diagnostic",
+        protocol="g1-mjwarp-experimental-v1",
+        diagnostic_only=True,
+        selection=selection() | changes.pop("selection", {}),
+        count=len(clips),
+        profiles={"nominal": aggregate(clips)},
+        clips_sha256=sha(records),
+        policy_sha256="p",
+        check_sha256="c",
+        xml_sha256="x",
+        implementation={"mjwarp.py": "runner"},
+        gpu="H100",
+        batch=4,
+        scheduled_steps=20,
+        determinism=mode,
+        deterministic_physics=mode == "strict",
+        jacobian="dense",
+        multiccd=False,
+        epa_horizon=128,
+        **dict.fromkeys(("mujoco", "mujoco_warp", "warp", "torch", "ort", "numpy"), "v"),
+    )
+    save(path / "summary.json", summary | changes)
+    return path
+
+
+def test_gpu_pair_reports_turnover_without_claiming_a_cpu_reference(tmp_path, monkeypatch):
+    from mimicplayground import backend_parity
+    from mimicplayground.compare import read
+
+    a = gpu_run(tmp_path / "a", 1)
+    b = gpu_run(tmp_path / "b", 2, "strict")
+    out = tmp_path / "comparison.json"
+    monkeypatch.setattr("sys.argv", ["backend_parity", str(a), str(b), "--gpu-pair", "--out", str(out)])
+    backend_parity.main()
+    report = read(out)
+    assert report["diagnostic_only"] and not report["same_clip_bytes"] and "cpu_summary" not in report
+    assert (report["mode_a"], report["mode_b"]) == ("ordered", "strict")
+    stats = report["profiles"]["nominal"]
+    assert stats["a_failures"] == stats["b_failures"] == 1
+    assert stats["lost"] == [2] and stats["recovered"] == [1]
+    assert stats["identical"] == stats["common_success"] == 2
+    assert stats["paired"]["a"] == stats["paired"]["b"]
+    assert stats["a_mm"] == stats["b_mm"] == 1.5
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"policy_sha256": "another"},
+        {"selection": {"fixture_sha256": "different"}},
+        {"batch": 2},
+        {"implementation": {"mjwarp.py": "different"}},
+        {"epa_horizon": 24},
+        {"multiccd": True},
+        {"mujoco_warp": "another"},
+        {"deterministic_physics": True},
+    ],
+)
+def test_gpu_pair_cannot_attribute_input_or_engine_differences_to_mode(tmp_path, change):
+    from mimicplayground.backend_parity import gpu_pair
+
+    a = gpu_run(tmp_path / "a", 1)
+    b = gpu_run(tmp_path / "b", 2, **change)
+    with pytest.raises(ValueError):
+        gpu_pair(a, b)
+
+
+def test_gpu_repeat_checks_independent_summaries_and_both_clip_files(tmp_path):
+    from mimicplayground.backend_parity import gpu_pair
+
+    a = gpu_run(tmp_path / "a", 1, "strict", replay_s=1.0)
+    b = gpu_run(tmp_path / "b", 1, "strict", replay_s=1.5)
+    report = gpu_pair(a, b)
+    assert report["same_clip_bytes"] and report["profiles"]["nominal"]["identical"] == 4
+    with pytest.raises(ValueError, match="same summary"):
+        gpu_pair(a, a)
+    (a / "clips.jsonl").write_text("")
+    with pytest.raises(ValueError, match="changed"):
+        gpu_pair(a, b)

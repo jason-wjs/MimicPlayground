@@ -10,15 +10,16 @@ from .data import sha
 from .evaluate import save
 
 
-def check_inputs(cpu, gpu):
+def check_inputs(reference, gpu):
+    selection = reference["selection"] if reference.get("scope") == "diagnostic" else reference
     for key in ("scope", "protocol", "revision", "split", "states", "fixture_sha256", "ids_sha256", "init"):
-        if not cpu.get(key) or cpu[key] != gpu["selection"].get(key):
+        if not selection.get(key) or selection[key] != gpu["selection"].get(key):
             raise ValueError(f"Mismatched {key}")
     for key in ("index_sha256", "names_sha256"):
-        if cpu.get(key) != gpu["selection"].get(key):
+        if selection.get(key) != gpu["selection"].get(key):
             raise ValueError(f"Mismatched {key}")
     for key in ("policy_sha256", "xml_sha256", "check_sha256", "ort"):
-        if not cpu.get(key) or cpu[key] != gpu.get(key):
+        if not reference.get(key) or reference[key] != gpu.get(key):
             raise ValueError(f"Mismatched {key}")
 
 
@@ -27,38 +28,41 @@ def ranks(x):
     return (counts.cumsum() - (counts + 1) / 2)[inverse]
 
 
-def agreement(cpu, gpu, profile):
-    if not cpu or cpu.keys() != gpu.keys():
+def agreement(before, after, profile, *, labels=("cpu", "gpu")):
+    a, b = labels
+    if not before or before.keys() != after.keys():
         raise ValueError("Different motion selection")
-    for i, row in cpu.items():
-        x, y = row[profile], gpu[i][profile]
+    for i, row in before.items():
+        x, y = row[profile], after[i][profile]
         length = round(x["steps"] / x["progress"])
         if any(abs(m["steps"] / m["progress"] - length) > 1e-7 for m in (x, y)):
             raise ValueError(f"Different motion length at clip {i}")
-    diff = paired(cpu, gpu, profile)
+    diff = paired(before, after, profile)
     lost, recovered, common = diff["lost"], diff["recovered"], diff["common_failed"]
-    ids = sorted(cpu.keys() - set(common) - set(lost) - set(recovered))
+    ids = sorted(before.keys() - set(common) - set(lost) - set(recovered))
     quality = diff["paired"]
     result = {
-        "count": len(cpu),
-        "cpu_failures": len(common) + len(recovered),
-        "gpu_failures": len(common) + len(lost),
-        "coverage_delta_pp": 100 * (len(recovered) - len(lost)) / len(cpu),
+        "count": len(before),
+        f"{a}_failures": len(common) + len(recovered),
+        f"{b}_failures": len(common) + len(lost),
+        "coverage_delta_pp": 100 * (len(recovered) - len(lost)) / len(before),
         "lost": lost,
         "recovered": recovered,
         "failures_match": not lost and not recovered,
-        "different_failure_step": sum(cpu[i][profile]["steps"] != gpu[i][profile]["steps"] for i in common),
+        "different_failure_step": sum(
+            before[i][profile]["steps"] != after[i][profile]["steps"] for i in common
+        ),
         "common_success": len(ids),
-        "paired": {"cpu": quality["baseline"], "gpu": quality["candidate"]} if ids else {},
+        "paired": {a: quality["baseline"], b: quality["candidate"]} if ids else {},
         "delta_mm": None,
         "spearman": None,
     }
     if ids:
-        x, y = [np.array([rows[i][profile]["mpjpe_mm"] for i in ids]) for rows in (cpu, gpu)]
+        x, y = [np.array([rows[i][profile]["mpjpe_mm"] for i in ids]) for rows in (before, after)]
+        result[f"{a}_mm"] = float(x.mean())
+        result[f"{b}_mm"] = float(y.mean())
         rho = float(np.corrcoef(ranks(x), ranks(y))[0, 1]) if np.ptp(x) and np.ptp(y) else None
         result.update(
-            cpu_mm=float(x.mean()),
-            gpu_mm=float(y.mean()),
             delta_mm=float((y - x).mean()),
             p95_abs_delta_mm=float(np.percentile(abs(y - x), 95)),
             spearman=rho,
@@ -112,13 +116,51 @@ def compare(cpu_path, gpu_path):
     }
 
 
+def gpu_pair(first, second):
+    """Compare two GPU replays of one policy, including same-mode repeats."""
+    digests = [sha(d / "summary.json") for d in (first, second)]
+    if digests[0] == digests[1]:
+        raise ValueError("Both replays have the same summary")
+    a, b = (read(d / "summary.json") for d in (first, second))
+    for run in (a, b):
+        mode = run.get("determinism")
+        strict = run.get("deterministic_physics")
+        if mode not in ("ordered", "strict", "off") or strict is not (mode == "strict"):
+            raise ValueError("Inconsistent MJWarp determinism settings")
+    versions = ("implementation", "gpu", "mujoco", "mujoco_warp", "warp", "torch", "numpy")
+    settings = ("selection", "batch", "scheduled_steps", "jacobian", "multiccd", "epa_horizon")
+    for key in versions + settings:
+        if a.get(key) is None or a[key] != b.get(key):
+            raise ValueError(f"Mismatched {key}")
+    check_inputs(a, b)
+    left, right = diagnostic_rows(first, a), diagnostic_rows(second, b)
+    if list(a["profiles"]) != list(b["profiles"]) or list(left) != list(right):
+        raise ValueError("Different profile or motion order")
+    profiles = {}
+    for p in a["profiles"]:
+        stats = agreement(left, right, p, labels=("a", "b"))
+        stats["identical"] = sum(row[p] == right[i][p] for i, row in left.items())
+        profiles[p] = stats
+    return {
+        "diagnostic_only": True,
+        "a_summary": digests[0],
+        "b_summary": digests[1],
+        "mode_a": a["determinism"],
+        "mode_b": b["determinism"],
+        "same_clip_bytes": a["clips_sha256"] == b["clips_sha256"],
+        "profiles": profiles,
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("cpu", type=Path)
+    p.add_argument("reference", type=Path, help="CPU replay, or the first GPU replay with --gpu-pair")
     p.add_argument("gpu", type=Path)
+    p.add_argument("--gpu-pair", action="store_true", help="Compare two GPU runs of the same policy")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
-    save(a.out, compare(a.cpu, a.gpu))
+    compare_runs = gpu_pair if a.gpu_pair else compare
+    save(a.out, compare_runs(a.reference, a.gpu))
 
 
 if __name__ == "__main__":
