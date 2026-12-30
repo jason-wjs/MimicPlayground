@@ -61,7 +61,7 @@ def measure(failed, values, groups, seeds):
     }
 
 
-def collect(report, store, candidate, runs):
+def collect(report, store, candidate, runs, *, target=False):
     ranked = {}
     group = dashboard.load_group(report, ranked=ranked)
     baseline, recipe, scope = (group[k] for k in ("baseline", "recipe", "scope"))
@@ -84,16 +84,14 @@ def collect(report, store, candidate, runs):
         failed.append(flags)
         values.append(measurements[:, 0])
     shape = (len(SEEDS), 2, len(lengths))
-    result = measure(
-        np.asarray(failed).reshape(shape),
-        np.asarray(values).reshape(shape),
-        recipe_strata.groups(store, policies[0][0]),
-        seeds,
-    )
+    flags = np.asarray(failed).reshape(shape)
+    errors = np.asarray(values).reshape(shape)
+    bands = recipe_strata.groups(store, policies[0][0])
+    result = measure(flags, errors, bands, seeds)
     (pair,) = (p for p in group["conditions"]["method_pairs"] if set(p["methods"]) == set(names))
     if pair["profiles"]["nominal"]["failures"][0][0] != result["common"]:
         raise ValueError("Inconsistent six-policy population")
-    return {
+    data = {
         "schema": "g1-pose-tail-v1",
         "diagnostic_only": True,
         "methods": names,
@@ -102,6 +100,21 @@ def collect(report, store, candidate, runs):
         "policies_sha256": digest,
         **result,
     }
+    if not target:
+        return data
+    from tools import pose_target
+
+    if data != read(report.with_name(report.stem + "-pose-tail.json")):
+        raise ValueError("The reconstructed pose tail differs from the published diagnostic")
+    return {
+        "schema": "g1-pose-target-v1",
+        "diagnostic_only": True,
+        "methods": names,
+        "scope": scope,
+        "recipe": recipe,
+        "policies_sha256": digest,
+        "rows": pose_target.measure(flags, errors, bands),
+    }
 
 
 def main():
@@ -109,6 +122,11 @@ def main():
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--store", type=Path, required=True)
     parser.add_argument("--candidate", required=True)
+    parser.add_argument(
+        "--target",
+        action="store_true",
+        help="Test hypothetical reductions after reproducing the paired pose tail",
+    )
     parser.add_argument(
         "--pair",
         nargs=2,
@@ -120,7 +138,9 @@ def main():
     )
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    result = collect(args.report, args.store, args.candidate, [p for pair in args.pair for p in pair])
+    result = collect(
+        args.report, args.store, args.candidate, [p for pair in args.pair for p in pair], target=args.target
+    )
     output = json.dumps(result, indent=2, allow_nan=False)
     args.out.parent.mkdir(exist_ok=True, parents=True)
     with args.out.open("x") as stream:
