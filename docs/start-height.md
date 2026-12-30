@@ -178,6 +178,23 @@ the 111,273 slow starts at reference height, where the second policy
 failed on 14 clips from six recordings by two seconds. A search that
 only checks the 4,044 slow, low starts would miss every one of them.
 
+### Do the paired starts capture early failures of other trackers?
+
+We extended the same diagnostic to the last Official MimicNow and
+PartyMimic policies. At this point we knew the paired results, all
+three XMimic population tables and the total of 90 nominal failures
+on Full-323K for MimicNow seed 1. This exploratory comparison keeps
+the original discovery exclusions and thresholds.
+
+For each seed, count failures through two seconds among the 4,044
+slow, low starts and the 111,273 slow starts at reference height.
+Show the number of recordings with a failure for both groups. Report
+failures among all 190,050 eligible starts, including the other speed
+and height bands. Compare each of the original 1,466 shorter replays
+with its complete replay at all three horizons. Report differences in
+both directions. A paired sample can miss failures even if every one
+of its outcomes repeats exactly.
+
 ## Use low starts to check a saved policy
 
 The first complete policy suggests a way to test the remaining Full
