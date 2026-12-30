@@ -246,4 +246,5 @@ and reference digests. Copying or touching the reference triggers a rehash.
 The first logged update triggers an EMA save. Then the adapter aims for
 four seconds before each 30-second mark to allow for logging and I/O. Check peak VRAM,
 active clip count, save times, skip counts and replay parity in calibration
-before using seeds 1–3. No H100 throughput or score is established by smoke.
+before using seeds 1–3. The [H100 calibration](../benchmarks/flashmimic_g1_v1/)
+compares the three recipes on CPU and explains how we selected Sprint-88.
