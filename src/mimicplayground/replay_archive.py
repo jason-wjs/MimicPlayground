@@ -1,16 +1,20 @@
 """Private snapshots of committed replay inputs, exports and measurements."""
 
+import hashlib
 import json
 import os
 import shutil
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .boards import _submissions, checkpoint_ledger
-from .compare import read
+from .catalog import for_scope
+from .compare import IDENTITY, RULES, read
 from .data import sha
 from .nominations import valid_digest
 from .score import STAGES
+from .sim import PROFILES
 
 INDEX = "replay-archive.json"
 SCHEMA = "mplay-replay-archive-v1"
@@ -201,6 +205,82 @@ def publish(run, dest, *, link_root=None, reuse=(), max_copy_bytes=None):
         if dest.exists() or dest.is_symlink():
             raise FileExistsError(dest)
         ready.rename(dest)
+    return report
+
+
+def _digest(values):
+    encoded = json.dumps(values, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def policy_digest(runs):
+    """Reproducible from the public dataset manifest without opening any weights."""
+    return _digest(
+        {name: [entry["checkpoint_sha256"], entry["policy_sha256"]] for name, entry in runs.items()}
+    )
+
+
+def audit(roots, *, link_root=None, expected=None):
+    """Read all snapshots again. Bind their final policies to one public cohort."""
+    if not roots:
+        raise ValueError("Expected at least one run")
+    identities, policies, totals, stages = {}, {}, Counter(), Counter()
+    cohort = None
+    for root in roots:
+        verified = verify(root, link_root=link_root)
+        info = read(root / "run.json")
+        spec = for_scope(info["scope"])
+        ck = checkpoint_ledger(root, info["budget_s"])[-1]
+        final = root / "eval" / ck["file"] / "final" / "summary.json"
+        if not final.is_file():
+            raise ValueError("Missing final replay on the last eligible save")
+        result = read(final)
+        files = read(root / INDEX)["files"]
+        if sha(root / INDEX) != verified["manifest_sha256"] or any(
+            files[k]["sha256"] != sha(root / k)
+            for k in ("run.json", "checkpoints.json", final.relative_to(root).as_posix())
+        ):
+            raise ValueError("Archived metadata changed during the cohort audit")
+        seed = info["seed"]
+        identity = info["recipe"], seed == RULES["calibration_seed"], *(result.get(k) for k in IDENTITY)
+        if (
+            spec.protocol != info["protocol"]
+            or type(seed) is not int
+            or seed not in [RULES["calibration_seed"], *RULES["formal_seeds"]]
+            or result.get("count") != spec.clips
+            or result.get("init") != "p_init"
+            or result.get("split") != "full"
+            or set(result.get("profiles", {})) != set(PROFILES)
+            or any(
+                result.get(k) != info[k]
+                for k in ("protocol", "scope", "revision", "states", "fixture_sha256")
+            )
+            or any(result.get(k) is None for k in IDENTITY)
+            or cohort is not None
+            and cohort != identity
+        ):
+            raise ValueError("Incompatible final replay or mixed cohorts")
+        cohort = identity
+        name = f"{info['method']}-{info['recipe']}-s{seed}"
+        if name in identities:
+            raise ValueError("Duplicate method and seed in replay inventory")
+        identities[name] = verified["manifest_sha256"]
+        policies[name] = {"checkpoint_sha256": ck["sha256"], "policy_sha256": result["policy_sha256"]}
+        for key in ("files", "linked_files", "bytes", "copied_bytes", "replays", "checkpoints"):
+            totals[key] += verified[key]
+        for path in files:
+            if path.endswith("/summary.json"):
+                stages[Path(path).parent.name.split("-")[0]] += 1
+    report = {
+        "schema": "replay-inventory-v1",
+        "runs": len(identities),
+        **totals,
+        "stages": dict(sorted(stages.items())),
+        "inventory_sha256": _digest(identities),
+        "policies_sha256": policy_digest(policies),
+    }
+    if expected is not None and expected != report:
+        raise ValueError("Replay inventory differs from the previous audit")
     return report
 
 

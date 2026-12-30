@@ -132,6 +132,10 @@ def main():
     c.add_argument("--reuse", type=Path, action="append", default=[], help="Another persistent run to search")
     c.add_argument("--max-copy-mib", type=int, help="Limit new file content, excluding the manifest")
     c.add_argument("--expect", help="Previously recorded SHA-256 of the private replay manifest")
+    c = sub.add_parser("audit-replays", help="Recheck private replay snapshots for a final policy cohort")
+    c.add_argument("runs", type=Path, nargs="+")
+    c.add_argument("--link-root", type=Path, help="Allow verified links under this directory")
+    c.add_argument("--expect", type=Path, help="Check against a prior aggregate replay inventory")
     c = sub.add_parser("audit-training", help="Read and verify completed training runs in place")
     c.add_argument("runs", type=Path, nargs="+")
     c.add_argument("--expect", type=Path, help="Check against an earlier aggregate training inventory")
@@ -426,6 +430,10 @@ def main():
         from .replay_archive import archive
 
         result = archive(a)
+    elif a.cmd == "audit-replays":
+        from .replay_archive import audit
+
+        result = audit(a.runs, link_root=a.link_root, expected=read(a.expect) if a.expect else None)
     elif a.cmd == "audit-training":
         from .archive import audit
 

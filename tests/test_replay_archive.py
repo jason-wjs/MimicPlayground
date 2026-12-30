@@ -181,3 +181,109 @@ def test_mixed_stages_do_not_publish(example, field):
     with pytest.raises(ValueError, match="summary"):
         replay_archive.publish(run, storage / "new")
     assert not (storage / "new").exists()
+
+
+def completed(run, seed):
+    from mimicplayground.catalog import BONES
+    from mimicplayground.sim import PROFILES
+
+    info = read(run / "run.json") | {
+        "seed": seed,
+        "recipe": "budget30",
+        "protocol": BONES.protocol,
+        "fixture_sha256": "f" * 64,
+        "states": "a" * 64,
+        "revision": "local-v003",
+    }
+    save(run / "run.json", info)
+    (ck,) = read(run / "checkpoints.json")
+    folder = run / "eval" / ck["file"]
+    shutil.copytree(folder / "nominal", folder / "final")
+    summary = folder / "final/summary.json"
+    save(
+        summary,
+        read(summary)
+        | {
+            **{k: info[k] for k in ("scope", "protocol", "fixture_sha256", "states", "revision")},
+            "split": "full",
+            "init": "p_init",
+            "count": BONES.clips,
+            "profiles": {key: {} for key in PROFILES},
+            "xml_sha256": "e" * 64,
+            "mujoco": "3.7.0",
+            "ort": "1.22.0",
+        },
+    )
+    return ck["sha256"], read(summary)["policy_sha256"]
+
+
+def test_replay_cohort_receipt_matches_the_final_policy_set(example, monkeypatch, capsys):
+    run, storage, _ = example
+    first, second = storage / "one", storage / "two"
+    a = completed(run, 1)
+    replay_archive.publish(run, first)
+    save(run / "run.json", read(run / "run.json") | {"seed": 2})
+    replay_archive.publish(run, second)
+    report = replay_archive.audit([first, second])
+    assert report["runs"] == 2 and report["replays"] == 8
+    assert report["stages"] == {"final": 2, "latency": 2, "nominal": 2, "witness": 2}
+    assert report["inventory_sha256"] != report["policies_sha256"]
+    assert report["policies_sha256"] == replay_archive.policy_digest(
+        {
+            f"xmimic-budget30-s{i}": {"checkpoint_sha256": a[0], "policy_sha256": a[1], "other": "ignore"}
+            for i in (2, 1)
+        }
+    )
+    assert not any(k in json.dumps(report) for k in (str(run), "xmimic", "ckpt_", a[0], a[1]))
+    with pytest.raises(ValueError, match="Duplicate"):
+        replay_archive.audit([first, first])
+    with pytest.raises(ValueError, match="inventory"):
+        replay_archive.audit([first], expected=report)
+    expected = storage / "receipt.json"
+    save(expected, report)
+    monkeypatch.setattr(
+        sys, "argv", ["mplay", "audit-replays", str(second), str(first), "--expect", str(expected)]
+    )
+    cli.main()
+    assert json.loads(capsys.readouterr().out) == report
+    (second / "weights/train_log.csv").write_bytes(b"broken")
+    with pytest.raises(ValueError, match="differs"):
+        replay_archive.audit([first, second])
+
+
+def test_replay_cohort_requires_each_final_policy(example):
+    run, storage, _ = example
+    completed(run, 1)
+    shutil.move(run / "eval/ckpt_000600.npz/final", run / "elsewhere")
+    replay_archive.publish(run, storage / "one")
+    with pytest.raises(ValueError, match="final"):
+        replay_archive.audit([storage / "one"])
+    with pytest.raises(ValueError, match="run"):
+        replay_archive.audit([])
+
+
+@pytest.mark.parametrize("fault", ["seed", "recipe", "fixture", "count", "profiles", "runtime"])
+def test_replay_inventory_rejects_mixed_cohorts_and_incompatible_final_metadata(example, fault):
+    run, storage, folder = example
+    completed(run, 1)
+    replay_archive.publish(run, storage / "first")
+    info = read(run / "run.json") | {"seed": 2}
+    summary = folder / "final/summary.json"
+    data = read(summary)
+    if fault == "seed":
+        info["seed"] = 0
+    if fault == "recipe":
+        info["recipe"] = "official"
+    if fault == "fixture":
+        data["fixture_sha256"] = "1" * 64
+    if fault == "count":
+        data["count"] -= 1
+    if fault == "profiles":
+        del data["profiles"]["dr"]
+    if fault == "runtime":
+        data["ort"] = "other"
+    save(run / "run.json", info)
+    save(summary, data)
+    replay_archive.publish(run, storage / "second")
+    with pytest.raises(ValueError, match="Incompatible"):
+        replay_archive.audit([storage / "first", storage / "second"])

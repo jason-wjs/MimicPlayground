@@ -352,6 +352,36 @@ Only the reporting step recomputes the scores. Finish scoring before
 publishing a snapshot, or repeat into a fresh destination when new
 stages become available. Keep the snapshot and manifest private.
 
+### Verify a cohort of replay snapshots
+
+Supply one snapshot per method and seed for one protocol and recipe.
+The last eligible save of each run must include a complete final replay.
+Keep seed 0 separate from the three formal seeds.
+
+```sh
+.venv/bin/mplay audit-replays "${snapshots[@]}" --link-root "$PERSISTENT" > runs/replays.json
+.venv/bin/mplay audit-replays "${snapshots[@]}" --link-root "$PERSISTENT" --expect runs/replays.json
+```
+
+Omit `--link-root` for portable copies. The aggregate records file counts,
+logical sizes and stage counts. Its inventory hash covers the private
+manifests. Its second hash binds the last checkpoint and ONNX policy of
+each run to the corresponding public dataset manifest. Check this second
+hash independently from a checkout or an installed package.
+
+```sh
+.venv/bin/python - runs/replays.json "$REPORT/dataset_manifest.json" <<'PY'
+import json, sys
+from mimicplayground.replay_archive import policy_digest
+receipt, manifest = [json.load(open(path)) for path in sys.argv[1:]]
+assert policy_digest(manifest["runs"]) == receipt["policies_sha256"]
+PY
+```
+
+This equality checks the identities of the final policies. An earlier
+replay, latency repeat or coverage claim requires the underlying evidence
+and the corresponding report checks.
+
 ### Audit a collection without copying the weights
 
 For runs already on durable storage, supply one copy of each completed
