@@ -2663,6 +2663,12 @@ get("group").onchange=()=>reset();get("reset").onclick=()=>reset();
 function viewHash(group,view){
   return "#board/"+[group.scope,group.recipe,group.cohort,view].map(encodeURIComponent).join("/");
 }
+function showLinkedPanel(panel){
+  if(panel.tagName==="DETAILS")panel.open=true;
+  panel.tabIndex=-1;
+  panel.focus({preventScroll:true});
+  panel.scrollIntoView({block:"start"});
+}
 function followLink(){
   const hash=window.location.hash;
   get("viewError").hidden=true;
@@ -2688,9 +2694,7 @@ function followLink(){
         get("viewError").scrollIntoView({block:"center"});
         return;
       }
-      if(target.tagName==="DETAILS")target.open=true;
-      target.tabIndex=-1;target.focus({preventScroll:true});
-      target.scrollIntoView({block:"start"});
+      showLinkedPanel(target);
       return;
     }
     window.scrollTo(0,0);
@@ -3737,8 +3741,7 @@ if(dev.length){
     devRecipes({recipe:recipeId,seed});
     const panel=get(section??"dev");
     if(panel.hidden)return false;
-    if(panel.tagName==="DETAILS")panel.open=true;
-    panel.scrollIntoView({block:"start"});
+    showLinkedPanel(panel);
     return true;
   };
   get("devDataset").onchange=()=>devRecipes();get("devRecipe").onchange=()=>devSeeds();

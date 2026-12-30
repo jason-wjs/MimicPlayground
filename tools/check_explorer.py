@@ -471,6 +471,7 @@ def check_nominal_progress(page, root, group):
         path = f"#dev/{group['scope']}/{recipe}/comparison/nominal/failed/gains"
         page.goto(root + path)
         page.locator("#gains[open]").wait_for()
+        page.locator("#gains:focus").wait_for()
         assert page.locator("#devLinks a[href='" + path + "']").is_visible()
         for i, study in enumerate(studies):
             page.locator("#gainExperiment").select_option(str(i))
@@ -558,10 +559,14 @@ def check_development_links(page, source, datasets):
         url = "#dev/full323k/official/comparison/nominal/failed/starts"
         page.goto(root + url)
         page.locator("#starts[open]").wait_for()
+        page.locator("#starts:focus").wait_for()
+        page.keyboard.press("Tab")
+        page.locator("#starts summary:focus").wait_for()
         assert page.locator("#devLinks a[href='" + url + "']").is_visible()
         page.locator("#starts summary").click()
         page.locator("#devLinks a[href='" + url + "']").click()
         page.locator("#starts[open]").wait_for()
+        page.locator("#starts:focus").wait_for()
     for group in datasets:
         check_nominal_progress(page, root, group)
         check_shared_gains(page, root, group)
