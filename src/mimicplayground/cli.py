@@ -91,6 +91,17 @@ def main():
         "--limit", type=int, default=256, help="Select the shortest remaining motions, up to 4,096"
     )
     c.add_argument("--out", type=Path, required=True)
+    c = sub.add_parser("nominal-progress", help="Compare complete policies on shared nominal successes")
+    c.add_argument(
+        "--series",
+        nargs="+",
+        action="append",
+        required=True,
+        type=Path,
+        help="Two or three complete replay directories in time order. Repeat once per seed.",
+    )
+    c.add_argument("--store", type=Path, required=True)
+    c.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("check-subset", help="Compare a subset to the same policy on the whole library")
     c.add_argument("runs", type=Path, nargs="+")
     c.add_argument("--store", type=Path, required=True)
@@ -496,6 +507,10 @@ def main():
         save(a.out, summary)
         count = len(a.pair) if a.cmd == "latency-study" else len(a.runs)
         result = {"runs": count, "clips": summary["clips"], "out": str(a.out)}
+    elif a.cmd == "nominal-progress":
+        from .nominal_progress import publish
+
+        result = publish(a)
     elif a.cmd == "check-subset":
         from .subset_check import publish
 

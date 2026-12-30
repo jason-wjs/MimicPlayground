@@ -174,3 +174,48 @@ using the same measurements. Keep this result even if the earlier
 policy fails. Only a complete pass with all earlier saves ruled out
 can establish a first time. Neither nominal comparison qualifies a
 policy for a three-condition ranking.
+
+## Rebuild the comparisons from private replays
+
+Use `mplay nominal-progress` to compare two or three complete nominal
+replays. Each input points to the `nominal` or `final` directory inside
+a checkpoint's `eval` tree. Keep the training ledger, weights, ONNX
+export and parity fixture with the run. Every series must use the same
+method, replay environment and library. Each series follows one formal
+seed. The command reads the nominal condition even if other conditions
+are present.
+
+For the three-seed BONES comparison, let `X1`, `X2` and `X3` point to
+the Budget30 XMimic training directories. Use the original clock and
+the [speedrun results](../benchmarks/budget30_g1_v1/comparison/speedrun.csv)
+to select the three points. The command checks their order. Coverage
+certification is separate.
+
+```bash
+.venv/bin/mplay nominal-progress --store "$BONES_STORE" \
+  --series "$X1"/eval/ckpt_{000600,001200}.npz/nominal "$X1/eval/ckpt_042000.npz/final" \
+  --series "$X2"/eval/ckpt_{000600,002400}.npz/nominal "$X2/eval/ckpt_042000.npz/final" \
+  --series "$X3"/eval/ckpt_{000600,001800}.npz/nominal "$X3/eval/ckpt_040800.npz/final" \
+  --out runs/xm-nominal-progress.json
+```
+
+For a single seed on Full-323K, use one `--series`. When the two
+policies come from separate training runs, use the Official and
+Budget30 last saves in that order. For a comparison within one
+training run, supply the saves in chronological order.
+
+```bash
+.venv/bin/mplay nominal-progress --store "$FULL_STORE" \
+  --series "$OFFICIAL3/eval/ckpt_001150.npz/nominal" "$BUDGET3/eval/ckpt_039600.npz/nominal" \
+  --out runs/full-xm-recipes.json
+```
+
+Each result contains an `all` block. Full-323K also has a block for
+each source. Counts use all motions in the block, and error means use
+only shared completions. The `directions` array counts motions with a
+decrease, tie or increase in local MPJPE, in that order. With three
+points the rows describe the first transition and columns the second.
+`better_seed_counts[k]` counts motions with strictly lower error on
+every transition in exactly k seeds. Histograms start at zero.
+`initial_failure_counts` uses the same indexing for failures at the
+initial save. None of these diagnostics updates a ranking.
