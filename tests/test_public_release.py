@@ -369,6 +369,80 @@ def test_budget30_two_tracker_gains_match_the_published_thresholds_and_both_trai
             ) in article
 
 
+def test_twelve_policy_counts_reproduce_the_grouped_expectations():
+    root = COHORTS.parents[1]
+    curves = root / "g1_curves_v1"
+    ranked = {}
+    dashboard.load_group(root / "budget30_g1_v1/comparison.json", ranked=ranked)
+    (dev,) = dashboard.dev_groups(
+        [root / "g1_dev_v1/bones129k.json"],
+        ranked=ranked,
+        nominal_progress=[
+            curves / "nominal/xm-bones-covered.json",
+            curves / "nominal/mn-bones-covered.json",
+            curves / "checks/xm-mn-shared-gains.json",
+        ],
+    )
+    (report,) = dev["shared_gains"]
+    article = (root.parent / "docs/gain-strata.md").read_text()
+
+    def expected(rows):
+        total = 0.0
+        for group in rows:
+            n, a, b, _ = map(sum, zip(*group, strict=True))
+            if n:
+                total += a * b / n
+        return total
+
+    for k in ("5", "2", "1"):
+        rows = report["duration_height"][k]["lower"]
+        heights = [rows[i::4] for i in range(4)]
+        durations = [rows[i : i + 4] for i in range(0, 16, 4)]
+        both = sum(r[3] for r in rows)
+        all_cells = expected([[r] for r in rows])
+        assert (
+            f"| {k} mm | {both:,} | {expected([rows]):,.2f} | {expected(heights):,.2f} | "
+            f"{expected(durations):,.2f} | {all_cells:,.2f} | {both - all_cells:,.2f} |"
+        ) in article
+        if k == "5":
+            assert list(map(sum, zip(*heights[0], strict=True))) == [5788, 806, 2220, 458]
+            assert round(expected([[r] for r in heights[0]]), 2) == 310.08
+
+
+def test_the_same_three_motions_diverge_only_at_the_reference_seed():
+    root = COHORTS.parents[1]
+    curves = root / "g1_curves_v1"
+    path = curves / "checks/mn-late-failures.json"
+    ranked = {}
+    dashboard.load_group(root / "budget30_g1_v1/comparison.json", ranked=ranked)
+    (dev,) = dashboard.dev_groups(
+        [root / "g1_dev_v1/bones129k.json"],
+        ranked=ranked,
+        nominal_progress=[curves / "nominal/mn-bones-covered.json", path],
+    )
+    (progress,) = dev["progress"]
+    late = progress["late"]
+    assert (late["reference_seed"], late["targets"], late["first_pass"]) == (3, 3, 25)
+    first, second, third = late["runs"]
+    for run in (first, second, third):
+        assert len(run["timeline"]) == 36 and sum(t["stage"] == "batch" for t in run["timeline"]) == 34
+    assert first["ever_failed"] == second["ever_failed"] == 0
+    assert third["ever_failed"] == 3 and third["ever_recovered"] == 1
+    points = list(enumerate(third["timeline"], 25))
+    assert [(i, r["lost"], r["recovered"]) for i, r in points if r["lost"] or r["recovered"]] == [
+        (53, 1, 0),
+        (55, 0, 1),
+        (58, 2, 0),
+        (59, 1, 1),
+        (60, 1, 0),
+    ]
+    assert [i for i, r in points if r["first_failure"]] == [53, 58, 59]
+    assert [i for i, r in points if r["suffix_start"]] == [58, 59, 60]
+    fresh = json.loads(path.read_bytes())["runs"]
+    assert sum(r["steps"] for r in fresh) == 3925337
+    assert sum(r["clips"] for r in fresh) == 19584
+
+
 def test_budget30_mimicnow_first_passes_and_quality_changes_use_the_same_six_policies():
     root = COHORTS.parents[1]
     path = root / "g1_curves_v1/nominal/mn-bones-covered.json"

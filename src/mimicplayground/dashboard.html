@@ -264,6 +264,13 @@ tbody tr[data-selected=true]{background:var(--wash)}
 #gainMatrix :is(td,th):first-child{text-align:left}
 #gainJoint{font-weight:650}
 #sharedGains .compactScores{--columns:5}
+#gainGroups :is(td,th){overflow-wrap:anywhere}
+#gainGroupRows td:nth-last-child(2){font-weight:650}
+@media(max-width:415px){
+  #gainGroupRows tr{grid-template-columns:repeat(6,minmax(0,1fr))}
+  #gainGroupRows td{grid-column:span 2}
+  #gainGroupRows td:nth-last-child(-n+2){grid-column:span 3}
+}
 @media(max-width:520px){
   #gainMatrix :is(td,th){font-size:12px;padding:8px 3px}
   #sharedGains .compactScores :is(td,td:before){font-size:11px}
@@ -971,6 +978,24 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         </table>
       </div>
       <p id="gainSplit"></p>
+      <div id="gainGroups" class="compactScores" hidden>
+        <h3>How much overlap is expected for similar motions?</h3>
+        <p id="gainExpected" aria-live="polite"></p>
+        <label class="stacked">Group motions by
+          <select id="gainGroupKey">
+            <option value="height">Starting pelvis height</option>
+            <option value="duration">Duration</option>
+            <option value="both">Duration and height</option>
+          </select>
+        </label>
+        <div class="grid" role="region" tabindex="0" aria-label="Observed and expected overlap within motion groups">
+          <table>
+            <thead><tr><th>Group</th><th>Eligible</th><th id="gainLeft"></th><th id="gainRight"></th><th>Both</th><th>Expected</th></tr></thead>
+            <tbody id="gainGroupRows"></tbody>
+          </table>
+        </div>
+        <p>For each group, multiply the two trackers' counts and divide by eligible motions. The expected count assumes independent assignment within that group. Related motions can still share a recording.</p>
+      </div>
       <div id="gainMatchedWrap" class="compactScores" hidden>
         <h3>Mean errors on the same motions</h3>
         <div class="grid" role="region" tabindex="0" aria-label="Mean errors before and after additional training">
@@ -1656,20 +1681,20 @@ function compareSaves(box,r,last){
   node("h3",box,"After "+fmt(last.seconds-r.seconds,2)+" more seconds");
   compareMotionChanges(box,item,"save",value(r,"seconds")+" → "+value(last,"seconds")+" (last save)");
 }
+const motionBands={
+  height:["Below 0.55 m","0.55 to <0.75 m","0.75–0.85 m","Above 0.85 m"],
+  duration:["Under 5 s","5 to <10 s","10 to <20 s","20 s or more"]
+};
 function recipeGroups(panel,groups,previous){
   const picker=node("select",panel);picker.id="recipeGroup";
   picker.setAttribute("aria-label","Group motions with at least a 5 mm change in each seed");
   options("recipeGroup",[["height","5 mm by starting height"],["duration","5 mm by motion length"]],previous);
-  const labels={
-    height:["Below 0.55 m","0.55 to <0.75 m","0.75–0.85 m","Above 0.85 m"],
-    duration:["Under 5 s","5 to <10 s","10 to <20 s","20 s or more"]
-  };
   const rows=node("div",panel);rows.id="recipeGroupRows";rows.setAttribute("aria-live","polite");
   function draw(){
     rows.replaceChildren();
     groups[picker.value].forEach(([total,common,better,worse],i)=>{
       const line=node("div",rows,undefined,"groupMetric");
-      node("strong",line,labels[picker.value][i]);
+      node("strong",line,motionBands[picker.value][i]);
       node("small",line,fmt(common)+" / "+fmt(total)+" shared");
       if(!common)return;
       const rate=(value,label)=>fmt(value)+" "+label+" · "+fmt(100*value/common,2)+"%";
@@ -3295,6 +3320,33 @@ if(dev.length){
     };
     slider.oninput();
   }
+  function gainGroups(study,names,minimum,k){
+    const cells=study.duration_height?.[minimum]?.[k?"higher":"lower"];
+    get("gainGroups").hidden=!cells;
+    if(!cells)return;
+    const picker=get("gainGroupKey"),body=get("gainGroupRows"),key=picker.value;
+    const columns=["Eligible",...names,"Both","Expected"];
+    text("gainLeft",names[0]);text("gainRight",names[1]);
+    const rows=Array.from({length:key==="both"?16:4},()=>[0,0,0,0]);
+    cells.forEach((cell,i)=>{
+      const j=key==="both"?i:key==="height"?i%4:Math.floor(i/4);
+      cell.forEach((n,p)=>rows[j][p]+=n);
+    });
+    body.replaceChildren();
+    let observed=0,expected=0;
+    rows.forEach(([n,a,b,both],i)=>{
+      const estimate=n?a*b/n:0;
+      const label=key==="both"?motionBands.duration[Math.floor(i/4)]+" · "+motionBands.height[i%4]:motionBands[key][i];
+      observed+=both;expected+=estimate;
+      const tr=node("tr",body);
+      node("th",tr,label).scope="row";
+      [n,a,b,both,estimate].forEach((v,j)=>{
+        node("td",tr,fmt(v,j===4?2:0)).dataset.label=columns[j];
+      });
+    });
+    text("gainExpected",fmt(observed)+" motions met the threshold for both trackers. The expected count across these "+
+      rows.length+" groups is "+fmt(expected,2)+".");
+  }
   function sharedGainView(seed,profile){
     const studies=(dataset().shared_gains||[]).filter(x=>x.recipe===get("devRecipe").value);
     const panel=get("sharedGains"),pair=get("gainPair"),limit=get("gainLimit"),direction=get("gainDirection");
@@ -3324,6 +3376,7 @@ if(dev.length){
       text("gainSplit","Overlap among "+left+"'s "+fmt(a)+" motions was "+rate(a)+
         " and among "+right+"'s "+fmt(b)+" was "+rate(b)+". Expected overlap with independent assignment"+
         " and fixed totals is "+(n?fmt(a*b/n,1):"—")+". Opposite changes occurred on "+fmt(cells[0][2]+cells[2][0])+" motions.");
+      gainGroups(s,names,limit.value,k);
       const rows=get("gainMatched");
       rows.replaceChildren();get("gainMatchedWrap").hidden=!s.means;
       if(!s.means)return;
@@ -3335,7 +3388,7 @@ if(dev.length){
         values.forEach((value,p)=>{node("td",tr,fmt(value,2)).dataset.label=labels[p]});
       }));
     }
-    pair.onchange=limit.onchange=direction.onchange=render;
+    pair.onchange=limit.onchange=direction.onchange=get("gainGroupKey").onchange=render;
     render();
   }
   function gainView(seed,profile){

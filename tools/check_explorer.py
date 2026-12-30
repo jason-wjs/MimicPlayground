@@ -306,6 +306,31 @@ def check_late_history(page, study, seed=None):
     assert block.evaluate("el => el.scrollWidth <= el.clientWidth+1")
 
 
+def check_gain_groups(page, cells):
+    for key in ("duration", "height", "both"):
+        page.locator("#gainGroupKey").select_option(key)
+        if key == "duration":
+            groups = [cells[i : i + 4] for i in range(0, 16, 4)]
+        elif key == "height":
+            groups = [cells[i::4] for i in range(4)]
+        else:
+            groups = [[c] for c in cells]
+        values = page.locator("#gainGroupRows td").all_text_contents()
+        assert len(values) == len(groups) * 5
+        total, estimate = 0, 0
+        for i, group in enumerate(groups):
+            n, a, b, both = (sum(col) for col in zip(*group, strict=True))
+            observed = values[i * 5 : i * 5 + 5]
+            assert observed[:4] == [f"{x:,}" for x in (n, a, b, both)]
+            expected = a * b / n if n else 0
+            assert abs(float(observed[-1].replace(",", "")) - expected) < 0.00501
+            total += both
+            estimate += expected
+        line = page.locator("#gainExpected").inner_text()
+        assert line.startswith(f"{total:,} motions")
+        assert abs(float(line.split()[-1][:-1].replace(",", "")) - estimate) < 0.00501
+
+
 def check_shared_gains(page, root, group):
     for recipe in sorted({p["recipe"] for p in group.get("shared_gains", [])}):
         comparisons = [p for p in group["shared_gains"] if p["recipe"] == recipe]
@@ -326,6 +351,10 @@ def check_shared_gains(page, root, group):
                     page.locator("#gainDirection").select_option(str(k))
                     either = sum(table[k]) + sum(r[k] for r in table) - table[k][k]
                     assert f"{table[k][k]:,} of {either:,}" in page.locator("#gainJoint").inner_text()
+                    stratified = study.get("duration_height")
+                    assert page.locator("#gainGroups").is_visible() == bool(stratified)
+                    if stratified:
+                        check_gain_groups(page, stratified[width]["higher" if k else "lower"])
             assert "NaN" not in box.inner_text()
             expected = []
             for j, row in enumerate(study["means"] or []):

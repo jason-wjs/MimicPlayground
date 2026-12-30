@@ -274,6 +274,9 @@ meeting it for either tracker. Their intersection counts motions
 meeting it for both. The table below uses the same motions completed
 by all twelve policies for every error change. See the [counting
 rules](after-coverage.md#do-the-same-motions-improve-for-two-trackers).
+Choose **Group motions by** to recalculate the expected count within
+the selected height or duration bands. The [grouped comparison](gain-strata.md)
+shows how the answer changes when both are used.
 
 ### Inspect a Pareto decision
 

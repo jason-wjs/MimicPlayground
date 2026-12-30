@@ -211,6 +211,9 @@ Use the [paired saves](../g1_curves_v1/nominal/mn-bones-covered.json)
 or choose MimicNow in [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/failed/gains).
 The first pass identifies a saved policy. These comparisons give no
 coverage guarantee for every save between the two endpoints.
+The [follow-up on the three lost motions](../../docs/after-coverage.md#what-happened-at-the-end-of-mimicnow-seed-3)
+found one that recovered twice before failing at the last save.
+All three passed at the same save numbers in the other two seeds.
 
 ### What did XMimic gain after full coverage?
 
@@ -320,6 +323,9 @@ by at least 1 mm in every seed for both trackers on **16,280 of
 129,511 motions completed by all twelve policies, 65,003 met it only
 for XMimic and 6,348 only for MimicNow. At 5 mm, XMimic improved on
 3,033 motions and MimicNow on 3,016. Just 565 were the same motions.
+Of those, 458 began with the reference pelvis below 0.55 m. The
+[grouped comparison](../../docs/gain-strata.md) accounts for the
+large differences between starting heights and motion durations.
 
 See [Gains across trackers](../index.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains)
 for the matched errors and the [two-reference comparison](../../docs/after-coverage.md#how-sensitive-are-the-mimicnow-gains-to-the-earlier-policy)

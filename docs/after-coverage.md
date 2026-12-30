@@ -388,6 +388,39 @@ losses and recoveries against the number failing at every save. The
 timeline displays only counts, training times and the type of replay.
 It cannot establish coverage between the two full replays.
 
+### What happened at the end of MimicNow seed 3?
+
+**One of the three motions recovered** after its first failure. It
+subsequently failed again. In seeds 1 and 2 the same three motions
+passed at every saved policy in the 36-save interval. This selection
+only includes the motions that failed at the end in seed 3.
+
+| Save in seed 3 | Training time, s | Failing | Newly lost | Recovered | First failure | Final failure sequence begins |
+|---:|---:|---:|---:|---:|---:|---:|
+| 25 | 750.51 | 0 | 0 | 0 | 0 | 0 |
+| 53 | 1,590.56 | 1 | 1 | 0 | 1 | 0 |
+| 55 | 1,662.71 | 0 | 0 | 1 | 0 | 0 |
+| 58 | 1,747.93 | 2 | 2 | 0 | 1 | 1 |
+| 59 | 1,770.50 | 2 | 1 | 1 | 1 | 1 |
+| 60 | 1,792.52 | 3 | 1 | 0 | 0 | 1 |
+
+The table shows the initial state and every change in membership.
+Between saves 58 and 59 the failure count stayed at two, but one
+motion recovered and another failed for the first time. Across the
+three motions we observed five losses and two recoveries. The final
+uninterrupted failure sequences began at saves 58, 59 and 60.
+
+Across seeds we reused six full nominal measurements. The other
+102 measurements replayed two original batches of 96 motions apiece,
+including their neighbors. That took 19,584 fresh rollouts and
+3,925,337 control steps. In seed 1 the first certified pass was save
+28, so checks at saves 25–27 precede that pass.
+
+Inspect the [timeline](../benchmarks/g1_curves_v1/checks/mn-late-failures.json)
+or choose MimicNow in [Training gains](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/gains).
+The counts use observed transitions between saved policies. They
+cannot identify when the policy changed between saves.
+
 ## Do the same motions improve for two trackers?
 
 This follow-up uses the two BONES Budget30 methods with a distinct
