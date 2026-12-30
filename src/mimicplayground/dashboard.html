@@ -1105,7 +1105,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
             <tbody id="costRows"></tbody>
           </table>
         </div>
-        <p>Each unique exclusion rules out an earlier save that no other check could rule out by itself at this target. Repeated witness rounds count separately toward the work. Development replays include all three conditions. Recorded durations exclude export and initial store checks and can overlap across workers.</p>
+        <p>Each unique exclusion rules out an earlier save that no other check could rule out by itself at this target. Repeated witness rounds count separately toward the work. Early stops can only rule out 100% completion. Development replays include all three conditions. Recorded durations exclude export and initial store checks and can overlap across workers.</p>
       </details>
     </div>
   </section>
@@ -2792,7 +2792,7 @@ if(dev.length){
   function auditCosts(run,target){
     get("auditCosts").hidden=!run.subset_costs;
     if(!run.subset_costs)return;
-    const body=get("costRows"),names={quick:"Quick",dev:"Development",screen:"Screen",witness:"Witness",tail:"Tail"};
+    const body=get("costRows"),names={quick:"Quick",dev:"Development",screen:"Screen",witness:"Witness",early_stop:"Early stop",tail:"Tail"};
     body.replaceChildren();
     let clips=0,unique=0,seconds=0;
     for(const [stage,d] of Object.entries(run.subset_costs)){

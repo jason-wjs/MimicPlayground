@@ -2,7 +2,7 @@
 
 import math
 
-from . import quality
+from . import early_stop, quality
 from .adapter import identify
 from .catalog import BONES, FULL, for_evidence, for_scope
 from .compare import IDENTITY, RULES, read, replay
@@ -87,7 +87,9 @@ def replay_evidence(folder, stage, ck, info, *, expected_ids=None):
         or (full and set(clips) != set(range(4 if smoke else dataset.clips)))
     ):
         raise ValueError("Incomplete motion coverage")
-    if stage == "witness":
+    if stage == "witness" and early_stop.stopped(d):
+        early_stop.verify(d, clips)
+    elif stage == "witness":
         source = d.get("witness_split")
         if source == "candidates" and valid_digest(d.get("nomination_sha256")):
             limit = SIZES["screen"]
@@ -198,10 +200,14 @@ def _load(roots, smoke, *, require_final, reference=None, costs=False, timing_so
                         "mpjpe_mm": n["mpjpe_mm"],
                     }
                 if stage not in ("final", "nominal"):
+                    # A first-failure job only answered the 100% question.
+                    stopped = stage == "witness" and early_stop.stopped(d)
+                    failed = 1 if stopped else n["failed"]
                     if costs:
-                        row["costs"].setdefault(stage, []).append(_cost(d))
+                        key = "early_stop" if stopped else stage
+                        row["costs"].setdefault(key, []).append(_cost(d, failed))
                     # Subsets may overlap. The largest witnessed count is a conservative lower bound.
-                    row["failed"] = max(row["failed"], n["failed"])
+                    row["failed"] = max(row["failed"], failed)
                     continue
                 row.update(failed=n["failed"], full=True, count=d["count"])
                 if stage == "nominal" and not row["failed"] and all(k in n for k in quality.NOMINAL.values()):
@@ -314,7 +320,7 @@ def _levels(rows, spec):
     return levels
 
 
-def _cost(result):
+def _cost(result, failed):
     duration, workers = result["replay_s"], result["workers"]
     if (
         type(workers) is not int
@@ -326,7 +332,7 @@ def _cost(result):
         raise ValueError("Invalid subset replay cost")
     profiles = result["profiles"]
     return {
-        "failed": profiles["nominal"]["failed"],
+        "failed": failed,
         "clip_replays": result["count"] * len(profiles),
         "steps": sum(p["steps"] for p in profiles.values()),
         "replay_s": duration,

@@ -422,6 +422,23 @@ Overlapping failures never add up. Passing every witness leaves coverage
 unresolved. Run a full nominal replay for the remaining contenders and a
 final three-condition replay plus latency for the last eligible save.
 
+### Read legacy first-failure replays
+
+The original BONES evaluator could stop a nominal run when the first
+completed batch contained a failure. Its private `witness/` directory has
+no source selection. The reader checks that exact summary format, hashes
+the IDs in file order and verifies that the last recorded batch alone
+contains failures. Complete batches may arrive out of order. With the
+original store, `check-subset` and `tools/batch_context.py` also check the
+exact duration-sorted neighbors against the complete library.
+
+An early stop contributes one failure to the lower bound even if several
+motions failed together. The explorer counts the completed work under
+`early_stop` separately from fixed witness lists. It can exclude a 100%
+pass only. A later complete nominal replay supplies the measured count.
+This compatibility reader does not accept unfinished journals or add a
+new option to the queue worker.
+
 ### Use failures found during an ongoing full replay
 
 If a completed subset has no failures, a full replay may already have

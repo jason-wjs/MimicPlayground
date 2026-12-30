@@ -2,6 +2,7 @@
 
 import json
 
+from . import early_stop
 from .boards import checkpoint_ledger, replay_evidence
 from .compare import IDENTITY, read
 from .data import sha
@@ -47,7 +48,9 @@ def _measure(run, info, checkpoint, subset, reference, identity, lengths, fixed)
     folder = run / "eval" / ck["file"]
     subset_meta, ids = fixed or ({}, None)
     part, sample = replay_evidence(folder, subset, ck, info, expected_ids=ids)
-    if fixed is None:
+    if early_stop.stopped(part):
+        early_stop.verify_library(part, sample, lengths)
+    elif fixed is None:
         subset_meta = {"ids_sha256": selection_digest(sorted(sample))}
     if any(part.get(k) != v for k, v in subset_meta.items()):
         raise ValueError("Different subset selection")

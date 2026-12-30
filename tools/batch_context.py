@@ -5,7 +5,7 @@ import json
 from functools import partial
 from pathlib import Path
 
-from mimicplayground import boards, evaluate, nominations
+from mimicplayground import boards, early_stop, evaluate, nominations
 from mimicplayground.compare import read
 from mimicplayground.data import sha
 from mimicplayground.diagnostics import benchmark_inputs
@@ -82,8 +82,11 @@ def _read(folder, stage, ck, info, env, bounds, frozen=None):
     if any(meta.get(k) != v for k, v in env.items() if k in meta or k not in ("numpy", "implementation")):
         raise ValueError("Different replay environment")
     values = {i: r["nominal"] for i, r in rows.items()}
-    for i, v in values.items():
-        nominations._failure(v, bounds[i][2] - bounds[i][1] - 1)
+    if early_stop.stopped(meta):
+        early_stop.verify_library(meta, rows, {i: end - start - 1 for i, start, end, _ in bounds})
+    else:
+        for i, v in values.items():
+            nominations._failure(v, bounds[i][2] - bounds[i][1] - 1)
     return meta, values
 
 
