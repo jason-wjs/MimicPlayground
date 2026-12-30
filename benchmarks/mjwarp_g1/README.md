@@ -64,6 +64,17 @@ nominal time targets on one H100 are 600 seconds for BONES and
 1,800 seconds for Full-323K. Passing these checks does not establish
 an identical set of failures or bitwise reproducibility.
 
+### Handling a collision overflow
+
+PartyMimic Official seed 3 exceeded MJWarp's default 24-edge EPA
+buffer in the second batch. The run stopped and contributed no scores.
+We increased the scratch space to 128 edges and replayed all 129,514
+motions from the start under all three profiles. The new run completed
+all 32 batches. The policy, batch size (4,096), ordered mode, contact
+settings and failure rules stayed fixed. Ordered mode can vary across
+runs, so this rerun checks completion with the larger buffer. It
+cannot show how often the original setting would have overflowed.
+
 ## Full-323K on one H100
 
 The Full-323K XMimic Official seed 1 policy failed 55 of 323,439

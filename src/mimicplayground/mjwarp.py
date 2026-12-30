@@ -1,5 +1,7 @@
 """Experimental batched G1 replay. Keep results separate from CPU v1 certification."""
 
+from contextlib import contextmanager
+
 import numpy as np
 import onnxruntime as ort
 import torch
@@ -248,6 +250,20 @@ def replay_model(xml):
     return model
 
 
+@contextmanager
+def convex_workspace():
+    """Reserve EPA edges while MJWarp 4.1 allocates rigid collision buffers for the graph."""
+    from mujoco_warp._src import collision_convex
+
+    # make_data has no horizon argument. The 24-edge default overflowed in a G1 replay.
+    previous = collision_convex.MJ_MAX_EPAHORIZON
+    try:
+        collision_convex.MJ_MAX_EPAHORIZON = max(previous, 128)
+        yield collision_convex.MJ_MAX_EPAHORIZON
+    finally:
+        collision_convex.MJ_MAX_EPAHORIZON = previous
+
+
 class Replay:
     """One graph per fixed batch size. Reset all dynamics and feedback between waves."""
 
@@ -421,7 +437,7 @@ class Replay:
         errors = self.errors.tolist()
         bad = {gid: errors[i] for i, (gid, *_) in enumerate(bounds) if errors[i]}
         if bad:
-            raise ValueError(f"Invalid simulation or MJWarp overflow: {list(bad.items())[:8]}")
+            raise ValueError(f"Invalid simulation or MJWarp overflow in {profile}: {list(bad.items())[:8]}")
         out = {}
         for (gid, lo, hi, _), sums, n, stop in zip(
             bounds, self.totals.tolist(), self.count.tolist(), self.stopped.tolist()
@@ -487,7 +503,8 @@ def evaluate(onnx, xml, store, out, split, profiles, batch, mode="strict", *, se
             max(b[2] - b[1] - 1 for b in bounds),
             mode=mode,
         )
-        sim_gpu.capture(group, profiles[0])
+        with convex_workspace() as epa_horizon:
+            sim_gpu.capture(group, profiles[0])
         stream.synchronize()
         ready = time.monotonic()
         print(f"Ready in {ready - started:.2f}s, parity {policy.parity:.3g}", flush=True)
@@ -512,6 +529,7 @@ def evaluate(onnx, xml, store, out, split, profiles, batch, mode="strict", *, se
     summary = report(identity, rows, profiles)
     summary.update(
         batch=batch,
+        epa_horizon=epa_horizon,
         jacobian="dense",
         multiccd=False,
         determinism=mode,

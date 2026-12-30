@@ -193,6 +193,19 @@ def test_reproducibility_settings_are_explicit():
         gpu.determinism("unknown")
 
 
+@pytest.mark.parametrize("default", [24, 256])
+def test_capture_grows_convex_scratch_without_disabling_overflow_checks(monkeypatch, default):
+    mw = pytest.importorskip("mujoco_warp")
+    from mujoco_warp._src import collision_convex
+
+    monkeypatch.setattr(collision_convex, "MJ_MAX_EPAHORIZON", default)
+    with pytest.raises(RuntimeError, match="capture failed"), gpu.convex_workspace() as edges:
+        assert collision_convex.MJ_MAX_EPAHORIZON == edges == max(128, default)
+        assert mw.OverflowType.ALL & mw.OverflowType.EPA_HORIZON
+        raise RuntimeError("capture failed")
+    assert collision_convex.MJ_MAX_EPAHORIZON == default
+
+
 def test_g1_solver_and_collision_settings_match_the_cpu_v1_model():
     pytest.importorskip("mujoco_warp")
     xml = Path("external/MimicNow/data/g1_description/g1_29dof.xml")
@@ -213,6 +226,7 @@ def test_graph_restarts_cleanly_and_counts_final_step_failure():
     from types import SimpleNamespace
 
     import warp as wp
+    from mujoco_warp._src.collision_driver import prepare_collision_context
 
     from mimicplayground.data import examples
 
@@ -236,7 +250,10 @@ def test_graph_restarts_cleanly_and_counts_final_step_failure():
             run=lambda: None,
         )
         replay = gpu.Replay(gpu.replay_model(xml), pi, table, 2, 3)
-        replay.capture(bounds, "nominal")
+        with gpu.convex_workspace() as edges:
+            context = prepare_collision_context(replay.m, replay.d)
+            assert context.epa_horizon.shape[1] == edges
+            replay.capture(bounds, "nominal")
         results = replay.run(bounds, "nominal")
         assert results[5]["failed"] and results[5]["steps"] == 3
         assert not results[75]["failed"] and results[75]["steps"] == 1

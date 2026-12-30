@@ -298,7 +298,16 @@ keep the batch size, device, model and mode fixed for repeatability checks.
 
 Use the last two modes for throughput studies. Numerical variation can
 change a fall decision. Keep the modes separate and check `determinism`,
-`jacobian` and `batch` in the summary. An overflow invalidates a wave.
+`jacobian` and `batch` in the summary.
+
+An overflow stops the run. Discard partial scores and rerun the full
+selection in a fresh directory. The pinned MJWarp 4.1 rigid collision
+code defaults to 24 edges for the expanding polytope algorithm (EPA).
+G1 can exceed this capacity. During graph capture the runner reserves
+at least 128 edges and records the capacity as `epa_horizon`. MJWarp
+exposes this buffer size through a private module constant. Run one
+capture at a time per process and check allocation again on upgrades.
+All overflow and nonfinite checks remain enabled.
 
 The graph reuses one reference buffer sized for the longest group of
 clips. Later groups replace its contents and reset physics, delays and
