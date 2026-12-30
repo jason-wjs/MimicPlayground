@@ -12,7 +12,9 @@ Pair all three seeds before making a recommendation about a method.
 Each row in the [comparison](comparison.json) covers all 129,514 motions
 in each of three CPU MuJoCo conditions. MPJPE includes the executed part
 of interrupted clips. See the [full table](comparison/fixed_budget.csv)
-and [replay manifest](comparison/dataset_manifest.json).
+and [replay manifest](comparison/dataset_manifest.json). The
+[snapshot inventory](comparison-replays.json) covers all 716 timed
+saves from the twelve formal runs. See the [rebuild procedure](../../docs/execution.md#reproduce-a-published-cohort-from-the-private-snapshots).
 
 | Method | Seed | Save, s | Nominal failures | 20 ms failures | Randomized failures | Nominal MPJPE, mm |
 |---|---:|---:|---:|---:|---:|---:|
@@ -144,9 +146,11 @@ median root error and was the only tracker to complete every nominal
 motion at all three seeds. MimicNow had fewer delayed and randomized
 failures than XMimic in seeds 1 and 3.
 
-The [frontier](comparison/pareto.json) can include a verified final save
-even when its [first passing time](comparison/speedrun.csv) is unresolved.
-An earlier checkpoint may have met the target without a full replay.
+Both XMimic and MimicNow completed the library at an earlier save in
+each seed. The [speedrun](comparison/speedrun.csv) records those first
+passes. The [frontier](comparison/pareto.json) also needs timing and
+stress tests for the same policy, so those nominal replays alone cannot
+add an early policy to it.
 The controller P99 uses trial A of the [two-core study](../cpu_replay_v1/#repeat-a-50-hz-controller-on-two-physical-cores)
 for every policy. The manifest preserves both trials, even when the
 second one is slower.
@@ -171,6 +175,42 @@ other 77 motions, 44 failed at least once for MimicNow alone, 25 for
 XMimic alone and eight for both. Use the
 [method comparison](../../docs/results.md#compare-two-methods-on-six-final-policies)
 to inspect the trade-offs under each condition.
+
+### What did MimicNow gain after full coverage?
+
+The first certified full pass took **750.84 s** at the median. In
+seed 2 the previous save missed six motions. In seed 3 the last
+save missed three even though the first pass had completed all
+129,514. The [batch checks](../cpu_replay_v1/#did-each-early-exclusion-before-a-bones-pass-hold-up)
+found a failure again at each earlier save originally excluded
+on a subset.
+
+| Seed | First pass, s | Extra training, s | Last failed | First → last MPJPE, mm | First → last root, cm | Lower MPJPE | Higher MPJPE |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 861.52 | 932.32 | 0 | 21.43 → 20.12 | 7.17 → 5.66 | 81,171 | 48,340 |
+| 2 | 750.84 | 1,042.05 | 0 | 22.65 → 19.77 | 7.76 → 5.42 | 106,365 | 23,146 |
+| 3 | 750.51 | 1,042.01 | 3 | 20.88 → 19.62 | 8.20 → 5.43 | 80,493 | 49,018 |
+
+The last-save failure column uses the full library. All errors
+and direction counts use the **129,511 motions** completed by all
+six policies. The per-seed comparison above for seed 1 includes
+three additional motions that the last policy of seed 3 failed.
+
+On this common set, mean local MPJPE fell from 21.65 to 19.83 mm
+(8.4%). Horizontal root error fell from 7.71 to 5.51 cm (28.6%).
+Local MPJPE fell in every seed on 45,089 motions and rose in every
+seed on 5,348.
+
+| Minimum change in each seed | Lower in all three | Higher in all three |
+|---|---:|---:|
+| 1 mm | 22,628 | 1,321 |
+| 2 mm | 10,914 | 308 |
+| 5 mm | 3,016 | 23 |
+
+Use the [paired saves](../g1_curves_v1/nominal/mn-bones-covered.json)
+or choose MimicNow in [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/failed/gains).
+The first pass identifies a saved policy. These comparisons give no
+coverage guarantee for every save between the two endpoints.
 
 ### What did XMimic gain after full coverage?
 
@@ -272,6 +312,19 @@ the first perfect save instead changes two starting policies and the
 set of shared completions. In [Training gains](../index.html#dev/bones129k/budget30/comparison/nominal/failed/gains),
 select **Save 2 → Last save** to compare the common update.
 
+### How often did both methods improve on the same motion?
+
+From the first certified pass to the last save, local MPJPE fell
+by at least 1 mm in every seed for both trackers on **16,280 of
+87,631 motions** meeting this criterion for either tracker. Of the
+129,511 motions completed by all twelve policies, 65,003 met it only
+for XMimic and 6,348 only for MimicNow. At 5 mm, XMimic improved on
+3,033 motions and MimicNow on 3,016. Just 565 were the same motions.
+
+See [Gains across trackers](../index.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains)
+for the matched errors and the [two-reference comparison](../../docs/after-coverage.md#how-sensitive-are-the-mimicnow-gains-to-the-earlier-policy)
+for the sensitivity of the MimicNow results to the starting policy.
+
 ### Does XMimic qualify against MimicNow?
 
 **Yes, under the BONES Budget30 protocol.** XMimic finished every nominal
@@ -287,6 +340,13 @@ each seed. For foot slide we further require contact in both replays.
 | 2 | 129,514 | 128,638 | 19.77 | 12.68 | 1.839 | 1.545 |
 | 3 | 129,511 | 128,759 | 19.62 | 12.85 | 1.905 | 1.564 |
 
+XMimic also passed the training speed criterion in all three seeds.
+It first completed all 129,514 motions **800.41, 637.86 and 662.81 s**
+earlier. Each gap exceeded both 10% of the MimicNow time and the
+larger save interval in the pair. The medians were 87.70 s for
+XMimic and 750.84 s for MimicNow, a ratio of 8.56. These times
+measure training through the saved policy, excluding CPU replay.
+
 MimicNow had lower P99 on all three seeds and fewer failures under
 each perturbation on seeds 1 and 3. XMimic's largest increase was
 eight failures on 129,514 motions, within the protocol's 0.5 percentage
@@ -295,6 +355,15 @@ because MimicNow missed three nominal motions on seed 3. This result
 does not determine which controller is best for a tighter latency
 or perturbation budget. Inspect [both directions](../../docs/results.md#check-a-recommendation-in-either-direction)
 and the [timing measurements](../cpu_replay_v1/).
+
+### Does XMimic qualify against PartyMimic?
+
+**No.** On the motions completed by both policies at each seed,
+XMimic's 95th percentile of local MPJPE was higher by 13.67%, 13.41%
+and 14.67%. That was the only regression beyond the limits in each
+seed. The [paired results](comparison/paired.json) retain the coverage
+and stress improvements. See the [P95 breakdown](../../docs/pose-tail.md)
+for the matched populations and values in millimeters.
 
 ### Does XMimic qualify against NablaMimic?
 
@@ -311,6 +380,44 @@ training and saving. It does not set an identical number of updates.
 | 1 | 128,222 | 50.1% | 127,399 | 13.7% |
 | 2 | 127,601 | 53.1% | 126,716 | 19.8% |
 | 3 | 126,867 | 50.8% | 126,395 | 21.2% |
+
+## Which failures would a fixed delay test miss?
+
+For each final policy, keep the motions it completed under nominal
+control. Replay each of those motions under 20 ms delay and again
+under randomized dynamics (DR). The first five counts pool pairs
+of policies and motions across seeds 1–3. **Missed** is DR only
+divided by all new DR failures, including those found by both tests.
+
+| Tracker | Eligible pairs | Delay only | Both | DR only | Neither | Missed | DR only by seed | Motions missed at ≥2 seeds |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| XMimic | 388,542 | 44 | 3 | 15 | 388,480 | 83.3% | 6 / 3 / 6 | 4 / 5 |
+| MimicNow | 388,539 | 59 | 1 | 13 | 388,466 | 92.9% | 3 / 5 / 5 | 0 / 0 |
+| PartyMimic | 388,049 | 227 | 70 | 177 | 387,575 | 71.7% | 61 / 48 / 68 | 19 / 20 |
+| NablaMimic | 382,690 | 4,727 | 2,045 | 3,238 | 372,680 | 61.3% | 1,023 / 1,103 / 1,112 | 392 / 559 |
+
+The last column counts distinct motions that passed nominal control
+in all three seeds. Its denominator counts those that failed DR in
+at least two seeds. Its numerator counts those that also failed
+the fixed delay test in fewer than two seeds.
+
+For XMimic, delay caught only three of the 18 new DR failures. In
+the reverse direction, DR caught three of 47 new delay failures.
+Even with a two-seed rule, four of five repeatedly lost motions
+under DR did not meet the same threshold under delay.
+
+MimicNow has the highest fraction missed but just 14 new DR failures.
+None occurred in two seeds on the three-seed nominal intersection,
+so its last column has no eligible denominator. PartyMimic and
+NablaMimic have much larger counts. Delay missed 19 of 20 and
+392 of 559 repeatedly lost motions respectively. A single stress
+condition misses failures for all four trackers.
+
+See the [paired outcomes](comparison/conditions.json),
+[analysis plan](../../docs/stress-overlap.md) and
+[interactive counts](../index.html#board/bones129k/budget30/comparison/robust/stress).
+DR changes gains, friction and delay together, so this comparison
+cannot identify which change caused a failure.
 
 ## NablaMimic calibration
 

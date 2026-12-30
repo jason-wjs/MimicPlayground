@@ -266,6 +266,15 @@ Drag the save control or use the arrow keys. The counts cover the
 motions selected at the reference seed's last save. A zero in a
 selected batch cannot certify a full pass.
 
+To compare XMimic and MimicNow, open [Gains across trackers](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains).
+Select an error change of 1, 2 or 5 mm and choose improvements or
+regressions. Each motion must meet the threshold in all three seeds
+of a tracker. The highlighted row and column together show motions
+meeting it for either tracker. Their intersection counts motions
+meeting it for both. The table below uses the same motions completed
+by all twelve policies for every error change. See the [counting
+rules](after-coverage.md#do-the-same-motions-improve-for-two-trackers).
+
 ### Inspect a Pareto decision
 
 Select a point in **Trade-offs**, **Pareto frontier** or **Robustness**

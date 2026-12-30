@@ -426,6 +426,75 @@ for MimicNow with its three Official final policies and the same
 Budget30 saves. This puts the methods on the same analysis protocol,
 with each method's own set of common successes.
 
+### Which gains did both trackers share?
+
+**16,280 of 87,631 motions (18.6%)** that improved for at least one
+tracker improved for both at the 1 mm threshold. Among the motions
+that improved for MimicNow, 71.9% also improved for XMimic. In the
+other direction the fraction was 20.0%. XMimic had the larger set of
+improvements at this threshold.
+
+All twelve policies completed 129,511 of 129,514 motions. The three
+exclusions failed only at the last MimicNow save in seed 3. Two of
+them met the XMimic improvement threshold at both 1 and 5 mm. This
+accounts for the different XMimic counts in the six-policy analysis.
+
+| MPJPE | Minimum, mm | XMimic | MimicNow | Both | Either | Both / either | Both / XMimic | Both / MimicNow | Expected |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Lower | 1 | 81,283 | 22,628 | 16,280 | 87,631 | 18.6% | 20.0% | 71.9% | 14,201.66 |
+| Lower | 2 | 42,669 | 10,914 | 5,490 | 48,093 | 11.4% | 12.9% | 50.3% | 3,595.75 |
+| Lower | 5 | 3,033 | 3,016 | 565 | 5,484 | 10.3% | 18.6% | 18.7% | 70.63 |
+| Higher | 1 | 302 | 1,321 | 8 | 1,615 | 0.5% | 2.6% | 0.6% | 3.08 |
+| Higher | 2 | 149 | 308 | 2 | 455 | 0.4% | 1.3% | 0.6% | 0.35 |
+| Higher | 5 | 36 | 23 | 0 | 59 | 0.0% | 0.0% | 0.0% | 0.01 |
+
+Expected counts are the product of the two marginal counts divided
+by 129,511. At 5 mm each method improved on about 3,000 motions.
+They shared **565**, compared with 70.63 under independent assignment.
+The two trackers moved in opposite directions on 687 motions at 1 mm,
+100 at 2 mm and 10 at 5 mm. At 1 mm, 604 of those had lower error
+for XMimic and higher error for MimicNow. The other 83 had higher
+error for XMimic and lower error for MimicNow.
+
+Read the [joint counts](../benchmarks/g1_curves_v1/checks/xm-mn-shared-gains.json)
+or [explore the three thresholds](../benchmarks/index.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains).
+XMimic trained for another 1,674–1,733 seconds after its first
+certified pass. MimicNow trained for another 932–1,042 seconds.
+The twelve-policy mean errors for each seed are in `means`.
+
+### How sensitive are the MimicNow gains to the earlier policy?
+
+For MimicNow, **1,066 motions** had at least 5 mm lower MPJPE at the
+last Budget30 save than at both earlier references in every seed.
+Seven had at least 5 mm higher error. The starting pelvis was below
+0.55 m for 936 of those 1,066 improvements (87.8%). Only 5,786 of
+the 129,507 joint completions (4.5%) started that low.
+
+| Minimum change in every seed | Against the Official final | Against the Budget30 first pass | Against both |
+|---|---:|---:|---:|
+| 1 mm | 24,434 / 1,143 | 22,628 / 1,321 | 9,192 / 180 |
+| 2 mm | 9,942 / 323 | 10,914 / 308 | 3,675 / 39 |
+| 5 mm | 1,485 / 32 | 3,016 / 23 | 1,066 / 7 |
+
+Each cell lists lower / higher MPJPE. The single-reference counts
+use 129,507 and 129,511 shared successes respectively. For the
+nine-policy comparison, 619 of the 1,066 motions with lower pose
+error also had lower root error in every comparison. Nine had
+higher root error in every comparison. The remaining 438 include
+mixed directions or ties. See the [two-reference counts](../benchmarks/g1_curves_v1/checks/mn-earlier-references.json).
+
+To rebuild this check, set `O1`, `O2`, `O3` to the MimicNow Official
+runs and `M1`, `M2`, `M3` to the Budget30 runs.
+
+```bash
+.venv/bin/python -m tools.earlier_references --method mimicnow --store "$BONES_STORE" \
+  --reports benchmarks/{official,budget30}_g1_v1/comparison.json \
+  --series "$O1/eval/final.pt/final" "$M1/eval/at_0840s.pt/nominal" "$M1/eval/final.pt/final" \
+  --series "$O2/eval/final.pt/final" "$M2/eval/at_0750s.pt/nominal" "$M2/eval/final.pt/final" \
+  --series "$O3/eval/final.pt/final" "$M3/eval/at_0750s.pt/nominal" "$M3/eval/final.pt/final" \
+  --out runs/mn-earlier-references.json
+```
+
 ### Rebuild the cross-tracker counts
 
 Use one Budget30 report and its six private run directories. The report

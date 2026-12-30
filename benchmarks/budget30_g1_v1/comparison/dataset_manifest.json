@@ -354,6 +354,14 @@
       "mpjpe_mm": 15.371177318154013,
       "root_xy_cm": 4.850321075009429
     },
+    "mimicnow-budget30-s2": {
+      "seconds": 750.8415745683014,
+      "stage": "nominal",
+      "checkpoint_sha256": "8aae332089248ee7bb3c94e02c6a053baaafbf6df26632273db5fd53b3b0ba37",
+      "policy_sha256": "9be1bfc806179aa4198b5f770ee3b2156d4f40a1369545a07f0fd4d6ca1613b8",
+      "mpjpe_mm": 22.649856379639335,
+      "root_xy_cm": 7.759719591680891
+    },
     "mimicnow-budget30-s1": {
       "seconds": 861.5174006074667,
       "stage": "nominal",
@@ -361,6 +369,14 @@
       "policy_sha256": "cdabd2a16acdf59b9cce9c4f74c6c512d23d5ca8fd818dcc29875d0d3f75a518",
       "mpjpe_mm": 21.431382111815523,
       "root_xy_cm": 7.172046709505494
+    },
+    "mimicnow-budget30-s3": {
+      "seconds": 750.5086195655167,
+      "stage": "nominal",
+      "checkpoint_sha256": "7bd24bc47596a10b256d948655a14113052e17372d9e460d3afb4d2e7b39d3ad",
+      "policy_sha256": "3454c0318ae5c8d9def46aef1b1681d3af9e4de4812bc5d92419e192cf8abee3",
+      "mpjpe_mm": 20.87880561080197,
+      "root_xy_cm": 8.201360483708333
     }
   }
 }

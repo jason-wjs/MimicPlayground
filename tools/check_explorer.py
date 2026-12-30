@@ -306,6 +306,42 @@ def check_late_history(page, study, seed=None):
     assert block.evaluate("el => el.scrollWidth <= el.clientWidth+1")
 
 
+def check_shared_gains(page, root, group):
+    for recipe in sorted({p["recipe"] for p in group.get("shared_gains", [])}):
+        comparisons = [p for p in group["shared_gains"] if p["recipe"] == recipe]
+        route = f"#dev/{group['scope']}/{recipe}/comparison/nominal/failed/sharedGains"
+        page.goto(root + route)
+        box = page.locator("#sharedGains[open]")
+        box.wait_for()
+        assert page.locator("#devLinks a[href='" + route + "']").is_visible()
+        for i, study in enumerate(comparisons):
+            if len(comparisons) > 1:
+                page.locator("#gainPair").select_option(str(i))
+            assert f"{study['common']:,} of {study['clips']:,}" in page.locator("#gainPairScope").inner_text()
+            for width, table in study["tables"].items():
+                page.locator("#gainLimit").select_option(width)
+                cells = page.locator("#gainMatrix td").all_text_contents()
+                assert cells == [f"{n:,}" for row in table for n in row]
+                for k in (0, 2):
+                    page.locator("#gainDirection").select_option(str(k))
+                    either = sum(table[k]) + sum(r[k] for r in table) - table[k][k]
+                    assert f"{table[k][k]:,} of {either:,}" in page.locator("#gainJoint").inner_text()
+            assert "NaN" not in box.inner_text()
+            expected = []
+            for j, row in enumerate(study["means"] or []):
+                for s, (a, b) in enumerate(study["times"][j]):
+                    expected.extend(f"{x:,.2f}" for x in (b - a, *row["mpjpe_mm"][s], *row["root_xy_cm"][s]))
+            assert page.locator("#gainMatched td").all_text_contents() == expected
+            assert box.evaluate(
+                "el=>Array.from(el.querySelectorAll('.grid')).every(g=>g.scrollWidth<=g.clientWidth+1)"
+            )
+        page.locator("#devSeed").select_option("1")
+        assert not page.locator("#sharedGains").is_visible()
+        page.locator("#devSeed").select_option("comparison")
+        page.locator("#devProfile").select_option("dr")
+        assert not page.locator("#sharedGains").is_visible()
+
+
 def check_nominal_progress(page, root, group):
     for recipe in sorted({p["recipe"] for p in group.get("progress", [])}):
         studies = [p for p in group["progress"] if p["recipe"] == recipe]
@@ -405,6 +441,7 @@ def check_development_links(page, source, datasets):
         page.locator("#starts[open]").wait_for()
     for group in datasets:
         check_nominal_progress(page, root, group)
+        check_shared_gains(page, root, group)
         first = next((r for r in group["runs"] if "sampling" in r), None)
         if first:
             url = f"#dev/{group['scope']}/{first['recipe']}/{first['seed']}/nominal/failed/sampling"

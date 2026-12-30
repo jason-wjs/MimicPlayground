@@ -107,12 +107,19 @@ covers all twelve formal BONES runs. It records 289 timed saves and
 content). The 14 final stages include two earlier saves. Only the
 twelve last eligible policies enter the fixed-budget comparison.
 
-The private snapshots link to existing files on persistent storage.
+The [Budget30 inventory](../budget30_g1_v1/comparison-replays.json)
+adds all twelve formal runs in the second recipe. Its 4,917 files
+(49.61 GiB) cover 716 timed saves and 983 replay stages. The 16
+development stages include four earlier saves. Across both recipes
+the private views cover 1,005 timed saves, 1,393 replay stages and
+70.93 GiB of logical content.
+
+The private snapshots use symbolic links to files on persistent storage.
 Every file matched a fresh read of the source. These are views of the
 same bytes, so counting their size a second time would overstate the
-storage used. Retain their targets. Removing an original will break a
-linked snapshot. The training inventory above also overlaps with these
-files.
+storage used. Retain the original files at their recorded paths.
+Moving or deleting an original breaks its link. The training inventory
+above also overlaps with these files.
 
 The [verification procedure](../../docs/execution.md#verify-a-cohort-of-replay-snapshots)
 checks the private snapshots and the identities of the final policies.
@@ -120,6 +127,8 @@ We ran `mplay audit-replays --reproduce` on all twelve Official snapshots.
 All seven comparison files matched the report at `288efa9` byte for
 byte. A separate rebuild from the same snapshots reproduced all twelve
 training histories exactly. The independent inventory also matched.
+After adding joint stress counts, the same check reproduced the
+seven files at `cdeb425` and returned the identical inventory.
 
 Rebuilding a paired latency result also uses the two guarded CPU trials
 per policy and the matching motion store. These external inputs must

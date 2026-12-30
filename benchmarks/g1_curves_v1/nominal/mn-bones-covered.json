@@ -1,0 +1,201 @@
+{
+  "schema": "g1-nominal-progress-v1",
+  "diagnostic_only": true,
+  "scope": "bones129k",
+  "protocol": "boneseed-g1-h100-v1",
+  "fixture_sha256": "1499ee5644dd5ef9854a6175ed4df85b56b3389f27df34b14a38d910814230b2",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "ort": "1.32.0",
+  "mujoco": "3.7.0",
+  "series": [
+    [
+      {
+        "method": "mimicnow",
+        "recipe": "budget30",
+        "seed": 1,
+        "save": 28,
+        "saves": 60,
+        "seconds": 861.5174006074667,
+        "stage": "nominal",
+        "checkpoint_sha256": "9968b6d1f2ea2ef9ab4ada98c516bf6eb5446d8330be10c29fac58d3289b4976",
+        "policy_sha256": "cdabd2a16acdf59b9cce9c4f74c6c512d23d5ca8fd818dcc29875d0d3f75a518"
+      },
+      {
+        "method": "mimicnow",
+        "recipe": "budget30",
+        "seed": 1,
+        "save": 60,
+        "saves": 60,
+        "seconds": 1793.840721745044,
+        "stage": "final",
+        "checkpoint_sha256": "d7d36b0e557972ef7a2b53d1e917ed72c849cab7f7cecaa3f631041de33c5aae",
+        "policy_sha256": "735a8bf4bd8d590a166faa6e931dafc12a1b17fc8a990bc5617d02549e92568f"
+      }
+    ],
+    [
+      {
+        "method": "mimicnow",
+        "recipe": "budget30",
+        "seed": 2,
+        "save": 25,
+        "saves": 60,
+        "seconds": 750.8415745683014,
+        "stage": "nominal",
+        "checkpoint_sha256": "8aae332089248ee7bb3c94e02c6a053baaafbf6df26632273db5fd53b3b0ba37",
+        "policy_sha256": "9be1bfc806179aa4198b5f770ee3b2156d4f40a1369545a07f0fd4d6ca1613b8"
+      },
+      {
+        "method": "mimicnow",
+        "recipe": "budget30",
+        "seed": 2,
+        "save": 60,
+        "saves": 60,
+        "seconds": 1792.8944191597402,
+        "stage": "final",
+        "checkpoint_sha256": "4986b7defc8373235289db16b53e565f3b02734bad179e385f84ab2c4299057b",
+        "policy_sha256": "42e9ea3d030c9d2b43c2893e58055d6bf3c87dff961c347ebad4709e51f8bf0b"
+      }
+    ],
+    [
+      {
+        "method": "mimicnow",
+        "recipe": "budget30",
+        "seed": 3,
+        "save": 25,
+        "saves": 60,
+        "seconds": 750.5086195655167,
+        "stage": "nominal",
+        "checkpoint_sha256": "7bd24bc47596a10b256d948655a14113052e17372d9e460d3afb4d2e7b39d3ad",
+        "policy_sha256": "3454c0318ae5c8d9def46aef1b1681d3af9e4de4812bc5d92419e192cf8abee3"
+      },
+      {
+        "method": "mimicnow",
+        "recipe": "budget30",
+        "seed": 3,
+        "save": 60,
+        "saves": 60,
+        "seconds": 1792.517670892179,
+        "stage": "final",
+        "checkpoint_sha256": "063f210b60ef8ddd9c723a233a6c2295e7a9ed89bc60875bee2bb14b0257bded",
+        "policy_sha256": "fe11e16d4ba7c1c65a31f5868cda852d8d132bda40d13f63c0cd3f5303cb58dc"
+      }
+    ]
+  ],
+  "all": {
+    "clips": 129514,
+    "common": 129511,
+    "initial_failure_counts": [
+      129514,
+      0,
+      0,
+      0
+    ],
+    "always_better": 45089,
+    "always_worse": 5348,
+    "minimum_mm": {
+      "1": [
+        22628,
+        1321
+      ],
+      "2": [
+        10914,
+        308
+      ],
+      "5": [
+        3016,
+        23
+      ]
+    },
+    "better_seed_counts": [
+      5348,
+      25386,
+      53688,
+      45089
+    ],
+    "mpjpe_mm": [
+      21.65313180957649,
+      19.83375203502308
+    ],
+    "root_xy_cm": [
+      7.710677722721357,
+      5.505245032071001
+    ],
+    "runs": [
+      {
+        "failed": [
+          0,
+          0
+        ],
+        "lost": [
+          0
+        ],
+        "recovered": [
+          0
+        ],
+        "directions": [
+          81171,
+          0,
+          48340
+        ],
+        "mpjpe_mm": [
+          21.431164519771276,
+          20.11525861868255
+        ],
+        "root_xy_cm": [
+          7.1715819173016095,
+          5.657277465814202
+        ]
+      },
+      {
+        "failed": [
+          0,
+          0
+        ],
+        "lost": [
+          0
+        ],
+        "recovered": [
+          0
+        ],
+        "directions": [
+          106365,
+          0,
+          23146
+        ],
+        "mpjpe_mm": [
+          22.649703903112393,
+          19.767809361839106
+        ],
+        "root_xy_cm": [
+          7.759537064743693,
+          5.423904064764732
+        ]
+      },
+      {
+        "failed": [
+          0,
+          3
+        ],
+        "lost": [
+          3
+        ],
+        "recovered": [
+          0
+        ],
+        "directions": [
+          80493,
+          0,
+          49018
+        ],
+        "mpjpe_mm": [
+          20.8785270058458,
+          19.618188124547572
+        ],
+        "root_xy_cm": [
+          8.200914186118768,
+          5.4345535656340695
+        ]
+      }
+    ]
+  }
+}

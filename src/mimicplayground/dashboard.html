@@ -255,6 +255,19 @@ tbody tr[data-selected=true]{background:var(--wash)}
 .lateTrack i.active{outline:2px solid var(--ink);outline-offset:1px}
 .lateTrack b{width:100%;background:var(--c3)}
 .latePoint{font-size:13px}
+#sharedGains .axis{gap:12px}
+#sharedGains .axis label{min-width:min(148px,100%)}
+#sharedGains .axis label:first-child{flex:1}
+#sharedGains .grid{margin:12px 0}
+#gainMatrix{table-layout:fixed;white-space:normal;width:100%}
+#gainMatrix :is(td,th){overflow-wrap:anywhere;padding:10px 7px}
+#gainMatrix :is(td,th):first-child{text-align:left}
+#gainJoint{font-weight:650}
+#sharedGains .compactScores{--columns:5}
+@media(max-width:520px){
+  #gainMatrix :is(td,th){font-size:12px;padding:8px 3px}
+  #sharedGains .compactScores :is(td,td:before){font-size:11px}
+}
 .compactScores table{table-layout:fixed;white-space:normal}
 .compactScores th:first-child{width:24%}
 .compactScores :is(th,td){font-size:13px;padding:9px 8px}
@@ -855,6 +868,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       <a id="devLink" title="Keep the five filters above">Bookmark selection</a>
       <a data-section="sampling">Random checks</a>
       <a data-section="gains">Training gains</a>
+      <a data-section="sharedGains">Gains across trackers</a>
       <a data-section="devPairs">Changes from nominal</a>
       <a data-section="sharedErrors">Shared accuracy</a>
       <a data-section="retention">BONES after scaling</a>
@@ -934,6 +948,38 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
         <input type="range" id="lateSave" step="1">
         <div id="lateTracks" aria-live="polite"></div>
         <p>Each column represents a saved policy. Taller bars mean more failures among these selected motions. A clear column says nothing about the remaining library. Save numbers align across seeds, while elapsed training times vary.</p>
+      </div>
+    </details>
+    <details id="sharedGains" open hidden>
+      <summary>Do the same motions improve for both trackers?</summary>
+      <p>Compare each run's first certified pass with its last save. Lower and higher mean the local MPJPE changed by at least the chosen amount in the same direction at all three seeds. Other includes small changes, ties and reversals.</p>
+      <div class="axis">
+        <label class="stacked">Trackers<select id="gainPair"></select></label>
+        <label class="stacked">Minimum change<select id="gainLimit">
+          <option value="1">1 mm</option><option value="2">2 mm</option><option value="5">5 mm</option>
+        </select></label>
+        <label class="stacked">Compare<select id="gainDirection">
+          <option value="0">Improvements</option><option value="2">Regressions</option>
+        </select></label>
+      </div>
+      <p id="gainPairScope"></p>
+      <p id="gainJoint" aria-live="polite"></p>
+      <div class="grid" role="region" tabindex="0" aria-label="Changes in local MPJPE across two trackers">
+        <table id="gainMatrix">
+          <thead><tr><th>Change</th><th>Lower</th><th>Other</th><th>Higher</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="gainSplit"></p>
+      <div id="gainMatchedWrap" class="compactScores" hidden>
+        <h3>Mean errors on the same motions</h3>
+        <div class="grid" role="region" tabindex="0" aria-label="Mean errors before and after additional training">
+          <table>
+            <thead><tr><th>Tracker</th><th>Extra s</th><th>First mm</th><th>Last mm</th><th>First cm</th><th>Last cm</th></tr></thead>
+            <tbody id="gainMatched"></tbody>
+          </table>
+        </div>
+        <p>Pose error is local MPJPE in millimeters. Root error is horizontal drift in centimeters. The first pass occurs at a different time for each policy. Extra seconds include saving checkpoints.</p>
       </div>
     </details>
     <details id="devPairs" open hidden>
@@ -3249,6 +3295,49 @@ if(dev.length){
     };
     slider.oninput();
   }
+  function sharedGainView(seed,profile){
+    const studies=(dataset().shared_gains||[]).filter(x=>x.recipe===get("devRecipe").value);
+    const panel=get("sharedGains"),pair=get("gainPair"),limit=get("gainLimit"),direction=get("gainDirection");
+    panel.hidden=profile!=="nominal"||seed!=="comparison"||!studies.length;
+    if(panel.hidden)return;
+    options("gainPair",studies.map((s,i)=>[i,s.methods.map(display).join(" and ")]));
+    pair.parentElement.hidden=studies.length===1;
+    function render(){
+      const s=studies[Number(pair.value)],cells=s.tables[limit.value],names=s.methods.map(display);
+      const [left,right]=names,k=Number(direction.value),joint=cells[k][k],n=s.common;
+      const total=a=>a.reduce((x,y)=>x+y,0);
+      const a=total(cells[k]),b=total(cells.map(row=>row[k])),either=a+b-joint;
+      const rate=v=>v?fmt(100*joint/v,1)+"%":"—";
+      text("gainPairScope","All 12 policies completed "+fmt(n)+" of "+fmt(s.clips)+" motions. Rows show "+left+" and columns show "+right+".");
+      text("gainJoint",fmt(joint)+" of "+fmt(either)+" motions with "+(k?"higher":"lower")+
+        " error for either tracker had that change for both ("+rate(either)+").");
+      const body=get("gainMatrix").tBodies[0];
+      body.replaceChildren();
+      cells.forEach((row,i)=>{
+        const tr=node("tr",body);
+        node("th",tr,["Lower","Other","Higher"][i]).scope="row";
+        row.forEach((value,j)=>{
+          const td=node("td",tr,fmt(value));
+          if(i===k||j===k)td.style.background="color-mix(in srgb, var(--c1) "+(i===k&&j===k?26:9)+"%, var(--surface))";
+        });
+      });
+      text("gainSplit","Overlap among "+left+"'s "+fmt(a)+" motions was "+rate(a)+
+        " and among "+right+"'s "+fmt(b)+" was "+rate(b)+". Expected overlap with independent assignment"+
+        " and fixed totals is "+(n?fmt(a*b/n,1):"—")+". Opposite changes occurred on "+fmt(cells[0][2]+cells[2][0])+" motions.");
+      const rows=get("gainMatched");
+      rows.replaceChildren();get("gainMatchedWrap").hidden=!s.means;
+      if(!s.means)return;
+      const labels=["Extra s","First mm","Last mm","First cm","Last cm"];
+      s.means.forEach((group,i)=>s.times[i].forEach(([first,last],j)=>{
+        const tr=node("tr",rows);
+        node("th",tr,names[i]+" · s"+(j+1)).scope="row";
+        const values=[last-first,...group.mpjpe_mm[j],...group.root_xy_cm[j]];
+        values.forEach((value,p)=>{node("td",tr,fmt(value,2)).dataset.label=labels[p]});
+      }));
+    }
+    pair.onchange=limit.onchange=direction.onchange=render;
+    render();
+  }
   function gainView(seed,profile){
     const name=get("devRecipe").value,experiment=get("gainExperiment"),source=get("gainSource");
     const studies=(dataset().progress||[]).filter(s=>s.recipe===name&&(seed==="comparison"||s.seeds.includes(Number(seed))));
@@ -3369,6 +3458,7 @@ if(dev.length){
     text("shardNote",sharded.length?sharded.map(sampler).join(" ")+" Actual sampling can cover fewer motions.":"");
     samplingView(rows,profile);
     gainView(seed,profile);
+    sharedGainView(seed,profile);
     devChanges(rows,profile);
     exposureView(rows,profile);
     startView(seed,profile);

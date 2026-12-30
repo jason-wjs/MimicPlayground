@@ -230,3 +230,18 @@ def test_batch_context_confirms_the_initial_seven_certified_first_passes():
     assert all(0 < r["tested"] == r["failed"] for r in checks)
     assert sum(r["tested"] for r in checks) == 98
     assert sum(r["steps"] for r in checks) == 1247675
+
+
+def test_last_two_mimicnow_certificates_have_a_repeated_failure_at_each_earlier_subset():
+    second = check_before_results("bones-mn-s2.json")
+    third = check_before_results("bones-mn-s3.json")
+    assert [r["save"] for r in second] == list(range(1, 24))
+    assert [r["save"] for r in third] == list(range(1, 25))
+    for rows, totals in [(second, [2731, 31, 305198]), (third, [2922, 29, 318964])]:
+        assert all(t["legacy"] and t["clips"] == 96 and t["batches"] == 1 for t in rows)
+        assert all(0 < t["tested"] == t["failed"] for t in rows)
+        assert [sum(t[k] for t in rows) for k in ("selected", "failed", "steps")] == totals
+    combined = [*check_before_results("bones-before.json"), *second, *third]
+    assert sum(t["selected"] == 1 for t in combined) == 7
+    assert len(combined) == 120 and sum(t["clips"] for t in combined) == 11520
+    assert sum(t["steps"] for t in combined) == 1871837

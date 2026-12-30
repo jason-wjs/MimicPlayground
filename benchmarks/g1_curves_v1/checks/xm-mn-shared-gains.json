@@ -1,0 +1,295 @@
+{
+  "schema": "g1-shared-gains-v1",
+  "diagnostic_only": true,
+  "scope": "bones129k",
+  "recipe": "budget30",
+  "methods": [
+    "xmimic",
+    "mimicnow"
+  ],
+  "policies_sha256": "590c8877592c4377d14c2b0bf957c1ac69ce3436306fee6ba896072e313f4dc7",
+  "series": [
+    [
+      [
+        {
+          "method": "xmimic",
+          "recipe": "budget30",
+          "seed": 1,
+          "save": 2,
+          "saves": 70,
+          "seconds": 61.11122725531459,
+          "stage": "nominal",
+          "checkpoint_sha256": "c86610cdbd9d38bee61d5ebf700fdb5ca14b3b00784b5d973e90afb92b3246f4",
+          "policy_sha256": "f23b756e8a6e6d70b4b1f8a6c77c8bc2506396dd0a92177059fb1ea6ac4bc09c"
+        },
+        {
+          "method": "xmimic",
+          "recipe": "budget30",
+          "seed": 1,
+          "save": 70,
+          "saves": 70,
+          "seconds": 1793.7513060159981,
+          "stage": "final",
+          "checkpoint_sha256": "4900b887e5c392294b81a2deee5e8c93c7e0e30f6f9b16a06b3a3a3495649dc4",
+          "policy_sha256": "f9d74332969f5b987bac188127a6f98be8ea09931109b4e5a18fc3324b80f0cf"
+        }
+      ],
+      [
+        {
+          "method": "xmimic",
+          "recipe": "budget30",
+          "seed": 2,
+          "save": 4,
+          "saves": 70,
+          "seconds": 112.98329189419746,
+          "stage": "nominal",
+          "checkpoint_sha256": "2221cfc2af4b098cf29f8a551c616ba7845348ea03e525e0fca59858a634858a",
+          "policy_sha256": "63502b775fa01f7919a0cb049c54ca3c6fe2bd77cf3b5b1106941d93edfc07fd"
+        },
+        {
+          "method": "xmimic",
+          "recipe": "budget30",
+          "seed": 2,
+          "save": 70,
+          "saves": 70,
+          "seconds": 1786.9857595413923,
+          "stage": "final",
+          "checkpoint_sha256": "b89304210704fae11f34a67c61be2eddafe66c67a08ebf1e9ffdccc57c032b76",
+          "policy_sha256": "4fd9a6b2521ed21891d8a11ef23f46310168893bf64c6bb74d99dce48e6f6e43"
+        }
+      ],
+      [
+        {
+          "method": "xmimic",
+          "recipe": "budget30",
+          "seed": 3,
+          "save": 3,
+          "saves": 68,
+          "seconds": 87.69641119986773,
+          "stage": "nominal",
+          "checkpoint_sha256": "a5d61560c0d2cfc1336afd118ea608a2a05582b95807cac696bb5abc442db879",
+          "policy_sha256": "dd38fbe89d8ee77f908889cbe5afb816580cac9bf8eb5f3ea7761a299a3ea05f"
+        },
+        {
+          "method": "xmimic",
+          "recipe": "budget30",
+          "seed": 3,
+          "save": 68,
+          "saves": 68,
+          "seconds": 1797.2099669016898,
+          "stage": "final",
+          "checkpoint_sha256": "f9569995edd428cdd7e6e31ec377c8ae27ad40f05ca4c1a1875118c37c03feb2",
+          "policy_sha256": "03d8ee8e8ce16a3c3ff5c52bf179d6605c58cf24134a54c39faee661d9931211"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "method": "mimicnow",
+          "recipe": "budget30",
+          "seed": 1,
+          "save": 28,
+          "saves": 60,
+          "seconds": 861.5174006074667,
+          "stage": "nominal",
+          "checkpoint_sha256": "9968b6d1f2ea2ef9ab4ada98c516bf6eb5446d8330be10c29fac58d3289b4976",
+          "policy_sha256": "cdabd2a16acdf59b9cce9c4f74c6c512d23d5ca8fd818dcc29875d0d3f75a518"
+        },
+        {
+          "method": "mimicnow",
+          "recipe": "budget30",
+          "seed": 1,
+          "save": 60,
+          "saves": 60,
+          "seconds": 1793.840721745044,
+          "stage": "final",
+          "checkpoint_sha256": "d7d36b0e557972ef7a2b53d1e917ed72c849cab7f7cecaa3f631041de33c5aae",
+          "policy_sha256": "735a8bf4bd8d590a166faa6e931dafc12a1b17fc8a990bc5617d02549e92568f"
+        }
+      ],
+      [
+        {
+          "method": "mimicnow",
+          "recipe": "budget30",
+          "seed": 2,
+          "save": 25,
+          "saves": 60,
+          "seconds": 750.8415745683014,
+          "stage": "nominal",
+          "checkpoint_sha256": "8aae332089248ee7bb3c94e02c6a053baaafbf6df26632273db5fd53b3b0ba37",
+          "policy_sha256": "9be1bfc806179aa4198b5f770ee3b2156d4f40a1369545a07f0fd4d6ca1613b8"
+        },
+        {
+          "method": "mimicnow",
+          "recipe": "budget30",
+          "seed": 2,
+          "save": 60,
+          "saves": 60,
+          "seconds": 1792.8944191597402,
+          "stage": "final",
+          "checkpoint_sha256": "4986b7defc8373235289db16b53e565f3b02734bad179e385f84ab2c4299057b",
+          "policy_sha256": "42e9ea3d030c9d2b43c2893e58055d6bf3c87dff961c347ebad4709e51f8bf0b"
+        }
+      ],
+      [
+        {
+          "method": "mimicnow",
+          "recipe": "budget30",
+          "seed": 3,
+          "save": 25,
+          "saves": 60,
+          "seconds": 750.5086195655167,
+          "stage": "nominal",
+          "checkpoint_sha256": "7bd24bc47596a10b256d948655a14113052e17372d9e460d3afb4d2e7b39d3ad",
+          "policy_sha256": "3454c0318ae5c8d9def46aef1b1681d3af9e4de4812bc5d92419e192cf8abee3"
+        },
+        {
+          "method": "mimicnow",
+          "recipe": "budget30",
+          "seed": 3,
+          "save": 60,
+          "saves": 60,
+          "seconds": 1792.517670892179,
+          "stage": "final",
+          "checkpoint_sha256": "063f210b60ef8ddd9c723a233a6c2295e7a9ed89bc60875bee2bb14b0257bded",
+          "policy_sha256": "fe11e16d4ba7c1c65a31f5868cda852d8d132bda40d13f63c0cd3f5303cb58dc"
+        }
+      ]
+    ]
+  ],
+  "minimum_mm": [
+    1,
+    2,
+    5
+  ],
+  "clips": 129514,
+  "common": 129511,
+  "bins": [
+    [
+      565,
+      458,
+      250,
+      1741,
+      12,
+      4,
+      3
+    ],
+    [
+      948,
+      3519,
+      4730,
+      30196,
+      188,
+      50,
+      5
+    ],
+    [
+      372,
+      1874,
+      3564,
+      32462,
+      257,
+      82,
+      3
+    ],
+    [
+      1087,
+      2024,
+      3154,
+      40952,
+      551,
+      146,
+      12
+    ],
+    [
+      26,
+      3,
+      9,
+      112,
+      2,
+      1,
+      0
+    ],
+    [
+      11,
+      19,
+      7,
+      72,
+      3,
+      1,
+      0
+    ],
+    [
+      7,
+      1,
+      0,
+      27,
+      0,
+      1,
+      0
+    ]
+  ],
+  "means": [
+    {
+      "mpjpe_mm": [
+        [
+          15.436717618137184,
+          12.80825236673765
+        ],
+        [
+          15.317357063622607,
+          12.683472910190188
+        ],
+        [
+          15.370980460517552,
+          12.850486350183578
+        ]
+      ],
+      "root_xy_cm": [
+        [
+          5.1147581174115455,
+          3.3015485743214597
+        ],
+        [
+          4.723103910534002,
+          3.333312752889715
+        ],
+        [
+          4.850217512902852,
+          3.301243842011003
+        ]
+      ]
+    },
+    {
+      "mpjpe_mm": [
+        [
+          21.431164519771276,
+          20.11525861868255
+        ],
+        [
+          22.649703903112393,
+          19.767809361839106
+        ],
+        [
+          20.8785270058458,
+          19.618188124547572
+        ]
+      ],
+      "root_xy_cm": [
+        [
+          7.1715819173016095,
+          5.657277465814202
+        ],
+        [
+          7.759537064743693,
+          5.423904064764732
+        ],
+        [
+          8.200914186118768,
+          5.4345535656340695
+        ]
+      ]
+    }
+  ]
+}

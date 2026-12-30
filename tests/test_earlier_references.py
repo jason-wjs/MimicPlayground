@@ -43,6 +43,27 @@ def test_published_overlap_reproduces_both_prior_comparisons():
     }
 
 
+def test_mimicnow_nine_policy_check_preserves_the_two_different_denominators():
+    root = Path(__file__).resolve().parents[1] / "benchmarks"
+    result = json.loads((root / "g1_curves_v1/checks/mn-earlier-references.json").read_bytes())
+    changes = json.loads((root / "g1_curves_v1/nominal/mn-bones-covered.json").read_bytes())
+    recipes = json.loads((root / "g1_recipe_pairs_v1/consistency/mn.json").read_bytes())
+    assert result["diagnostic_only"] and result["method"] == "mimicnow"
+    assert result["policies_sha256"] == recipes["policies_sha256"]
+    assert result["first_passes"] == [s[0] for s in changes["series"]]
+    assert result["first_pass"] == {"common": 129511, "minimum_mm": changes["all"]["minimum_mm"]}
+    assert result["official"] == {
+        "common": 129507,
+        "minimum_mm": recipes["profiles"]["nominal"]["minimum_mm"],
+    }
+    assert result["common"] == 129507
+    assert result["both"] == {"1": [9192, 180], "2": [3675, 39], "5": [1066, 7]}
+    assert result["root_direction"] == {"lower_mpjpe": [619, 438, 9], "higher_mpjpe": [1, 6, 0]}
+    groups = result["duration_height"]
+    recipe_strata.verify(groups, 129514, result["common"], result["both"]["5"])
+    assert recipe_strata.margins(groups)["height"][0] == [5788, 5786, 936, 3]
+
+
 def test_threshold_is_required_against_both_references_and_in_every_seed():
     failed = np.zeros((3, 3, 10), bool)
     failed[0, 0, 0] = failed[1, 1, 1] = failed[2, 2, 2] = True

@@ -143,6 +143,140 @@
       ]
     },
     {
+      "run": "mimicnow-budget30-s3",
+      "method": "mimicnow",
+      "seed": 3,
+      "time_to_coverage_s": 750.5086195655167,
+      "resolution_s": 22.141483396291733,
+      "time_to_quality_s": null,
+      "milestones": {
+        "99": {
+          "seconds": null,
+          "observed_s": 750.5086195655167,
+          "status": "unresolved"
+        },
+        "99.9": {
+          "seconds": null,
+          "observed_s": 750.5086195655167,
+          "status": "unresolved"
+        },
+        "99.99": {
+          "seconds": null,
+          "observed_s": 750.5086195655167,
+          "status": "unresolved"
+        },
+        "100": {
+          "seconds": 750.5086195655167,
+          "observed_s": 750.5086195655167,
+          "status": "certified"
+        }
+      },
+      "screen": [
+        {
+          "seconds": 585.8281777091324,
+          "failed": 1,
+          "mpjpe_mm": 22.318858479028066
+        },
+        {
+          "seconds": 750.5086195655167,
+          "failed": 0,
+          "mpjpe_mm": 20.93045178724684
+        },
+        {
+          "seconds": 780.506055265665,
+          "failed": 1,
+          "mpjpe_mm": 21.156058525006657
+        },
+        {
+          "seconds": 812.8562227934599,
+          "failed": 0,
+          "mpjpe_mm": 21.16609721532241
+        },
+        {
+          "seconds": 840.5679665505886,
+          "failed": 0,
+          "mpjpe_mm": 21.28052865344653
+        },
+        {
+          "seconds": 1170.56440955773,
+          "failed": 0,
+          "mpjpe_mm": 20.982436585004947
+        },
+        {
+          "seconds": 1792.517670892179,
+          "failed": 0,
+          "mpjpe_mm": 19.70575627093009
+        }
+      ]
+    },
+    {
+      "run": "mimicnow-budget30-s2",
+      "method": "mimicnow",
+      "seed": 2,
+      "time_to_coverage_s": 750.8415745683014,
+      "resolution_s": 30.057294875383377,
+      "time_to_quality_s": null,
+      "milestones": {
+        "99": {
+          "seconds": null,
+          "observed_s": 720.7842796929181,
+          "status": "unresolved"
+        },
+        "99.9": {
+          "seconds": null,
+          "observed_s": 720.7842796929181,
+          "status": "unresolved"
+        },
+        "99.99": {
+          "seconds": null,
+          "observed_s": 720.7842796929181,
+          "status": "unresolved"
+        },
+        "100": {
+          "seconds": 750.8415745683014,
+          "observed_s": 750.8415745683014,
+          "status": "certified"
+        }
+      },
+      "screen": [
+        {
+          "seconds": 570.8552542664111,
+          "failed": 1,
+          "mpjpe_mm": 23.33437821598713
+        },
+        {
+          "seconds": 704.2880862541497,
+          "failed": 1,
+          "mpjpe_mm": 22.60711698383379
+        },
+        {
+          "seconds": 720.7842796929181,
+          "failed": 0,
+          "mpjpe_mm": 22.71935260515461
+        },
+        {
+          "seconds": 750.8415745683014,
+          "failed": 0,
+          "mpjpe_mm": 22.87068966705361
+        },
+        {
+          "seconds": 790.0269181840122,
+          "failed": 0,
+          "mpjpe_mm": 22.63986461685139
+        },
+        {
+          "seconds": 1170.9075141511858,
+          "failed": 0,
+          "mpjpe_mm": 21.773712682373638
+        },
+        {
+          "seconds": 1792.8944191597402,
+          "failed": 0,
+          "mpjpe_mm": 19.729344529384427
+        }
+      ]
+    },
+    {
       "run": "mimicnow-budget30-s1",
       "method": "mimicnow",
       "seed": 1,
@@ -288,73 +422,6 @@
       ]
     },
     {
-      "run": "mimicnow-budget30-s2",
-      "method": "mimicnow",
-      "seed": 2,
-      "time_to_coverage_s": null,
-      "resolution_s": null,
-      "time_to_quality_s": null,
-      "milestones": {
-        "99": {
-          "seconds": null,
-          "observed_s": 720.7842796929181,
-          "status": "unresolved"
-        },
-        "99.9": {
-          "seconds": null,
-          "observed_s": 720.7842796929181,
-          "status": "unresolved"
-        },
-        "99.99": {
-          "seconds": null,
-          "observed_s": 720.7842796929181,
-          "status": "unresolved"
-        },
-        "100": {
-          "seconds": null,
-          "observed_s": 1792.8944191597402,
-          "status": "unresolved"
-        }
-      },
-      "screen": [
-        {
-          "seconds": 570.8552542664111,
-          "failed": 1,
-          "mpjpe_mm": 23.33437821598713
-        },
-        {
-          "seconds": 704.2880862541497,
-          "failed": 1,
-          "mpjpe_mm": 22.60711698383379
-        },
-        {
-          "seconds": 720.7842796929181,
-          "failed": 0,
-          "mpjpe_mm": 22.71935260515461
-        },
-        {
-          "seconds": 750.8415745683014,
-          "failed": 0,
-          "mpjpe_mm": 22.87068966705361
-        },
-        {
-          "seconds": 790.0269181840122,
-          "failed": 0,
-          "mpjpe_mm": 22.63986461685139
-        },
-        {
-          "seconds": 1170.9075141511858,
-          "failed": 0,
-          "mpjpe_mm": 21.773712682373638
-        },
-        {
-          "seconds": 1792.8944191597402,
-          "failed": 0,
-          "mpjpe_mm": 19.729344529384427
-        }
-      ]
-    },
-    {
       "run": "partymimic-budget30-s2",
       "method": "partymimic",
       "seed": 2,
@@ -398,73 +465,6 @@
           "seconds": 1782.2270173691213,
           "failed": 1,
           "mpjpe_mm": 12.717162009676102
-        }
-      ]
-    },
-    {
-      "run": "mimicnow-budget30-s3",
-      "method": "mimicnow",
-      "seed": 3,
-      "time_to_coverage_s": null,
-      "resolution_s": null,
-      "time_to_quality_s": null,
-      "milestones": {
-        "99": {
-          "seconds": null,
-          "observed_s": 1792.517670892179,
-          "status": "unresolved"
-        },
-        "99.9": {
-          "seconds": null,
-          "observed_s": 1792.517670892179,
-          "status": "unresolved"
-        },
-        "99.99": {
-          "seconds": null,
-          "observed_s": 1792.517670892179,
-          "status": "unresolved"
-        },
-        "100": {
-          "seconds": null,
-          "observed_s": null,
-          "status": "unresolved"
-        }
-      },
-      "screen": [
-        {
-          "seconds": 585.8281777091324,
-          "failed": 1,
-          "mpjpe_mm": 22.318858479028066
-        },
-        {
-          "seconds": 750.5086195655167,
-          "failed": 0,
-          "mpjpe_mm": 20.93045178724684
-        },
-        {
-          "seconds": 780.506055265665,
-          "failed": 1,
-          "mpjpe_mm": 21.156058525006657
-        },
-        {
-          "seconds": 812.8562227934599,
-          "failed": 0,
-          "mpjpe_mm": 21.16609721532241
-        },
-        {
-          "seconds": 840.5679665505886,
-          "failed": 0,
-          "mpjpe_mm": 21.28052865344653
-        },
-        {
-          "seconds": 1170.56440955773,
-          "failed": 0,
-          "mpjpe_mm": 20.982436585004947
-        },
-        {
-          "seconds": 1792.517670892179,
-          "failed": 0,
-          "mpjpe_mm": 19.70575627093009
         }
       ]
     },

@@ -203,12 +203,13 @@ def test_training_inventory_separates_archived_runs_from_the_reservation():
 
 
 @pytest.mark.parametrize(
-    "recipe,files,size,stages",
+    "recipe,files,size,stages,dev_replays",
     [
-        ("official", 2070, 22_888_706_639, 410),
+        ("official", 2070, 22_888_706_639, 410, 12),
+        ("budget30", 4917, 53_269_731_932, 983, 16),
     ],
 )
-def test_bones_replay_inventory_covers_the_formal_training_ledgers(recipe, files, size, stages):
+def test_bones_replay_inventory_covers_the_formal_training_ledgers(recipe, files, size, stages, dev_replays):
     root = COHORTS.parents[1]
     directory = root / f"{recipe}_g1_v1"
     receipt = directory / "comparison-replays.json"
@@ -220,7 +221,7 @@ def test_bones_replay_inventory_covers_the_formal_training_ledgers(recipe, files
     assert data["checkpoints"] == sum(len(r["nominal_trace"]) for r in formal)
     assert data["files"] == files and data["bytes"] == size and data["replays"] == stages
     assert data["files"] == data["linked_files"] and data["copied_bytes"] == 0
-    assert data["stages"]["dev"] == data["runs"]
+    assert data["stages"]["dev"] == dev_replays >= data["runs"]
 
 
 def test_official_start_probe_keeps_the_matched_sample_and_one_repeated_failure():
@@ -258,7 +259,7 @@ def test_official_table_uses_all_current_policies_for_common_errors_and_only_com
     assert sorted(rows) == sorted(expected)
 
 
-@pytest.mark.parametrize("recipe", ["official"])
+@pytest.mark.parametrize("recipe", ["official", "budget30"])
 def test_stress_report_counts_only_nominal_successes_and_preserves_paired_seeds(recipe):
     directory = COHORTS.parents[1] / f"{recipe}_g1_v1"
     report = dashboard.load_group(directory / "comparison.json")
@@ -332,6 +333,71 @@ def test_mimicnow_budget30_seed_one_retained_its_first_full_pass():
     assert (pair["common"], pair["lost"], pair["better"], pair["worse"]) == (129514, 0, 81174, 48340)
     assert pair["mpjpe_mm"] == pytest.approx([21.4313821, 20.1154236])
     assert pair["root_xy_cm"] == pytest.approx([7.1720467, 5.6573380])
+
+
+def test_budget30_two_tracker_gains_match_the_published_thresholds_and_both_training_histories():
+    root = COHORTS.parents[1]
+    ranked = {}
+    dashboard.load_group(root / "budget30_g1_v1/comparison.json", ranked=ranked)
+    curves = root / "g1_curves_v1"
+    (dev,) = dashboard.dev_groups(
+        [root / "g1_dev_v1/bones129k.json"],
+        ranked=ranked,
+        nominal_progress=[
+            curves / "nominal/xm-bones-covered.json",
+            curves / "nominal/mn-bones-covered.json",
+            curves / "checks/xm-mn-shared-gains.json",
+        ],
+    )
+    (joint,) = dev["shared_gains"]
+    assert joint["methods"] == ["xmimic", "mimicnow"]
+    assert (joint["clips"], joint["common"]) == (129514, 129511)
+    assert joint["tables"] == {
+        "1": [[16280, 64399, 604], [6265, 40952, 709], [83, 211, 8]],
+        "2": [[5490, 37117, 62], [5386, 81063, 244], [38, 109, 2]],
+        "5": [[565, 2465, 3], [2444, 123978, 20], [7, 29, 0]],
+    }
+    # Verify the denominators in the written comparison against each collapsed table.
+    article = (root.parent / "docs/after-coverage.md").read_text()
+    for k, change in [(0, "Lower"), (2, "Higher")]:
+        for minimum, cells in joint["tables"].items():
+            a, b, both = sum(cells[k]), sum(row[k] for row in cells), cells[k][k]
+            either = a + b - both
+            assert (
+                f"| {change} | {minimum} | {a:,} | {b:,} | {both:,} | {either:,} | "
+                f"{both / either:.1%} | {both / a:.1%} | {both / b:.1%} | {a * b / joint['common']:,.2f} |"
+            ) in article
+
+
+def test_budget30_mimicnow_first_passes_and_quality_changes_use_the_same_six_policies():
+    root = COHORTS.parents[1]
+    path = root / "g1_curves_v1/nominal/mn-bones-covered.json"
+    ranked = {}
+    group = dashboard.load_group(root / "budget30_g1_v1/comparison.json", ranked=ranked)
+    (dev,) = dashboard.dev_groups([root / "g1_dev_v1/bones129k.json"], ranked=ranked, nominal_progress=[path])
+    (study,) = dev["progress"]
+    assert study["labels"] == ["First pass", "Last save"] and study["seeds"] == [1, 2, 3]
+    times = {r["run"]: r for r in group["speed"]}
+    data = study["all"]
+    assert data["clips"] == 129514 and data["common"] == 129511
+    assert data["mpjpe_mm"] == pytest.approx([21.65313181, 19.83375204])
+    assert data["root_xy_cm"] == pytest.approx([7.71067772, 5.50524503])
+    assert data["minimum_mm"] == {"1": [22628, 1321], "2": [10914, 308], "5": [3016, 23]}
+    assert (data["always_better"], data["always_worse"]) == (45089, 5348)
+    for i, t in enumerate((861.5174006, 750.84157457, 750.50861957)):
+        name = f"mimicnow-budget30-s{i + 1}"
+        assert times[name]["time_to_coverage_s"] == study["times"][i][0] == pytest.approx(t)
+        pair = group["conditions"]["after_coverage"][name]
+        lost = (0, 0, 3)[i]
+        assert pair["lost"] == lost and pair["common"] == 129514 - lost
+        trial = data["runs"][i]
+        assert trial["failed"] == [0, lost]
+        assert trial["directions"] == [(81171, 106365, 80493)[i], 0, (48340, 23146, 49018)[i]]
+        assert 0 <= pair["better"] - trial["directions"][0] <= pair["common"] - data["common"]
+        assert 0 <= pair["worse"] - trial["directions"][2] <= pair["common"] - data["common"]
+        if lost:
+            for metric in ("mpjpe_mm", "root_xy_cm"):
+                assert trial[metric] == pytest.approx(pair[metric])
 
 
 def test_budget30_first_pass_is_distinct_from_the_nominal_quality_gain_at_the_last_save():
@@ -460,7 +526,17 @@ def test_xmimic_vs_mimicnow_uses_both_directions_and_common_contacts(recipe):
     records = group["conditions"]["decision_inputs"]
     index = next(i for i, s in enumerate(records) if s["methods"] == ["mimicnow", "xmimic"])
     forward, reverse = group["pair_checks"][index]
-    assert forward["majority_improvements"] == ["foot_slide_cm_s", "mpjpe_mm"]
+    expected = ["foot_slide_cm_s", "mpjpe_mm"]
+    if recipe == "budget30":
+        expected.append("speed")
+        times = {x["run"]: x for x in group["speed"]}
+        for seed, gap in zip(forward["seeds"], (800.41, 637.86, 662.81), strict=True):
+            first, second = (times[f"{method}-budget30-s{seed['seed']}"] for method in ("xmimic", "mimicnow"))
+            delta = second["time_to_coverage_s"] - first["time_to_coverage_s"]
+            assert round(delta, 2) == gap
+            assert delta > max(r["resolution_s"] for r in (first, second))
+            assert "speed" in seed["improved"]
+    assert forward["majority_improvements"] == expected
     assert reverse["majority_improvements"] == ["delay20", "dr"]
     assert forward["eligible"] is (recipe == "budget30")
     assert reverse["eligible"] is False

@@ -3,6 +3,8 @@
 Open [the explorer](index.html) in a local browser to filter results.
 For the numbers behind a chart, start with the question below. Each
 report links to its aggregates and explains how the motions were selected.
+The [first release audit](../docs/initial-results.md) checks which results
+carried over when the comparison expanded to four trackers.
 
 ## Choose a controller
 
@@ -11,10 +13,11 @@ report links to its aggregates and explains how the motions were selected.
 | How soon did a saved policy finish every motion? | [Official recipes](official_g1_v1/) · [Speedrun CSV](official_g1_v1/comparison/speedrun.csv) | All 129,514 BONES motions for a pass. One counterexample rules out a perfect score. |
 | Which final policies meet my time, error and failure limits? | [Budget30](budget30_g1_v1/) · [Fixed-budget CSV](budget30_g1_v1/comparison/fixed_budget.csv) | All 129,514 motions per condition, using the last eligible save by 1,800 seconds |
 | What improved after the first complete pass? | [Budget30 example](budget30_g1_v1/#what-did-xmimic-gain-after-full-coverage) · [Training gains](index.html#dev/bones129k/budget30/comparison/nominal/failed/gains) · [Protocol](../docs/after-coverage.md) | First certified pass and last save in the same run. Count new failures on all motions and compare nominal errors on shared successes. |
+| Do the same motions improve for two trackers? | [Joint counts](index.html#dev/bones129k/budget30/comparison/nominal/failed/sharedGains) · [Analysis](../docs/after-coverage.md#do-the-same-motions-improve-for-two-trackers) | Match XMimic and MimicNow on motions completed by all twelve policies. Require the selected change in each of the three seeds. |
 | Did training longer recover the same motions it lost? | [Official and Budget30 pairs](g1_recipe_pairs_v1/) | One method and seed at a time. Errors use motions both policies finish. |
 | Which changes repeat across seeds? | [Six-policy comparison](g1_recipe_pairs_v1/#do-the-same-motions-improve-each-time) | Motions completed by both recipes in all three seeds, with separate counts for lost and recovered motions |
 | Do XMimic regressions repeat with new perturbations? | [Dynamics study](../docs/recipe-dynamics.md#results) | Six policies on 1,075 matched pairs, with one repeated draw and three new draws |
-| Which randomized failures does a fixed delay miss? | [Official](official_g1_v1/#which-failures-would-a-fixed-delay-test-miss) · [Counting rules](../docs/stress-overlap.md) | Nominal successes tested under both perturbations, counted per policy or per distinct motion |
+| Which randomized failures does a fixed delay miss? | [Official](official_g1_v1/#which-failures-would-a-fixed-delay-test-miss) · [Budget30](budget30_g1_v1/#which-failures-would-a-fixed-delay-test-miss) · [Counting rules](../docs/stress-overlap.md) | Nominal successes tested under both perturbations, counted per policy or per distinct motion |
 | Does the same method track both pose and root more closely? | [Official](official_g1_v1/#when-do-pose-and-root-accuracy-disagree) · [Budget30](budget30_g1_v1/#two-methods-at-the-same-budget) | The same motions completed by both methods at all three seeds, for one replay condition at a time |
 | Does a larger training set help on unseen recordings? | [Motion scaling](scaling_g1_v1/) · [Explorer](index.html#scaling) | The same 296 held-out motions across training sets |
 | How does the robot change the outcome? | [G1, H2 and A3](../docs/paired304k.md) · [Explorer](index.html#morph) | 296 matched intervals at each robot’s retargeted duration and at G1 duration |

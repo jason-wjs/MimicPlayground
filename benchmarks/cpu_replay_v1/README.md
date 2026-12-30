@@ -337,11 +337,13 @@ See the [replay commands](../../docs/queue.md#check-a-counterexample-in-its-full
 
 #### Did each early exclusion before a BONES pass hold up?
 
-For the [first seven certified passes](batch-context/bones-before.json),
-**all 73 earlier subset exclusions reproduced**. The first selected
+For nine certified passes, **all 120 earlier subset exclusions
+reproduced**. The [first seven checks](batch-context/bones-before.json)
+are joined by MimicNow Budget30 [seed 2](batch-context/bones-mn-s2.json)
+and [seed 3](batch-context/bones-mn-s3.json). The first selected
 batch at each save contained at least one previously failing motion
-that failed again. Five saves had just one such candidate. Two other
-earlier saves already had complete nominal replays and needed no check.
+that failed again. Seven saves had just one such candidate. Three
+earlier saves already had complete nominal replays when checked.
 
 | Recipe | Policy | First passing save | Subset saves checked | Failure candidates | Tested | Failed again | Control steps |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -352,11 +354,13 @@ earlier saves already had complete nominal replays and needed no check.
 | Budget30 | XMimic 2 | 4 | 2 | 17 | 4 | 4 | 46,141 |
 | Budget30 | XMimic 3 | 3 | 1 | 17 | 2 | 2 | 22,004 |
 | Budget30 | MimicNow 1 | 28 | 27 | 2,822 | 29 | 29 | 441,986 |
+| Budget30 | MimicNow 2 | 25 | 23 | 2,731 | 31 | 31 | 305,198 |
+| Budget30 | MimicNow 3 | 25 | 24 | 2,922 | 29 | 29 | 318,964 |
 
 A candidate is one previously failed motion at one save. We repeated
-98 of the 6,866 candidates. The other 6,768 remain untested in their
-full batches. Including neighboring motions, the check used 7,008
-rollouts and 1,247,675 control steps. All 73 saves had at least one
+158 of the 12,519 candidates. The other 12,361 were outside the
+selected batches. Including neighbors, the check used 11,520
+rollouts and 1,871,837 control steps. All 120 saves had at least one
 older evidence file without evaluator hashes or a NumPy version.
 The new runs record the evaluator hashes. They independently verify
 exclusions at **100%** only. These counts cannot establish the full
