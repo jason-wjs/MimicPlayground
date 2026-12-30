@@ -13,6 +13,7 @@ from .diagnostics import benchmark_inputs
 from .evaluate import selection
 from .failure_timing import SOURCES
 from .nominations import _failure, valid_digest
+from .recipe_consistency import MINIMUM_MM
 
 
 def _means(values):
@@ -59,6 +60,13 @@ def population(failed, measurements):
         "initial_failure_counts": np.bincount(failed[:, 0].sum(axis=0), minlength=seeds + 1).tolist(),
         "always_better": int((changes < 0).all(axis=(0, 1)).sum()),
         "always_worse": int((changes > 0).all(axis=(0, 1)).sum()),
+        "minimum_mm": {
+            str(k): [
+                int((changes <= -k).all(axis=(0, 1)).sum()),
+                int((changes >= k).all(axis=(0, 1)).sum()),
+            ]
+            for k in MINIMUM_MM
+        },
         "better_seed_counts": np.bincount(
             (changes < 0).all(axis=1).sum(axis=0), minlength=seeds + 1
         ).tolist(),

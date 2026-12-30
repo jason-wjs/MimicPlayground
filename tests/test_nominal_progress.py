@@ -46,6 +46,23 @@ def test_an_error_fraction_uses_the_same_motions_for_all_saves_and_seeds():
     assert result["first_fraction"] != pytest.approx(sum(r["first_fraction"] for r in result["runs"]) / 3)
 
 
+def test_minimum_size_applies_to_every_seed_and_interval_only_on_shared_completions():
+    failures = np.zeros((3, 3, 7), bool)
+    failures[0, 1, -1] = True
+    values = np.zeros((*failures.shape, 2))
+    values[..., 0] = 20 + np.arange(3)[:, None] * np.array([-5, -2, -1, 1, 2, 5, 6])
+    values[1, 0, 2, 0] -= 0.01
+    values[2, 2, 5, 0] -= 1
+    all_three = progress.population(failures, values)
+    assert all_three["minimum_mm"] == {"1": [2, 3], "2": [2, 2], "5": [1, 0]}
+    assert all_three["always_better"] == all_three["always_worse"] == 3
+    first_two = progress.population(failures[:, :2], values[:, :2])
+    assert first_two["minimum_mm"]["5"] == [1, 1]
+    assert first_two["minimum_mm"]["1"] == [2, 3]
+    failures[0, 1, :] = True
+    assert progress.population(failures, values)["minimum_mm"] == {"1": [0, 0], "2": [0, 0], "5": [0, 0]}
+
+
 @pytest.mark.parametrize(
     "values,expected", [([7, 5, 6], 2), ([7, 8, 6], -1), ([7, 5, 7], None), ([7, 5, 8], None)]
 )

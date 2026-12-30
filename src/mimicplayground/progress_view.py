@@ -8,6 +8,7 @@ from .catalog import FULL, for_scope
 from .compare import RULES, read
 from .failure_timing import ENVIRONMENT, SOURCES
 from .nominations import valid_digest
+from .recipe_consistency import MINIMUM_MM
 
 METRICS = ("mpjpe_mm", "root_xy_cm")
 HASHES = ("checkpoint_sha256", "policy_sha256")
@@ -52,6 +53,7 @@ def _population(data, sizes, clips):
     _check(
         data.keys()
         == measures
+        | ({"minimum_mm"} if "minimum_mm" in data else set())
         | {
             "clips",
             "common",
@@ -71,6 +73,15 @@ def _population(data, sizes, clips):
     _check(sum(initial) == clips and sum(better) == n and better[-1] == _count(data["always_better"]))
     _check(n <= initial[0] and worse <= better[0])
     counts = [n, *initial, *better, worse]
+    if "minimum_mm" in data:
+        minimum = data["minimum_mm"]
+        _check(minimum.keys() == set(map(str, MINIMUM_MM)))
+        previous = better[-1], worse
+        for k in MINIMUM_MM:
+            pair = _vector(minimum[str(k)], 2)
+            _check(all(a <= b for a, b in zip(pair, previous, strict=True)))
+            counts.extend(pair)
+            previous = pair
     sums, lower, higher, first = [], [], [], []
     total_lost = 0
     for run in data["runs"]:

@@ -132,6 +132,10 @@ def test_partial_seed_three_points_and_no_common_motions(tmp_path):
     flags[0, 0, 0] = True
     data["all"] = population(flags, values)
     assert check()["first_fraction"] == 2
+    data["all"]["minimum_mm"]["2"] = [1, 0]
+    with pytest.raises(ValueError):
+        check()
+    data["all"] = population(flags, values)
     data["all"]["first_fraction"] = 1
     with pytest.raises(ValueError):
         check()

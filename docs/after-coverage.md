@@ -206,6 +206,16 @@ uses the same 129,514 motions for all six policies. Open
 to see the overlap across seeds. Filtering to a single seed keeps
 the same shared motions so that the displayed errors stay comparable.
 
+After examining agreement on direction in the six-policy comparison,
+we added a magnitude check. Use the same 1, 2 and 5 mm thresholds as
+the [recipe study](../benchmarks/g1_recipe_pairs_v1/#do-the-same-motions-improve-each-time).
+At each threshold the two counts in `minimum_mm` give decreases and
+increases in MPJPE. Require at least that change in the same direction
+in **every seed and on every transition**. For three saves, a large net
+improvement can miss the threshold in one of the two intervals.
+Only shared completions are eligible. Counts for different thresholds
+overlap and should never be summed.
+
 For a single seed on Full-323K, use one `--series`. When the two
 policies come from separate training runs, use the Official and
 Budget30 last saves in that order. For a comparison within one
