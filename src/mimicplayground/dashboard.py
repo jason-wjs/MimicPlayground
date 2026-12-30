@@ -324,12 +324,18 @@ def load_group(path, *, ranked=None):
         if source
     }
     diagnostic = folder.with_name(folder.name + "-pose-tail.json")
-    if diagnostic.is_file():
+    sensitivity = folder.with_name(folder.name + "-pose-target.json")
+    if diagnostic.is_file() or sensitivity.is_file():
         from . import pose_tail_view
 
         try:
-            panel["pose_tail"] = pose_tail_view.checked(read(diagnostic), panel, local, comparisons)
-        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            tail = read(diagnostic)
+            panel["pose_tail"] = pose_tail_view.checked(tail, panel, local, comparisons)
+            if sensitivity.is_file():
+                from . import pose_target_view
+
+                panel["pose_target"] = pose_target_view.checked(read(sensitivity), tail)
+        except (AttributeError, FileNotFoundError, KeyError, TypeError, ValueError, OverflowError) as exc:
             raise ValueError(f"Invalid pose tail data in {diagnostic}") from exc
     if ranked is not None:
         ranked.update(local)

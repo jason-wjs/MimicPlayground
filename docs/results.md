@@ -925,6 +925,14 @@ The optional `comparison-pose-tail.json` next to `comparison.json`
 must match all six final policies, the paired P95 results and the
 shared completion counts. See the [study and reproduction command](pose-tail.md).
 
+The [P95 limit](../benchmarks/index.html#board/bones129k/budget30/comparison/robust/poseTarget)
+view changes the errors in one starting-height range while holding
+each seed's shared completions fixed. Select a reduction to see which
+seeds would meet the 5% allowance. The lower table gives separate
+minimum counts and uniform reductions. The optional
+`comparison-pose-target.json` requires the matching tail study.
+These [hypothetical changes](pose-target.md#results) do not affect rankings.
+
 ### Compare two methods on six final policies
 
 In **Robustness**, choose a method pair and a replay condition under

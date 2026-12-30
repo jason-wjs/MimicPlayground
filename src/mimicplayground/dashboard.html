@@ -366,8 +366,12 @@ tbody tr[data-selected=true]{background:var(--wash)}
   #orderSummary :is(th,td){padding:8px 3px;font-size:clamp(10px,3.3vw,13px)}
 }
 :is(#methodPairBlock,#poseTail){border-top:1px solid var(--rule);margin-top:24px;padding-top:6px}
-#poseTail :is(td,th){overflow-wrap:anywhere}
-#poseTail .stacked{min-width:min(172px,100%);grid-template-columns:minmax(0,1fr)}
+:is(#poseTail,#poseTarget) :is(td,th){overflow-wrap:anywhere}
+:is(#poseTail,#poseTarget) .stacked{min-width:min(172px,100%);grid-template-columns:minmax(0,1fr)}
+#poseTarget .stacked{max-width:100%}
+#poseTarget select{min-width:0;width:100%}
+#poseTarget .grid{margin:12px 0}
+#poseTarget td:last-child{font-weight:650}
 #poseTail .measure{margin:6px 0 0}
 #poseTail td:last-child{font-weight:650}
 #poseTail tr[data-focus] .measure div{background:var(--c1)}
@@ -701,6 +705,41 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
       </div>
       <p>The group rate includes all shared completions in the denominator. The bars in both tables run from 0 to 100%. This check excludes falls and has no effect on rankings.</p>
     </div>
+    <details id="poseTarget" class="compactScores" hidden>
+      <summary>Could improving low starts close the P95 gap?</summary>
+      <p id="poseTargetSample"></p>
+      <div class="axis">
+        <label class="stacked">Starting pelvis height<select id="poseRegion">
+          <option value="below75">Below 0.75 m</option>
+          <option value="below55">Below 0.55 m</option>
+          <option value="all">All heights</option>
+        </select></label>
+        <label class="stacked">Hypothetical change<select id="poseChange">
+          <option value="best_pair_mm">Use the lower error of the pair</option>
+          <option value="1">Subtract 1 mm</option>
+          <option value="2">Subtract 2 mm</option>
+          <option value="5">Subtract 5 mm</option>
+          <option value="10">Subtract 10 mm</option>
+          <option value="zero_mm">Set error to zero</option>
+        </select></label>
+      </div>
+      <p id="poseScenario" aria-live="polite"></p>
+      <div class="grid">
+        <table aria-label="Observed and hypothetical paired local MPJPE P95 in millimeters">
+          <thead><tr><th>Seed</th><th>Measured (mm)</th><th>Limit (mm)</th><th>What if (mm)</th><th>Within limit</th></tr></thead>
+          <tbody id="poseLimits"></tbody>
+        </table>
+      </div>
+      <h4>How much would have to change?</h4>
+      <p>For each seed, count the fewest motions that could suffice if their largest errors fell to zero. Independently, find the smallest subtraction in 0.1 mm steps applied to every selected error, with a floor of zero. A dash means even zeroing the entire group falls short.</p>
+      <div class="grid">
+        <table aria-label="Smallest changes sufficient to meet each P95 limit in the selected height range">
+          <thead><tr><th>Seed</th><th>Shared completions</th><th>Selected</th><th>Fewest motions</th><th>Uniform cut (mm)</th></tr></thead>
+          <tbody id="poseCuts"></tbody>
+        </table>
+      </div>
+      <p>These calculations keep all other errors and the set of completed motions fixed. The two methods cannot choose between measurements at runtime. Scores and recommendations stay unchanged.</p>
+    </details>
     <div id="methodPairBlock" hidden>
       <h3>Does the same method track both pose and root more closely?</h3>
       <p>Compare the two methods on the motions their six final policies all completed. The selectors use all three paired seeds, even when one seed is on display. Other methods cannot change the sample.</p>
@@ -2449,6 +2488,40 @@ function poseTailTable(list,data){
   }
   ref.onchange=which.onchange=split.onchange=draw;draw();
 }
+function poseTargetTable(g){
+  const box=get("poseTarget"),rows=g.pose_target;
+  box.hidden=get("poseTail").hidden||!rows;
+  if(box.hidden)return;
+  const [a,b]=g.pose_tail.methods.map(display);
+  const region=get("poseRegion"),change=get("poseChange");
+  const limits=get("poseLimits"),cuts=get("poseCuts");
+  text("poseTargetSample","Each seed uses the nominal motions completed by both "+a+" and "+b+
+    " in that seed. Change only "+a+" errors in the selected group. Compare the new local MPJPE P95 over the full pair with 105% of "+b+
+    "’s measured P95. This check always uses all three seeds, regardless of the threshold above.");
+  function record(body,seed,cells,labels){
+    const tr=node("tr",body);
+    node("th",tr,"Seed "+seed).scope="row";
+    cells.forEach((cell,i)=>{node("td",tr,cell).dataset.label=labels[i]});
+  }
+  function draw(){
+    const shift=["1","2","5","10"].indexOf(change.value);
+    limits.replaceChildren();cuts.replaceChildren();
+    let passes=0;
+    rows.forEach(({seed,common,groups,limit_mm},i)=>{
+      const observed=g.pose_tail.p95_mm[i][0];
+      const s=groups[region.value],q=shift<0?s[change.value]:s.shifts_mm[shift];
+      const pass=q<=limit_mm;
+      if(pass)passes++;
+      record(limits,seed,[fmt(observed,2),fmt(limit_mm,2),fmt(q,2),pass?"Yes":"No"],
+        ["Measured","Limit","What if","Within"]);
+      record(cuts,seed,[fmt(common),fmt(s.selected),s.minimum?fmt(s.minimum.amount):"—",
+        s.uniform?fmt(s.uniform.amount/10,1):"—"],["Shared","Selected","Fewest","Cut (mm)"]);
+    });
+    text("poseScenario",passes+" of "+rows.length+" seeds would meet the P95 limit. Comparisons use unrounded values. All errors are in mm.");
+  }
+  region.onchange=change.onchange=draw;draw();
+}
+
 function methodPairTable(list,pairs=[]){
   const visible=new Set(list.map(r=>r.method));
   const shown=pairs.filter(p=>p.methods.every(m=>visible.has(m)));
@@ -2491,7 +2564,7 @@ function methodPairTable(list,pairs=[]){
 const conditionSections=new Map([
   ["conditions","Losses and recoveries"],["stress","Overlap of stress tests"],
   ["seedRepeat","Across seeds"],["nablaOrder","NablaMimic sampling"],
-  ["poseTail","High pose error"],["methodPairBlock","Compare trackers"]
+  ["poseTail","High pose error"],["poseTarget","P95 limit"],["methodPairBlock","Compare trackers"]
 ]);
 function conditionTable(list){
   const g=current(),d=g.conditions,section=get("conditions");
@@ -2505,6 +2578,7 @@ function conditionTable(list){
   seedRepeats(list,d.repeatability);
   orderTable(list,g);
   poseTailTable(list,g.pose_tail);
+  poseTargetTable(g);
   methodPairTable(list,d.method_pairs);
   for(const [key,label] of conditionSections){
     if(get(key).hidden)continue;
@@ -2614,6 +2688,7 @@ function followLink(){
         get("viewError").scrollIntoView({block:"center"});
         return;
       }
+      if(target.tagName==="DETAILS")target.open=true;
       target.tabIndex=-1;target.focus({preventScroll:true});
       target.scrollIntoView({block:"start"});
       return;

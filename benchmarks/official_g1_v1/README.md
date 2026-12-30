@@ -53,6 +53,11 @@ alone in at least one seed. Of those, 4,309 repeated in another seed
 (70.3%). See the [interactive breakdown](../index.html#board/bones129k/official/comparison/robust/poseTail)
 and the [fixed 25 mm check](../../docs/pose-tail.md#results).
 
+For starts below 0.75 m, even taking the smaller error of the pair
+on each motion would meet the P95 limit in just one seed. See the
+[sensitivity study](../../docs/pose-target.md#results) or
+[change the assumptions](../index.html#board/bones129k/official/comparison/robust/poseTarget).
+
 In seed 1, XMimic first completed the entire library at 52.11 seconds.
 Its final checkpoint reached 100% nominal coverage, including 131 clips
 that PartyMimic failed. On the 129,383 motions both completed, local MPJPE

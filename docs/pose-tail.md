@@ -118,6 +118,13 @@ about the broader population.
 | Official | 10 to <20 s | 18,112 | 402 | 2.22% | 423 | 2.34% |
 | Official | 20 s or more | 3,527 | 81 | 2.30% | 85 | 2.41% |
 
+## Can reducing these errors close the gap?
+
+The [P95 sensitivity study](pose-target.md#results) goes back to
+each pair's full shared completion set and applies the 5% allowance.
+It estimates how many motions would have to improve and how large
+a uniform cut in error would need to be.
+
 ## Reproduce the counts
 
 Each public [Budget30](../benchmarks/budget30_g1_v1/comparison-pose-tail.json)

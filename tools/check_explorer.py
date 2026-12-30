@@ -7,6 +7,49 @@ from pathlib import Path
 from statistics import mean, median
 
 
+def check_pose_target(page, group, layout):
+    rows = group.get("pose_target")
+    panel = page.locator("#poseTarget")
+    assert panel.is_visible() == bool(rows)
+    if not rows:
+        return
+    if not panel.evaluate("element=>element.open"):
+        panel.locator("summary").click()
+    observed = group["pose_tail"]["p95_mm"]
+
+    def cells(body, index):
+        return panel.locator(f"#{body} tr").nth(index).locator("td").all_text_contents()
+
+    shifts = ("1", "2", "5", "10")
+    for key in ("all", "below55", "below75"):
+        page.locator("#poseRegion").select_option(key)
+        for i, row in enumerate(rows):
+            target = row["groups"][key]
+            assert cells("poseCuts", i) == [
+                f"{row['common']:,}",
+                f"{target['selected']:,}",
+                f"{target['minimum']['amount']:,}" if target["minimum"] else "—",
+                f"{target['uniform']['amount'] / 10:.1f}" if target["uniform"] else "—",
+            ]
+        for change in (*shifts, "zero_mm", "best_pair_mm"):
+            panel.locator("#poseChange").select_option(change)
+            passes = 0
+            for i, row in enumerate(rows):
+                target = row["groups"][key]
+                q = target["shifts_mm"][shifts.index(change)] if change in shifts else target[change]
+                ok = q <= row["limit_mm"]
+                passes += ok
+                assert cells("poseLimits", i) == [
+                    f"{observed[i][0]:.2f}",
+                    f"{row['limit_mm']:.2f}",
+                    f"{q:.2f}",
+                    "Yes" if ok else "No",
+                ]
+            assert panel.locator("#poseScenario").inner_text().startswith(f"{passes} of {len(rows)} seeds")
+        layout()
+    panel.locator("summary").click()
+
+
 def check_pose_tail(page, data, layout):
     assert page.locator("#poseTail").is_visible() == bool(data)
     if not data:
@@ -250,7 +293,15 @@ def check_view_links(page, source, groups):
         page.wait_for_function("i=>document.getElementById('group').value===String(i)", arg=i)
         nav = page.locator("#conditionLinks")
         nav.wait_for()
-        for target in ("conditions", "stress", "seedRepeat", "nablaOrder", "poseTail", "methodPairBlock"):
+        for target in (
+            "conditions",
+            "stress",
+            "seedRepeat",
+            "nablaOrder",
+            "poseTail",
+            "poseTarget",
+            "methodPairBlock",
+        ):
             route = start + "/" + target
             item = nav.locator(f"a[href='{route}']")
             panel = page.locator("#" + target)
@@ -259,6 +310,8 @@ def check_view_links(page, source, groups):
                 continue
             page.goto(source.as_uri() + route)
             page.wait_for_function("id=>document.activeElement.id===id", arg=target)
+            if target == "poseTarget":
+                assert panel.evaluate("el=>el.open")
             assert panel.evaluate("el=>Math.abs(el.getBoundingClientRect().top)<innerHeight")
             assert not page.locator("#viewError").is_visible()
         page.locator('[data-view="trade"]').click()
@@ -970,11 +1023,15 @@ def check(page, source, width):
             assert order.is_visible() == bool(access and "nablamimic" in methods)
             pose = group.get("pose_tail")
             assert page.locator("#poseTail").is_visible() == bool(pose and set(pose["methods"]) <= methods)
+            assert page.locator("#poseTarget").is_visible() == bool(
+                group.get("pose_target") and set(pose["methods"]) <= methods
+            )
             pairs = [q for q in detail.get("method_pairs", []) if set(q["methods"]) <= methods]
             assert page.locator("#methodPairBlock").is_visible() == bool(pairs)
             budget.fill("")
             check_stress(page, detail, policies, layout)
             check_pose_tail(page, pose, layout)
+            check_pose_target(page, group, layout)
             assert order.is_visible() == bool(access)
             if access:
                 for condition in ("dr", "delay20", "nominal"):

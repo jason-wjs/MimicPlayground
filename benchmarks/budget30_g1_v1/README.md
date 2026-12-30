@@ -377,6 +377,11 @@ these, 2,146 started below 0.75 m. See [repeated errors by height and duration](
 or [read the counts](../../docs/pose-tail.md#results). This check
 excludes falls and has no effect on the recommendation.
 
+In a [sensitivity check](../../docs/pose-target.md#results), reducing
+XMimic's local error by 5 mm on all starts below 0.75 m would bring
+P95 within the limit in every seed. [Try other reductions](../index.html#board/bones129k/budget30/comparison/robust/poseTarget)
+on those same shared completions. These changes are hypothetical.
+
 ### Does XMimic qualify against NablaMimic?
 
 **Yes, on BONES Budget30.** The [paired decision](comparison/conditions.json)
