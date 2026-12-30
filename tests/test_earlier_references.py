@@ -1,0 +1,77 @@
+"""Exercise both choices of reference on exactly the same completed motions."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from mimicplayground import recipe_strata
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools import earlier_references as study
+
+
+def test_threshold_is_required_against_both_references_and_in_every_seed():
+    failed = np.zeros((3, 3, 10), bool)
+    failed[0, 0, 0] = failed[1, 1, 1] = failed[2, 2, 2] = True
+    errors = np.full((*failed.shape, 2), 10.0)
+    # First five rise by at least 5 mm. The next five fall by 5 mm.
+    errors[:, 2, :5, 0] += 5
+    errors[:, 2, 5:, 0] -= 5
+    errors[0, 0, 3, 0] += 0.1
+    errors[1, 1, 5, 0] -= 2
+    errors[:, 2, 4, 1] -= 1
+    errors[:, 2, 6, 1] += 1
+    errors[:, 2, 7, 1] -= 1
+    errors[0, 0, 7, 1] = 9
+    errors[:, 2, 8, 1] -= 2
+    indices = np.array([0] * 5 + [15] * 5)
+    result = study.summarize(failed, errors, indices)
+    assert result["common"] == 7
+    assert result["official"]["common"] == result["first_pass"]["common"] == 8
+    assert result["official"]["minimum_mm"]["5"] == [5, 2]
+    assert result["first_pass"]["minimum_mm"]["5"] == [4, 3]
+    assert result["both"] == {"1": [5, 2], "2": [5, 2], "5": [4, 1]}
+    assert result["root_direction"] == {"lower_mpjpe": [1, 2, 1], "higher_mpjpe": [1, 0, 0]}
+    by_height = recipe_strata.margins(result["duration_height"])["height"]
+    assert by_height[0] == [5, 2, 0, 1]
+    assert by_height[3] == [5, 5, 4, 0]
+
+
+def test_empty_population_has_no_improvement_in_either_direction():
+    flags = np.ones((3, 3, 2), bool)
+    result = study.summarize(flags, np.zeros((*flags.shape, 2)), np.zeros(2, int))
+    assert not result["common"] and result["both"]["5"] == [0, 0]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "stage",
+        "seconds",
+        "checkpoint_sha256",
+        "policy_sha256",
+        "recipe",
+        "seed",
+        "failed",
+        "method",
+        "save",
+        "saves",
+    ],
+)
+def test_different_save_or_number_of_failures_cannot_reuse_a_report(bad):
+    policy = {"method": "xmimic", "seed": 2, "recipe": "budget30", "failed": 0, "seconds": 50}
+    manifest = {"runs": {"this": {"checkpoint_sha256": "c" * 64, "policy_sha256": "p" * 64}}}
+    proof = manifest["runs"]["this"]
+    row = policy | {"run": "this"}
+    stamp = (
+        {k: row[k] for k in ("method", "seed", "recipe", "seconds")}
+        | proof
+        | {"stage": "final", "save": 6, "saves": 6}
+    )
+    study.require_policy(stamp, 0, (manifest, row, proof), False)
+    if bad != "failed":
+        stamp[bad] = 4
+    with pytest.raises(ValueError):
+        study.require_policy(stamp, int(bad == "failed"), (manifest, row, proof), False)

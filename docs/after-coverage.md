@@ -117,6 +117,48 @@ IDs to count repeated errors. At update 600, compare the two witness
 failure sets from seeds 1 and 3 the same way. Publish only the counts.
 This retrospective check does not change the preselected lower bound.
 
+## Does the choice of earlier policy change the conclusion?
+
+This exploratory XMimic check follows the six-policy analyses on
+BONES. We saw 36 motions with at least 5 mm more local MPJPE in
+each seed from the first Budget30 pass to its last save. Using the
+Official final policies as the earlier reference gave 38. We specified
+this check before looking at the overlap. The final Budget30 policies
+are shared, so this is a sensitivity check on the reference choice.
+
+Use the nine complete nominal replays for the two earlier policies
+and the Budget30 last save at seeds 1, 2 and 3. First reproduce each
+six-policy comparison on its own shared successes. For the comparison
+across both references, restrict to motions completed by all nine.
+
+- Count the same motions with at least **5 mm more** MPJPE against
+  both references, separately requiring the threshold in all three
+  seeds. Repeat for decreases and at 1 and 2 mm.
+- Among the 5 mm changes that persist against both references,
+  count how often horizontal root error also fell in every comparison,
+  rose in every comparison or had a mixed direction or a tie.
+- Use the [existing duration and starting height groups](../benchmarks/g1_recipe_pairs_v1/#where-do-the-5-mm-changes-occur)
+  for the 5 mm counts. Distinguish the eligible population from the
+  population before exclusions. Report counts for sparse cells.
+
+The first pass depends on replay outcomes. The Official comparison
+changes the training run as well as the stopping rule. Agreement
+cannot establish why training helped or hurt a particular motion.
+
+To reproduce from private records, set `O1`, `O2`, `O3` to the Official
+XMimic runs and `X1`, `X2`, `X3` to the matching Budget30 runs. Use the
+comparison files and their adjacent report directories. The first-pass
+times and both policy digests must match the published evidence.
+
+```bash
+.venv/bin/python tools/earlier_references.py --method xmimic --store "$BONES_STORE" \
+  --reports benchmarks/{official,budget30}_g1_v1/comparison.json \
+  --series "$O1/eval/ckpt_001150.npz/final" "$X1/eval/ckpt_001200.npz/nominal" "$X1/eval/ckpt_042000.npz/final" \
+  --series "$O2/eval/ckpt_001150.npz/final" "$X2/eval/ckpt_002400.npz/nominal" "$X2/eval/ckpt_042000.npz/final" \
+  --series "$O3/eval/ckpt_001150.npz/final" "$X3/eval/ckpt_001800.npz/nominal" "$X3/eval/ckpt_040800.npz/final" \
+  --out runs/xm-earlier-references.json
+```
+
 ## How much accuracy is gained before full coverage?
 
 This follow-up uses the original BONES Budget30 XMimic runs. We
