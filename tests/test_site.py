@@ -4,7 +4,8 @@ import csv
 import re
 from statistics import median
 
-from tools.build_site import ASSETS, CREDIT, ROOT, build, chart, results
+from mimicplayground.dashboard import TRACKER_COLORS
+from tools.build_site import ASSETS, CREDIT, ROOT, build, chart, results, scatter
 
 
 def test_published_site(tmp_path):
@@ -29,7 +30,13 @@ def test_published_site(tmp_path):
     with (base / "speedrun.csv").open() as f:
         speed = {r["run"]: r for r in csv.DictReader(f)}
     assert len(fixed) == len(speed) == 3 * len(rows)
+    assert home.count('class="point"') == len(fixed)
+    assert home.count('class="point"') - home.split('<div class="untimed">')[1].count('class="point"') == sum(
+        row["t100_status"] == "certified" for row in speed.values()
+    )
     for r in fixed:
+        color = TRACKER_COLORS[r["method"]][0]
+        assert f"--tone:{color}" in home and color in explorer
         seeds = rows[r["method"].lower()]
         t, error, failed = seeds[int(r["seed"]) - 1]
         assert error == float(r["mpjpe_mm"]) and failed == int(r["failed"])
@@ -54,3 +61,20 @@ def test_no_markdown_links_to_html_source():
     paths = [ROOT / "README.md", *(ROOT / "docs").glob("*.md"), *(ROOT / "benchmarks").rglob("*.md")]
     for path in paths:
         assert not re.search(r"\]\((?:\.\./)?(?:benchmarks/)?index\.html", path.read_text()), path
+
+
+def test_overview_distinguishes_certification_and_final_failures():
+    seeds = [
+        ({"status": "certified", "seconds": 60}, 12.6, 3),
+        ({"status": "unresolved", "observed_s": 80}, 12.5, 0),
+        ({"status": "not_reached"}, 12.7, 217),
+    ]
+    rows = {"Tracker": seeds}
+    timed, untimed = scatter(rows).split('<div class="untimed">')
+    assert timed.count('class="point"') == 1
+    assert "seed 1 · 60.00 s · 12.60 mm · 3 final failures" in timed
+    assert untimed.count('class="point"') == 2
+    assert "seed 2 · unresolved" in untimed and "seed 3 · not reached" in untimed
+    table = chart(rows, "speed")
+    assert "1/3 certified" in table and "0–217" in table
+    assert "No qualifying tracker" in table

@@ -1079,7 +1079,8 @@ out of the release.
 After verifying the public release and rebuilding `benchmarks/index.html`,
 build the website from the same checkout. The homepage reads the three
 formal Budget30 seeds embedded in that explorer. The hosted explorer
-adds navigation and keeps the same deep links. Offline users can still
+adds navigation and keeps the same deep links. Both explorers start with the
+BONES Budget30 comparison when available. An explicit bookmark takes priority. Offline users can still
 open `benchmarks/index.html` directly.
 
 ```bash
@@ -1094,13 +1095,15 @@ for each release and push without force.
 ```bash
 publish=$(mktemp -d)
 git clone --single-branch --branch gh-pages https://github.com/jason-wjs/MimicPlayground.git "$publish"
-cp build/pages/{.nojekyll,index.html,explorer.html,style.css,g1.webp,UNITREE-LICENSE.txt} "$publish/"
-git -C "$publish" add -u
+cp build/pages/{.nojekyll,index.html,explorer.html,style.css,g1.webp,icon.svg,icon.png,social.jpg,UNITREE-LICENSE.txt} "$publish/"
+git -C "$publish" add .nojekyll index.html explorer.html style.css g1.webp icon.svg icon.png social.jpg UNITREE-LICENSE.txt
 git -C "$publish" commit -m "Publish leaderboard for $(git rev-parse --short HEAD)"
 git -C "$publish" push origin gh-pages
 ```
 
-The G1 sequence illustrates five hand-posed strides using the
+The G1 sequence shows a CPU MuJoCo replay of XMimic Budget30 seed 3 at
+its first certified pass (87.70 s). The five poses are 0.2 s apart.
+The rendering uses the
 [Unitree visual meshes](https://github.com/wangyenjen/MimicNow/tree/5b88138e0ceebb16f29b692da0d216090c216c86/data/g1_description)
-with additional visor and waist geometry. It is independent of scored rollouts.
+with a lit faceplate. Keep the motion data credit on both pages.
 Keep the [model license](../site/UNITREE-LICENSE.txt) with the illustration.
