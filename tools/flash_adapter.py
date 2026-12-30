@@ -256,6 +256,11 @@ def assets(store, *, smoke=False):
     return AssetSpec(backend="direct", motion_ref=torch.from_numpy(rows), motion_ends=ends)
 
 
+def next_checkpoint(elapsed):
+    """Allow one log interval and the atomic save before the next 30 s mark."""
+    return (int((elapsed + 4) // 30) + 1) * 30 - 4
+
+
 def run_flashsac(args, log, stream, started):
     from flashmimic.engine.runner import TrainingRunner
     from flashmimic.runtime import apply_runtime_config
@@ -280,7 +285,7 @@ def run_flashsac(args, log, stream, started):
         elapsed = time.monotonic() - started
         if elapsed >= next_save:
             save_ema(args.out / f"ckpt_{updates:06d}.pt", cfg.raw_config, learner, updates)
-            next_save = (int(elapsed // 30) + 1) * 30
+            next_save = next_checkpoint(elapsed)
 
     # The external observer owns the 1800 s cutoff, including startup and checkpoint I/O.
     runner = TrainingRunner(cfg, assets=data, on_log=on_log)
@@ -301,7 +306,7 @@ def train(args):
     args.method = os.environ["MPLAY_METHOD"]
     if Path.cwd() != REPO.resolve():
         raise ValueError("Use --repo external/FlashMimic")
-    started = time.monotonic()
+    started = float(os.environ["MPLAY_START_MONOTONIC"])
     args.out.mkdir()
     with (args.out / "train_log.csv").open("x", newline="") as stream:
         log = csv.writer(stream)

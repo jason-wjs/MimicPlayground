@@ -165,6 +165,8 @@ def monitor(cmd, root, out, env, budget):
     found = []
     with (out / "train.log").open("x") as log:
         start = time.monotonic()
+        if "MPLAY_METHOD" in env:
+            env = env | {"MPLAY_START_MONOTONIC": str(start)}
         proc = subprocess.Popen(
             cmd, cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
         )

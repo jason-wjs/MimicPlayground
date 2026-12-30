@@ -39,6 +39,8 @@ names are reserved. Only run scripts and checkpoints that you trust.
 
    The observer sets `MPLAY_METHOD` to the requested method ID, so one
    adapter can implement several named recipes without untracked overrides.
+   `MPLAY_START_MONOTONIC` exposes the observer's launch timestamp for
+   scheduling saves. Only the external receipt establishes eligibility.
    `--smoke` appends the same flag to the command and hides CUDA.
    For real runs, pin the checkout with `--repo`, ensure tracked files are clean,
    expose one H100 80 GB and use the fixed [training protocol](protocol.md).
@@ -236,6 +238,7 @@ the shared G1 actuators, limits and perturbations.
 The internal 30-minute schedule starts after setup. The outer observer includes
 imports, GPU transfer, startup and saves. A prepared cache records the source
 and reference digests. Copying or touching the reference triggers a rehash.
-The first logged update and subsequent 30-second boundaries trigger EMA saves. Check peak VRAM,
+The first logged update triggers an EMA save. Then the adapter aims for
+four seconds before each 30-second mark to allow for logging and I/O. Check peak VRAM,
 active clip count, save times, skip counts and replay parity in calibration
 before using seeds 1–3. No H100 throughput or score is established by smoke.

@@ -170,3 +170,10 @@ def test_verified_cache_does_not_hash_the_motion_table_twice(tmp_path, monkeypat
     monkeypatch.setattr(flash, "sha", track)
     flash.assets(store, smoke=True)
     assert "reference.npy" not in paths
+
+
+def test_leave_time_to_publish_before_each_budget():
+    assert flash.next_checkpoint(49.17) == 56
+    assert flash.next_checkpoint(56) == 86
+    assert flash.next_checkpoint(70.23) == 86
+    assert flash.next_checkpoint(1770.22) == 1796
