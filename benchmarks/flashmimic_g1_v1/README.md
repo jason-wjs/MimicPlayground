@@ -1,5 +1,53 @@
 # FlashMimic on BONES-129K
 
+## Sprint-88 at five training budgets
+
+We froze Sprint-88 after seed 0 and trained seeds 1–3 independently.
+Each run kept all 129,514 motions active on one H100 80 GB, with 60
+timely EMA saves and no skipped actor updates. The last saves reached
+disk at 1,796.49, 1,796.35 and 1,797.58 seconds, respectively.
+Each final policy passed the three-profile Quick controller check.
+
+| Budget (s) | Quick failures | Dev failures | Dev MPJPE (mm) | Mean Dev progress |
+|---:|---:|---:|---:|---:|
+| 60 | 31 / 31 / 31 | 499 / 498 / 500 | 125.89 | 20.47% |
+| 180 | 1 / 1 / 2 | 17 / 17 / 19 | 34.50 | 97.98% |
+| 300 | 1 / 0 / 1 | 18 / 16 / 17 | 28.43 | 98.03% |
+| 600 | 0 / 0 / 0 | 11 / 13 / 12 | 24.78 | 98.53% |
+| 1,800 | 0 / 0 / 0 | 1 / 1 / 3 | 12.57 | 99.91% |
+
+These are CPU MuJoCo nominal replays. Counts follow seed order.
+The last two columns show the median of the three per-seed means,
+including the executed part of each failed motion. The
+[per-seed data](formal.csv) include save times, updates, policy
+digests, 20 ms and randomized Dev results, and Screen at 1,800 s.
+
+On Screen the three policies missed 12, 14 and 15 motions. Their
+mean MPJPE on the same 4,070 successes was 12.08, 12.68 and 12.85 mm
+(1,475,399 control steps per policy). All three passed Quick by
+600 seconds. Quick alone cannot establish full-library coverage.
+
+### Finding counterexamples with MJWarp
+
+After training, we replayed all three final ONNX policies in
+[ordered MJWarp](../mjwarp_g1/) and froze 384 motions for fresh CPU
+replay. We ranked nominal failures by the number of policies that
+failed, breaking ties by duration and motion ID. The
+[candidate list](../../docs/queue.md#use-mjwarp-to-find-candidates-for-cpu-replay)
+is private. Its SHA-256 is
+`326ee60005aef4f8fac6a46a3dc8436babbbfdd577452c8ec2cd2fb627bffef6`.
+
+| Seed | GPU failed on the list | CPU failed on the list | Both | CPU only | GPU only |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 192 | 186 | 185 | 1 | 7 |
+| 2 | 289 | 285 | 276 | 9 | 13 |
+| 3 | 344 | 336 | 333 | 3 | 11 |
+
+Only CPU failures count toward v1. All three checks exceeded the
+129 failures allowed at 99.9%. The targeted subset cannot estimate
+library-wide failure rates. CPU witness batches used 96 motions and
+can differ from the original full-library batches.
+
 ## Choosing a recipe
 
 We chose **Sprint-88** for seeds 1–3. On the 4,096-motion screen it lost
