@@ -5,7 +5,7 @@ from statistics import median
 
 import pytest
 
-from mimicplayground import dashboard, research_view
+from mimicplayground import dashboard, replay_archive, research_view
 
 COHORTS = Path(__file__).resolve().parents[1] / "benchmarks/scaling_g1_v1/cohorts"
 
@@ -200,6 +200,27 @@ def test_training_inventory_separates_archived_runs_from_the_reservation():
         "runs": 144,
         "inventory_sha256": "f5507739fdbaaae1edc12d55728e0c50e5e7f009b5f69a834101509492427a9d",
     }
+
+
+@pytest.mark.parametrize(
+    "recipe,files,size,stages",
+    [
+        ("official", 2070, 22_888_706_639, 410),
+    ],
+)
+def test_bones_replay_inventory_covers_the_formal_training_ledgers(recipe, files, size, stages):
+    root = COHORTS.parents[1]
+    directory = root / f"{recipe}_g1_v1"
+    receipt = directory / "comparison-replays.json"
+    data = json.loads(receipt.read_bytes())
+    policies = json.loads((directory / "comparison/dataset_manifest.json").read_bytes())["runs"]
+    dev = json.loads((root / "g1_dev_v1/bones129k.json").read_bytes())["runs"]
+    formal = [r for r in dev if r["recipe"] == recipe and r["seed"] in (1, 2, 3)]
+    assert replay_archive.check_receipt(receipt, policies) == len(formal) == 12
+    assert data["checkpoints"] == sum(len(r["nominal_trace"]) for r in formal)
+    assert data["files"] == files and data["bytes"] == size and data["replays"] == stages
+    assert data["files"] == data["linked_files"] and data["copied_bytes"] == 0
+    assert data["stages"]["dev"] == data["runs"]
 
 
 def test_official_start_probe_keeps_the_matched_sample_and_one_repeated_failure():

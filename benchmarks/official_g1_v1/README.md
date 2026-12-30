@@ -19,6 +19,8 @@ The [frontier](comparison/pareto.json) requires complete nominal coverage.
 PartyMimic is the reference for the paired improvement checks. Each pair
 uses the motions completed by both policies for its error comparison.
 This comparison includes **12 final policies** from the formal seeds.
+The [replay inventory](comparison-replays.json) records the private inputs
+for all twelve. See [how to verify the snapshots](../compute_v1/#can-we-still-rebuild-the-cpu-results).
 
 ## Three-seed results
 

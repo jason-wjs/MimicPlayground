@@ -76,6 +76,10 @@ The command leaves the release untouched.
 The JSON output counts groups, final policies (`runs`), frontier points,
 matched histories (`verified_traces`) and baseline comparisons
 (`seed_pairs`). It includes the SHA-256 of the rebuilt explorer.
+The `replay_snapshots` count covers the final policies with a matching
+[private replay inventory](execution.md#verify-a-cohort-of-replay-snapshots).
+The public check compares policy identities and inventory totals.
+Run `audit-replays --expect` on private storage to check the file contents.
 Compare `verified_traces` with `runs` to see how many histories were
 available. A release may omit the optional development reports.
 

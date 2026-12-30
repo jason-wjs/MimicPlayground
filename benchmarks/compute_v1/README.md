@@ -98,3 +98,25 @@ accepts this inventory as `--expect`. It needs the same private training
 directories and can read them in any order. Evaluation outputs, data
 and toolchains are outside the training inventory. The public file
 contains counts, sizes and one aggregate fingerprint.
+
+## Can we still rebuild the CPU results?
+
+The [Official replay inventory](../official_g1_v1/comparison-replays.json)
+covers all twelve formal BONES runs. It records 289 timed saves and
+410 published replay stages across 2,070 files (21.32 GiB of logical
+content). The 14 final stages include two earlier saves. Only the
+twelve last eligible policies enter the fixed-budget comparison.
+
+The private snapshots link to existing files on persistent storage.
+Every file matched a fresh read of the source. These are views of the
+same bytes, so counting their size a second time would overstate the
+storage used. Retain their targets. Removing an original will break a
+linked snapshot. The training inventory above also overlaps with these
+files.
+
+The [verification procedure](../../docs/execution.md#verify-a-cohort-of-replay-snapshots)
+checks the private snapshots and the identities of the final policies.
+Rebuilding a paired latency result also uses the two guarded CPU trials
+per policy and the matching motion store. These external inputs must
+be kept separately. The public aggregate contains no motion identifiers,
+per-motion trajectories, weights or private paths.
