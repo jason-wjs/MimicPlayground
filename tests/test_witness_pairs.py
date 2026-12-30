@@ -17,8 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools import witness_pairs as study
 
 
-@pytest.fixture
-def example(tmp_path, monkeypatch):
+def make_witnesses(tmp_path, monkeypatch):
     run = tmp_path / "private-run"
     (run / "weights").mkdir(parents=True)
     xml = tmp_path / "robot.xml"
@@ -115,6 +114,9 @@ def example(tmp_path, monkeypatch):
             (out / "clips.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     save(run / "checkpoints.json", records)
     return run, xml, small, large
+
+
+example = pytest.fixture(make_witnesses)
 
 
 def test_counts_common_outcomes_separately_from_new_failures(example):

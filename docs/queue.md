@@ -80,6 +80,39 @@ the failure decision changed three times on the same motion at
 different checkpoints. Keep the original batch membership and order
 when verifying or resuming a score.
 
+### Check a counterexample in its full-library batch
+
+Use the original checkout environment and a single CPU thread.
+The following [sensitivity checks](../benchmarks/cpu_replay_v1/#checks-with-the-full-library-batch-order)
+simulate whole batches of up to 96 motions with the same neighbors
+and ordering as a complete nominal replay. They never write into an
+experiment or alter a score. Keep standard output for the aggregate.
+
+```sh
+export CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+.venv/bin/python -m tools.batch_context "$RUN" --store "$STORE" --xml "$XML" \
+  --flips "$FIRST_LIST" "$SECOND_LIST"
+.venv/bin/python -m tools.batch_context "$RUN" --store "$STORE" --xml "$XML" \
+  --near "$SECOND_LIST"
+.venv/bin/python -m tools.batch_context "$PASSED_RUN" --store "$STORE" --xml "$XML" \
+  --before-pass
+```
+
+- `--flips` checks pairs with a disagreement. Both original screens
+  must repeat exactly before the tool runs the full-order batches.
+- `--near` requires the same frozen list at every save before the
+  last one. It checks all failures at saves exceeding the 99.99%
+  limit by one through four.
+- `--before-pass` requires an already certified 100% pass. It checks
+  every earlier exclusion that depends on a subset and stops at
+  the first reproduced failure within each save.
+
+`selected` and `tested` count the targeted motions. `failed` and
+`target_steps` refer only to the tested targets. `clips` and `steps`
+include the neighbors and exclude repetitions of the original screens.
+`legacy` marks incomplete historical runtime metadata. A disagreement
+calls for further inspection. A successful batch cannot certify a pass.
+
 ### Recover from another copy of the same run
 
 If one copy already finished while another stopped partway through,

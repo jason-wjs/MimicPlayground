@@ -1,0 +1,166 @@
+"""Reconstruct only exact batches from the complete, duration-ordered replay."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from test_witness_pairs import make_witnesses
+
+from mimicplayground import evaluate
+from mimicplayground.compare import read
+from mimicplayground.data import sha
+from mimicplayground.evaluate import save
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools import batch_context as audit
+from tools import witness_pairs
+
+example = pytest.fixture(make_witnesses)
+
+
+def test_help_lists_all_three_checks(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["batch_context", "--help"])
+    with pytest.raises(SystemExit) as done:
+        audit.main()
+    assert done.value.code == 0
+    text = capsys.readouterr().out
+    assert all(key in text for key in ("--flips", "99.99%", "100%"))
+
+
+def test_library_batches_preserve_neighbors_ties_and_short_last_batch():
+    # The final batch costs less than the first even with two target motions.
+    lengths = [9, 6, 7, 8, 4, 7, 3]
+    bounds = [(i, 0, n + 1, None) for i, n in enumerate(lengths)]
+    index = audit.Library(bounds, batch=3)
+    groups = index.groups({0, 1, 4, 6})
+    assert [[b[0] for b in group] for group in groups] == [[6], [5, 1, 4], [0, 3, 2]]
+    assert bounds[0][0] == 0 and bounds[1][0] == 1
+    with pytest.raises(ValueError):
+        index.groups({7})
+    with pytest.raises(ValueError):
+        audit.Library(bounds[::-1], batch=3)
+
+
+def measured(failed):
+    return {"failed": failed, "steps": 4 if failed else 10, "progress": 0.4 if failed else 1.0}
+
+
+def test_first_reproduced_failure_must_come_from_a_selected_motion():
+    bounds = [(i, 0, 11, None) for i in range(8)]
+    calls = []
+
+    def run(batch):
+        ids = tuple(b[0] for b in batch)
+        calls.append(ids)
+        return {i: measured(i in [1, 3, 7]) for i in ids}
+
+    index = audit.Library(bounds, batch=2)
+    observed, cost = audit.check(index, {0, 3, 5, 7}, run, stop=True)
+    assert set(observed) == {0, 3} and observed[3]["failed"] and not observed[0]["failed"]
+    assert cost == {"batches": 2, "clips": 4, "steps": 28}
+    assert calls == [(0, 1), (2, 3)]
+    observed, cost = audit.check(index, {0, 3, 5, 7}, run, stop=False)
+    assert set(observed) == {0, 3, 5, 7} and cost["clips"] == 8
+    with pytest.raises(ValueError):
+        audit.check(index, {0}, lambda b: {0: measured(False)}, stop=True)
+
+
+def test_only_earlier_saves_requiring_a_screen_can_enter_the_pass_audit():
+    def point(n, complete):
+        return {"failure_floor": n, "full_nominal": complete}
+
+    rows = [point(1, False), point(1, True), point(3, False), point(0, True), point(0, False)]
+    assert audit.before(rows) == (4, [1, 3])
+    with pytest.raises(ValueError):
+        audit.before([point(0, False), *rows])
+    with pytest.raises(ValueError):
+        audit.before(rows[:3])
+
+
+def fake_machine(monkeypatch):
+    monkeypatch.setattr(evaluate, "selection", witness_pairs.selection)
+    monkeypatch.setattr(
+        audit, "runtime", lambda xml: {"xml_sha256": sha(xml), "mujoco": "3.7.0", "ort": "1.15"}
+    )
+
+
+def test_original_screens_must_repeat_before_comparing_coscheduled_motions(example, monkeypatch):
+    root, xml, small, large = example
+    fake_machine(monkeypatch)
+    calls = []
+
+    def batch(job):
+        _, onnx, _, bounds, profiles = job
+        ids = tuple(b[0] for b in bounds)
+        assert profiles == ("nominal",)
+        calls.append(ids)
+        if len(ids) == 5:
+            return [{"id": i, "nominal": measured(i == 1)} for i in ids]
+        name = "witness" if len(ids) == 2 else "witness-" + sha(large)
+        return list(map(json.loads, (onnx.parent / name / "clips.jsonl").read_bytes().splitlines()))
+
+    monkeypatch.setattr(evaluate, "_batch", batch)
+    data = audit.collect([root], root, xml, flips=[small, large])
+    (row,) = data["runs"]
+    (record,) = row["checks"]
+    assert calls == [(1, 3), (0, 1, 3, 4), (0, 1, 2, 3, 4)]
+    assert record["save"] == 1 and record["tested"] == 2
+    assert record["matches_smaller"] == 2 and record["matches_larger"] == 0
+    assert record["target_steps"] == 14 and record["failed"] == 1
+    assert record["steps"] == 44 and record["clips"] == 5
+    monkeypatch.setattr(
+        evaluate, "_batch", lambda job: [{"id": i, "nominal": measured(False)} for i, *_ in job[3]]
+    )
+    with pytest.raises(ValueError, match="repeat"):
+        audit.collect([root], root, xml, flips=[small, large])
+
+
+def test_do_not_accept_a_changed_environment_or_unverified_membership(example, monkeypatch):
+    root, xml, small, large = example
+    fake_machine(monkeypatch)
+    folder = root / "eval/ckpt_000001.npz/witness"
+    summary = folder / "summary.json"
+    save(summary, read(summary) | {"ort": "other"})
+    with pytest.raises(ValueError, match="environment"):
+        audit.collect([root], root, xml, flips=[small, large])
+    with pytest.raises(ValueError, match="subset"):
+        audit.collect([root], root, xml, flips=[large, small])
+
+
+@pytest.mark.parametrize("n,admitted", [(32, False), (33, True), (36, True), (37, False)])
+def test_near_check_uses_an_exclusive_lower_and_inclusive_upper_bound(n, admitted):
+    rows = {i: measured(i < n) for i in range(81)}
+    assert audit._targets([({}, rows)], "near", 32) == (set(range(n)) if admitted else set())
+
+
+def test_before_pass_reports_nonreplication_even_when_other_motions_fail(example, monkeypatch):
+    root, xml, _, _ = example
+    fake_machine(monkeypatch)
+    trace = [{"full_nominal": False, "failure_floor": 3}, {"full_nominal": True, "failure_floor": 0}]
+    monkeypatch.setattr(audit.boards, "nominal_trace", lambda p: trace)
+    monkeypatch.setattr(
+        evaluate, "_batch", lambda job: [{"id": i, "nominal": measured(i == 2)} for i, *_ in job[3]]
+    )
+    result = audit.collect([root], root, xml)
+    (group,) = result["runs"]
+    assert group["first_pass"] == 2
+    (record,) = group["checks"]
+    assert (record["selected"], record["tested"], record["failed"]) == (4, 4, 0)
+    assert record["steps"] == 44 and record["target_steps"] == 40
+    assert record["legacy"]
+    assert "private-run" not in json.dumps(result)
+    with pytest.raises(ValueError, match="Duplicate"):
+        audit.collect([root, root], root, xml)
+
+
+def test_near_check_rejects_missing_replay_and_metadata_change(example, monkeypatch):
+    root, xml, small, large = example
+    fake_machine(monkeypatch)
+    with pytest.raises(ValueError, match="Missing earlier"):
+        audit.collect([root], root, xml, near=large)
+    data = root / "eval/ckpt_000001.npz/witness/summary.json"
+    save(data, read(data) | {"numpy": "3"})
+    monkeypatch.setattr(audit, "runtime", lambda xml: {"xml_sha256": sha(xml), "numpy": "4"})
+    with pytest.raises(ValueError, match="environment"):
+        audit.collect([root], root, xml, near=small)
