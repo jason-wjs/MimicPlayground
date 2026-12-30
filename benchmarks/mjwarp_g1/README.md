@@ -35,6 +35,50 @@ three seeds. It lost 491, 515 and 437 nominal successes while recovering
 82, 113 and 109 failures. Net failure counts hide these changes.
 Only XMimic finished all nominal motions in all three seeds.
 
+## What changes with more training?
+
+We replayed [111 distinct ONNX exports](curve.csv) on all 129,514
+motions with ordered MJWarp, batch 4,096. Each entry is the median
+of seeds 1–3. Failures cover the full library at **5, 10, 15, 20, 25
+and 30 minutes**, in order. The last three columns evaluate the same
+30-minute controllers on two different sets of successful motions.
+
+| Method | Failures by training budget | MPJPE on A (mm) | MPJPE on B (mm) | Root XY on B (cm) |
+|---|---|---:|---:|---:|
+| XMimic | 0 / 0 / 0 / 0 / 0 / 0 | 12.46 | 11.46 | 2.92 |
+| MimicNow | 387 / 36 / 0 / 1 / 1 / 0 | 21.39 | 18.61 | 5.03 |
+| PartyMimic | 826 / 231 / 199 / 148 / 101 / 164 | 15.05 | 10.84 | 13.21 |
+| FlashMimic | 4,364 / 3,214 / 1,639 / 787 / 397 / 418 | 13.88 | 10.20 | 7.53 |
+| NablaMimic | 92,309 / 4,610 / 2,585 / 2,543 / 2,644 / 1,919 | 32.31 | 23.22 | 11.86 |
+
+* **A** includes 17,288 motions completed by all 90 policies
+  from five minutes onward. Each policy ran 4,984,194 steps
+  on them. The CSV uses the prefix `common_`.
+* **B** includes 115,407 motions completed by all 75 policies
+  from ten minutes onward, with 41,216,656 steps each. The CSV
+  uses `from_600s_`. Sliding requires contact in all replays, leaving
+  16,864 motions in A and 115,083 in B.
+
+The earliest checkpoints restrict A to 13.3% of the library. That
+choice can reverse a trend. From 25 to 30 minutes FlashMimic seed 3
+went from 13.81 to 13.88 mm on A and from 10.39 to 10.11 mm on B.
+On the 123,020 motions completed by all 18 FlashMimic policies
+from five minutes onward, error fell from 11.47 to 11.15 mm. Across
+the full library this seed lost 234 successes and recovered 119.
+Failures rose from 397 to 512.
+
+We select the last save observed by each deadline. At 60 seconds,
+XMimic had saved at 30.87, 31.57, 30.77 seconds. Its
+[first CPU-certified passes](../budget30_g1_v1/) occurred at
+61.11, 112.98, 87.70 seconds. The CSV leaves earlier
+budgets out when a method had no eligible export.
+
+We also matched 60 CPU Screen replays to the same 4,096 motions
+inside the GPU runs. In 40 comparisons at least one outcome changed.
+Across policy–motion pairs there were 119 failures only on GPU and
+101 only on CPU. Packing differs between the two runs.
+
+
 ## First full-library check
 
 One H100 80 GB replayed the same XMimic Official seed 1 ONNX on all
