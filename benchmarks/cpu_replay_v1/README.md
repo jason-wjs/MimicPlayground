@@ -317,6 +317,24 @@ The last two checks address sensitivity to batch composition at
 specific thresholds. They leave the scoring protocol and the
 original experimental records unchanged.
 
+#### Which original screen agreed with the full-library batch?
+
+The [three replayed batches](batch-context/full-xm-flips.json) agreed
+with the 81-motion screen on all three disputed decisions. All metrics
+on the original 16 and 81 motions reproduced exactly at these saves.
+The three new batches used 288 rollouts and 332,664 control steps.
+
+| Seed 1 save | 16-motion screen | 81-motion screen | Full-library batch of 96 |
+|---|---:|---:|---:|
+| 8 | Failed at 907 | Completed 1,156 | Completed 1,156 |
+| 11 | Completed 1,156 | Failed at 892 | Failed at 892 |
+| 12 | Failed at 875 | Completed 1,156 | Completed 1,156 |
+
+The disagreement went in both directions. These tests changed batch
+size and membership together. They cannot isolate the source of the
+numerical change or establish a preferred batch size for other policies.
+See the [replay commands](../../docs/queue.md#check-a-counterexample-in-its-full-library-batch).
+
 ### Do failures from the official recipe transfer to longer runs?
 
 We kept the same 16 motions from the official XMimic runs and replayed

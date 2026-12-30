@@ -164,3 +164,39 @@ def test_near_check_rejects_missing_replay_and_metadata_change(example, monkeypa
     monkeypatch.setattr(audit, "runtime", lambda xml: {"xml_sha256": sha(xml), "numpy": "4"})
     with pytest.raises(ValueError, match="environment"):
         audit.collect([root], root, xml, near=small)
+
+
+def result(mode, name, library):
+    root = Path(__file__).resolve().parents[1] / "benchmarks"
+    d = read(root / "cpu_replay_v1/batch-context" / name)
+    dev = read(root / "g1_dev_v1" / (library + ".json"))
+    assert d["schema"] == "g1-batch-context-v1" and d["diagnostic_only"]
+    assert d["batch"] == 96 and d["mode"] == mode
+    assert all(d[k] == dev[k] for k in ("xml_sha256", "fixture_sha256", "protocol", "ort", "mujoco"))
+    for file, digest in d["implementation"].items():
+        assert sha(Path(evaluate.__file__).with_name(file)) == digest
+    for row in d["runs"]:
+        (match,) = [t for t in dev["runs"] if all(t[k] == row[k] for k in ("method", "seed", "recipe"))]
+        assert len(match["nominal_trace"]) == row["saves"]
+        for entry in row["checks"]:
+            point = match["nominal_trace"][entry["save"] - 1]
+            assert entry["seconds"] == point["seconds"]
+            assert 0 <= entry["failed"] <= entry["tested"] <= entry["selected"]
+            assert entry["clips"] <= 96 * entry["batches"]
+            assert 0 < entry["target_steps"] <= entry["steps"]
+    return d
+
+
+def test_full_batch_includes_the_neighbors_and_reproduces_all_three_larger_screen_decisions():
+    d = result("flips", "full-xm-flips.json", "full323k")
+    assert d["lists"] == [16, 81]
+    assert [len(r["checks"]) for r in d["runs"]] == [3, 0, 0]
+    rows = d["runs"][0]["checks"]
+    assert [(r["save"], r["failed"], r["target_steps"]) for r in rows] == [
+        (8, 0, 1156),
+        (11, 1, 892),
+        (12, 0, 1156),
+    ]
+    assert all(r["matches_larger"] == r["tested"] == 1 and not r["matches_smaller"] for r in rows)
+    assert sum(r["steps"] for r in rows) == 332664
+    assert all(r["clips"] == 96 and r["batches"] == 1 and not r["legacy"] for r in rows)
