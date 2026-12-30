@@ -1,0 +1,107 @@
+{
+  "schema": "g1-batch-context-v1",
+  "diagnostic_only": true,
+  "mode": "near",
+  "batch": 96,
+  "protocol": "full323k-g1-h100-v1",
+  "fixture_sha256": "c6a90cbcfd8dfee76665f4d978ba6d180ae23634155ac18605df35f08a0e429e",
+  "lists": [
+    81
+  ],
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "numpy": "2.5.5",
+  "implementation": {
+    "g1.py": "ba5d749b6f80e97eb2595ab46ed2b64f350ecde99da2d7ed28d40fdc7c607e32",
+    "sim.py": "b5264b5354d937ee0644ac87c00501473475353811528faed3cd66f61565969e",
+    "evaluate.py": "773d0b5e61b695040ce25c0e6c0df09e5063f05bde7ab973d3ea5c239d324e75",
+    "shards.py": "c2350b0bdc7bcb02709956cf007f9761e75b28328a55d6b7406820438bf43030",
+    "nabla.py": "8ca5c7044565b8d032cb333be8205d0d18f998e625161e6e47658fb61ac68e32"
+  },
+  "runs": [
+    {
+      "method": "xmimic",
+      "recipe": "official",
+      "seed": 1,
+      "saves": 23,
+      "checks": [
+        {
+          "save": 17,
+          "seconds": 49.92065277695656,
+          "selected": 35,
+          "tested": 35,
+          "failed": 35,
+          "target_steps": 2460,
+          "legacy": false,
+          "batches": 32,
+          "clips": 3072,
+          "steps": 2678328
+        }
+      ]
+    },
+    {
+      "method": "xmimic",
+      "recipe": "official",
+      "seed": 2,
+      "saves": 23,
+      "checks": []
+    },
+    {
+      "method": "xmimic",
+      "recipe": "official",
+      "seed": 3,
+      "saves": 23,
+      "checks": [
+        {
+          "save": 19,
+          "seconds": 77.24841679260135,
+          "selected": 36,
+          "tested": 36,
+          "failed": 36,
+          "target_steps": 2758,
+          "legacy": false,
+          "batches": 30,
+          "clips": 2880,
+          "steps": 2317441
+        },
+        {
+          "save": 20,
+          "seconds": 79.5053502060473,
+          "selected": 34,
+          "tested": 34,
+          "failed": 34,
+          "target_steps": 3135,
+          "legacy": false,
+          "batches": 29,
+          "clips": 2784,
+          "steps": 2181858
+        },
+        {
+          "save": 21,
+          "seconds": 81.71341080591083,
+          "selected": 35,
+          "tested": 35,
+          "failed": 35,
+          "target_steps": 2782,
+          "legacy": false,
+          "batches": 29,
+          "clips": 2784,
+          "steps": 2215086
+        },
+        {
+          "save": 22,
+          "seconds": 83.97109086066484,
+          "selected": 34,
+          "tested": 34,
+          "failed": 34,
+          "target_steps": 2484,
+          "legacy": false,
+          "batches": 28,
+          "clips": 2688,
+          "steps": 2147620
+        }
+      ]
+    }
+  ]
+}

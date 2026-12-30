@@ -335,6 +335,28 @@ size and membership together. They cannot isolate the source of the
 numerical change or establish a preferred batch size for other policies.
 See the [replay commands](../../docs/queue.md#check-a-counterexample-in-its-full-library-batch).
 
+#### Did the five closest Full-323K exclusions survive?
+
+**All five still exceeded the limit of 32 failures.** The
+[batch records](batch-context/full-xm-near.json) cover all 174
+previously failing motion and policy pairs. Every one failed again
+in the batch it would occupy in the full replay. The counts below
+exclude neighboring motions even if they also failed.
+
+| Official seed | Save | Failures on the 81-motion screen | Repeated failures | Batches of 96 | Control steps |
+|---|---:|---:|---:|---:|---:|
+| 1 | 17 | 35 | 35 | 32 | 2,678,328 |
+| 3 | 19 | 36 | 36 | 30 | 2,317,441 |
+| 3 | 20 | 34 | 34 | 29 | 2,181,858 |
+| 3 | 21 | 35 | 35 | 29 | 2,215,086 |
+| 3 | 22 | 34 | 34 | 28 | 2,147,620 |
+
+No save of seed 2 fell in the specified range. The 148 complete
+batches used 14,208 motion replays and 11,540,333 control steps.
+Repeated failures establish lower bounds on the full failure counts.
+They give no estimate of how often other motions fail. The other
+early saves were outside this check.
+
 #### Did each early exclusion before a BONES pass hold up?
 
 For nine certified passes, **all 120 earlier subset exclusions

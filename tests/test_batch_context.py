@@ -202,6 +202,32 @@ def test_full_batch_includes_the_neighbors_and_reproduces_all_three_larger_scree
     assert all(r["clips"] == 96 and r["batches"] == 1 and not r["legacy"] for r in rows)
 
 
+def test_the_five_closest_exclusions_survive_every_natural_batch_on_full():
+    data = result("near", "full-xm-near.json", "full323k")
+    assert data["lists"] == [81]
+    root = Path(__file__).resolve().parents[1] / "benchmarks"
+    traces = read(root / "g1_dev_v1/full323k.json")["runs"]
+    expected = {
+        (run["seed"], i): row["failure_floor"]
+        for run in traces
+        if run["method"] == "xmimic" and run["recipe"] == "official" and run["seed"] in (1, 2, 3)
+        for i, row in enumerate(run["nominal_trace"][:-1], 1)
+        if 32 < row["failure_floor"] <= 36
+    }
+    assert expected == {(1, 17): 35, (3, 19): 36, (3, 20): 34, (3, 21): 35, (3, 22): 34}
+    assert [row["seed"] for row in data["runs"]] == [1, 2, 3]
+    checks = [(run["seed"], c) for run in data["runs"] for c in run["checks"]]
+    assert len(checks) == len(expected)
+    assert {(seed, c["save"]): c["selected"] for seed, c in checks} == expected
+    assert all(c["failed"] == c["tested"] == c["selected"] > 32 and not c["legacy"] for _, c in checks)
+    assert [sum(c[k] for _, c in checks) for k in ("failed", "batches", "clips", "steps")] == [
+        174,
+        148,
+        14208,
+        11540333,
+    ]
+
+
 def check_before_results(name):
     d = result("before", name, "bones129k")
     assert d["lists"] == []
