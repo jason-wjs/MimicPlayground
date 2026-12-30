@@ -261,6 +261,36 @@ policy fails. Only a complete pass with all earlier saves ruled out
 can establish a first time. Neither nominal comparison qualifies a
 policy for a three-condition ranking.
 
+### Full-323K results for XMimic seed 3
+
+The [two final saves](../benchmarks/g1_curves_v1/nominal/xm-full-recipes.json)
+came from separate Official and Budget30 runs at 86.23
+and 1,777.93 seconds. Read each pair in that order. A loss
+is a motion only the Official policy completed. A recovery is a motion
+only the Budget30 policy completed. Count both on the entire source.
+The last three columns use only motions completed by both policies.
+The last column counts decreases, ties and increases in local MPJPE.
+
+| Source | Failed, Official / Budget30 | Lost | Recovered | Both finished | MPJPE (mm) | Root XY (cm) | Lower / equal / higher |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| All motions | 64 / 1 | 1 | 64 | 323,374 | 13.85 → 11.34 | 6.88 → 4.17 | 304,017 / 0 / 19,357 |
+| BONES-SEED | 8 / 1 | 1 | 8 | 129,505 | 16.49 → 13.54 | 6.20 → 3.62 | 122,058 / 0 / 7,447 |
+| Motion Decode | 56 / 0 | 0 | 56 | 190,116 | 12.00 → 9.78 | 7.19 → 4.45 | 178,434 / 0 / 11,682 |
+| 100STYLE | 0 / 0 | 0 | 0 | 3,753 | 16.60 → 13.94 | 14.56 → 8.58 | 3,525 / 0 / 228 |
+
+Budget30 completed all 64 motions that Official missed but lost
+one previously successful [BONES motion](../benchmarks/g1_failure_timing_v1/xm-budget30-s3.json)
+between one and two seconds. It completed all 190,172 Motion Decode
+and 3,753 100STYLE motions. On the 323,374 shared completions, mean
+local MPJPE fell by 2.51 mm and mean root error fell by 2.71 cm.
+Local MPJPE improved on 94.01% of them. Changes of at least 5 mm
+favored Budget30 on 28,648 motions and Official on 787.
+
+This [selected seed](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev/full323k/budget30/3/nominal/failed/gains)
+provides one comparison under nominal control. The two runs have
+different training histories. The Official policy was never resumed
+to make the Budget30 policy.
+
 ## Rebuild the comparisons from private replays
 
 Use `mplay nominal-progress` to compare two or three complete nominal

@@ -1,0 +1,290 @@
+{
+  "schema": "g1-nominal-progress-v1",
+  "diagnostic_only": true,
+  "scope": "full323k",
+  "protocol": "full323k-g1-h100-v1",
+  "fixture_sha256": "c6a90cbcfd8dfee76665f4d978ba6d180ae23634155ac18605df35f08a0e429e",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "ort": "1.32.0",
+  "mujoco": "3.7.0",
+  "series": [
+    [
+      {
+        "method": "xmimic",
+        "recipe": "official",
+        "seed": 3,
+        "save": 23,
+        "saves": 23,
+        "seconds": 86.22840349003673,
+        "stage": "nominal",
+        "checkpoint_sha256": "3c98a149fa5bb4c298c0fed3e4b5a8d967187dfaad2388c86a5f400e846f981d",
+        "policy_sha256": "17e214d61e5fab3a23c15dea49fef261cd39376856292dbbf781fff0ac8d61ae"
+      },
+      {
+        "method": "xmimic",
+        "recipe": "budget30",
+        "seed": 3,
+        "save": 66,
+        "saves": 66,
+        "seconds": 1777.9325677491724,
+        "stage": "nominal",
+        "checkpoint_sha256": "f73940b6aee8157d4fa3b696ef8b4c10e808f89b3e5b9a5e6729fbda4fb3d320",
+        "policy_sha256": "07d41b5948e7e087a552104f2d7f676fdde8948386e68369e8dcc46c8b157afd"
+      }
+    ]
+  ],
+  "all": {
+    "clips": 323439,
+    "common": 323374,
+    "initial_failure_counts": [
+      323375,
+      64
+    ],
+    "always_better": 304017,
+    "always_worse": 19357,
+    "minimum_mm": {
+      "1": [
+        260246,
+        6797
+      ],
+      "2": [
+        177516,
+        2985
+      ],
+      "5": [
+        28648,
+        787
+      ]
+    },
+    "better_seed_counts": [
+      19357,
+      304017
+    ],
+    "mpjpe_mm": [
+      13.848783184132426,
+      11.335775418162545
+    ],
+    "root_xy_cm": [
+      6.87780050541378,
+      4.170400781891333
+    ],
+    "runs": [
+      {
+        "failed": [
+          64,
+          1
+        ],
+        "lost": [
+          1
+        ],
+        "recovered": [
+          64
+        ],
+        "directions": [
+          304017,
+          0,
+          19357
+        ],
+        "mpjpe_mm": [
+          13.848783184132426,
+          11.335775418162545
+        ],
+        "root_xy_cm": [
+          6.87780050541378,
+          4.170400781891333
+        ]
+      }
+    ]
+  },
+  "sources": {
+    "bones_seed": {
+      "clips": 129514,
+      "common": 129505,
+      "initial_failure_counts": [
+        129506,
+        8
+      ],
+      "always_better": 122058,
+      "always_worse": 7447,
+      "minimum_mm": {
+        "1": [
+          109191,
+          3016
+        ],
+        "2": [
+          83363,
+          1514
+        ],
+        "5": [
+          16964,
+          409
+        ]
+      },
+      "better_seed_counts": [
+        7447,
+        122058
+      ],
+      "mpjpe_mm": [
+        16.487353780375493,
+        13.54317710790536
+      ],
+      "root_xy_cm": [
+        6.202451280766151,
+        3.624959544648979
+      ],
+      "runs": [
+        {
+          "failed": [
+            8,
+            1
+          ],
+          "lost": [
+            1
+          ],
+          "recovered": [
+            8
+          ],
+          "directions": [
+            122058,
+            0,
+            7447
+          ],
+          "mpjpe_mm": [
+            16.487353780375493,
+            13.54317710790536
+          ],
+          "root_xy_cm": [
+            6.202451280766151,
+            3.624959544648979
+          ]
+        }
+      ]
+    },
+    "motion_decode": {
+      "clips": 190172,
+      "common": 190116,
+      "initial_failure_counts": [
+        190116,
+        56
+      ],
+      "always_better": 178434,
+      "always_worse": 11682,
+      "minimum_mm": {
+        "1": [
+          147923,
+          3691
+        ],
+        "2": [
+          91827,
+          1430
+        ],
+        "5": [
+          11247,
+          369
+        ]
+      },
+      "better_seed_counts": [
+        11682,
+        178434
+      ],
+      "mpjpe_mm": [
+        11.997045221306893,
+        9.780778650902603
+      ],
+      "root_xy_cm": [
+        7.186146926133694,
+        4.454830763901592
+      ],
+      "runs": [
+        {
+          "failed": [
+            56,
+            0
+          ],
+          "lost": [
+            0
+          ],
+          "recovered": [
+            56
+          ],
+          "directions": [
+            178434,
+            0,
+            11682
+          ],
+          "mpjpe_mm": [
+            11.997045221306893,
+            9.780778650902603
+          ],
+          "root_xy_cm": [
+            7.186146926133694,
+            4.454830763901592
+          ]
+        }
+      ]
+    },
+    "100style": {
+      "clips": 3753,
+      "common": 3753,
+      "initial_failure_counts": [
+        3753,
+        0
+      ],
+      "always_better": 3525,
+      "always_worse": 228,
+      "minimum_mm": {
+        "1": [
+          3132,
+          90
+        ],
+        "2": [
+          2326,
+          41
+        ],
+        "5": [
+          437,
+          9
+        ]
+      },
+      "better_seed_counts": [
+        228,
+        3525
+      ],
+      "mpjpe_mm": [
+        16.60309426168318,
+        13.936417457661479
+      ],
+      "root_xy_cm": [
+        14.562189851656209,
+        8.58358409369971
+      ],
+      "runs": [
+        {
+          "failed": [
+            0,
+            0
+          ],
+          "lost": [
+            0
+          ],
+          "recovered": [
+            0
+          ],
+          "directions": [
+            3525,
+            0,
+            228
+          ],
+          "mpjpe_mm": [
+            16.60309426168318,
+            13.936417457661479
+          ],
+          "root_xy_cm": [
+            14.562189851656209,
+            8.58358409369971
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -21,7 +21,12 @@ def full_studies():
         ranked=ranked,
         subset_checks=sorted((root / "cpu_replay_v1/subsets").glob("full-*.json")),
         failure_timing=sorted((root / "g1_failure_timing_v1").glob("*.json")),
-        start_studies=[starts / "official.json", *sorted((starts / "population").glob("*.json"))],
+        nominal_progress=[root / "g1_curves_v1/nominal/xm-full-recipes.json"],
+        start_studies=[
+            starts / "official.json",
+            starts / "budget30.json",
+            *sorted((starts / "population").glob("*.json")),
+        ],
     )
     return dev
 
@@ -232,6 +237,35 @@ def test_full_retention_pairs_all_eighteen_policies_but_counts_losses_on_every_b
         delta = [a - b for a, b in zip(values["full"][metric], values["bones"][metric], strict=True)]
         assert len(delta) == 9 and min(delta) > 0
         assert [round(sum(delta[i : i + 3]) / 3, 3) for i in (0, 3, 6)] == expected
+
+
+def test_full_xmimic_budget30_last_save_recovers_every_official_failure_but_loses_a_bones_motion(
+    full_studies,
+):
+    (gain,) = full_studies["progress"]
+    assert gain["method"] == "xmimic" and gain["seeds"] == [3]
+    assert gain["labels"] == ["Official", "Budget30"]
+    (trial,) = gain["all"]["runs"]
+    assert trial["failed"] == [64, 1]
+    assert trial["lost"] == [1] and trial["recovered"] == [64]
+    assert gain["all"]["common"] == 323374
+    assert trial["directions"] == [304017, 0, 19357]
+    assert trial["mpjpe_mm"] == pytest.approx([13.848783184, 11.335775418])
+    assert trial["root_xy_cm"] == pytest.approx([6.877800505, 4.170400782])
+    assert gain["all"]["minimum_mm"]["5"] == [28648, 787]
+    (policy,) = [
+        r for r in full_studies["runs"] if (r["method"], r["seed"], r["recipe"]) == ("xmimic", 3, "budget30")
+    ]
+    assert policy["coverage"]["100"]["unresolved"] == 6
+    assert policy["coverage"]["99.99"]["seconds"] is None
+    assert policy["coverage"]["99.99"]["observed_s"] == gain["times"][0][-1]
+    timing = policy["failure_timing"]["nominal"]
+    for key, source in gain["sources"].items():
+        assert source["runs"][0]["failed"][1] == timing[key]["failed"]
+    assert timing["bones_seed"]["windows"][:2] == [[129482, 0], [127923, 1]]
+    (start,) = full_studies["starts"]["budget30"]["population"]
+    assert (start["method"], start["seed"]) == ("xmimic", 3)
+    assert all(v["failed"] == v["disagreements"] == 0 for v in start["windows"].values())
 
 
 def test_full_xmimic_start_population_reconciles_each_seed_with_its_paired_prefixes(full_studies):
@@ -1165,7 +1199,20 @@ def test_full_witness_table_accounts_for_every_round_after_alignment():
         after = sum(r["subset_costs"]["witness"][k] for r in runs)
         expected = sum(t[column] for t in counts)
         assert abs((after - before) - expected) <= (0.005 * len(counts) if column == 6 else 0)
-    assert counts[-1][3] == sum(not p["failure_floor"] for r in runs for p in r["nominal_trace"])
+    # The screen ended before the complete replay of the last candidate.
+    points = [p for r in runs for p in r["nominal_trace"]]
+    full = [p for p in points if p["full_nominal"]]
+    unresolved = [p for p in points if not p["failure_floor"] and not p["full_nominal"]]
+    assert counts[-1][3] == len(unresolved) + len(full) == 7
+    assert [p["failure_floor"] for p in full] == [1]
+    assert [round(p["seconds"], 2) for p in unresolved] == [
+        1215.61,
+        1317.99,
+        1624.58,
+        1650.20,
+        1675.83,
+        1726.83,
+    ]
 
 
 def test_full_candidates_share_at_least_4598_motion_checks_without_certifying_them():
@@ -1174,12 +1221,12 @@ def test_full_candidates_share_at_least_4598_motion_checks_without_certifying_th
     formal = [r for r in rows if r["recipe"] == "budget30" and r["seed"]]
     points = [p for r in formal for p in r["nominal_trace"]]
     assert len(points) == 568
-    assert sum(p["failure_floor"] > 0 for p in points) >= 561
+    assert sum(p["failure_floor"] > 0 for p in points) == 562
     for method, label, seed, added, remaining in (
         ("mimicnow", "mn", 1, 4 * 16 + 4 * 2 + 4 * 5 + 3 * 9, 0),
         ("mimicnow", "mn", 2, 8 * 16 + 4 * 2 + 2 * 5 + 2 * 9 + 2 * 15 + (4159 - 69), 0),
         ("mimicnow", "mn", 3, 8 * 16 + 6 * 2 + 6 * 5 + 6 * 9 + 6 * 15 + 5 * 19, 0),
-        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (4598 - 69), 7),
+        ("xmimic", "xm", 3, 19 * 15 + 17 * 2 + 17 * 5 + 17 * 9 + 8 * 15 + 7 * (4598 - 69), 6),
     ):
         suffix = "-round2" if label == "xm" else ""
         path = root / f"cpu_replay_v1/screening/full-{label}-budget30-s{seed}{suffix}.json"

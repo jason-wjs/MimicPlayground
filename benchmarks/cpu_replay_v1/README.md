@@ -560,12 +560,19 @@ sum measures elapsed time per replay, including periods of contention.
   passed the other 131 motions under nominal control.
 
 The [development audit](../g1_dev_v1/full323k.json) records the
-accumulated costs. Of 568 Budget30 saves across seeds 1–3, **561**
-have at least one nominal failure. The remaining seven are XMimic
-seed 3 saves at 1,215.61, 1,317.99, 1,624.58, 1,650.20, 1,675.83,
-1,726.83 and 1,777.93 seconds. Only a complete replay can certify
-perfect coverage. The largest failure count found by this screening
-was 22, below the 32 allowed at 99.99%.
+accumulated costs. Screening found at least one nominal failure on
+**561 of 568** Budget30 saves across seeds 1–3. Seven XMimic seed 3
+saves passed all the checks on subsets. The largest failure count
+found by screening was 22, below the 32 allowed at 99.99%.
+
+The [complete nominal replay](../g1_failure_timing_v1/xm-budget30-s3.json)
+at 1,777.93 seconds found one failure on BONES. That leaves **six saves
+unresolved for 100%** at 1,215.61, 1,317.99, 1,624.58, 1,650.20,
+1,675.83 and 1,726.83 seconds. The last save meets 99.99%. Earlier
+saves have incomplete evidence, so the time of the first pass at
+99.99% is still unknown. See the
+[matched Official and Budget30 replays](../../docs/after-coverage.md#full-323k-results-for-xmimic-seed-3)
+for gains and losses on the same motions.
 
 ## Repeat a 50 Hz controller on two physical cores
 
