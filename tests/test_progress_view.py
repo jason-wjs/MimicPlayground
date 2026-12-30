@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mimicplayground import dashboard
+from mimicplayground import dashboard, progress_view
 from mimicplayground.failure_timing import SOURCES
 from mimicplayground.nominal_progress import population
 
@@ -20,6 +20,15 @@ def view(path):
     dashboard.load_group(ROOT / "budget30_g1_v1/comparison.json", ranked=ranked)
     (group,) = dashboard.dev_groups([DEV], ranked=ranked, nominal_progress=[path])
     return group["progress"][0]
+
+
+def test_comparison_position_is_not_a_save_number():
+    points = [[{"save": 2}], [{"save": 2}], [{"save": 2}]]
+    names = ["First pass", "Earlier save", "Earlier save"]
+    assert progress_view.save_label(names, points, 0) == "Save 2"
+    points[0][0]["save"] = 4
+    assert progress_view.save_label(names, points, 0) == "Earlier saves"
+    assert progress_view.save_label(["First pass"] * 3, points, 0) == "First pass"
 
 
 def test_public_pair_uses_the_three_actual_first_passes():

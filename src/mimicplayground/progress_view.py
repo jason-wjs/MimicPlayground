@@ -160,6 +160,16 @@ def _point(p, run, failed, ranked):
     )
 
 
+def save_label(names, series, index):
+    """A point can be the first certified pass for only some seeds."""
+    if len(set(names)) == 1 and names[0] != "Earlier save":
+        return names[0]
+    positions = {points[index]["save"] for points in series}
+    if len(positions) == 1:
+        return f"Save {positions.pop()}"
+    return "Earlier saves"
+
+
 def _study(data, source, ranked):
     _check(data["schema"] == "g1-nominal-progress-v1" and data["diagnostic_only"] is True)
     _check(source and all(data[k] == source[k] for k in ENVIRONMENT))
@@ -197,10 +207,7 @@ def _study(data, source, ranked):
     labels = (
         ["Official", "Budget30"]
         if separate
-        else [
-            group[0] if len(set(group)) == 1 else f"Save {i}"
-            for i, group in enumerate(zip(*names, strict=True), 1)
-        ]
+        else [save_label(group, series, i) for i, group in enumerate(zip(*names, strict=True))]
     )
     return dict(method=method, recipe=recipes[-1], seeds=seeds, labels=labels, times=stamps, **checked)
 
