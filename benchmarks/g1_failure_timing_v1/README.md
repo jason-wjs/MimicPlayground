@@ -136,6 +136,23 @@ By two seconds, no motion had failed in every MimicNow seed.
 These counts measure repetition across seeds of each tracker. They
 cannot tell us which motions the two methods have in common.
 
+### MimicNow under perturbations
+
+The following counts use all 323,439 motions. The middle columns
+count distinct motions. The last column counts each failed seed separately.
+
+| Condition | 0 seeds | 1 seed | 2 seeds | 3 seeds | Failed policy and motion pairs |
+|---|---:|---:|---:|---:|---:|
+| Nominal | 323,129 | 267 | 39 | 4 | 357 |
+| 20 ms delay | 321,691 | 1,382 | 293 | 73 | 2,187 |
+| Randomized dynamics | 322,496 | 782 | 126 | 35 | 1,139 |
+
+With a fixed delay, 1,748 motions failed in at least one seed, up
+from 310 under nominal control. Only 73 failed in all three delayed
+runs. Motion Decode accounted for 64 of those 73 motions. The
+[per-source counts](mn-official-overlap.json) also include randomized
+dynamics, where all three seeds failed on 35 motions.
+
 ## PartyMimic Official
 
 | Seed | Completed | Failed | BONES-SEED | Motion Decode | 100STYLE | Save time |
@@ -173,6 +190,24 @@ policy failed, 143 failed for all three seeds. Only two had failed
 for all three by two seconds. For XMimic the corresponding counts
 were 29 and 27. Similar counts of early failures can hide different
 patterns of failure later in a motion.
+
+### PartyMimic under perturbations
+
+The following counts use all 323,439 motions. The middle columns
+count distinct motions. The last column counts each failed seed separately.
+
+| Condition | 0 seeds | 1 seed | 2 seeds | 3 seeds | Failed policy and motion pairs |
+|---|---:|---:|---:|---:|---:|
+| Nominal | 320,850 | 1,738 | 650 | 201 | 3,641 |
+| 20 ms delay | 321,535 | 1,501 | 330 | 73 | 2,380 |
+| Randomized dynamics | 321,472 | 1,521 | 365 | 81 | 2,494 |
+
+Each seed had fewer failures with a 20 ms delay than under nominal
+control. This pattern varied by source. The number of distinct Motion
+Decode clips that failed in at least one seed fell from 1,723 to
+1,148, while the count on 100STYLE rose from 12 to 41. See the
+[per-source counts](party-official-overlap.json). A lower total can
+hide new failures on previously successful motions.
 
 ## Would a two-second replay change the ordering?
 

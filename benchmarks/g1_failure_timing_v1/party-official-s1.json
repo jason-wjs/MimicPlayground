@@ -254,6 +254,484 @@
           ]
         }
       ]
+    },
+    "delay20": {
+      "bones_seed": [
+        {
+          "clips": 32,
+          "planned": 1240,
+          "steps": 1240,
+          "falls": [
+            0
+          ]
+        },
+        {
+          "clips": 1559,
+          "planned": 139693,
+          "steps": 139693,
+          "falls": [
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 49274,
+          "planned": 9022530,
+          "steps": 9011534,
+          "falls": [
+            19,
+            45,
+            56
+          ]
+        },
+        {
+          "clips": 56922,
+          "planned": 19654431,
+          "steps": 19624337,
+          "falls": [
+            9,
+            31,
+            104,
+            48
+          ]
+        },
+        {
+          "clips": 18194,
+          "planned": 11938542,
+          "steps": 11916644,
+          "falls": [
+            3,
+            7,
+            14,
+            21,
+            12
+          ]
+        },
+        {
+          "clips": 2715,
+          "planned": 3566861,
+          "steps": 3563920,
+          "falls": [
+            0,
+            0,
+            2,
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "clips": 818,
+          "planned": 2880719,
+          "steps": 2871750,
+          "falls": [
+            0,
+            0,
+            1,
+            0,
+            1,
+            4,
+            0
+          ]
+        }
+      ],
+      "motion_decode": [
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0
+          ]
+        },
+        {
+          "clips": 7,
+          "planned": 610,
+          "steps": 610,
+          "falls": [
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 4774,
+          "planned": 967754,
+          "steps": 966789,
+          "falls": [
+            2,
+            2,
+            4
+          ]
+        },
+        {
+          "clips": 21005,
+          "planned": 7883647,
+          "steps": 7870361,
+          "falls": [
+            4,
+            5,
+            39,
+            39
+          ]
+        },
+        {
+          "clips": 141190,
+          "planned": 129378225,
+          "steps": 129277743,
+          "falls": [
+            10,
+            8,
+            19,
+            138,
+            137
+          ]
+        },
+        {
+          "clips": 23196,
+          "planned": 27220050,
+          "steps": 27171690,
+          "falls": [
+            1,
+            0,
+            2,
+            30,
+            42,
+            5
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "100style": [
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 176,
+          "planned": 68240,
+          "steps": 68240,
+          "falls": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 3577,
+          "planned": 3460901,
+          "steps": 3455009,
+          "falls": [
+            0,
+            3,
+            3,
+            1,
+            1
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "dr": {
+      "bones_seed": [
+        {
+          "clips": 32,
+          "planned": 1240,
+          "steps": 1240,
+          "falls": [
+            0
+          ]
+        },
+        {
+          "clips": 1559,
+          "planned": 139693,
+          "steps": 139693,
+          "falls": [
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 49274,
+          "planned": 9022530,
+          "steps": 9013156,
+          "falls": [
+            13,
+            42,
+            51
+          ]
+        },
+        {
+          "clips": 56922,
+          "planned": 19654431,
+          "steps": 19622820,
+          "falls": [
+            15,
+            35,
+            87,
+            55
+          ]
+        },
+        {
+          "clips": 18194,
+          "planned": 11938542,
+          "steps": 11917024,
+          "falls": [
+            2,
+            7,
+            16,
+            23,
+            17
+          ]
+        },
+        {
+          "clips": 2715,
+          "planned": 3566861,
+          "steps": 3562646,
+          "falls": [
+            0,
+            0,
+            1,
+            1,
+            3,
+            1
+          ]
+        },
+        {
+          "clips": 818,
+          "planned": 2880719,
+          "steps": 2872283,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            3
+          ]
+        }
+      ],
+      "motion_decode": [
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0
+          ]
+        },
+        {
+          "clips": 7,
+          "planned": 610,
+          "steps": 610,
+          "falls": [
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 4774,
+          "planned": 967754,
+          "steps": 966028,
+          "falls": [
+            7,
+            1,
+            7
+          ]
+        },
+        {
+          "clips": 21005,
+          "planned": 7883647,
+          "steps": 7872087,
+          "falls": [
+            1,
+            2,
+            49,
+            28
+          ]
+        },
+        {
+          "clips": 141190,
+          "planned": 129378225,
+          "steps": 129263220,
+          "falls": [
+            8,
+            8,
+            28,
+            162,
+            153
+          ]
+        },
+        {
+          "clips": 23196,
+          "planned": 27220050,
+          "steps": 27176857,
+          "falls": [
+            0,
+            2,
+            1,
+            22,
+            47,
+            7
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "100style": [
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 176,
+          "planned": 68240,
+          "steps": 68240,
+          "falls": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 3577,
+          "planned": 3460901,
+          "steps": 3456501,
+          "falls": [
+            0,
+            0,
+            2,
+            1,
+            7
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "clips": 0,
+          "planned": 0,
+          "steps": 0,
+          "falls": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     }
   }
 }

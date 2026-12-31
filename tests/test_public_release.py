@@ -156,7 +156,11 @@ def test_full_three_seed_overlap_distinguishes_early_and_late_failures(
         ("xmimic", "delay20", [321927, 1084, 301, 127], [529, 845, 693]),
         ("xmimic", "dr", [322916, 372, 96, 55], [241, 247, 241]),
         ("mimicnow", "nominal", [323129, 267, 39, 4], [90, 150, 117]),
+        ("mimicnow", "delay20", [321691, 1382, 293, 73], [755, 784, 648]),
+        ("mimicnow", "dr", [322496, 782, 126, 35], [396, 386, 357]),
         ("partymimic", "nominal", [320850, 1738, 650, 201], [1379, 1076, 1186]),
+        ("partymimic", "delay20", [321535, 1501, 330, 73], [873, 756, 751]),
+        ("partymimic", "dr", [321472, 1521, 365, 81], [919, 786, 789]),
     ],
 )
 def test_full_failure_histograms_match_all_policies(full_studies, method, profile, histogram, failures):
