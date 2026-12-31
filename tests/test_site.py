@@ -11,6 +11,8 @@ from tools.build_site import ASSETS, CREDIT, ROOT, build, chart, results, scatte
 def test_published_site(tmp_path):
     build(tmp_path)
     home = (tmp_path / "index.html").read_text()
+    for page in (home, (tmp_path / "study.html").read_text()):
+        assert not re.search(r"[ \t]+$", page, re.MULTILINE)
     explorer = (tmp_path / "explorer.html").read_text()
     rows = {key.lower(): value for key, value in results(explorer).items()}
     assert (

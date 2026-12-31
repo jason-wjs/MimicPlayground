@@ -194,6 +194,11 @@ def study_page(header):
     return page
 
 
+def write_page(path, content):
+    # Empty template slots can leave indentation on otherwise blank lines.
+    path.write_text("\n".join(line.rstrip() for line in content.split("\n")))
+
+
 def build(dest):
     dest.mkdir(parents=True, exist_ok=True)
     explorer = (ROOT / "benchmarks/index.html").read_text()
@@ -205,9 +210,9 @@ def build(dest):
         link = f'href="{page}"'
         return header.replace(' aria-current="page"', "").replace(link, link + ' aria-current="page"')
 
-    (dest / "study.html").write_text(study_page(active("study.html")))
+    write_page(dest / "study.html", study_page(active("study.html")))
     charts = scatter(rows) + chart(rows, "speed") + chart(rows, "quality")
-    (dest / "index.html").write_text(home.replace("<!-- RESULTS -->", charts))
+    write_page(dest / "index.html", home.replace("<!-- RESULTS -->", charts))
     # Keep the release itself byte-for-byte offline. Only the hosted copy gets site navigation.
     css = """
     header{height:auto;padding-block:20px}
