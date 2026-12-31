@@ -43,8 +43,14 @@ motions with all three seeds on both engines.
 ## Can GPU replay certify BONES coverage?
 
 Use MJWarp to find candidates for [fresh CPU tests](../../docs/queue.md#use-mjwarp-to-find-candidates-for-cpu-replay).
-Keep CPU as the v1 judge. **41 of 59 comparisons within tolerance
-changed at least one pass or failure.** Across all 81 comparisons,
+CPU remains the v1 judge. We allow up to 0.5 mm difference in mean
+MPJPE and 0.01 percentage points in coverage, and require a
+per-motion Spearman ρ of at least 0.99. A nominal run on one H100
+should take at most 10 minutes for BONES or 30 for Full-323K,
+including startup through exit.
+
+**41 of 59 comparisons within tolerance changed at least one
+outcome.** Across all 81 comparisons,
 mean local MPJPE on shared successes differed by at most
 0.0300 mm and the lowest Spearman correlation was
 0.995311. Coverage accounted for every missed tolerance.
@@ -77,7 +83,9 @@ digests, settings, timing and overlap for both libraries. The primary
 sample uses the first complete run with matching contact settings.
 Timings and scheduled steps cover every profile in that GPU process,
 so count each GPU summary digest once. MultiCCD is off throughout.
-
+The six `first_pass` rows for XMimic and MimicNow, the seven
+`repeat` rows and the Full-323K `case` are separate from the
+`primary` comparisons.
 
 ## What changes with more training?
 
@@ -122,51 +130,11 @@ inside the GPU runs. In 40 comparisons at least one outcome changed.
 Across policy–motion pairs there were 119 failures only on GPU and
 101 only on CPU. Packing differs between the two runs.
 
-## First full-library check
-
-One H100 80 GB replayed the same XMimic Official seed 1 ONNX on all
-129,514 BONES motions in the nominal profile. The reference and all
-three GPU runs completed 47,204,016 control steps with zero failures
-and 100% progress. Mean CPU MPJPE was 15.49213 mm.
-
-| MJWarp mode | Batch | MultiCCD | Wall (s) | Replay (s) | Peak MiB | Mean Δ (mm) | P95 abs. Δ (mm) | Spearman ρ |
-|---|---:|---|---:|---:|---:|---:|---:|---:|
-| Ordered | 4,096 | On | 374.91 | 350.41 | 10,191 | +0.00375 | 0.189 | 0.999866 |
-| Strict | 2,048 | On | 1,943.84 | 1,919.60 | 11,663 | +0.00361 | 0.187 | 0.999867 |
-| Ordered | 4,096 | Off | 374.38 | 348.41 | 5,981 | −0.00087 | 0.074 | 0.999943 |
-
-Compare the first and third rows for the contact setting. The strict
-row also uses a different batch size. Timings include startup, checking
-the motion array, graph setup, replay, output and process exit.
-Memory is sampled every three seconds. Error deltas are GPU minus CPU
-on the same successful motions. The P95 uses absolute per-motion
-differences. The [pilot CSV](pilot.csv) includes the policy and both
-summary digests. Both early runs used the 4.1 default at `6a576b5`.
-The runner now explicitly disables MultiCCD to follow the 3.7 model.
-
-For throughput studies we check an absolute mean MPJPE difference
-of at most 0.5 mm, an absolute coverage difference of at most 0.01
-percentage points, and per-motion Spearman ρ of at least 0.99. The
-nominal time targets on one H100 are 600 seconds for BONES and
-1,800 seconds for Full-323K. Passing these checks does not establish
-an identical set of failures or bitwise reproducibility.
-
-### Handling a collision overflow
-
-PartyMimic Official seed 3 exceeded MJWarp's default 24-edge EPA
-buffer in the second batch. The run stopped and contributed no scores.
-We increased the scratch space to 128 edges and replayed all 129,514
-motions from the start under all three profiles. The new run completed
-all 32 batches. The policy, batch size (4,096), ordered mode, contact
-settings and failure rules stayed fixed. Ordered mode can vary across
-runs, so this rerun checks completion with the larger buffer. It
-cannot show how often the original setting would have overflowed.
-
 ## Full-323K on one H100
 
-All 9 nominal runs finished within 30 minutes on one H100.
-9 of 9 CPU–GPU pairs met the coverage, mean error and rank
-correlation tolerances. For PartyMimic seed 3, failure counts
+Each of the nine Official policies took under 21 minutes to replay
+on one H100. All nine nominal CPU–GPU pairs met the coverage,
+mean error and rank correlation tolerances. For PartyMimic seed 3, failure counts
 differed by 3 motions, yet **645 individual outcomes changed**.
 Retesting only the GPU failures would miss 324 CPU failures.
 
@@ -176,14 +144,22 @@ Retesting only the GPU failures would miss 324 CPU failures.
 | MimicNow | 90 / 150 / 117 | 88 / 156 / 118 | 28 / 38 / 21 | 30 / 32 / 20 | 17.5 / 17.9 / 17.7 |
 | PartyMimic | 1,379 / 1,076 / 1,186 | 1,349 / 1,081 / 1,183 | 294 / 264 / 321 | 324 / 259 / 324 | 18.1 / 18.4 / 18.2 |
 
-All counts and times follow seed order. Each policy trained on
-Full-323K and replayed all 323,439 motions. The GPU measurements
+All counts and times follow seed order. The two “only” columns count
+failures unique to that engine. Each policy trained on Full-323K
+and replayed all 323,439 motions. The GPU measurements
 include process startup through exit and use ordered mode, batch 4,096.
 The matching CPU runs logged 9.3–20.9 hours of active replay with
 4–8 workers and batch 96. CPU worker counts and machine load
 varied. The [paired data](parity.csv) identify the same policy under
 both engines.
 
+The same nine policies each took 35.0–41.7 minutes to replay both
+stress profiles in one process. **16 of 18** CPU–GPU pairs met the
+tolerances. Two exceeded the 0.01 percentage point coverage limit.
+With 20 ms delay, XMimic seed 2 failed 845 motions on CPU and
+799 on GPU. With randomized dynamics, PartyMimic seed 3 failed
+789 on CPU and 737 on GPU. Across the 27 comparisons, the largest
+absolute difference in mean MPJPE was under 0.006 mm.
 
 ### How can zero failures on GPU hide a CPU failure?
 
@@ -215,8 +191,25 @@ Each failure crossed the 25 cm root-height threshold. This one
 decision already changed between CPU versions. It does not isolate
 a particular solver change or predict how often this happens.
 
+## Contact settings and timing
 
-## Do the same motions fail?
+The [pilot](pilot.csv) replayed XMimic Official seed 1 on all
+129,514 BONES motions. All three GPU runs and CPU v1 completed
+47,204,016 control steps with no failures. On one H100, ordered
+mode at batch 4,096 took 374.91 s with MultiCCD on and 374.38 s
+with it off. Disabling it to match CPU v1 reduced the 95th
+percentile absolute MPJPE difference from 0.189 to 0.074 mm.
+The strict pilot used batch 2,048, so its timing also reflects a
+batch size change. Both initial runs used the MuJoCo 4.1 default at
+`6a576b5`. Memory samples are three seconds apart.
+
+PartyMimic Official seed 3 overflowed the default 24-edge EPA buffer
+in the second batch. We discarded that attempt, increased the capacity
+to 128 and replayed all three profiles from scratch. All 32 batches
+finished. We kept the same policy, batch size, contacts and termination
+rules. See `epa_horizon` in [parity.csv](parity.csv).
+
+## Do the same motions fail on smaller subsets?
 
 The [subset comparison](subsets.csv) pairs five seed 1 policies on
 Quick and Screen under nominal control and on Dev under all three
