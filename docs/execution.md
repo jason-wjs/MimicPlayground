@@ -299,6 +299,43 @@ change across checkpoints and seeds. No trajectory IDs or machine paths
 are needed to share the aggregate JSON. All studies remain outside the
 ranked tables.
 
+## Inspect storage and queued readers
+
+Use `storage status` to count files under explicit private roots. For example,
+set `SCRATCH` to a local run directory, `PERSISTENT` to its archive tree and
+`QUEUE` to the directory used by `mplay queue`. Repeat any flag for other
+sessions. Each directory must exist. Use disjoint storage roots so a file
+cannot be assigned to two storage roles.
+
+```bash
+.venv/bin/mplay storage status --scratch "$SCRATCH" --persistent "$PERSISTENT" --queue "$QUEUE"
+.venv/bin/mplay storage why "$SCRATCH/weights" --scratch "$SCRATCH" --persistent "$PERSISTENT" --queue "$QUEUE"
+```
+
+Both commands are read-only. Keep the JSON private because it contains paths.
+The scan reads directory entries and queue records. Check `queues_checked`
+for the job counts in each queue. The scan avoids opening payloads and
+inspects the immediate and resolved targets of symbolic links. It flags
+unresolved links, archive links to scratch and destinations outside the
+declared archive roots. Supply every relevant persistent
+root before interpreting an outside link. The summary includes up to 20
+examples. Use `why` to list the links and unfinished jobs referring to a file
+or tree, including through aliases. Failed jobs may still be retried.
+
+`logical_bytes` adds the length of every regular file entry. `allocated_bytes`
+uses filesystem block counts and counts hard-linked files once per root.
+Use `totals` for the deduplicated figure across roots. Neither figure predicts
+how much free space a deletion would create. Directory metadata, symlink
+storage, bind mounts and filesystem-level compression or sharing can affect
+the space shown by the storage provider.
+
+An empty reference list covers only the roots and queues you supplied.
+A running process, another host or a future job can still need the file.
+The scan takes no locks and can race with writers. Confirm live readers
+and verify the corresponding [training](#audit-a-collection-without-copying-the-weights)
+and [replay](#verify-a-cohort-of-replay-snapshots) archives separately
+before managing any copies.
+
 ## Private, verified copies
 
 ```bash
