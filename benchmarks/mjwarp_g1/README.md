@@ -6,34 +6,78 @@ remains the reference for v1. GPU results are diagnostic. A single
 changed failure can reverse a claim of perfect coverage even when
 aggregate errors are small.
 
-## How does one cycle of delay affect tracking?
+## Do both engines rank the methods the same way?
 
-We replayed the last eligible saves from five Budget30 methods and
-three seeds under nominal control, a fixed 20 ms delay, and randomized
-dynamics. All 45 runs used the same 129,514 motions, ordered mode,
-batch 4,096, dense Jacobians and MultiCCD off. The [per-seed data](budget30.csv)
-identify each policy and replay by SHA-256.
+On this Budget30 cohort, **yes for all 11 metrics in each of the three
+profiles**. We ranked the five methods by their seed medians, keeping
+ties. We compared failures, progress and the nine quality measures in the
+[90 replays](budget30.csv). Each engine used the last eligible ONNX from
+each training run under nominal control, one cycle of delay (20 ms),
+and randomized dynamics. Ordered MJWarp used batch 4,096, dense
+Jacobians and MultiCCD off.
 
-| Method | Nominal failures, seeds 1 / 2 / 3 | Nominal MPJPE (mm) | Root XY (cm) | Delay Δ MPJPE (mm) | Delay Δ target rate | Delay Δ foot sliding |
+The first three columns of results show nominal **CPU / GPU** values.
+The last three show the cost of delay on CPU. Compute each change
+within a seed before taking the median.
+
+| Method | Failures | Local MPJPE (mm) | Root XY (cm) | Delay Δ MPJPE (mm) | Delay Δ target rate | Delay Δ foot sliding |
 |---|---:|---:|---:|---:|---:|---:|
-| XMimic | 0 / 0 / 0 | 11.74 | 2.95 | +2.51 | +14.1% | +11.3% |
-| MimicNow | 0 / 0 / 3 | 18.84 | 5.02 | +1.40 | +18.2% | +17.7% |
-| PartyMimic | 217 / 104 / 164 | 11.12 | 13.19 | +0.22 | +11.1% | +9.7% |
-| FlashMimic Sprint-88 | 255 / 418 / 512 | 10.44 | 7.52 | +4.52 | +101.4% | +89.7% |
-| NablaMimic | 1,314 / 1,919 / 2,686 | 23.66 | 11.89 | +2.16 | +18.2% | +20.7% |
+| XMimic | 0 / 0 | 11.68 / 11.68 | 2.93 / 2.92 | +2.51 | +14.1% | +11.2% |
+| MimicNow | 0 / 0 | 18.78 / 18.79 | 4.99 / 4.99 | +1.40 | +18.2% | +17.6% |
+| PartyMimic | 168 / 164 | 11.06 / 11.07 | 13.05 / 13.05 | +0.22 | +11.1% | +9.7% |
+| FlashMimic Sprint-88 | 431 / 418 | 10.35 / 10.36 | 7.45 / 7.45 | +4.52 | +101.3% | +89.8% |
+| NablaMimic | 1,913 / 1,919 | 23.55 / 23.55 | 11.75 / 11.75 | +2.15 | +18.1% | +20.5% |
 
-Failures, executed steps and progress use the full library. Accuracy
-and control metrics use the same **118,272 successes across all 45
-replays**, with 42,495,419 control steps per run. Foot sliding uses
-117,829 motions with contact in every replay. Compute a mean per motion,
-average the motions and take the median across seeds. For each delay
-column, compute the change from nominal within each seed first.
+Failures, progress and executed steps cover all 129,514 motions.
+Accuracy and control metrics average per-motion values on the
+**117,593 motions all 90 replays completed**, with 42,065,860 steps
+each. Sliding also requires contact in every replay (117,195 motions).
+The CPU-only comparison has a larger common set of 118,262.
 
-FlashMimic tracked local poses most closely on this intersection.
-With one cycle of delay, its target rate more than doubled in all
-three seeds. It lost 491, 515 and 437 nominal successes while recovering
-82, 113 and 109 failures. Net failure counts hide these changes.
-Only XMimic finished all nominal motions in all three seeds.
+FlashMimic had the lowest local pose error on both engines. With
+a 20 ms delay, its target rate more than doubled in all three CPU
+runs. Seeds 1–3 lost 457, 514 and 449 nominal successes and recovered
+74, 121 and 99 nominal failures. Only XMimic completed all nominal
+motions with all three seeds on both engines.
+
+## Can GPU replay certify BONES coverage?
+
+Use MJWarp to find candidates for [fresh CPU tests](../../docs/queue.md#use-mjwarp-to-find-candidates-for-cpu-replay).
+Keep CPU as the v1 judge. **41 of 59 comparisons within tolerance
+changed at least one pass or failure.** Across all 81 comparisons,
+mean local MPJPE on shared successes differed by at most
+0.0300 mm and the lowest Spearman correlation was
+0.995311. Coverage accounted for every missed tolerance.
+
+| Profile | Pairs | Within tolerance | Within tolerance but changed | Same failure set | Changed outcomes | Different failure steps |
+|---|---:|---:|---:|---:|---:|---:|
+| Nominal | 27 | 21 | 11 | 10 | 3,229 | 5,971 |
+| 20 ms | 27 | 16 | 13 | 3 | 6,534 | 8,053 |
+| DR | 27 | 22 | 17 | 5 | 5,298 | 7,646 |
+| Total | 81 | 59 | 41 | 18 | 15,061 | 21,670 |
+
+Each pair compares one CPU replay to ordered MJWarp on the same ONNX
+and all 129,514 motions. We used three seeds for each of four Official
+and five Budget30 methods. A changed outcome means one replay
+completed the motion and the other failed. The last column counts
+motions that failed on both at different steps. Both columns count
+motion–policy–profile combinations, so a motion can appear repeatedly.
+
+### Where would a pass decision change?
+
+| Recipe | Method | Seed | Profile | Threshold | CPU failures | GPU failures |
+|---|---|---:|---|---:|---:|---:|
+| Budget30 | NablaMimic | 1 | Nominal | 99% | 1,292 | 1,314 |
+| Official | PartyMimic | 1 | 20 ms | 99.9% | 130 | 128 |
+
+The cutoffs are 1,295, 129, 12 and 0 failures for 99%, 99.9%, 99.99%
+and 100%. We checked all four on each profile. Only nominal counts
+toward v1 speed. The [paired results](parity.csv) give per-policy
+digests, settings, timing and overlap for both libraries. The primary
+sample uses the first complete run with matching contact settings.
+Timings and scheduled steps cover every profile in that GPU process,
+so count each GPU summary digest once. MultiCCD is off throughout.
+
 
 ## What changes with more training?
 
@@ -78,7 +122,6 @@ inside the GPU runs. In 40 comparisons at least one outcome changed.
 Across policy–motion pairs there were 119 failures only on GPU and
 101 only on CPU. Packing differs between the two runs.
 
-
 ## First full-library check
 
 One H100 80 GB replayed the same XMimic Official seed 1 ONNX on all
@@ -121,20 +164,57 @@ cannot show how often the original setting would have overflowed.
 
 ## Full-323K on one H100
 
-The Full-323K XMimic Official seed 1 policy failed 55 of 323,439
-motions on CPU. Two ordered GPU replays used the same Full-323K
-policy, starting states and batch size of 4,096. The BONES policy
-above was trained separately.
+All 9 nominal runs finished within 30 minutes on one H100.
+9 of 9 CPU–GPU pairs met the coverage, mean error and rank
+correlation tolerances. For PartyMimic seed 3, failure counts
+differed by 3 motions, yet **645 individual outcomes changed**.
+Retesting only the GPU failures would miss 324 CPU failures.
 
-| MultiCCD | Wall (s) | GPU failures | Lost | Recovered | Changed outcomes | P95 abs. Δ (mm) |
-|---|---:|---:|---:|---:|---:|---:|
-| On | 1,234.67 | 50 | 3 | 8 | 11 | 0.094 |
-| Off | 1,253.17 | 54 | 6 | 7 | 13 | 0.041 |
+| Tracker | CPU failures | GPU failures | GPU only | CPU only | GPU minutes |
+|---|---:|---:|---:|---:|---:|
+| XMimic | 55 / 75 / 64 | 54 / 74 / 66 | 6 / 4 / 7 | 7 / 5 / 5 | 20.9 / 20.6 / 20.6 |
+| MimicNow | 90 / 150 / 117 | 88 / 156 / 118 | 28 / 38 / 21 | 30 / 32 / 20 | 17.5 / 17.9 / 17.7 |
+| PartyMimic | 1,379 / 1,076 / 1,186 | 1,349 / 1,081 / 1,183 | 294 / 264 / 321 | 324 / 259 / 324 | 18.1 / 18.4 / 18.2 |
 
-Both nominal replays met the time target. With the matched contact
-setting, the total failure count came within one motion of CPU, yet
-**13 individual outcomes changed**. Ordered mode can vary on repeat.
-These two runs alone cannot isolate the effect of the contact flag.
+All counts and times follow seed order. Each policy trained on
+Full-323K and replayed all 323,439 motions. The GPU measurements
+include process startup through exit and use ordered mode, batch 4,096.
+The matching CPU runs logged 9.3–20.9 hours of active replay with
+4–8 workers and batch 96. CPU worker counts and machine load
+varied. The [paired data](parity.csv) identify the same policy under
+both engines.
+
+
+### How can zero failures on GPU hide a CPU failure?
+
+XMimic Budget30 seed 3 completed all 323,439 motions in ordered
+MJWarp in 20.64 minutes. CPU v1 failed once.
+The per-motion rank correlation on shared successes was
+0.999977. The [paired data](parity.csv) mark this check as `case`.
+It is separate from the nine Official policies.
+
+We replayed the original group of 96 motions, then ran the one
+disagreement alone. CPU 3.7 reproduced every recorded metric in
+the group and failed at step 87 in both tests. CPU 4.1 completed
+all 167 steps in both. Both environments used NumPy 2.5.5,
+ONNX Runtime 1.32.0, dense Jacobians and MultiCCD off.
+
+We then recorded each CPU's actuator targets during the single-motion
+run and replayed both sequences without policy feedback. Each engine
+reproduced its own positions and contact counts exactly. Starting
+positions and velocities matched. With either sequence, contact
+counts first differed and RMS joint error exceeded 0.1° after
+two 5 ms substeps. Root positions differed by over 1 mm after five.
+
+| Fixed targets from | Replayed on CPU 3.7 | Replayed on CPU 4.1 |
+|---|---|---|
+| CPU 3.7 | Failed at 87 | Failed at 81 |
+| CPU 4.1 | Failed at 118 | Completed all 167 |
+
+Each failure crossed the 25 cm root-height threshold. This one
+decision already changed between CPU versions. It does not isolate
+a particular solver change or predict how often this happens.
+
 
 ## Do the same motions fail?
 
