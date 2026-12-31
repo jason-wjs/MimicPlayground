@@ -148,6 +148,26 @@ inside the GPU runs. In 40 comparisons at least one outcome changed.
 Across policy–motion pairs there were 119 failures only on GPU and
 101 only on CPU. Packing differs between the two runs.
 
+### How early does each engine report perfect coverage?
+
+We checked [every save through the first CPU pass](first.csv) in
+six Budget30 runs. Ordered MJWarp replayed all 129,514 motions
+at each of 87 saves, reusing 15 results from the learning curves.
+Both engines identified the same [first zero-failure save](parity.csv)
+in all six runs.
+
+| Method | First pass on both (s) | Saves checked | GPU failures one save earlier |
+|---|---:|---:|---:|
+| XMimic | 61.11 / 112.98 / 87.70 | 2 / 4 / 3 | 24 / 3 / 1 |
+| MimicNow | 861.52 / 750.84 / 750.51 | 28 / 25 / 25 | 4 / 7 / 4 |
+
+Triples follow seed order. Training times include startup and saving.
+Earlier CPU checks could stop at a single failure. The
+[CPU trace](../g1_dev_v1/bones129k.json)
+and the CSV report lower bounds for these saves. `cpu_full` marks a
+complete replay. A later save can regress. MimicNow seed 3 failed
+on the same three motions on both engines at the 30-minute budget.
+
 ## Full-323K on one H100
 
 Each of the nine Official policies took under 21 minutes to replay

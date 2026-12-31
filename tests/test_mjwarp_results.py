@@ -1,5 +1,6 @@
 """Check public replay comparisons without private motion data or GPU dependencies."""
 
+import json
 from csv import DictReader
 from itertools import product
 from pathlib import Path
@@ -115,3 +116,31 @@ def test_gpu_nominations_are_only_a_subset_of_the_cpu_evidence():
         assert int(ref["cpu_failed"]) - int(ref["recovered"]) <= archive <= int(ref["cpu_failed"])
         assert archive - int(r["recoveries"]) + int(r["new_failures"]) == int(r["fresh_failed"])
     assert not primary and len(candidates) == 6
+
+
+def test_each_first_pass_includes_every_previous_save():
+    traces = json.loads((ROOT / "g1_dev_v1/bones129k.json").read_text())["runs"]
+    prefix = rows(WARP / "first.csv")
+    saves = {(r["method"], int(r["seed"]), int(r["save"])): r for r in prefix}
+    assert len(saves) == len(prefix) == len({r["policy_sha256"] for r in prefix})
+    paired = {r["policy_sha256"]: r for r in rows(WARP / "parity.csv") if r["sample"] == "first_pass"}
+    assert len(paired) == 6
+    for run in traces:
+        trace = run["nominal_trace"]
+        if run["recipe"] != "budget30" or not run["seed"]:
+            continue
+        if not any(t["full_nominal"] and t["failure_floor"] == 0 for t in trace):
+            continue
+        for i, point in enumerate(trace, 1):
+            save = saves.pop((run["method"], run["seed"], i))
+            assert abs(float(save["save_s"]) - point["seconds"]) < 1e-8
+            assert int(save["cpu_full"]) == point["full_nominal"]
+            assert int(save["cpu_failed_at_least"]) == point["failure_floor"]
+            assert (int(save["gpu_failed"]) == 0) == (point["failure_floor"] == 0)
+            if point["full_nominal"] and not point["failure_floor"]:
+                pair = paired.pop(save["policy_sha256"])
+                assert pair["cpu_failed"] == "0"
+                assert pair["gpu_summary_sha256"] == save["gpu_summary_sha256"]
+                assert pair["gpu_failed"] == save["gpu_failed"]
+                break
+    assert not saves and not paired
