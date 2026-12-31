@@ -216,3 +216,118 @@ the earliest unresolved save (`quality_next_save_s`). The
 also supports exploratory bounds. An older gated report without
 checkpoint checks remains readable, but needs regeneration for offline
 verification of its quality timing.
+
+## Experimental MJWarp replay
+
+Keep the CPU evaluator and its pinned MuJoCo 3.7 environment for v1 scores.
+The optional GPU runner uses the same G1 XML, initialization fixture, PD
+limits, 50 Hz observation windows, four physics substeps and per-clip
+randomization. It runs the exported ONNX with FP32 CUDA inference and
+checks its native fixture before capturing a fixed-size CUDA graph. The
+motion IDs determine randomization even after sorting by length. Crossing
+a termination threshold on the final step still counts as a failure.
+
+Use a separate Python 3.12 environment with the CUDA libraries on the
+loader path. The example assumes a CUDA 13 driver and the same ONNX
+Runtime version in the CPU and GPU environments.
+
+```bash
+uv venv --python 3.12 environments/mjwarp
+GPU=$PWD/environments/mjwarp/bin/python
+uv pip install --python "$GPU" torch==2.11.0 numpy==2.6.0 mujoco==4.1.0 mujoco-warp==4.1.0 \
+  warp-lang==1.20.1 onnxruntime-gpu==1.32.0 pyyaml pytest
+export PYTHONPATH="$PWD/src"
+CUDA_VISIBLE_DEVICES=0 "$GPU" -m pytest -q tests/test_mjwarp.py
+
+# Set STORE to the prepared library and EXPORT to the verified checkpoint export.
+OUT=runs/gpu-dev
+CUDA_VISIBLE_DEVICES=0 "$GPU" -m mimicplayground.mjwarp "$EXPORT/policy.onnx" \
+  --store "$STORE" --out "$OUT" --split dev --profiles nominal delay20 dr --batch 512
+.venv/bin/python -m mimicplayground.backend_parity "$EXPORT/dev" "$OUT" --out "$OUT/paired.json"
+```
+
+Match `quick`, `dev` and `screen` to the corresponding CPU stages. Match
+`--split full` to a CPU `nominal` or `final` directory. The GPU profiles must
+be a subset of the CPU profiles. Keep the ONNX file and its sibling
+`policy.check.npz` together. Older CPU reports that lack a check digest
+also need their original sibling `export.json`.
+
+The paired report verifies both sets of per-clip measurements, their
+aggregate metrics and the model, fixture and motion identities. It reports
+coverage changes in percentage points, both directions of failure changes,
+differences in failure timing, and MPJPE differences and Spearman
+correlation on shared successes. The paired control metrics use this
+intersection too. Foot sliding requires contact in both runs. Positive
+error deltas mean larger GPU errors. Keep all per-clip evidence private.
+GPU coverage has a separate diagnostic protocol and cannot certify CPU
+coverage. Inspect `setup_s` and `replay_s` separately and include process
+startup when timing a complete submission.
+
+To compare several saves on one GPU, pass the ONNX files in training
+order. A series shares the CPU queue's verified motion selection. Each
+policy gets fresh inference buffers, physics state and a new CUDA graph.
+
+```bash
+CUDA_VISIBLE_DEVICES=0 "$GPU" -m mimicplayground.mjwarp \
+  "$EARLY/policy.onnx" "$LATE/policy.onnx" --store "$STORE" --out runs/curve \
+  --split full --profiles nominal --batch 4096 --mode ordered
+```
+
+The results are in `runs/curve/000`, `runs/curve/001`, and so on.
+Only a complete series writes `series.json`, with one summary digest
+per input in command order. Verify each policy digest against its
+timed export. Use a standalone run to measure cold startup.
+For CPU confirmation, [nominate difficult motions](queue.md#use-mjwarp-to-find-candidates-for-cpu-replay)
+from any one verified replay per policy.
+
+The G1 model has 35 generalized velocities. CPU MuJoCo chooses a dense
+Jacobian, while MJWarp 4.1 defaults to sparse at this size. The runner
+selects dense explicitly and disables MultiCCD, which MuJoCo 3.7 leaves
+off by default. Check `multiccd` in the summary. The [version and backend
+comparison](../benchmarks/mjwarp_g1/) shows how the setting affects
+contact counts and closed-loop tracking. With 512 constraint slots per world, the strict
+sparse Newton path exceeded Warp's 32-bit workspace limit at 512 worlds.
+Dense worked through 4,096 worlds on our H100. Start with 2,048 and
+keep the batch size, device, model and mode fixed for repeatability checks.
+
+| `--mode` | Stable contact and constraint ordering | Reproducible atomic reductions |
+|---|---|---|
+| `strict` (default) | Yes | Yes |
+| `ordered` | Yes | No |
+| `off` | No | No |
+
+Use the last two modes for throughput studies. Numerical variation can
+change a fall decision. Keep the modes separate and check `determinism`,
+`jacobian` and `batch` in the summary.
+
+To check repeatability, run the same command twice with fresh output
+directories. To compare modes, change only `--mode` between runs.
+Use the same physical GPU and record its UUID privately. The summaries
+identify the GPU model but cannot distinguish two cards of the same model.
+
+```bash
+.venv/bin/python -m mimicplayground.backend_parity "$A" "$B" --gpu-pair --out "$B/pair.json"
+```
+
+The report uses A as the reference. `lost` lists successes in A that
+failed in B. `recovered` lists the reverse. `identical` counts equal
+per-motion measurements within each profile. `same_clip_bytes` checks
+the entire clip file. Compare independent runs with the same controller,
+motion order, profiles, software, physics settings and batch size.
+
+An overflow stops the run. Discard partial scores and rerun the full
+selection in a fresh directory. The pinned MJWarp 4.1 rigid collision
+code defaults to 24 edges for the expanding polytope algorithm (EPA).
+G1 can exceed this capacity. During graph capture the runner reserves
+at least 128 edges and records the capacity as `epa_horizon`. MJWarp
+exposes this buffer size through a private module constant. Run one
+capture at a time per process and check allocation again on upgrades.
+All overflow and nonfinite checks remain enabled.
+
+The graph reuses one reference buffer sized for the longest group of
+clips. Later groups replace its contents and reset physics, delays and
+controller histories. `reference_bytes` is the buffer size on each side
+of the transfer. `steps_per_s` counts executed control steps, including
+the step that triggers a failure. Divide their sum across profiles by
+`scheduled_steps` to measure the fraction of GPU work used for active
+clips. Padding and inactive lanes cannot earn coverage.

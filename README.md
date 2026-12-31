@@ -26,6 +26,12 @@ fixes the comparison populations and scores for this release.
 [Results by question](benchmarks/README.md) links to the separate
 scaling and research studies.
 
+In a separate [five-method comparison](benchmarks/flashmimic_g1_v1/),
+FlashMimic Sprint-88 had the lowest median nominal pose error on shared
+successes (10.42 mm) and a median of 431 failed motions.
+[MJWarp replay](benchmarks/mjwarp_g1/) preserved all 33 BONES rankings.
+Individual outcomes changed, so CPU MuJoCo still decides coverage.
+
 Across three XMimic Budget30 runs, the first policy to complete all
 129,514 motions under nominal control took **87.70 seconds** of training
 at the median, with a range of 61.11–112.98 seconds. By the last save,

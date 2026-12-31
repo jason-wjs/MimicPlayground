@@ -21,6 +21,8 @@ def test_external_cpu_smoke_and_queued_export_are_explicit(tmp_path, monkeypatch
     script.write_text(
         "import sys, os, pathlib, json\n"
         "assert sys.argv[1] == 'train' and os.environ['CUDA_VISIBLE_DEVICES'] == ''\n"
+        "assert os.environ['MPLAY_METHOD'] == 'local-v1'\n"
+        "assert 0 < float(os.environ['MPLAY_START_MONOTONIC']) <= __import__('time').monotonic()\n"
         "assert sys.argv.pop() == '--smoke'\n"
         "opts = dict(zip(sys.argv[2::2], sys.argv[3::2], strict=True))\n"
         "assert opts['--seed'] == '2' and opts['--recipe'] == 'budget30'\n"

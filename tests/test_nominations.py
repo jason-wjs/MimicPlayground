@@ -106,6 +106,52 @@ def completed(fixture, root, key="b", failures=(1, 2), split="dev", **extra):
     return folder
 
 
+@pytest.mark.parametrize("fault", [None, "digest", "scope", "label", "fixture", "aggregate"])
+def test_gpu_results_can_only_nominate_for_fresh_replay(fixture, tmp_path, fault):
+    xml, select, _, out = fixture
+    cpu = completed(fixture, tmp_path, failures=(1,))
+    source = completed(fixture, tmp_path, "c", failures=(2,))
+    manifest = source / "summary.json"
+    data = json.loads(manifest.read_text())
+    identity, _ = select(tmp_path, "dev", False)
+    gpu = {k: v for k, v in data.items() if k not in identity}
+    gpu.update(
+        selection=identity,
+        protocol="g1-mjwarp-experimental-v1",
+        scope="diagnostic",
+        diagnostic_only=True,
+        clips_sha256=sha(source / "clips.jsonl"),
+    )
+    if fault == "fixture":
+        identity["fixture_sha256"] = "other"
+    if fault == "digest":
+        gpu["clips_sha256"] = "0" * 64
+    if fault == "scope":
+        gpu["scope"] = "subset"
+    if fault == "label":
+        gpu["diagnostic_only"] = False
+    if fault == "aggregate":
+        gpu["profiles"]["nominal"]["failed"] = 0
+    save(manifest, gpu)
+    if fault:
+        with pytest.raises(ValueError):
+            nominations.freeze(tmp_path, xml, [cpu, source], out, 32)
+        assert not out.exists()
+        return
+    nominations.freeze(tmp_path, xml, [cpu, source], out, 32)
+    record = json.loads(out.read_text())
+    assert record["sources"][1]["diagnostic_protocol"] == gpu["protocol"]
+    assert record["sources"][1]["summary_sha256"] == sha(manifest)
+    info, bounds = score.witness_selection(tmp_path, out, xml, select, expected=sha(out))
+    assert info["split"] == "witness" and [r[0] for r in bounds] == [1, 2]
+    with pytest.raises(ValueError):
+        compare.replay(source)
+    gpu["policy_sha256"] = "b" * 64
+    save(manifest, gpu)
+    with pytest.raises(ValueError, match="distinct"):
+        nominations.freeze(tmp_path, xml, [source, cpu], tmp_path / "dup", 32)
+
+
 def test_mix_verified_completed_and_partial_sources_without_double_voting(fixture, tmp_path):
     xml, select, journal, out = fixture
     live = journal("a", [0, 2])

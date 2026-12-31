@@ -37,6 +37,10 @@ names are reserved. Only run scripts and checkpoints that you trust.
    python -u adapter.py train --store STORE --out WEIGHTS --seed N --recipe official --budget-s 1800
    ```
 
+   The observer sets `MPLAY_METHOD` to the requested method ID, so one
+   adapter can implement several named recipes without untracked overrides.
+   `MPLAY_START_MONOTONIC` exposes the observer's launch timestamp for
+   scheduling saves. Only the external receipt establishes eligibility.
    `--smoke` appends the same flag to the command and hides CUDA.
    For real runs, pin the checkout with `--repo`, ensure tracked files are clean,
    expose one H100 80 GB and use the fixed [training protocol](protocol.md).
@@ -176,3 +180,83 @@ agreement on those examples. They do not measure real-time latency, prove
 agreement with a different physics engine or validate a physical robot.
 See [the four seed 1 checks](../benchmarks/cpu_replay_v1/#does-the-offline-controller-reproduce-the-evaluator)
 for both interfaces, with policy and fixture hashes for each run.
+
+## FlashMimic on BONES-129K
+
+The [experimental adapter](../tools/flash_adapter.py) targets Budget30 on one H100 80 GB.
+Use the [pinned upstream source](https://github.com/caozx1110/FlashMimic/tree/f9c51ae00ee413aa55800bca8f782da349a1c8a2)
+at `external/FlashMimic`. Keep its training dependencies separate from the
+MuJoCo 3.7 evaluator. The ten H100 runs used Python 3.12.13 and the CUDA 13
+build of PyTorch 2.11.0. Install the evaluator and G1 assets first.
+
+```bash
+REPO=external/FlashMimic
+git clone https://github.com/caozx1110/FlashMimic.git "$REPO"
+git -C "$REPO" checkout --detach f9c51ae00ee413aa55800bca8f782da349a1c8a2
+uv venv --python 3.12 environments/flash
+PY=$PWD/environments/flash/bin/python
+uv pip install --python "$PY" -e "$REPO[mjwarp]" pytest torch==2.11.0 numpy==2.6.0 \
+  mujoco==4.1.0 mujoco-warp==4.1.0 warp-lang==1.20.1 onnx==1.24.0 onnxruntime==1.32.0
+FILE=tools/flash_adapter.py
+export FLASHMIMIC_G1_MESH_DIR="$PWD/external/MimicNow/data/g1_description/meshes"
+CUDA_VISIBLE_DEVICES="" "$PY" -m pytest -q tests/test_flash_adapter.py
+RUN=runs/flash-smoke
+.venv/bin/mplay train flashmimic --recipe budget30 --repo "$REPO" --out "$RUN" --smoke --python "$PY" --adapter "$FILE"
+.venv/bin/mplay benchmark "$RUN" --smoke --python "$PY" --adapter "$FILE" --workers 1
+.venv/bin/mplay check-controller "$RUN/eval/ckpt_000001.pt/policy.onnx" --smoke
+```
+
+Smoke performs one CPU actor update with a small network and synthetic inputs.
+It checks EMA serialization, the upstream decoder, the 1,749-value observation,
+dynamic ONNX batching and closed-loop consistency. Falls still count as failures.
+
+For an authorized calibration window, set `STORE` to the verified BONES store.
+Run preparation once before timing. The private FP32 cache needs about 42.3 GiB
+of disk. It preserves clip boundaries and the shared root and joint velocities.
+
+```bash
+"$PY" "$FILE" prepare --store "$STORE"
+CUDA_VISIBLE_DEVICES=0 .venv/bin/mplay train flashmimic --recipe budget30 --seed 0 \
+  --repo "$REPO" --store "$STORE" --out runs/flash-s0 --python "$PY" --adapter "$FILE"
+```
+
+Choose one method per output directory. Replay with the same adapter file used
+for training. Its SHA-256 is part of the run record.
+
+| Method ID | Starting point | Batch | Critic updates per environment step | Hip pitch limit |
+|---|---|---:|---:|---:|
+| `flashmimic` | `g1_default.yaml` | 8,192 | 2 | 139 Nm |
+| `flashmimic-sprint` | `g1_h200_10m.yaml` | 4,096 | 3 | 139 Nm |
+| `flashmimic-sprint-88` | `g1_h200_10m.yaml` | 4,096 | 3 | 88 Nm |
+| `flashmimic-sprint-88-delay` | Sprint-88 plus one-cycle delay | 4,096 | 3 | 88 Nm |
+
+All four use all 129,514 motions, GPU-resident references, compact replay,
+6,144 environments and 384 replay steps per environment. The Sprint recipes retain
+the paired actor, single-batch critic normalization and two sampled
+transitions per new transition. All use upstream failure-bin and inverse
+square-root coverage sampling without a prototype index or blacklist.
+The actor sees the next ten consecutive frames. The exporter rejects the native
+sparse one-second lookahead and checks scales against the declared actuator
+profile. Sprint-88 selects upstream `g1_low_hip_stiffness` to match the two
+hip pitch drives to the evaluator during training. Its other 27 drives and
+randomization settings match Sprint. All controllers use the same G1 physics
+and perturbations in replay. The ONNX wrapper converts both action history and
+decoded targets between training and replay scales.
+
+The delay variant changes only the training delay schedule. It borrows
+the ramp from upstream `g1_robust.yaml`. At reset the simulator samples
+whether to delay every control target in the episode by 20 ms. The
+probability is zero for the first 30% of the internal schedule, rises
+linearly to 15% at 70% and stays there. The `delay_prob` column of
+`train_log.csv` records this probability before sampling.
+Compare the last eligible saves at the same wall time. Report both
+nominal and delayed tracking, including root drift and the P95 error.
+
+The internal 30-minute schedule starts after setup. The outer observer includes
+imports, GPU transfer, startup and saves. A prepared cache records the source
+and reference digests. Copying or touching the reference triggers a rehash.
+The first logged update triggers an EMA save. Then the adapter aims for
+four seconds before each 30-second mark to allow for logging and I/O. Check peak VRAM,
+active clip count, save times, skip counts and replay parity in calibration
+before using seeds 1–3. The [H100 calibration](../benchmarks/flashmimic_g1_v1/)
+compares the three recipes on CPU and explains how we selected Sprint-88.

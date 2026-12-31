@@ -12,7 +12,8 @@ from tempfile import NamedTemporaryFile
 import numpy as np
 
 from . import batch_order
-from .compare import replay
+from .backend_parity import diagnostic_rows
+from .compare import checked_rows, read
 from .data import sha
 from .evaluate import SIZES, selection
 from .replay_progress import read_part
@@ -63,8 +64,15 @@ def _completed(folder, view, xml_digest, from_profile):
     """Accept only published, re-aggregated observations on an exact standard selection."""
     manifest, clips = folder / "summary.json", folder / "clips.jsonl"
     hashes = sha(manifest), sha(clips)
-    data, rows = replay(folder)
-    split, policy = data.get("split"), data.get("policy_sha256")
+    data = read(manifest)
+    if data.get("scope") == "diagnostic" or "diagnostic_only" in data:
+        rows = diagnostic_rows(folder, data)
+        selection = data["selection"]
+        audit = {"diagnostic_protocol": data["protocol"]}
+    else:
+        rows = checked_rows(folder, data)
+        selection, audit = data, {}
+    split, policy = selection.get("split"), data.get("policy_sha256")
     if (
         set(data["profiles"]) not in PUBLISHED_PROFILES.get(split, ())
         or data["xml_sha256"] != xml_digest
@@ -73,7 +81,7 @@ def _completed(folder, view, xml_digest, from_profile):
     ):
         raise ValueError("Expected a stable nominal replay with matching selection and XML")
     identity, bounds = view(split)
-    if any(data.get(k) != v for k, v in identity.items()) or rows.keys() != {i for i, *_ in bounds}:
+    if any(selection.get(k) != v for k, v in identity.items()) or rows.keys() != {i for i, *_ in bounds}:
         raise ValueError("Different store, fixture or clip IDs in completed replay")
     if from_profile != "nominal" and set(data["profiles"]) != set(PROFILES):
         raise ValueError("Perturbation nominations require completed three-profile replays")
@@ -83,6 +91,7 @@ def _completed(folder, view, xml_digest, from_profile):
         if _vote(rows[i], end - start - 1, profiles, PROFILE_SETS[from_profile]):
             failed.add(i)
     return {
+        **audit,
         "policy_sha256": policy,
         "summary_sha256": hashes[0],
         "clips_sha256": hashes[1],
