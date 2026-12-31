@@ -275,6 +275,47 @@ Each failure crossed the 25 cm root-height threshold. This one
 decision already changed between CPU versions. It does not isolate
 a particular solver change or predict how often this happens.
 
+## Does strict mode reproduce CPU outcomes?
+
+Strict mode reproduced all 15 files exactly on the second run.
+It disagreed with CPU on 1,529 of 1,942,710 motion–policy pairs.
+
+We ran 15 Budget30 policies twice per mode on all BONES motions under
+nominal control. Each comparison used the same physical H100, ONNX
+and batch size (2,048). Strict took **4.47×** as long as ordered at the median.
+NablaMimic seed 1 passed the 99% cutoff on CPU (1,292 failures).
+Both strict runs missed it (1,298 failures each).
+
+| Mode | Minutes | Identical files | Same failure set | Changes on repeat | Differences from CPU, first / repeat |
+|---|---:|---:|---:|---:|---:|
+| ordered | 7.29 | 0 / 15 | 6 / 15 | 283 | 1,504 / 1,505 |
+| strict | 32.39 | 15 / 15 | 15 / 15 | 0 | 1,529 / 1,529 |
+
+Time includes startup through exit. We averaged the two times per
+policy before taking medians of times and ratios. File comparisons
+require byte-for-byte agreement of per-motion records. The last
+two columns count changes in success or failure. On the first runs,
+only ordered disagreed with CPU on 124 pairs and only strict
+on 149. Both disagreed with CPU on 1,380 pairs.
+
+In addition to the 283 changes on repeat, ordered mode failed at
+different steps on 671 pairs. At batch 2,048, each GPU run and its
+repeat agreed on all four coverage thresholds. For FlashMimic
+seed 3, both ordered runs reported 507 failures. Four motions
+changed outcome between them.
+
+[Matched replays](modes.csv) also include separate batch-4,096
+repeats. PartyMimic Official seed 1 had 124–131 failures
+under delay, crossing the 99.9% cutoff of 129. Each group of three
+runs contributes three pairwise comparisons. These checks do not
+change which run supplies the primary result.
+
+With [ordered MJWarp](parity.csv) on one H100, the six first-pass
+policies each took 5.25–6.45 minutes for nominal BONES replay. The
+15 final Budget30 policies each took 14.94–17.93 minutes for all three
+profiles together (median 16.18). These times include startup through
+exit at batch 4,096.
+
 ## Contact settings and timing
 
 The [pilot](pilot.csv) replayed XMimic Official seed 1 on all

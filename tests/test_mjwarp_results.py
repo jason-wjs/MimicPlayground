@@ -170,3 +170,41 @@ def test_each_full_recipe_pair_uses_the_official_replay():
         assert int(a["failed"]) + lost == int(b["failed"]) + int(b["recovered_vs_official"])
         assert int(a["common"]) <= FULL.clips - int(a["failed"]) - lost
     assert not by_key
+
+
+def test_each_mode_comparison_links_to_the_same_cpu_replay():
+    table = rows(WARP / "parity.csv")
+    repeated = [r for r in table if r["sample"] == "repeat"]
+    pairs = {
+        frozenset((a["gpu_summary_sha256"], b["gpu_summary_sha256"]))
+        for i, a in enumerate(repeated)
+        for b in repeated[:i]
+        if (a["policy_sha256"], a["profile"]) == (b["policy_sha256"], b["profile"])
+    }
+    primary = {
+        (r["policy_sha256"], r["profile"]): r
+        for r in table
+        if r["sample"] == "primary" and r["library"] == "bones"
+    }
+    policies = {k for k, r in primary.items() if r["recipe"] == "budget30" and k[1] == "nominal"}
+    modes = (("ordered", "ordered"), ("ordered", "strict"), ("strict", "strict"))
+    expected = set(product(policies, modes))
+    for r in rows(WARP / "modes.csv"):
+        key = r["policy_sha256"], r["profile"]
+        ref = primary[key]
+        assert (r["method"], r["seed"], r["recipe"]) == (ref["method"], ref["seed"], ref["recipe"])
+        assert r["cpu_summary_sha256"] == ref["cpu_summary_sha256"]
+        assert r["cpu_failed"] == ref["cpu_failed"]
+        assert r["a_summary_sha256"] != r["b_summary_sha256"]
+        missed = BONES.clips - int(r["common_success"])
+        assert missed == int(r["a_failed"]) + int(r["b_lost_vs_a"])
+        assert missed == int(r["b_failed"]) + int(r["b_recovered_vs_a"])
+        if r["same_clip_bytes"] == "true":
+            assert int(r["identical"]) == BONES.clips and int(r["different_failure_step"]) == 0
+            assert int(r["b_lost_vs_a"]) == int(r["b_recovered_vs_a"]) == 0
+        if r["batch"] == "2048":
+            expected.remove((key, (r["mode_a"], r["mode_b"])))
+        else:
+            assert r["batch"] == "4096" and r["mode_a"] == r["mode_b"] == "ordered"
+            pairs.remove(frozenset((r["a_summary_sha256"], r["b_summary_sha256"])))
+    assert not pairs and not expected
