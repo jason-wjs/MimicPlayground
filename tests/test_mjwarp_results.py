@@ -78,3 +78,19 @@ def test_flashmimic_first_pass_and_fixed_budgets_share_each_seed_ledger():
         assert both == int(r["gpu_failed"]) - int(r["gpu_only_failed"])
         assert 0 <= int(r["different_failure_step"]) <= both
     assert not expected
+
+
+def test_delay_comparison_uses_the_same_full_policies_on_both_backends():
+    scores = [r for r in rows(FLASH / "delay.csv") if r["split"] == "bones" and r["seed"] != "0"]
+    cpu = {(r["policy_sha256"], r["profile"]): r for r in scores if r["replay"] == "cpu"}
+    assert len(scores) == 2 * len(cpu) == 2 * 2 * 3 * len(PROFILES)
+    assert len({(r["common"], r["steps_common"], r["common_contact"]) for r in scores}) == 1
+    for gpu in scores:
+        if gpu["replay"] == "cpu":
+            continue
+        ref = cpu.pop((gpu["policy_sha256"], gpu["profile"]))
+        assert (ref["seed"], ref["recipe"], ref["save_s"]) == (gpu["seed"], gpu["recipe"], gpu["save_s"])
+        both = int(ref["failed"]) - int(gpu["cpu_only_failed"])
+        assert both == int(gpu["failed"]) - int(gpu["gpu_only_failed"])
+        assert 0 <= int(gpu["different_failure_step"]) <= both
+    assert not cpu
