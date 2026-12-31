@@ -215,10 +215,26 @@ Follow the [adapter setup](../../docs/adapters.md#flashmimic-on-bones-129k)
 and [v1 protocol](../../docs/protocol.md). Use the same prepared BONES
 store and unchanged G1 model for all recipes. The upstream revision is
 [`f9c51ae`](https://github.com/caozx1110/FlashMimic/tree/f9c51ae00ee413aa55800bca8f782da349a1c8a2).
-Aligned maps to `flashmimic`. The first two runs used the adapter at
-`111a50a`, Sprint-88 used the revision at `dcf247b`. Keep each adapter
-with its own exports. All three retain physical randomization in training.
-The fixed delay and the v1 randomized replay are independent checks.
+We used the adapter at `111a50a` for Aligned and Sprint, `dcf247b` for
+Sprint-88 and `6f3f1a0` for the delay variant. All retained physical
+randomization during training. The fixed delay and randomized replay
+are independent checks.
+
+For Sprint-88, prepare the store once as in the adapter guide. Keep
+the adapter one directory below the repository root so it can locate
+the pinned source. Use the same file [for export and replay](../../docs/adapters.md#train-once-and-submit-the-saved-policy)
+with CPU batch 96. Repeat for seeds 2 and 3 with fresh output paths.
+
+```bash
+mkdir -p runs
+FILE=$(mktemp runs/flash-XXXXXXXX.py)
+git show dcf247b:tools/flash_adapter.py > "$FILE"
+RUN=runs/flash-sprint88-s1
+CUDA_VISIBLE_DEVICES=0 .venv/bin/mplay train flashmimic-sprint-88 --recipe budget30 --seed 1 \
+  --repo "$REPO" --store "$STORE" --out "$RUN" --python "$PY" --adapter "$FILE"
+```
+
+### Seed 0 calibration costs
 
 | Recipe | Peak sampled MiB | Timely EMA saves | Last save (s) | Last saved update | CPU P99 (ms), primary / repeat |
 |---|---:|---:|---:|---:|---:|
