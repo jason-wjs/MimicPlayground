@@ -234,7 +234,7 @@ Runtime version in the CPU and GPU environments.
 ```bash
 uv venv --python 3.12 environments/mjwarp
 GPU=$PWD/environments/mjwarp/bin/python
-uv pip install --python "$GPU" torch==2.11.0 mujoco==4.1.0 mujoco-warp==4.1.0 \
+uv pip install --python "$GPU" torch==2.11.0 numpy==2.6.0 mujoco==4.1.0 mujoco-warp==4.1.0 \
   warp-lang==1.20.1 onnxruntime-gpu==1.32.0 pyyaml pytest
 export PYTHONPATH="$PWD/src"
 CUDA_VISIBLE_DEVICES=0 "$GPU" -m pytest -q tests/test_mjwarp.py

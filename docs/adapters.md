@@ -186,7 +186,8 @@ for both interfaces, with policy and fixture hashes for each run.
 The [experimental adapter](../tools/flash_adapter.py) targets Budget30 on one H100 80 GB.
 Use the [pinned upstream source](https://github.com/caozx1110/FlashMimic/tree/f9c51ae00ee413aa55800bca8f782da349a1c8a2)
 at `external/FlashMimic`. Keep its training dependencies separate from the
-MuJoCo 3.7 evaluator. Run these commands after installing the evaluator and G1 assets.
+MuJoCo 3.7 evaluator. The ten H100 runs used Python 3.12.13 and the CUDA 13
+build of PyTorch 2.11.0. Install the evaluator and G1 assets first.
 
 ```bash
 REPO=external/FlashMimic
@@ -194,7 +195,8 @@ git clone https://github.com/caozx1110/FlashMimic.git "$REPO"
 git -C "$REPO" checkout --detach f9c51ae00ee413aa55800bca8f782da349a1c8a2
 uv venv --python 3.12 environments/flash
 PY=$PWD/environments/flash/bin/python
-uv pip install --python "$PY" -e "$REPO[mjwarp]" pytest
+uv pip install --python "$PY" -e "$REPO[mjwarp]" pytest torch==2.11.0 numpy==2.6.0 \
+  mujoco==4.1.0 mujoco-warp==4.1.0 warp-lang==1.20.1 onnx==1.24.0 onnxruntime==1.32.0
 FILE=tools/flash_adapter.py
 export FLASHMIMIC_G1_MESH_DIR="$PWD/external/MimicNow/data/g1_description/meshes"
 CUDA_VISIBLE_DEVICES="" "$PY" -m pytest -q tests/test_flash_adapter.py
