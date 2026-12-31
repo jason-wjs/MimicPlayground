@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 416 570" width="416" height="570" role="img" aria-labelledby="title desc">
+  <title id="title">What changes with 20 ms of delay?</title>
+  <desc id="desc">CPU MuJoCo at 30 minutes. Three-seed medians of failures over all 129,514 motions and local pose error in millimeters on 118,262 shared successes. Lower is better.</desc>
+  <style>
+svg{--paper:#fff;--ink:#152834;--note:#4e6270;--track:#e5edec;--time:#0c8068;--pose:#4163c5}
+@media(prefers-color-scheme:dark){
+svg{--paper:#152229;--ink:#edf3f1;--note:#b3c3ca;--track:#31464d;--time:#4fdfb6;--pose:#94aeff}
+}
+text{font-family:system-ui,sans-serif;fill:var(--ink);font-variant-numeric:tabular-nums}
+.paper{fill:var(--paper)}.note{fill:var(--note)}.rule{fill:var(--track)}
+.seconds{fill:var(--time)}.mpjpe_mm{fill:var(--pose)}
+</style>
+  <rect x="0" y="0" width="416" height="570" class="paper" />
+  <text x="18" y="32" font-size="19" font-weight="650">What changes with 20 ms of delay?</text>
+  <rect x="18" y="46" width="12" height="8" class="seconds" />
+  <text x="37" y="56" font-size="15">Nominal</text>
+  <rect x="142" y="46" width="12" height="8" class="mpjpe_mm" />
+  <text x="161" y="56" font-size="15">20 ms delay</text>
+  <g id="failed">
+    <text x="18" y="89" font-size="15" font-weight="650">Failures  ·  all 129,514 motions</text>
+    <rect x="133.0" y="102" width="1" height="158" class="rule" />
+    <text x="137.0" y="277" font-size="13" text-anchor="end" class="note">0</text>
+    <rect x="173.76" y="102" width="1" height="158" class="rule" />
+    <text x="177.76" y="277" font-size="13" text-anchor="end" class="note">10</text>
+    <rect x="211.46" y="102" width="1" height="158" class="rule" />
+    <text x="215.46" y="277" font-size="13" text-anchor="end" class="note">100</text>
+    <rect x="250.45" y="102" width="1" height="158" class="rule" />
+    <text x="254.45" y="277" font-size="13" text-anchor="end" class="note">1k</text>
+    <rect x="274.0" y="102" width="1" height="158" class="rule" />
+    <text x="278.0" y="277" font-size="13" text-anchor="end" class="note">4k</text>
+    <g data-method="xmimic">
+      <text x="18" y="122" font-size="15" font-weight="650">XMimic</text>
+      <rect x="133" y="110" width="0.0" height="5" class="seconds" />
+      <text x="339" y="122" font-size="14" text-anchor="end" data-value="nominal" class="seconds">0</text>
+      <rect x="133" y="119" width="50.05" height="5" class="mpjpe_mm" />
+      <text x="398" y="122" font-size="14" text-anchor="end" data-value="delay20" class="mpjpe_mm">18</text>
+    </g>
+    <g data-method="mimicnow">
+      <text x="18" y="154" font-size="15" font-weight="650">MimicNow</text>
+      <rect x="133" y="142" width="0.0" height="5" class="seconds" />
+      <text x="339" y="154" font-size="14" text-anchor="end" data-value="nominal" class="seconds">0</text>
+      <rect x="133" y="151" width="46.04" height="5" class="mpjpe_mm" />
+      <text x="398" y="154" font-size="14" text-anchor="end" data-value="delay20" class="mpjpe_mm">14</text>
+    </g>
+    <g data-method="partymimic">
+      <text x="18" y="186" font-size="15" font-weight="650">PartyMimic</text>
+      <rect x="133" y="174" width="87.21" height="5" class="seconds" />
+      <text x="339" y="186" font-size="14" text-anchor="end" data-value="nominal" class="seconds">168</text>
+      <rect x="133" y="183" width="89.55" height="5" class="mpjpe_mm" />
+      <text x="398" y="186" font-size="14" text-anchor="end" data-value="delay20" class="mpjpe_mm">193</text>
+    </g>
+    <g data-method="nablamimic">
+      <text x="18" y="218" font-size="15" font-weight="650">NablaMimic</text>
+      <rect x="133" y="206" width="128.47" height="5" class="seconds" />
+      <text x="339" y="218" font-size="14" text-anchor="end" data-value="nominal" class="seconds">1,913</text>
+      <rect x="133" y="215" width="139.36" height="5" class="mpjpe_mm" />
+      <text x="398" y="218" font-size="14" text-anchor="end" data-value="delay20" class="mpjpe_mm">3,633</text>
+    </g>
+    <g data-method="flashmimic-sprint-88">
+      <text x="18" y="250" font-size="15" font-weight="650">FlashMimic</text>
+      <rect x="133" y="238" width="103.16" height="5" class="seconds" />
+      <text x="339" y="250" font-size="14" text-anchor="end" data-value="nominal" class="seconds">431</text>
+      <rect x="133" y="247" width="114.16" height="5" class="mpjpe_mm" />
+      <text x="398" y="250" font-size="14" text-anchor="end" data-value="delay20" class="mpjpe_mm">824</text>
+    </g>
+  </g>
+  <g id="common_mpjpe_mm">
+    <text x="18" y="310" font-size="15" font-weight="650">MPJPE (mm)  ·  118,262 shared successes</text>
+    <rect x="133.0" y="323" width="1" height="158" class="rule" />
+    <text x="137.0" y="498" font-size="13" text-anchor="end" class="note">0</text>
+    <rect x="180.0" y="323" width="1" height="158" class="rule" />
+    <text x="184.0" y="498" font-size="13" text-anchor="end" class="note">10</text>
+    <rect x="227.0" y="323" width="1" height="158" class="rule" />
+    <text x="231.0" y="498" font-size="13" text-anchor="end" class="note">20</text>
+    <rect x="274.0" y="323" width="1" height="158" class="rule" />
+    <text x="278.0" y="498" font-size="13" text-anchor="end" class="note">30</text>
+    <g data-method="xmimic">
+      <text x="18" y="343" font-size="15" font-weight="650">XMimic</text>
+      <rect x="133" y="331" width="55.14" height="5" class="seconds" />
+      <text x="339" y="343" font-size="14" text-anchor="end" data-value="nominal" class="seconds">11.73</text>
+      <rect x="133" y="340" width="66.53" height="5" class="mpjpe_mm" />
+      <text x="398" y="343" font-size="14" text-anchor="end" data-value="delay20" class="mpjpe_mm">14.16</text>
+    </g>
+    <g data-method="mimicnow">
+      <text x="18" y="375" font-size="15" font-weight="650">MimicNow</text>
+      <rect x="133" y="363" width="88.5" height="5" class="seconds" />
+      <text x="339" y="375" font-size="14" text-anchor="end" data-value="nominal" class="seconds">18.83</text>
+      <rect x="133" y="372" width="95.09" height="5" class="mpjpe_mm" />
+      <text x="398" y="375" font-size="14" text-anchor="end" data-value="delay20" class="mpjpe_mm">20.23</text>
+    </g>
+    <g data-method="partymimic">
+      <text x="18" y="407" font-size="15" font-weight="650">PartyMimic</text>
+      <rect x="133" y="395" width="52.23" height="5" class="seconds" />
+      <text x="339" y="407" font-size="14" text-anchor="end" data-value="nominal" class="seconds">11.11</text>
+      <rect x="133" y="404" width="53.27" height="5" class="mpjpe_mm" />
+      <text x="398" y="407" font-size="14" text-anchor="end" data-value="delay20" class="mpjpe_mm">11.33</text>
+    </g>
+    <g data-method="nablamimic">
+      <text x="18" y="439" font-size="15" font-weight="650">NablaMimic</text>
+      <rect x="133" y="427" width="111.27" height="5" class="seconds" />
+      <text x="339" y="439" font-size="14" text-anchor="end" data-value="nominal" class="seconds">23.68</text>
+      <rect x="133" y="436" width="122.79" height="5" class="mpjpe_mm" />
+      <text x="398" y="439" font-size="14" text-anchor="end" data-value="delay20" class="mpjpe_mm">26.13</text>
+    </g>
+    <g data-method="flashmimic-sprint-88">
+      <text x="18" y="471" font-size="15" font-weight="650">FlashMimic</text>
+      <rect x="133" y="459" width="48.99" height="5" class="seconds" />
+      <text x="339" y="471" font-size="14" text-anchor="end" data-value="nominal" class="seconds">10.42</text>
+      <rect x="133" y="468" width="70.32" height="5" class="mpjpe_mm" />
+      <text x="398" y="471" font-size="14" text-anchor="end" data-value="delay20" class="mpjpe_mm">14.96</text>
+    </g>
+  </g>
+  <text x="18" y="536" font-size="14" class="note">CPU MuJoCo  ·  30 min  ·  Medians of 3 seeds</text>
+  <text x="18" y="555" font-size="14" class="note">Log scale for failures + 1   ·   Linear scale for mm</text>
+</svg>

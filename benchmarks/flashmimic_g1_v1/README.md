@@ -20,8 +20,27 @@ randomized dynamics. The three runs leave the
 Each cell is the median of three CPU MuJoCo 3.7 replays, one per
 training seed. Failure counts cover all 129,514 motions. Mean local
 MPJPE (mm) and horizontal root drift (cm) use the **118,262 motions
-completed in all 45 replays**. The [CPU–GPU comparison](../mjwarp_g1/)
-requires success on both engines and therefore uses a smaller set.
+completed in all 45 replays**. The [five-tracker chart](https://jason-wjs.github.io/MimicPlayground/study.html)
+shows these CPU results by default. Select **Compare with MJWarp** to
+recompute the comparison on the 117,593 motions shared by both engines.
+The [paired study](../mjwarp_g1/) counts every change in pass or failure.
+
+The [CPU table](cpu_budget30.csv) has one row per method, seed and profile.
+To rebuild the CSV from the [paired report](../../docs/results.md#compare-each-tracker-across-control-conditions)
+containing these 15 final policies, run the following from the repository
+root. Set `REPORT` to the private report directory.
+
+```sh
+mkdir -p runs
+.venv/bin/python -m tools.replay_study "$REPORT" > runs/cpu_budget30.csv
+cmp runs/cpu_budget30.csv benchmarks/flashmimic_g1_v1/cpu_budget30.csv
+```
+
+The exporter checks the report and joins the shared errors in
+`conditions.json` to the final policies in `dataset_manifest.json`.
+Rebuilding with only the four original trackers gives 118,824 shared
+successes. Changing the set affects the errors, while each replay
+keeps its original failure count and step count.
 
 On nominal motions completed by both controllers within each seed,
 Sprint-88 reduced root drift by 42.4%, 40.6% and 42.3% against PartyMimic.

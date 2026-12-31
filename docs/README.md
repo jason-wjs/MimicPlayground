@@ -3,6 +3,7 @@
 | Goal | Start here |
 | --- | --- |
 | Choose a controller | [Leaderboard](https://jason-wjs.github.io/MimicPlayground/) · [Results by question](../benchmarks/README.md) |
+| Compare five trackers | [CPU and GPU results](https://jason-wjs.github.io/MimicPlayground/study.html) · [FlashMimic](../benchmarks/flashmimic_g1_v1/) · [Reproduce MJWarp](running.md#experimental-mjwarp-replay) |
 | Understand the scores | [Protocol](protocol.md) · [Read the charts](#reading-the-results) |
 | Try the evaluator | [CPU setup](../README.md#start-on-cpu) · [Replay a public policy](#replay-a-public-policy) |
 | Train on one H100 | [Reproduce a run](running.md) · [GPU runner](execution.md) · [CPU replay queue](queue.md) |
@@ -61,12 +62,13 @@ all trackers finish, even when existing full-library results stay fixed.
 
 ## Methods and datasets
 
-| Method | Training adapter | Official stopping point |
+| Method | Training adapter | Stopping point |
 |---|---|---|
 | [PartyMimic](https://github.com/Roboparty/PartyMimic) | MJLab G1 MLP with a packed motion loader | 12,000 updates |
 | [MimicNow](https://github.com/wangyenjen/MimicNow) | Headless Isaac Lab with Newton and MuJoCo-Warp | 900 s |
 | [XMimic](https://github.com/nico-bohlinger/xmimic) | Single-GPU `bones1`, NablaEngine and the upstream actor bridge | 1,150 updates |
 | [NablaMimic](nabla.md) | Differentiable physics with eight active motion shards | Upstream schedule capped at 1,800 s |
+| [FlashMimic](adapters.md#flashmimic-on-bones-129k) | Sprint-88 off-policy training with EMA exports | Budget30 study only, 1,800 s |
 
 The minimum ranked dataset is the complete [MimicNow selection](https://github.com/wangyenjen/MimicNow/blob/5b88138e0ceebb16f29b692da0d216090c216c86/configs/bones_seed_paper_129514_indices.txt) from BONES-SEED. The G1 protocols use full-joint references, 29 actuated joints, a 50 Hz controller and CPU MuJoCo. Training and evaluation on the same motions measure mastery of a fixed library. Performance on a physical robot requires separate validation.
 

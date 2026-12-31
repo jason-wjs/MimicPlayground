@@ -1,5 +1,6 @@
 """Publish a small, static Budget30 view of the release explorer."""
 
+import csv
 import json
 import math
 from html import escape
@@ -9,6 +10,7 @@ from statistics import median
 
 from mimicplayground.dashboard import PLACEHOLDER, TRACKER_COLORS
 from tools.readme_chart import SEEDS, TRACKERS
+from tools.replay_study import study
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
@@ -173,16 +175,40 @@ def chart(rows, metric):
     </div>"""
 
 
+def study_page(header):
+    def read(path):
+        with (ROOT / "benchmarks" / path).open() as stream:
+            return list(csv.DictReader(stream))
+
+    values = study(
+        read("mjwarp_g1/budget30.csv"),
+        read("mjwarp_g1/parity.csv"),
+        read("mjwarp_g1/curve.csv"),
+        read("flashmimic_g1_v1/full.csv"),
+        read("flashmimic_g1_v1/cpu_budget30.csv"),
+        read("mjwarp_g1/first.csv"),
+    )
+    page = (SITE / "study.html").read_text()
+    for key, value in dict(values, HEADER=header).items():
+        page = page.replace(f"<!-- {key} -->", value)
+    return page
+
+
 def build(dest):
     dest.mkdir(parents=True, exist_ok=True)
     explorer = (ROOT / "benchmarks/index.html").read_text()
     rows = results(explorer)
     home = (SITE / "index.html").read_text()
+    header = home[home.index("<header>") : home.index("</header>") + len("</header>")]
+
+    def active(page):
+        link = f'href="{page}"'
+        return header.replace(' aria-current="page"', "").replace(link, link + ' aria-current="page"')
+
+    (dest / "study.html").write_text(study_page(active("study.html")))
     charts = scatter(rows) + chart(rows, "speed") + chart(rows, "quality")
     (dest / "index.html").write_text(home.replace("<!-- RESULTS -->", charts))
     # Keep the release itself byte-for-byte offline. Only the hosted copy gets site navigation.
-    header = home[home.index("<header>") : home.index("</header>")]
-    header = header.replace(' aria-current="page"', "").replace(">Explorer", ' aria-current="page">Explorer')
     css = """
     header{height:auto;padding-block:20px}
     header a{color:inherit;text-decoration:none}
@@ -191,10 +217,21 @@ def build(dest):
     .wordmark{gap:10px;font-weight:750;letter-spacing:-1px;font-size:22px}
     header [role=navigation]{font-size:clamp(11px,3.3vw,15px);flex-wrap:wrap}
     header [aria-current]{color:var(--accent);font-weight:700}
+    @media(max-width:480px){
+      header [role=navigation]{width:100%;display:grid;grid-template-columns:repeat(3,max-content);
+        justify-content:space-between;gap:8px;font-size:13px}
+    }
+    /* WebKit includes the full option text in scrollWidth even with a narrow control. */
+    label.stacked select{contain:paint}
+    @media(max-width:360px){#morphPatterns thead th{font-size:10px}}
     nav{flex-wrap:wrap;row-gap:0}
     nav a{white-space:nowrap}
     """
-    explorer = explorer[: explorer.index("<header>")] + header + explorer[explorer.index("</header>") :]
+    explorer = (
+        explorer[: explorer.index("<header>")]
+        + active("explorer.html")
+        + explorer[explorer.index("</header>") + len("</header>") :]
+    )
     icons = "".join(line for line in home.splitlines(True) if 'icon" href="icon.' in line)
     explorer = explorer.replace("</style>", css + "</style>\n" + icons, 1).replace(
         "</footer>", CREDIT + "</footer>", 1

@@ -14,6 +14,12 @@ export TORCHINDUCTOR_COMPILE_THREADS=4
 
 ## Trainers
 
+For **FlashMimic** on BONES, follow the [adapter setup](adapters.md#flashmimic-on-bones-129k)
+for the extra upstream checkout and training environment. The
+[Sprint-88 study](../benchmarks/flashmimic_g1_v1/#reproduction) pins the adapter used
+for the three Budget30 runs. The [MJWarp runner](#experimental-mjwarp-replay)
+can replay those same exports for comparison with CPU MuJoCo.
+
 **PartyMimic** uses its frozen dependencies plus ONNX. The adapter imports the upstream source directly. Test the full pipeline on four synthetic references before using motion data.
 
 ```bash
@@ -322,7 +328,9 @@ G1 can exceed this capacity. During graph capture the runner reserves
 at least 128 edges and records the capacity as `epa_horizon`. MJWarp
 exposes this buffer size through a private module constant. Run one
 capture at a time per process and check allocation again on upgrades.
-All overflow and nonfinite checks remain enabled.
+All overflow and nonfinite checks remain enabled. For older parity and
+learning curve rows, [match the archived runner](../benchmarks/mjwarp_g1/#match-the-runner-to-a-published-replay)
+to the recorded buffer capacity.
 
 The graph reuses one reference buffer sized for the longest group of
 clips. Later groups replace its contents and reset physics, delays and

@@ -334,6 +334,37 @@ to 128 and replayed all three profiles from scratch. All 32 batches
 finished. We kept the same policy, batch size, contacts and termination
 rules. See `epa_horizon` in [parity.csv](parity.csv).
 
+### Match the runner to a published replay
+
+Use the `implementation` field of a GPU summary to identify the code
+that actually ran. These are prefixes of the SHA-256 of `mjwarp.py`.
+All three versions below used dense Jacobians and disabled MultiCCD.
+
+| Revision | File SHA-256 | EPA edges | Where it appears |
+|---|---|---:|---|
+| [`60d92c5`](https://github.com/jason-wjs/MimicPlayground/commit/60d92c5828927e55fc8dbf68a1eca642d2ad3626) | `726f32aa76a9` | 24 | [Parity](parity.csv) rows with capacity 24, including all 15 Budget30 policies at 30 minutes on BONES |
+| [`9bfa8be`](https://github.com/jason-wjs/MimicPlayground/commit/9bfa8be6cf123a35ca78ff0259592fe441855d39) | `cb4104326f3d` | 24 | Seven earlier saves of FlashMimic seed 2 in the [learning curves](curve.csv) |
+| [`02d5764`](https://github.com/jason-wjs/MimicPlayground/commit/02d57646603259ea98e7dd5fad93bb20754cd61f) | `80bf728c0645` | 128 | Parity rows with capacity 128 and the remaining 89 earlier curve points |
+
+The first two versions used the library default and omitted `epa_horizon`
+from the private summary. The 15 curve endpoints reuse their primary
+Budget30 replays. A new run in ordered mode can change individual outcomes
+even with identical inputs. For new studies use the current runner and
+[check repeatability](../../docs/running.md#experimental-mjwarp-replay).
+
+To inspect a historical version without switching branches, use the GPU
+environment from the [replay guide](../../docs/running.md#experimental-mjwarp-replay).
+Run these commands at the repository root in a clone containing the
+experiment history.
+
+```bash
+REV=60d92c5
+SNAP=$(mktemp -d)
+git archive "$REV" src configs | tar -x -C "$SNAP"
+sha256sum "$SNAP/src/mimicplayground/mjwarp.py"
+PYTHONPATH="$SNAP/src" "$GPU" -m mimicplayground.mjwarp --help
+```
+
 ## Do the same motions fail on smaller subsets?
 
 The [subset comparison](subsets.csv) pairs five seed 1 policies on

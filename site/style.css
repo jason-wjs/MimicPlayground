@@ -118,6 +118,73 @@ footer{margin:64px 0 24px;gap:12px;font-size:12px}
   .sections{gap:32px}
   footer{margin-top:32px}
 }
+@media(max-width:410px){
+  header div{display:grid;grid-template-columns:repeat(3,max-content);gap:8px;font-size:13px}
+}
 details table{max-width:760px}
 details tr>:nth-child(n+2){width:25%}
 details td span{display:block;color:var(--dim)}
+
+/* Paired CPU and GPU study. The chart and table share the same values. */
+.study{--gpu:#496ab2}
+.study h1{font-size:clamp(27px,4vw,48px);font-weight:650;line-height:1.15;margin:40px 0 10px}
+.study p{max-width:86ch;font-size:15px;color:var(--dim)}
+.study .lead{font-size:clamp(16px,1.5vw,19px);max-width:78ch;color:var(--ink)}
+.study p a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.study .legend{margin:16px 0 0}
+.study .legend b:before{content:"";display:inline-block;background:currentColor;width:1.6em;height:5px;vertical-align:middle;margin-right:.5em}
+.study .cpu{color:var(--accent)}
+.study .gpu{color:var(--gpu);margin-left:1.6em}
+.profiles .tabs{margin:24px 0 0}
+.profiles section{display:none}
+#match:not(:checked)~* :is(.both,.cpu-v1,.mjwarp-ordered),#match:checked~* :is(.solo,.cpu-only){display:none}
+.profiles [for=match]{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:15px;letter-spacing:0}
+.profiles [for=match]:before{content:"";display:grid;place-items:center;width:15px;height:15px;border:1px solid;border-radius:3px;line-height:1}
+#match:checked~.tabs [for=match]:before{content:"✓";background:var(--accent);border-color:var(--accent);color:white}
+#match:focus-visible~.tabs [for=match]{outline:2px solid var(--accent)}
+#match:not(:checked)~section .paired td{padding-block:18px}
+#nominal:checked~#results-nominal,#delay20:checked~#results-delay20,#dr:checked~#results-dr{display:block}
+#nominal:checked~.tabs [for=nominal],#delay20:checked~.tabs [for=delay20],#dr:checked~.tabs [for=dr]{color:var(--ink);border-color:currentColor}
+#nominal:focus-visible~.tabs [for=nominal],#delay20:focus-visible~.tabs [for=delay20],#dr:focus-visible~.tabs [for=dr]{outline:2px solid var(--accent)}
+.study tbody th{font-family:inherit;font-size:16px;font-weight:600;color:var(--ink)}
+.study tr>:first-child{width:19%}
+.measure{display:flex;align-items:center;gap:1em;font-size:16px;font-weight:600;color:var(--accent)}
+.measure.mjwarp-ordered{color:var(--gpu)}
+.measure span{width:3.6em}
+.measure:before{content:"";flex:1;height:6px;background:linear-gradient(to right,currentColor var(--width),#e6ecec var(--width))}
+.paired td{padding:9px 0 9px 4%}
+.study details{margin:16px 0 28px}
+.study #training{margin-top:44px;padding-top:22px;border-top:2px solid var(--ink)}
+.curves tr>:nth-child(2){width:17%;text-align:center}
+.curves svg{display:block;width:90%;margin:auto;max-width:130px;fill:var(--gpu)}
+.curves polyline{stroke:var(--gpu);stroke-width:1.2;fill:none}
+.curves td:last-child{font-weight:650}
+@media(max-width:800px){
+  .study tbody th{font-size:14px}
+  .measure{gap:6px;font-size:14px}
+  .study tr>:first-child{width:23%}
+  .paired td{padding-left:2%}
+  .curves tr>:nth-child(2),.study .scale{display:none}
+  .curves tr>:last-child{width:auto;overflow-wrap:normal}
+  .curves thead th:not(:first-child){padding-left:0}
+  .curves thead span{display:block}
+}
+@media(max-width:650px){
+  .study h1{margin-top:26px}
+  .study h2{font-size:22px;line-height:1.18}
+  .study tbody th{font-size:clamp(10px,3.1vw,14px)}
+  .study tr>:first-child{width:27%}
+  .measure{display:grid;gap:4px;font-size:13px}
+  .measure.mjwarp-ordered{margin-top:5px}
+  .measure span{width:auto}
+  .measure:before{grid-row:2;height:3px}
+  .study .key{display:none}
+  .study details td,.curves td,.curves th{font-size:clamp(10px,2.65vw,14px)}
+  .study details td{overflow-wrap:normal}
+  .profiles .tabs{gap:clamp(10px,3.5vw,24px)}
+  .profiles label{font-size:clamp(13px,3.8vw,16px)}
+  .profiles [for=match]{margin-left:0;padding-top:0;font-size:14px}
+  #match:not(:checked)~section .paired td{padding-block:12px}
+  .study .legend{font-size:11px}
+  .study .gpu{margin-left:1em}
+}

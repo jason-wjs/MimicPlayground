@@ -159,7 +159,7 @@ histories, linked studies and the rendered page.
 
 ## Rebuild the README chart
 
-The two figures use the same BONES comparison tables as the offline
+Both sizes of the four-tracker figure use the same BONES tables as the offline
 explorer. They show nominal failures by seed and withhold the median
 training time and position error until all three formal seeds are
 available. Each bar starts at zero and both recipes use the same scales.
@@ -171,6 +171,17 @@ check every label and bar against the released CSV files.
 ```sh
 .venv/bin/python tools/readme_chart.py benchmarks
 .venv/bin/pytest -q tests/test_readme_chart.py
+```
+
+The five-tracker delay figure uses the [CPU study table](../benchmarks/flashmimic_g1_v1/cpu_budget30.csv).
+The nominal and delayed bars use the same scales. Failure counts include
+every motion and use a log scale of one plus the count so zero stays visible
+as a label. Local MPJPE uses a linear scale and the same shared successes
+for both conditions.
+
+```sh
+.venv/bin/python -m tools.study_chart benchmarks
+.venv/bin/pytest -q tests/test_replay_study_page.py
 ```
 
 ## Rebuild the published explorer
@@ -1101,20 +1112,31 @@ adds navigation and keeps the same deep links. Both explorers start with the
 BONES Budget30 comparison when available. An explicit bookmark takes priority. Offline users can still
 open `benchmarks/index.html` directly.
 
+The [five-tracker study](https://jason-wjs.github.io/MimicPlayground/study.html)
+is a separate view. Its [CPU reference table](../benchmarks/flashmimic_g1_v1/cpu_budget30.csv)
+uses 118,262 shared successes. **Compare with MJWarp** switches both engines
+to the 117,593 successes common to all 90 replays.
+The builder pairs the final CPU and GPU scores by policy,
+seed and condition, then matches each curve endpoint to the nominal GPU replay.
+The study tests check each returning policy against the frozen CPU manifests
+and scores. Run them alongside the checks on the public study tables.
+The release verifier covers the frozen explorer cohorts.
+
 ```bash
 .venv/bin/python -m tools.build_site
-.venv/bin/pytest -q tests/test_site.py
+.venv/bin/pytest -q tests/test_site.py tests/test_replay_study_page.py tests/test_mjwarp_results.py
 ```
 
-Open `build/pages/index.html` locally to review both views. Publish only
+Open `build/pages/index.html` locally and check the leaderboard,
+explorer and five-tracker study. Publish only
 the generated files to the dedicated Pages branch. Use a fresh directory
 for each release and push without force.
 
 ```bash
 publish=$(mktemp -d)
 git clone --single-branch --branch gh-pages https://github.com/jason-wjs/MimicPlayground.git "$publish"
-cp build/pages/{.nojekyll,index.html,explorer.html,style.css,g1.webp,icon.svg,icon.png,social.jpg,UNITREE-LICENSE.txt} "$publish/"
-git -C "$publish" add .nojekyll index.html explorer.html style.css g1.webp icon.svg icon.png social.jpg UNITREE-LICENSE.txt
+cp build/pages/{.nojekyll,index.html,explorer.html,study.html,style.css,g1.webp,icon.svg,icon.png,social.jpg,UNITREE-LICENSE.txt} "$publish/"
+git -C "$publish" add .nojekyll index.html explorer.html study.html style.css g1.webp icon.svg icon.png social.jpg UNITREE-LICENSE.txt
 git -C "$publish" commit -m "Publish leaderboard for $(git rev-parse --short HEAD)"
 git -C "$publish" push origin gh-pages
 ```
@@ -1123,5 +1145,5 @@ The G1 sequence shows a CPU MuJoCo replay of XMimic Budget30 seed 3 at
 its first certified pass (87.70 s). The five poses are 0.2 s apart.
 The rendering uses the
 [Unitree visual meshes](https://github.com/wangyenjen/MimicNow/tree/5b88138e0ceebb16f29b692da0d216090c216c86/data/g1_description)
-with a lit faceplate. Keep the motion data credit on both pages.
+with a lit faceplate. Keep the motion data credit on all three pages.
 Keep the [model license](../site/UNITREE-LICENSE.txt) with the illustration.

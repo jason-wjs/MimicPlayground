@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Five trackers at 30 minutes · MimicPlayground</title>
+<meta name="description" content="Compare five G1 trackers across 129,514 motions. See which failures change when the same policy runs in CPU MuJoCo and MJWarp.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png" sizes="180x180">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- HEADER -->
+<main class="study">
+  <h1>Five trackers at 30 minutes</h1>
+  <div class="context">BONES-129K <span>/</span> Unitree G1 <span>/</span> 1 × H100 <span>/</span> 3 seeds</div>
+  <p class="lead">FlashMimic Sprint-88 had the lowest median nominal pose error on shared successes.
+    Only <!-- PERFECT --> finished every motion in all three final nominal CPU replays.
+    The <a href="./">original leaderboard</a> covers four trackers.</p>
+  <div class="profiles" role="group" aria-label="Replay condition">
+    <input type="radio" id="nominal" name="condition" checked>
+    <input type="radio" id="delay20" name="condition">
+    <input type="radio" id="dr" name="condition">
+    <input type="checkbox" id="match">
+    <div class="tabs">
+      <label id="label-nominal" for="nominal">Nominal</label>
+      <label id="label-delay20" for="delay20">20 ms delay</label>
+      <label id="label-dr" for="dr">Randomized</label>
+      <label for="match">Compare with MJWarp</label>
+    </div>
+    <div class="legend">
+      <span class="solo"><b class="cpu">CPU MuJoCo</b> · <!-- CPU_COMMON --> shared successes</span>
+      <span class="both"><b class="cpu">CPU MuJoCo</b> top <b class="gpu">MJWarp</b> bottom</span>
+      <span>Seed medians · lower is better</span>
+    </div>
+    <!-- CONDITIONS -->
+    <p>Failures cover all <strong>129,514</strong> motions. Pose (local MPJPE) and horizontal root drift
+      use the motions completed by all five trackers in every seed and condition.
+      <span class="solo">Comparing engines restricts both scores to the <!-- COMMON --> motions also completed on GPU.</span>
+      <span class="both">Both engines use <strong><!-- COMMON --></strong> shared successes.
+        Turn off the comparison to see all <!-- CPU_COMMON --> CPU successes shared across the 45 replays.</span>
+      Randomization varies gains, friction and delay.</p>
+  </div>
+  <p>CPU MuJoCo 3.7 determines v1 coverage. Ordered MJWarp 4.1 replays the same ONNX policies
+    for diagnosis. <a href="https://github.com/jason-wjs/MimicPlayground/tree/main/benchmarks/mjwarp_g1#can-gpu-replay-certify-bones-coverage">When do the engines disagree?</a></p>
+
+  <section id="training">
+    <h2>How many motions still fail as training progresses?</h2>
+    <p>Nominal MJWarp replay on all 129,514 motions. Each column takes the last save
+      by that training budget and reports median failures across three seeds.
+      <span class="scale">All lines share a log scale of failures plus one.</span></p>
+    <table class="curves" aria-label="Median GPU failures by training minute">
+      <thead><tr><th>Tracker</th><th>Trend</th><!-- BUDGETS --></tr></thead>
+      <tbody><!-- CURVES --></tbody>
+    </table>
+    <p>On CPU, Sprint-88 first covered 99% of BONES after a median of
+      <strong><!-- PASS --> s</strong> of training. None of its 180 saves reached 99.9%.
+      <a href="https://github.com/jason-wjs/MimicPlayground/tree/main/benchmarks/flashmimic_g1_v1#time-to-99-coverage">Check each seed and the earlier saves →</a></p>
+  </section>
+  <div class="links">
+    <a href="https://github.com/jason-wjs/MimicPlayground/tree/main/benchmarks/flashmimic_g1_v1#does-training-with-delay-help">Does training with delay help?</a>
+    <a href="https://github.com/jason-wjs/MimicPlayground/tree/main/benchmarks/mjwarp_g1#full-323k-on-one-h100">Compare engines on Full-323K →</a>
+    <a href="https://github.com/jason-wjs/MimicPlayground/blob/main/docs/adapters.md#flashmimic-on-bones-129k">Run FlashMimic ↗</a>
+  </div>
+</main>
+<footer>
+  <span>Paired Budget30 study</span>
+  <a href="https://github.com/jason-wjs/MimicPlayground/blob/main/benchmarks/flashmimic_g1_v1/cpu_budget30.csv">CPU scores ↗</a>
+  <a href="https://github.com/jason-wjs/MimicPlayground/blob/main/benchmarks/mjwarp_g1/budget30.csv">Paired scores ↗</a>
+  <a href="https://github.com/jason-wjs/MimicPlayground/blob/main/benchmarks/mjwarp_g1/parity.csv">Outcome changes ↗</a>
+  <a href="https://github.com/jason-wjs/MimicPlayground/blob/main/benchmarks/mjwarp_g1/curve.csv">Learning curves ↗</a>
+  <a href="https://bones.studio/">Motion Data by Bones Studio</a>
+</footer>
+</body>
+</html>
