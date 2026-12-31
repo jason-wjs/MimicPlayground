@@ -1,5 +1,33 @@
 # FlashMimic on BONES-129K
 
+## Full-library results after 30 minutes
+
+Sprint-88 achieved the lowest median nominal pose error but missed
+the [controller gates](../../docs/protocol.md). Seeds 1–3 failed on
+251 / 431 / 514 motions under nominal control,
+634 / 824 / 864 with 20 ms of delay and 368 / 634 / 644 under
+randomized dynamics. The three runs leave the
+[Budget30 frontier](../budget30_g1_v1/) unchanged.
+
+| Method | Nominal failures | Delay failures | DR failures | Nominal MPJPE | Delay MPJPE | DR MPJPE | Nominal drift |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| XMimic | 0 | 18 | 7 | 11.73 | 14.16 | 14.90 | 2.95 |
+| MimicNow | 0 | 14 | 5 | 18.83 | 20.23 | 19.99 | 5.02 |
+| PartyMimic | 168 | 193 | 168 | 11.11 | 11.33 | 11.38 | 13.18 |
+| FlashMimic Sprint-88 | 431 | 824 | 634 | 10.42 | 14.96 | 11.74 | 7.52 |
+| NablaMimic | 1,913 | 3,633 | 3,111 | 23.68 | 26.13 | 25.68 | 11.89 |
+
+Each cell is the median of three CPU MuJoCo 3.7 replays, one per
+training seed. Failure counts cover all 129,514 motions. Mean local
+MPJPE (mm) and horizontal root drift (cm) use the **118,262 motions
+completed in all 45 replays**. The [CPU–GPU comparison](../mjwarp_g1/)
+requires success on both engines and therefore uses a smaller set.
+
+On nominal motions completed by both controllers within each seed,
+Sprint-88 reduced root drift by 42.4%, 40.6% and 42.3% against PartyMimic.
+Its target rate rose by 15.9%, 14.5% and 15.0%. Seeds 2 and 3
+also regressed on P95 pose error and delayed failure rate.
+
 ## Sprint-88 at eight training budgets
 
 We froze Sprint-88 after seed 0 and trained seeds 1–3 independently.
@@ -133,8 +161,10 @@ is private. Its SHA-256 is
 | 2 | 289 | 285 | 276 | 9 | 13 |
 | 3 | 344 | 336 | 333 | 3 | 11 |
 
-Only CPU failures count toward v1. We used this list to check other
-saves still in contention, with fresh CPU rollouts from frame zero.
+Full CPU replay reproduced the CPU failure set on these 384 motions
+for all three final policies. Only CPU failures count toward v1. We
+checked other saves still in contention on the same list, starting
+fresh CPU rollouts from frame zero.
 For every one of the **180 formal saves**, at least one CPU subset
 exceeded the 129 failures allowed at 99.9%. The smallest verified lower
 bounds across the 60 saves per seed were 183, 235 and 229. This rules
