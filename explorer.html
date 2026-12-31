@@ -470,6 +470,13 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
     .wordmark{gap:10px;font-weight:750;letter-spacing:-1px;font-size:22px}
     header [role=navigation]{font-size:clamp(11px,3.3vw,15px);flex-wrap:wrap}
     header [aria-current]{color:var(--accent);font-weight:700}
+    @media(max-width:480px){
+      header [role=navigation]{width:100%;display:grid;grid-template-columns:repeat(3,max-content);
+        justify-content:space-between;gap:8px;font-size:13px}
+    }
+    /* WebKit includes the full option text in scrollWidth even with a narrow control. */
+    label.stacked select{contain:paint}
+    @media(max-width:360px){#morphPatterns thead th{font-size:10px}}
     nav{flex-wrap:wrap;row-gap:0}
     nav a{white-space:nowrap}
     </style>
@@ -484,6 +491,7 @@ footer a{margin:4px 15px 4px 0;display:inline-block}
   <div role="navigation" aria-label="Main">
     <a href="./">Leaderboard</a>
     <a href="explorer.html" aria-current="page">Explorer</a>
+    <a href="study.html">Five trackers</a>
     <a href="./#research">Research</a>
     <a href="./#docs">Docs</a>
     <a href="https://github.com/jason-wjs/MimicPlayground">GitHub ↗</a>
