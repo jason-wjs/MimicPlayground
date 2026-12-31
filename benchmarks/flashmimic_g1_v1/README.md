@@ -28,6 +28,32 @@ Sprint-88 reduced root drift by 42.4%, 40.6% and 42.3% against PartyMimic.
 Its target rate rose by 15.9%, 14.5% and 15.0%. Seeds 2 and 3
 also regressed on P95 pose error and delayed failure rate.
 
+## Time to 99% coverage
+
+The median training time to the first pass was **16 min 57.68 s**
+on one H100, including startup and checkpoint I/O. CPU replay confirmed
+each pass on all 129,514 motions. At most 1,295 failures are allowed.
+None of the 180 saves reached 99.9%.
+
+| Seed | First 99% (s) | Failures then | Earlier saves | Fewest proven failures before pass | Failures at 20 / 25 / 30 min | MPJPE (mm) at 20 / 25 / 30 min |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1,137.86 | 1,144 | 37 | 1,406 | 791 / 302 / 251 | 14.23 / 12.09 / 11.70 |
+| 2 | 1,017.68 | 1,196 | 33 | 1,354 | 872 / 594 / 431 | 14.41 / 12.62 / 12.18 |
+| 3 | 1,017.45 | 1,276 | 33 | 1,359 | 786 / 392 / 514 | 14.19 / 12.57 / 12.21 |
+
+The last column uses the same 128,022 motions completed by all nine
+policies at the three fixed budgets. From 25 to 30 minutes, seed 3
+improved local MPJPE by 0.36 mm, yet lost 241 successes and recovered
+only 119 failures. We kept the last eligible save for each budget.
+
+The [full replays](full.csv) report the first 99% pass and the three
+fixed budgets per seed. `cpu_lost` and `cpu_recovered` compare adjacent
+fixed budgets. `cpu_common` and the two errors use the nine-policy
+intersection. The engine-specific columns count motions that failed
+only on CPU or only on GPU for the same ONNX. GPU comparisons use
+ordered MJWarp at batch 4,096 at the three fixed budgets. Unpaired
+fields are blank.
+
 ## Sprint-88 at eight training budgets
 
 We froze Sprint-88 after seed 0 and trained seeds 1–3 independently.
@@ -170,30 +196,22 @@ exceeded the 129 failures allowed at 99.9%. The smallest verified lower
 bounds across the 60 saves per seed were 183, 235 and 229. This rules
 out an earlier 99.9%, 99.99% or perfect pass under the v1 witness rules.
 
-For **99%**, at most 1,295 motions may fail. For each seed we used
-GPU replays at 600 and 900 seconds to choose 2,560 motions. Screen
-ruled out the save selected at 60 seconds. Each of the other 29
-saves through 900 seconds failed on more than 1,295 motions from
-the targeted subset in CPU replay.
+For **99%**, each seed used 2,560 nominations from GPU replays at 600
+and 900 seconds. Screen ruled out the save selected at 60 seconds.
+The targeted CPU subset ruled out the other 29 saves through 900
+seconds. We then combined GPU failures at 930, 960 and 990 seconds
+within each seed and tested that list on CPU at all three saves.
 
-We then took the union of GPU failures at 930, 960 and 990 seconds
-within each seed and replayed that list on CPU at all three saves.
-The middle columns show the CPU failure counts at each budget.
+The [witness table](witnesses.csv) records this stage, with 33 earlier
+saves excluded per seed. Seeds 2 and 3 passed at the very next save.
+For seed 1, reusing its list on the next four saves proved at least
+1,534, 1,523, 1,537 and 1,406 failures, respectively. The following save
+passed [on the full library](#time-to-99-coverage).
 
-| Seed | Motions | 930 s | 960 s | 990 s | Minimum across 33 saves | Next save (s) |
-|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 2,285 | 1,820 | 1,753 | 1,667 | 1,656 | 1016.99 |
-| 2 | 1,908 | 1,372 | 1,459 | 1,358 | 1,354 | 1017.68 |
-| 3 | 1,946 | 1,390 | 1,383 | 1,359 | 1,359 | 1017.45 |
-
-The [subset results](witnesses.csv) freeze this stage before full CPU
-scoring. They rule out **99% at all 99 saves through 990 seconds**.
-The last column gives the earliest remaining candidate at that stage.
-The CSV records digests for the checkpoint ledger and both lists.
-Since subsets can overlap, we take the largest failure count from
-any one subset per save. These targeted counts cannot
-estimate library-wide failure rates. CPU batches held up to 96 motions.
-Batch composition can affect outcomes. Full CPU results take precedence.
+Subsets can overlap. We retain the largest count from one subset
+per save. Targeted failures give a lower bound on the full failure
+count. CPU batches held up to 96 motions. Batch composition can affect
+outcomes, so a complete CPU replay takes precedence.
 
 ## Choosing a recipe
 
