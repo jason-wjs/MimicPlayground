@@ -344,7 +344,7 @@ All three versions below used dense Jacobians and disabled MultiCCD.
 |---|---|---:|---|
 | [`60d92c5`](https://github.com/jason-wjs/MimicPlayground/commit/60d92c5828927e55fc8dbf68a1eca642d2ad3626) | `726f32aa76a9` | 24 | [Parity](parity.csv) rows with capacity 24, including all 15 Budget30 policies at 30 minutes on BONES |
 | [`9bfa8be`](https://github.com/jason-wjs/MimicPlayground/commit/9bfa8be6cf123a35ca78ff0259592fe441855d39) | `cb4104326f3d` | 24 | Seven earlier saves of FlashMimic seed 2 in the [learning curves](curve.csv) |
-| [`02d5764`](https://github.com/jason-wjs/MimicPlayground/commit/02d57646603259ea98e7dd5fad93bb20754cd61f) | `80bf728c0645` | 128 | Parity rows with capacity 128 and the remaining 89 earlier curve points |
+| [`02d5764`](https://github.com/jason-wjs/MimicPlayground/commit/02d57646603259ea98e7dd5fad93bb20754cd61f) | `80bf728c0645` | 128 | Parity rows with capacity 128, the remaining 89 earlier curve points, all [first-pass histories](first.csv) and [mode comparisons](modes.csv) |
 
 The first two versions used the library default and omitted `epa_horizon`
 from the private summary. The 15 curve endpoints reuse their primary

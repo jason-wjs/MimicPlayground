@@ -43,6 +43,9 @@
   </div>
   <p>CPU MuJoCo 3.7 determines v1 coverage. Ordered MJWarp 4.1 replays the same ONNX policies
     for diagnosis. <a href="https://github.com/jason-wjs/MimicPlayground/tree/main/benchmarks/mjwarp_g1#can-gpu-replay-certify-bones-coverage">When do the engines disagree?</a></p>
+  <p>In a separate <a href="https://github.com/jason-wjs/MimicPlayground/tree/main/benchmarks/mjwarp_g1#does-strict-mode-reproduce-cpu-outcomes">same-card repeatability test</a>,
+    strict MJWarp reproduced all 15 nominal replay files byte for byte.
+    It still disagreed with CPU on 1,529 motion–policy pairs.</p>
 
   <section id="training">
     <h2>How many motions still fail as training progresses?</h2>

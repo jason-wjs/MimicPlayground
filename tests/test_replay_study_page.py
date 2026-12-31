@@ -76,6 +76,26 @@ def test_nominal_pose_leader_and_perfect_final_policies_are_different():
     assert failures["flashmimic-sprint-88"] == [251, 431, 514]
 
 
+def test_strict_mode_repeats_match_the_files_but_still_disagree_with_cpu(tmp_path):
+    build(tmp_path)
+    page = (tmp_path / "study.html").read_text()
+    pairs = [r for r in read(WARP / "modes.csv") if r["batch"] == "2048"]
+    repeats = {r["policy_sha256"]: r for r in pairs if r["mode_a"] == r["mode_b"] == "strict"}
+    first_runs = {r["policy_sha256"]: r for r in pairs if r["mode_a"] != r["mode_b"]}
+    assert len(repeats) == 15 and repeats.keys() == first_runs.keys()
+    differences = 0
+    for policy, repeat in repeats.items():
+        assert repeat["profile"] == "nominal" and repeat["same_clip_bytes"] == "true"
+        assert repeat["a_summary_sha256"] == first_runs[policy]["b_summary_sha256"]
+        for field in ("lost_vs_cpu", "recovered_vs_cpu"):
+            value = repeat[f"a_{field}"]
+            assert value == repeat[f"b_{field}"] == first_runs[policy][f"b_{field}"]
+            differences += int(value)
+    assert f"all {len(repeats)} nominal replay files" in page
+    assert f"{differences:,} motion–policy pairs" in page
+    assert "#does-strict-mode-reproduce-cpu-outcomes" in page
+
+
 def test_study_has_separate_populations_and_matches_all_three_profiles(tmp_path):
     build(tmp_path)
     page = (tmp_path / "study.html").read_text()
