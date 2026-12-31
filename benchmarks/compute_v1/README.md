@@ -114,6 +114,19 @@ development stages include four earlier saves. Across both recipes
 the private views cover 1,005 timed saves, 1,393 replay stages and
 70.93 GiB of logical content.
 
+The [Full-323K Official inventory](../full323k_official_g1_v1/comparison-replays.json)
+covers nine runs, 258 saves and 472 replay stages. The 2,048 files
+represent 21.06 GiB. We regenerated all seven comparison files and
+the training histories twice, first using the run directories and
+then using the archive links and persistent motion store. The two
+outputs agreed byte for byte. The [Full-323K report](../full323k_official_g1_v1/)
+counts each nominal rollout once, even when a final stage reused it.
+
+Across the three inventories, 9,035 file entries account for
+91.99 GiB of logical content. This includes 1,263 timed saves
+and 1,865 replay stages across 33 training runs. These totals
+exclude the motion stores, build caches and temporary working space.
+
 The private snapshots use symbolic links to files on persistent storage.
 Every file matched a fresh read of the source. These are views of the
 same bytes, so counting their size a second time would overstate the

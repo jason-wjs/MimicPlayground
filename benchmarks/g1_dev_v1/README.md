@@ -1,10 +1,12 @@
 # G1 development replays
 
-Open [Development results](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev) to compare policies while the
-full-library CPU replays are in progress. Each row describes the **last
-eligible save** of one training run. The two **Full** columns link to
-independent [full-library results](../official_g1_v1/) for the exact
-policy. Development scores do not enter the rankings.
+Open [Development results](https://jason-wjs.github.io/MimicPlayground/explorer.html#dev)
+to compare the **last eligible save** of each training run on a fixed
+sample. The two **Full** columns show full-library results when the
+same policy appears in the [BONES Official](../official_g1_v1/),
+[BONES Budget30](../budget30_g1_v1/) or
+[Full-323K Official](../full323k_official_g1_v1/) comparison.
+Development scores do not enter the rankings.
 
 | Training set | Aggregate | Evaluation |
 |---|---|---|
