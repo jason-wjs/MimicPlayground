@@ -1,10 +1,10 @@
 # GPU replay against CPU v1
 
-The [GPU runner](../../docs/running.md#experimental-mjwarp-replay)
-evaluates the exported controller in MJWarp 4.1.0. CPU MuJoCo 3.7.0
-remains the reference for v1. GPU results are diagnostic. A single
-changed failure can reverse a claim of perfect coverage even when
-aggregate errors are small.
+Use the [MJWarp 4.1.0 runner](../../docs/running.md#experimental-mjwarp-replay)
+to compare [checkpoints](#what-changes-with-more-training) and
+[find failures for CPU replay](#can-a-gpu-shortlist-rule-out-999-coverage).
+CPU MuJoCo 3.7.0 remains the v1 reference. A single disagreement
+can [reverse a claim of perfect coverage](#how-can-zero-failures-on-gpu-hide-a-cpu-failure).
 
 ## Do both engines rank the methods the same way?
 
