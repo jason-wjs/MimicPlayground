@@ -33,6 +33,12 @@ mean local MPJPE had fallen another 16.4–17.2%. See the
 [paired checkpoints](benchmarks/budget30_g1_v1/#what-did-xmimic-gain-after-full-coverage)
 for the gains and regressions.
 
+## What changes with 323,439 motions?
+
+The [Full-323K comparison](benchmarks/full323k_official_g1_v1/) adds Motion Decode and 100STYLE to the entire BONES library. We tested the Official recipes of XMimic, MimicNow and PartyMimic with three seeds each. Every eligible save missed at least one motion.
+
+We count failures on the full library and compare [tracking errors](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/full323k/official/comparison/robust) on the **317,227 motions** that all nine final policies finished in all three conditions. The [paired study](benchmarks/g1_library_pairs_v1/) measures how training on the larger library changed tracking on BONES.
+
 ## Start on CPU
 
 After cloning, open `benchmarks/index.html` in a browser to explore results offline.

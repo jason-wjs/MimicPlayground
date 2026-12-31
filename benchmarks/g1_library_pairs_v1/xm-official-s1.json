@@ -1,0 +1,114 @@
+{
+  "schema": "g1-training-library-pair-v1",
+  "diagnostic_only": true,
+  "method": "xmimic",
+  "recipe": "official",
+  "seed": 1,
+  "pair_sha256": "7a4b51c183806380c433abd22fff01c582a091cad7a482f2149d24d9b2c7b89c",
+  "profiles": {
+    "nominal": {
+      "lost": 6,
+      "recovered": 0,
+      "common": 129508,
+      "mpjpe_mm": [
+        15.491744932939302,
+        16.088626794825085
+      ],
+      "root_xy_cm": [
+        5.192995043892705,
+        6.104582196314471
+      ],
+      "better": 48297,
+      "worse": 81211,
+      "median_delta_mm": 0.47161346986488706,
+      "p95_delta_mm": 4.063318754529853
+    },
+    "delay20": {
+      "lost": 143,
+      "recovered": 46,
+      "common": 129315,
+      "mpjpe_mm": [
+        17.80137250361248,
+        19.01663949271333
+      ],
+      "root_xy_cm": [
+        8.193870071313398,
+        8.909282000776496
+      ],
+      "better": 48066,
+      "worse": 81249,
+      "median_delta_mm": 0.5285870206699208,
+      "p95_delta_mm": 4.872942990097251
+    },
+    "dr": {
+      "lost": 43,
+      "recovered": 18,
+      "common": 129448,
+      "mpjpe_mm": [
+        17.16023362125842,
+        17.813461798453815
+      ],
+      "root_xy_cm": [
+        7.348879224223898,
+        8.140739954030002
+      ],
+      "better": 48843,
+      "worse": 80605,
+      "median_delta_mm": 0.5026133273076692,
+      "p95_delta_mm": 4.500771554810446
+    }
+  },
+  "by_subset": {
+    "nominal": {
+      "bones_seed": {
+        "clips": 129514,
+        "failed": 6,
+        "mpjpe_mm": 16.089741816276952
+      },
+      "motion_decode": {
+        "clips": 190172,
+        "failed": 49,
+        "mpjpe_mm": 12.104624512035603
+      },
+      "100style": {
+        "clips": 3753,
+        "failed": 0,
+        "mpjpe_mm": 16.88838115523069
+      }
+    },
+    "delay20": {
+      "bones_seed": {
+        "clips": 129514,
+        "failed": 153,
+        "mpjpe_mm": 19.132080310036834
+      },
+      "motion_decode": {
+        "clips": 190172,
+        "failed": 372,
+        "mpjpe_mm": 13.481430335688373
+      },
+      "100style": {
+        "clips": 3753,
+        "failed": 4,
+        "mpjpe_mm": 19.058150564641192
+      }
+    },
+    "dr": {
+      "bones_seed": {
+        "clips": 129514,
+        "failed": 48,
+        "mpjpe_mm": 17.8361426802836
+      },
+      "motion_decode": {
+        "clips": 190172,
+        "failed": 189,
+        "mpjpe_mm": 13.76143974748051
+      },
+      "100style": {
+        "clips": 3753,
+        "failed": 4,
+        "mpjpe_mm": 18.253624777164156
+      }
+    }
+  }
+}

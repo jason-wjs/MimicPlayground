@@ -53,6 +53,14 @@ replays arrive. To share either kind of link, copy its `#dev/` or
 
 ## Verify a release offline
 
+To reproduce a published comparison, check out its tag and verify
+the corresponding checksum file before rebuilding the explorer.
+
+| Comparison | Git tag | Verification command |
+| --- | --- | --- |
+| [BONES Official and Budget30](initial-results.md#four-tracker-snapshot) | [bones-g1-v1](https://github.com/jason-wjs/MimicPlayground/tree/bones-g1-v1) | `sha256sum --check --strict benchmarks/bones-g1-v1.sha256` |
+| [Full-323K Official](../benchmarks/full323k_official_g1_v1/) | [full323k-g1-v1](https://github.com/jason-wjs/MimicPlayground/tree/full323k-g1-v1) | `sha256sum --check --strict benchmarks/full323k-g1-v1.sha256` |
+
 After `uv sync --locked --python 3.12`, run the check from the repository root.
 
 ```bash

@@ -1,5 +1,7 @@
 # Full-323K on the Unitree G1
 
+[Official results](../benchmarks/full323k_official_g1_v1/) · [Explore the nine policies](https://jason-wjs.github.io/MimicPlayground/explorer.html#board/full323k/official/comparison/trade) · [Changes on BONES](../benchmarks/g1_library_pairs_v1/)
+
 Full-323K measures how well one policy learns a fixed library. Its protocol is `full323k-g1-h100-v1`. Keep results separate from the BONES-SEED protocol. Both use the same G1 control and CPU MuJoCo [replay rules](protocol.md).
 
 | Ordered block | Global clip IDs | Clips | 50 Hz frames | Control hours |

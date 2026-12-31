@@ -43,8 +43,8 @@ Run the following in a checkout of the tag. The
 [checksums](../benchmarks/bones-g1-v1.sha256) cover the frozen
 protocol and the two formal reports, including their six companion
 files and private snapshot inventory digests. The public archive
-contains aggregates only. Opening [the explorer](https://jason-wjs.github.io/MimicPlayground/explorer.html)
-locally needs no service or training environment.
+contains aggregates only. Open `benchmarks/index.html` from that checkout
+to explore the original results offline.
 
 ```bash
 sha256sum --check --strict benchmarks/bones-g1-v1.sha256
@@ -53,9 +53,10 @@ uv sync --locked --python 3.12
 ```
 
 For a later release, [check the expansion](results.md#check-an-expanded-leaderboard)
-against each of these two reports separately. Full-323K development
-measurements are separate from the BONES results. Full-323K requires
-its own complete replays and latency evidence.
+against each of these two reports separately. The [Full-323K
+comparison](../benchmarks/full323k_official_g1_v1/) has its own
+complete replays, latency evidence and release tag. It leaves the
+two BONES comparison groups unchanged.
 
 ## What changed
 

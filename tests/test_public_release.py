@@ -371,21 +371,24 @@ def test_training_inventory_separates_archived_runs_from_the_reservation():
 
 
 @pytest.mark.parametrize(
-    "recipe,files,size,stages,dev_replays",
+    "scope,recipe,runs,files,size,stages,dev_replays",
     [
-        ("official", 2070, 22_888_706_639, 410, 12),
-        ("budget30", 4917, 53_269_731_932, 983, 16),
+        ("bones129k", "official", 12, 2070, 22_888_706_639, 410, 12),
+        ("bones129k", "budget30", 12, 4917, 53_269_731_932, 983, 16),
+        ("full323k", "official", 9, 2048, 22_615_558_146, 472, 9),
     ],
 )
-def test_bones_replay_inventory_covers_the_formal_training_ledgers(recipe, files, size, stages, dev_replays):
+def test_replay_inventory_covers_the_formal_training_ledgers(
+    scope, recipe, runs, files, size, stages, dev_replays
+):
     root = COHORTS.parents[1]
-    directory = root / f"{recipe}_g1_v1"
+    directory = root / (f"{recipe}_g1_v1" if scope == "bones129k" else f"{scope}_{recipe}_g1_v1")
     receipt = directory / "comparison-replays.json"
     data = json.loads(receipt.read_bytes())
     policies = json.loads((directory / "comparison/dataset_manifest.json").read_bytes())["runs"]
-    dev = json.loads((root / "g1_dev_v1/bones129k.json").read_bytes())["runs"]
+    dev = json.loads((root / f"g1_dev_v1/{scope}.json").read_bytes())["runs"]
     formal = [r for r in dev if r["recipe"] == recipe and r["seed"] in (1, 2, 3)]
-    assert replay_archive.check_receipt(receipt, policies) == len(formal) == 12
+    assert replay_archive.check_receipt(receipt, policies) == len(formal) == runs
     assert data["checkpoints"] == sum(len(r["nominal_trace"]) for r in formal)
     assert data["files"] == files and data["bytes"] == size and data["replays"] == stages
     assert data["files"] == data["linked_files"] and data["copied_bytes"] == 0
@@ -403,6 +406,59 @@ def test_official_start_probe_keeps_the_matched_sample_and_one_repeated_failure(
         assert [r["low_only"] for r in outcomes] == counts
         assert all(r["both"] == r["reference_only"] == 0 for r in outcomes)
         assert row["consistent"]["25"]["low_only"] == int(name == "xmimic")
+
+
+def test_full_results_distinguish_all_motion_failures_from_shared_completion_errors():
+    directory = COHORTS.parents[1] / "full323k_official_g1_v1"
+    group = dashboard.load_group(directory / "comparison.json")
+    table = (directory / "README.md").read_text().lower()
+    conditions = group["conditions"]
+    assert f"**{conditions['common']:,} motions**" in table
+    assert group["clips"] == 323439 and not group["pareto"]
+    labels = {"nominal": "nominal", "delay20": "20 ms delay", "dr": "randomized dynamics"}
+
+    def counts(rows, key):
+        return " / ".join(f"{r[key]:,}" for r in rows)
+
+    for method in ("xmimic", "mimicnow", "partymimic"):
+        runs = sorted((r for r in group["fixed"] if r["method"] == method), key=lambda r: r["seed"])
+        assert [r["seed"] for r in runs] == [1, 2, 3]
+        time = median(r["seconds"] for r in runs)
+        p99 = median(r["p99_ms"] for r in runs)
+        failures = " | ".join(counts(runs, k) for k in ("failed", "delay20_failed", "dr_failed"))
+        assert f"| {method} | {time:.2f} s | {failures} | {p99:.2f} ms |" in table
+        for profile, label in labels.items():
+            cells = [conditions["runs"][r["run"]][profile] for r in runs]
+            pose = median(c["mpjpe_mm"] for c in cells)
+            root = median(c["root_xy_cm"] for c in cells)
+            changes = (
+                "— | —" if profile == "nominal" else f"{counts(cells, 'lost')} | {counts(cells, 'recovered')}"
+            )
+            assert f"| {method} | {label} | {pose:.2f} | {root:.2f} | {changes} |" in table
+
+
+@pytest.mark.parametrize("prefix,tracker", [("xm", "XMimic"), ("mn", "MimicNow"), ("party", "PartyMimic")])
+def test_library_results_use_the_six_policy_intersection_and_keep_all_bones_losses(prefix, tracker):
+    directory = COHORTS.parents[1] / "g1_library_pairs_v1"
+    table = (directory / "README.md").read_text()
+    source = f"consistency/{prefix}-official.json"
+    study = json.loads((directory / source).read_bytes())
+    overlap = study["profiles"]["nominal"]["overlap"]
+    common = overlap["failures"][0][0]
+    means = []
+    for metric in ("mpjpe_mm", "root_xy_cm"):
+        bones, full = overlap[metric]
+        changes = [b - a for a, b in zip(bones, full, strict=True)]
+        assert len(changes) == 3 and min(changes) > 0
+        means.append(f"{sum(changes) / 3:.3f}")
+    pairs = [
+        json.loads((directory / f"{prefix}-official-s{i}.json").read_bytes())["profiles"]["nominal"]
+        for i in (1, 2, 3)
+    ]
+    assert all(p["common"] >= common for p in pairs)
+    counts = [" / ".join(str(p[k]) for p in pairs) for k in ("lost", "recovered")]
+    cells = [f"[{tracker}]({source})", f"{common:,}", *means, *counts]
+    assert f"| {' | '.join(cells)} |" in table
 
 
 def test_official_table_uses_all_current_policies_for_common_errors_and_only_complete_seed_trios():
@@ -427,7 +483,7 @@ def test_official_table_uses_all_current_policies_for_common_errors_and_only_com
     assert sorted(rows) == sorted(expected)
 
 
-@pytest.mark.parametrize("recipe", ["official", "budget30"])
+@pytest.mark.parametrize("recipe", ["official", "budget30", "full323k_official"])
 def test_stress_report_counts_only_nominal_successes_and_preserves_paired_seeds(recipe):
     directory = COHORTS.parents[1] / f"{recipe}_g1_v1"
     report = dashboard.load_group(directory / "comparison.json")
@@ -1292,19 +1348,31 @@ def test_published_budget_table_and_common_population_follow_all_ranked_seeds():
         ) in rows
 
 
-@pytest.mark.parametrize("recipe", ["budget30", "official"])
-def test_bones_release_uses_the_first_guarded_trial_on_the_exact_policy(recipe):
+@pytest.mark.parametrize(
+    "scope,recipe,folder,latency,clips",
+    [
+        ("bones129k", "budget30", "budget30_g1_v1", "bones", 129514),
+        ("bones129k", "official", "official_g1_v1", "bones", 129514),
+        ("full323k", "official", "full323k_official_g1_v1", "full", 323439),
+    ],
+)
+def test_release_uses_the_first_guarded_trial_on_the_exact_policy(scope, recipe, folder, latency, clips):
     root = COHORTS.parents[1]
-    path = root / f"{recipe}_g1_v1/comparison.json"
+    path = root / folder / "comparison.json"
     manifest = json.loads((path.with_suffix("") / "dataset_manifest.json").read_bytes())
-    timing_path = root / f"cpu_replay_v1/latency-bones-{recipe}.json"
+    timing_path = root / f"cpu_replay_v1/latency-{latency}-{recipe}.json"
     timing = json.loads(timing_path.read_bytes())
     by_run = {(r["method"], r["seed"]): r for r in timing["runs"]}
     ranked = {}
     report = dashboard.load_group(path, ranked=ranked)
-    assert report["cohort"] == "comparison" and report["clips"] == 129514
-    dev = dashboard.dev_groups([root / "g1_dev_v1/bones129k.json"], [timing_path], ranked=ranked)
+    assert report["cohort"] == "comparison" and report["clips"] == clips
+    dev = dashboard.dev_groups([root / f"g1_dev_v1/{scope}.json"], [timing_path], ranked=ranked)
     policies = {(r["method"], r["seed"]): r for r in dev[0]["runs"] if r["recipe"] == recipe}
+    required = {"xmimic", "mimicnow", "partymimic"}
+    if scope == "bones129k":
+        required.add("nablamimic")
+    expected = {(method, seed) for method in required for seed in (1, 2, 3)}
+    assert expected <= {(r["method"], r["seed"]) for r in report["fixed"]}
     assert f"xmimic-{recipe}-s1" in manifest["runs"]
     for row in report["fixed"]:
         key = row["method"], row["seed"]
@@ -1316,8 +1384,9 @@ def test_bones_release_uses_the_first_guarded_trial_on_the_exact_policy(recipe):
         assert row["latency_samples"] == trials[0]["samples"]
         policy = policies[key]
         assert policy["nominal_trace"][-1]["full_nominal"]
-        assert policy["matched_full"]["count"] == row["count"] == 129514
-        assert policy["matched_full"]["nominal"]["failed"] == row["failed"]
+        assert policy["matched_full"]["count"] == row["count"] == clips
+        for profile, field in (("nominal", "failed"), ("delay20", "delay20_failed"), ("dr", "dr_failed")):
+            assert policy["matched_full"][profile]["failed"] == row[field]
 
 
 def test_full_latency_repeats_use_the_same_saved_policies_as_development():

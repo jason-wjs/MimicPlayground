@@ -1,0 +1,260 @@
+{
+  "protocol": "full323k-g1-h100-v1",
+  "revision": "full323k-v1",
+  "states": "24d629c21033ccf3b0fb464771e1b233b3c233c4b94eb290a34d1470aefe6f9a",
+  "fixture_sha256": "c6a90cbcfd8dfee76665f4d978ba6d180ae23634155ac18605df35f08a0e429e",
+  "init": "p_init",
+  "xml_sha256": "a9922c0d522d0a3feb23699d32d3e92ce5e831c0bfb917f985cb8a9d21518737",
+  "mujoco": "3.7.0",
+  "ort": "1.32.0",
+  "scope": "full323k",
+  "clips": 323439,
+  "frames": 216506882,
+  "milestones": {
+    "99": 3234,
+    "99.9": 323,
+    "99.99": 32,
+    "100": 0
+  },
+  "index_sha256": "15900f71db0177c85227448421c908d654d4b7e8d37c27b78c246a5619bc2385",
+  "ordered_names_sha256": "b12526bd202a6436ae5ad2dc8e9174d2691529af6e16cc10262c69521b3b7d05",
+  "rules_sha256": "6150d5488841c5eb5dd09fda2e2e9ae6f4087aed549e47ed791d0fcef4269507",
+  "budget_s": 1800,
+  "recipe": "official",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "memory_mib": 81559,
+  "driver": "590.48.01",
+  "cpu": "Intel(R) Xeon(R) Platinum 8468",
+  "latency_affinity": [
+    91
+  ],
+  "baseline": "xmimic",
+  "quality_gates": null,
+  "runs": {
+    "mimicnow-official-s1": {
+      "upstream": "5b88138e0ceebb16f29b692da0d216090c216c86",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          2.7557452599999994,
+          3.23827506
+        ],
+        "trace_sha256": [
+          "1005cc32c76927813f92f41a0d5cfcb7f9aef8cae0cfc34d887fc9b121724fea",
+          "0bf5dba4038220bf57b455cf75ad253270ba8d6b0e6d9e3dfdcb399157cd2380"
+        ],
+        "guard_sha256": [
+          "d701eef45e9afff42fa1c7ca6ee7187152c970dc24d41e6aa5853ae340692174",
+          "a9526bf1774edeadd6cc3aa1f675079fc6eac5cfcd9499a07139353584544e5b"
+        ]
+      },
+      "adapter_sha256": "f39d21f1ab2592b49cebeb4c5f15aa776ee47c3abf3c6801a591482877fa69ba",
+      "party_loader_sha256": null,
+      "full_loader_sha256": "9948c54fc5e7137048031da100656a769413b01b6c41cc7c7f9e6cfb626a2f5f",
+      "checkpoint_sha256": "90f6235391f5ba617e7f8b1b3b3968afff877e27b1e7935e7aef17af8538900f",
+      "policy_sha256": "f6447e88f04901be1e13229296b5f3ea73ba28034882d8214a86de25cda86082",
+      "replay_s": 101533.49391455948
+    },
+    "mimicnow-official-s2": {
+      "upstream": "5b88138e0ceebb16f29b692da0d216090c216c86",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          2.8387424999999995,
+          3.642497789999998
+        ],
+        "trace_sha256": [
+          "862a1ccfd5da59a1b22cebb28f67bcd2744f99e22483150e97e0a670b6dc0bd6",
+          "8a265c2998b614323feeaf6b73f1f3c8b079291d23de6917eae10949dbd1591d"
+        ],
+        "guard_sha256": [
+          "deaadf9b65788c6d09a75e0a7b0068886f2f941be1ffc66cc6a8897be6e428b0",
+          "270740320ca224b608944557d2d32ccd3470e439c5722363adb8120f8fdcab6a"
+        ]
+      },
+      "adapter_sha256": "f39d21f1ab2592b49cebeb4c5f15aa776ee47c3abf3c6801a591482877fa69ba",
+      "party_loader_sha256": null,
+      "full_loader_sha256": "9948c54fc5e7137048031da100656a769413b01b6c41cc7c7f9e6cfb626a2f5f",
+      "checkpoint_sha256": "ca49c97fffeef0340a705fdf77b3714370f88375681c7f1193ae8f06633b4592",
+      "policy_sha256": "3632478310d2553c5f8085ade83a851b889d26bd8e244fae0242ebe2e2ea5299",
+      "replay_s": 90761.38007056713
+    },
+    "mimicnow-official-s3": {
+      "upstream": "5b88138e0ceebb16f29b692da0d216090c216c86",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          3.852340299999998,
+          3.4766888599999994
+        ],
+        "trace_sha256": [
+          "82692e86302aba5a75dee2074b8df05bb630acd2b75a2a2aeaa0c941a568ca41",
+          "22b5c5d31e59c25b52ad2f0115a8825a3e0986d87bbbf9b8fb5e11e661779857"
+        ],
+        "guard_sha256": [
+          "fe18000d50618a818228aa90076d3eebb0c41407f17ec410ef33576e9d3c256b",
+          "4d1696ecd46b23d018c23ebbeae4b0769363b564fc90f919cafc1aa13c22b505"
+        ]
+      },
+      "adapter_sha256": "f39d21f1ab2592b49cebeb4c5f15aa776ee47c3abf3c6801a591482877fa69ba",
+      "party_loader_sha256": null,
+      "full_loader_sha256": "9948c54fc5e7137048031da100656a769413b01b6c41cc7c7f9e6cfb626a2f5f",
+      "checkpoint_sha256": "5cd6dd007c503bae0c13dae6d5f7e26a38f00696d4534d8f116d02954f51a127",
+      "policy_sha256": "66014a513448c4228199bd7ba5cf1cc2390a2a32f593dc3f1abf4257585f92a3",
+      "replay_s": 90576.19985458627
+    },
+    "partymimic-official-s1": {
+      "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          2.5083160099999997,
+          2.5871897999999995
+        ],
+        "trace_sha256": [
+          "a6200bf051a551b7fec82b852be2e97d08749bd5618d142c367af1dd907905dc",
+          "d365782888709ce7324aad6254fe4111508229db4e4261c5713fd98090bbee44"
+        ],
+        "guard_sha256": [
+          "fbc610a002dba9b36832a6364c8e29b20d036617aacc6be9870f1c11f7a956e1",
+          "b46cb4b45a2dcf3a6d6b10519e34ad8a4cd7b6570dbbc71d78f5ca7367f6dfcd"
+        ]
+      },
+      "adapter_sha256": "6cd6f03b5a753b2917af7b216f14dbca87fd1a1c207c76da108c280d01212daf",
+      "party_loader_sha256": "88a2ae9548ab3108d117b3c63f59dcce9040d356cd57af92ab7afe68eb3346d7",
+      "training_reference": "stream-fp32",
+      "checkpoint_sha256": "aedde6047f423490fa7c7315a4c0b852d70d39bd17b13d1745d0895d97b6c4b4",
+      "policy_sha256": "f811e9ac2065e20f26633d241428376b52dc13f8786e76b801f0e68c1ed23896",
+      "replay_s": 97225.41124979034
+    },
+    "partymimic-official-s2": {
+      "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          2.7480182199999996,
+          2.863448789999999
+        ],
+        "trace_sha256": [
+          "cb159806c9347f11bdd790ff0e9e10dfbf8a7088412c48798d2e96022d2e6b52",
+          "c070d0e304a654d5af10e27b850a4af1fc18a704b37e87c40c7a00fa921a0d24"
+        ],
+        "guard_sha256": [
+          "53775e6075e976a008e69c9d7364930fd5522d08fae93d679b39bc48abbd63ef",
+          "2eed978ed075d4b07e7fc450d3d6e414148660cbf79f36ba50f25d5de74f34a8"
+        ]
+      },
+      "adapter_sha256": "6cd6f03b5a753b2917af7b216f14dbca87fd1a1c207c76da108c280d01212daf",
+      "party_loader_sha256": "88a2ae9548ab3108d117b3c63f59dcce9040d356cd57af92ab7afe68eb3346d7",
+      "training_reference": "stream-fp32",
+      "checkpoint_sha256": "ef20e260b1f6ec2f0931b55278a26e65a8ab47742d8eb5d7aea410827a0e85d3",
+      "policy_sha256": "22f81c45bd5e7a93d20d368d9aa04bbe783e092ee6a6ce21f0ca1907a4439cf4",
+      "replay_s": 81109.14234657213
+    },
+    "partymimic-official-s3": {
+      "upstream": "8ee98945a36b4c4bd4288ba686989ec2029b3112",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          3.095418909999999,
+          3.2847627199999994
+        ],
+        "trace_sha256": [
+          "3c845e50ee0fd0a41bfa81e2adfe65762e27a1eadee9c6a4dfbd8d527481c931",
+          "4678d57424d46c185778498e1c33a0e03a137621c467e1afcf106a598444cd42"
+        ],
+        "guard_sha256": [
+          "943d48aaaed21c558abe506d6f7b63c99056852250d2da6f3ccab82c0cc47d95",
+          "7b844e09ca278d53a995c5aac3a0b14ce8b17290828b449bb6e3fcfbf677da1b"
+        ]
+      },
+      "adapter_sha256": "6cd6f03b5a753b2917af7b216f14dbca87fd1a1c207c76da108c280d01212daf",
+      "party_loader_sha256": "88a2ae9548ab3108d117b3c63f59dcce9040d356cd57af92ab7afe68eb3346d7",
+      "training_reference": "stream-fp32",
+      "checkpoint_sha256": "24b866fee4955967b0044e92f2d7bd77138cd9ee9bef4a1b18ded06c47d51a53",
+      "policy_sha256": "371e61066ecee55dbfaa1cebad2cb3588d6b2c2c0e5e1480a7a71c0c1752a34c",
+      "replay_s": 72827.92803857848
+    },
+    "xmimic-official-s1": {
+      "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          6.037036069999998,
+          5.399091179999999
+        ],
+        "trace_sha256": [
+          "613807e5ac987b7dfca588b28fe7937949d768db3998b4711b6ef34f5653569c",
+          "d246167564bb8093c2c618e96f794e78bba5bf9bcb272bbe5c697399f6b84cbf"
+        ],
+        "guard_sha256": [
+          "f9ad05fcbef0451586a6845ff38c25a5462e173dc32b836a2723bf709faf351d",
+          "f7223fa47555471d933ad11511f8e7a9c00828ae048fc3008deeb345a2fd2aa1"
+        ]
+      },
+      "adapter_sha256": "a66211cc99dc889211da6e805b9b608499e1c3cbfd7342e7ce3234da33cc2290",
+      "party_loader_sha256": null,
+      "full_loader_sha256": "ffb490b2f5b482bedaecb3e064408112171463ff82ab17d2bcf4b14b0f1eeca4",
+      "checkpoint_sha256": "35e38a9417565a4f3808625054d5aba6783fc74d4cd49346b31b7a3326371b4f",
+      "policy_sha256": "e8afbd1b3e20c1651bb06beda31e990604f4c2223c45419561de11288006de68",
+      "replay_s": 69672.76260125265
+    },
+    "xmimic-official-s2": {
+      "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          5.99982572,
+          4.81922521
+        ],
+        "trace_sha256": [
+          "2c579441a86c3d696aaa5e9aee7d7813b5ca911499053e28e9dc684173ed33af",
+          "ec785640cd00e8fe19f3012a979192e6bc20970938550077037a1b38a88f6a59"
+        ],
+        "guard_sha256": [
+          "e901c71edc408d1ae8dc0272e41ec82bb771fb5318d6ff1cdab8cd6c3ae6b076",
+          "3b7d5e6ca813f1bd514ec951d4e50933758fe3d58f0ffa8ad0caf49774615d41"
+        ]
+      },
+      "adapter_sha256": "a66211cc99dc889211da6e805b9b608499e1c3cbfd7342e7ce3234da33cc2290",
+      "party_loader_sha256": null,
+      "full_loader_sha256": "ffb490b2f5b482bedaecb3e064408112171463ff82ab17d2bcf4b14b0f1eeca4",
+      "checkpoint_sha256": "cbaeee6e78c968bc6b5900512095f986312f8fe0bf6bd65c7ef5850437968be0",
+      "policy_sha256": "e84fabb463b3c9cae0bddd5834bde6480593d6219e44089e3f6c9e1571fb0f16",
+      "replay_s": 58394.84130600467
+    },
+    "xmimic-official-s3": {
+      "upstream": "63858b80f0a8e9a988a6a5afd7a9fd75ddf196bb",
+      "latency_pair": {
+        "schema": "guarded-latency-pair-v1",
+        "trial": "first",
+        "p99_ms": [
+          5.66029939,
+          4.947940149999999
+        ],
+        "trace_sha256": [
+          "f0dded2693e692155e5ea3251c8443afebfabaa1d75f84bb35dbcddc62acbbf5",
+          "1a38f118bc8c3e9b3c389c2f3bbf9feb9d501271d08f2a13f97072d368b07a1d"
+        ],
+        "guard_sha256": [
+          "8edaaeeda96f2b48798a1231d2727c0a70e7b0113c8f36c643067ae73a5a116e",
+          "836faad0d4d62f2ba4882febe2b656d6c29d67640fd98889c206d7aa9f7cf886"
+        ]
+      },
+      "adapter_sha256": "a66211cc99dc889211da6e805b9b608499e1c3cbfd7342e7ce3234da33cc2290",
+      "party_loader_sha256": null,
+      "full_loader_sha256": "ffb490b2f5b482bedaecb3e064408112171463ff82ab17d2bcf4b14b0f1eeca4",
+      "checkpoint_sha256": "3c98a149fa5bb4c298c0fed3e4b5a8d967187dfaad2388c86a5f400e846f981d",
+      "policy_sha256": "17e214d61e5fab3a23c15dea49fef261cd39376856292dbbf781fff0ac8d61ae",
+      "replay_s": 58544.78219824657
+    }
+  }
+}

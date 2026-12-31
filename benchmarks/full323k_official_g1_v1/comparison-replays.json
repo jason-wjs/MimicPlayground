@@ -1,0 +1,21 @@
+{
+  "schema": "replay-inventory-v1",
+  "runs": 9,
+  "files": 2048,
+  "linked_files": 2048,
+  "bytes": 22615558146,
+  "copied_bytes": 0,
+  "replays": 472,
+  "checkpoints": 258,
+  "stages": {
+    "dev": 9,
+    "final": 9,
+    "latency": 9,
+    "nominal": 9,
+    "quick": 113,
+    "screen": 8,
+    "witness": 315
+  },
+  "inventory_sha256": "4101d3672037406a77774eb9d040a65b236acd4c00acf9221df305fbfa61d99e",
+  "policies_sha256": "c17d812f7a019d09db926ca236a83e1ae5121a21780495a5c6005eada07c424f"
+}
