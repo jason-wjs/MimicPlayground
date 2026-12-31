@@ -214,6 +214,37 @@ shared successes (211,845,075 steps per policy and profile).
 Foot sliding requires contact in every replay, leaving 315,530
 motions. The CPU-only set contains 317,227 shared successes.
 
+### How do the two recipes compare on Full-323K?
+
+Budget30 reduced the median failure count for each method in all
+three profiles. MimicNow had the fewest nominal failures. XMimic
+had the lowest nominal pose error and root drift.
+
+Each entry is the median of seeds 1–3 on ordered MJWarp. Save time
+is elapsed training time at the selected checkpoint. The two recipes
+were trained independently. The Official budget varies by method.
+
+| Method | Recipe | Save (s) | Nominal failures | 20 ms failures | DR failures | Nominal MPJPE (mm) | Nominal drift (cm) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| XMimic | Official | 86.2 | 66 | 697 | 234 | 13.36 | 6.46 |
+| XMimic | Budget30 | 1790.9 | 26 | 55 | 53 | 11.13 | 4.00 |
+| MimicNow | Official | 892.8 | 118 | 736 | 391 | 20.17 | 11.76 |
+| MimicNow | Budget30 | 1792.7 | 13 | 341 | 140 | 19.08 | 8.50 |
+| PartyMimic | Official | 1556.2 | 1,183 | 738 | 764 | 11.83 | 22.49 |
+| PartyMimic | Budget30 | 1782.5 | 853 | 722 | 685 | 11.61 | 22.49 |
+
+Failures count all 323,439 motions. Error metrics use the same
+315,917 successes across the [54 replays](full.csv), with 211,516,415
+steps each. Sliding requires contact in all replays (314,794 motions).
+Lost and recovered count changes from Official to Budget30 on the
+same seed and profile. Each replay pair used the same H100.
+Delay and DR share a process, so count its wall time once.
+
+PartyMimic seed 2 improved MPJPE but failed more motions in
+**all three profiles**. Under nominal control, error fell from
+11.82 to 11.57 mm. It lost 817 successes and recovered 633 failures,
+raising the count from 1,081 to 1,265.
+
 ### How can zero failures on GPU hide a CPU failure?
 
 XMimic Budget30 seed 3 completed all 323,439 motions in ordered

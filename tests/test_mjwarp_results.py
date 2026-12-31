@@ -144,3 +144,29 @@ def test_each_first_pass_includes_every_previous_save():
                 assert pair["gpu_failed"] == save["gpu_failed"]
                 break
     assert not saves and not paired
+
+
+def test_each_full_recipe_pair_uses_the_official_replay():
+    scores = rows(WARP / "full.csv")
+    runs = json.loads((ROOT / "g1_dev_v1/full323k.json").read_text())["runs"]
+    selected = {(r["method"], str(r["seed"]), r["recipe"]): r for r in runs if r["seed"]}
+    for row in scores:
+        run = selected[row["method"], row["seed"], row["recipe"]]
+        assert row["policy_sha256"] == run["policy_sha256"]
+        assert float(row["save_s"]) == pytest.approx(run["checkpoint_s"], abs=1e-8)
+    by_key = {(r["method"], r["seed"], r["profile"], r["recipe"]): r for r in scores}
+    assert len(scores) == len(by_key) == 3 * 3 * 2 * len(PROFILES)
+    assert len({(r["common"], r["common_steps"], r["common_contact"]) for r in scores}) == 1
+    for r in rows(WARP / "parity.csv"):
+        if r["library"] != "full323k" or r["sample"] != "primary":
+            continue
+        key = r["method"], r["seed"], r["profile"]
+        a = by_key.pop((*key, "official"))
+        b = by_key.pop((*key, "budget30"))
+        assert a["gpu_summary_sha256"] == r["gpu_summary_sha256"]
+        assert a["policy_sha256"] == r["policy_sha256"] != b["policy_sha256"]
+        assert a["failed"] == r["gpu_failed"]
+        lost = int(b["lost_vs_official"])
+        assert int(a["failed"]) + lost == int(b["failed"]) + int(b["recovered_vs_official"])
+        assert int(a["common"]) <= FULL.clips - int(a["failed"]) - lost
+    assert not by_key
