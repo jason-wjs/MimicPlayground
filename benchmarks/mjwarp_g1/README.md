@@ -87,6 +87,24 @@ The six `first_pass` rows for XMimic and MimicNow, the seven
 `repeat` rows and the Full-323K `case` are separate from the
 `primary` comparisons.
 
+### Can a GPU shortlist rule out 99.9% coverage?
+
+We checked all six PartyMimic policies after finding a threshold
+disagreement. For each ONNX we [nominated](../../docs/queue.md#use-mjwarp-to-find-candidates-for-cpu-replay)
+all motions that failed on GPU in any of the three profiles
+(`--from-profile any --limit 384`). The six lists contained
+209–378 motions each. We ran each list from scratch on CPU v1
+under all three profiles, with one worker and batch 96.
+Every selected outcome and failure step matched the full CPU replay.
+
+Of 14 policy–profile pairs with at least 130 CPU failures, 2 had
+enough failures on the matching GPU profile's list. Using the
+union raised that to **10 of 14**, including 4 of 5 nominal cases.
+Both counts use the [same CPU replays](witness.csv). For Official
+seed 1 under nominal control, we found 100 failures among the GPU
+nominal failures and 108 on the union. The full CPU replay found
+131. Fewer than 130 witnesses leaves the decision open.
+
 ## What changes with more training?
 
 We replayed [111 distinct ONNX exports](curve.csv) on all 129,514

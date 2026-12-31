@@ -94,3 +94,24 @@ def test_delay_comparison_uses_the_same_full_policies_on_both_backends():
         assert both == int(gpu["failed"]) - int(gpu["gpu_only_failed"])
         assert 0 <= int(gpu["different_failure_step"]) <= both
     assert not cpu
+
+
+def test_gpu_nominations_are_only_a_subset_of_the_cpu_evidence():
+    primary = {
+        (r["policy_sha256"], r["profile"]): r
+        for r in rows(WARP / "parity.csv")
+        if r["sample"] == "primary" and r["library"] == "bones" and r["method"] == "partymimic"
+    }
+    candidates = {}
+    for r in rows(WARP / "witness.csv"):
+        policy = r["policy_sha256"]
+        ref = primary.pop((policy, r["profile"]))
+        assert r["cpu_full_failed"] == ref["cpu_failed"] and r["gpu_failed"] == ref["gpu_failed"]
+        group = r["candidates"], r["nomination_sha256"], r["fresh_summary_sha256"]
+        assert candidates.setdefault(policy, group) == group
+        assert int(r["gpu_failed"]) <= int(r["candidates"]) <= 384
+        assert int(r["fresh_failed_matching"]) <= min(int(r["fresh_failed"]), int(r["gpu_failed"]))
+        archive = int(r["full_failed_on_candidates"])
+        assert int(ref["cpu_failed"]) - int(ref["recovered"]) <= archive <= int(ref["cpu_failed"])
+        assert archive - int(r["recoveries"]) + int(r["new_failures"]) == int(r["fresh_failed"])
+    assert not primary and len(candidates) == 6
