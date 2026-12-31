@@ -4,6 +4,8 @@ from csv import DictReader
 from itertools import product
 from pathlib import Path
 
+import pytest
+
 from mimicplayground.catalog import BONES, FULL
 from mimicplayground.sim import PROFILES
 
@@ -17,18 +19,24 @@ def rows(path):
         return list(DictReader(stream))
 
 
-def test_budget_scores_use_both_sides_of_each_primary_replay():
-    scores = rows(WARP / "budget30.csv")
+@pytest.mark.parametrize(
+    "library,recipe,table,methods",
+    [("bones", "budget30", "budget30.csv", 5), ("full323k", "official", "full_official.csv", 3)],
+)
+def test_scores_use_both_sides_of_each_primary_replay(library, recipe, table, methods):
+    scores = rows(WARP / table)
     index = {(r["policy_sha256"], r["profile"], r["backend"]): r for r in scores}
-    assert len(scores) == len(index) == 5 * 3 * len(PROFILES) * 2
+    assert len(scores) == len(index) == methods * 3 * len(PROFILES) * 2
     assert len({(r["common_success"], r["common_steps"], r["common_contact"]) for r in scores}) == 1
     for r in rows(WARP / "parity.csv"):
-        n = {"bones": BONES, "full323k": FULL}[r["library"]].clips
+        if r["library"] != library:
+            continue
+        n = {"bones": BONES, "full323k": FULL}[library].clips
         common = int(r["common_success"])
         assert n == int(r["motions"]) == common + int(r["cpu_failed"]) + int(r["lost"])
         assert n == common + int(r["gpu_failed"]) + int(r["recovered"])
         assert 0 <= int(r["different_failure_step"]) <= n - common - int(r["lost"]) - int(r["recovered"])
-        if (r["library"], r["recipe"], r["sample"]) != ("bones", "budget30", "primary"):
+        if r["recipe"] != recipe or r["sample"] != "primary":
             continue
         for engine, backend in (("cpu", "cpu-v1"), ("gpu", "mjwarp-ordered")):
             score = index.pop((r["policy_sha256"], r["profile"], backend))

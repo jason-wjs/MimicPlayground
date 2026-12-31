@@ -161,6 +161,21 @@ With 20 ms delay, XMimic seed 2 failed 845 motions on CPU and
 789 on CPU and 737 on GPU. Across the 27 comparisons, the largest
 absolute difference in mean MPJPE was under 0.006 mm.
 
+### Does the ranking carry over to Full-323K?
+
+The three methods kept the same median ranking in **32 of 33**
+comparisons using the same 11 metrics per profile as on BONES.
+Only actuator saturation under randomized dynamics switched order.
+XMimic and MimicNow measured 0.022363% and 0.022341% on CPU,
+then 0.022425% and 0.022430% on GPU. Both gaps were below 0.00003
+percentage points.
+
+For [these 54 replays](full_official.csv), failures and progress
+cover all 323,439 motions. The remaining measures use 316,542
+shared successes (211,845,075 steps per policy and profile).
+Foot sliding requires contact in every replay, leaving 315,530
+motions. The CPU-only set contains 317,227 shared successes.
+
 ### How can zero failures on GPU hide a CPU failure?
 
 XMimic Budget30 seed 3 completed all 323,439 motions in ordered
