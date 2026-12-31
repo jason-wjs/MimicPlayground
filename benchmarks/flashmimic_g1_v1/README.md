@@ -51,8 +51,12 @@ fixed budgets per seed. `cpu_lost` and `cpu_recovered` compare adjacent
 fixed budgets. `cpu_common` and the two errors use the nine-policy
 intersection. The engine-specific columns count motions that failed
 only on CPU or only on GPU for the same ONNX. GPU comparisons use
-ordered MJWarp at batch 4,096 at the three fixed budgets. Unpaired
-fields are blank.
+ordered MJWarp at batch 4,096.
+
+At the three CPU first passes, GPU replay counted 1,144 / 1,202 / 1,290
+failures in seed order. All three policies met 99% on GPU. The two engines
+disagreed on 86 / 106 / 122 motions. We did not replay every earlier
+save on GPU, so these times establish the first pass on CPU only.
 
 ## Sprint-88 at eight training budgets
 

@@ -44,6 +44,8 @@ def test_flashmimic_first_pass_and_fixed_budgets_share_each_seed_ledger():
     ledgers = {r["seed"]: r for r in rows(FLASH / "witnesses.csv") if r["seed"] != "0"}
     curve = {r["policy_sha256"]: r for r in rows(WARP / "curve.csv")}
     expected = set(product(("1", "2", "3"), ("first", "1200", "1500", "1800")))
+    for key in ("policy_sha256", "cpu_summary_sha256", "gpu_summary_sha256"):
+        assert len({r[key] for r in replays}) == len(expected)
     for r in replays:
         first = r["first_99"] == "1"
         expected.remove((r["seed"], "first" if first else r["mark_s"]))
@@ -63,8 +65,8 @@ def test_flashmimic_first_pass_and_fixed_budgets_share_each_seed_ledger():
             )
             assert r["gpu_summary_sha256"] == point["gpu_summary_sha256"]
             assert r["gpu_failed"] == point["failed"]
-        if r["gpu_failed"]:
-            both = int(r["cpu_failed"]) - int(r["cpu_only_failed"])
-            assert both == int(r["gpu_failed"]) - int(r["gpu_only_failed"])
-            assert 0 <= int(r["different_failure_step"]) <= both
+        assert len(bytes.fromhex(r["gpu_summary_sha256"])) == 32
+        both = int(r["cpu_failed"]) - int(r["cpu_only_failed"])
+        assert both == int(r["gpu_failed"]) - int(r["gpu_only_failed"])
+        assert 0 <= int(r["different_failure_step"]) <= both
     assert not expected
