@@ -320,3 +320,87 @@ def test_conflicts_never_publish(copies, fault):
     with pytest.raises((KeyError, ValueError)):
         recovery.recover(*args, publish=True, allow_legacy=True)
     assert not out.exists()
+
+
+def test_cross_run_reuse_never_overwrites_partial_work_or_replays_verified_profiles(copies, monkeypatch):
+    from argparse import Namespace
+
+    from mimicplayground import score
+
+    args, full, out, journal, _ = copies
+    src, dst, name, stage, store, xml = args
+    for run in (src, dst):
+        save(run / "run.json", json.loads((run / "run.json").read_text()) | {"method": "xmimic"})
+    opts = Namespace(
+        run=dst,
+        stage=stage,
+        store=store,
+        xml=xml,
+        select=None,
+        workers=1,
+        batch=2,
+        reuse_from=src,
+        selection=recovery.selection,
+    )
+
+    def no_sim(*a, **k):
+        pytest.fail("verified replay invoked physics")
+
+    monkeypatch.setattr(score, "evaluate", no_sim)
+    with pytest.raises(ValueError, match="partial"):
+        score.score_run(opts)
+    journal.path.rename(journal.path.with_name("retained"))
+    monkeypatch.setattr(recovery, "runtime", lambda path: {"implementation": {"changed": "0" * 64}})
+    with pytest.raises(ValueError, match="runtime"):
+        score.score_run(opts)
+    assert not out.exists()
+    monkeypatch.setattr(recovery, "runtime", lambda path: {"implementation": {"g1.py": "f" * 64}})
+    opts.batch = 3
+    with pytest.raises(ValueError, match="batch"):
+        score.score_run(opts)
+    opts.batch = 2
+    result = score.score_run(opts)
+    assert result["reused_profiles"] == len(score.STAGES[stage][1])
+    for name in recovery.FILES:
+        assert (out / name).read_bytes() == (full / name).read_bytes()
+
+
+def test_reuse_nominal_only_runs_stress_conditions(copies, monkeypatch):
+    from argparse import Namespace
+
+    from mimicplayground import score
+
+    args, full, _out, _journal, _ = copies
+    src, dst, _name, stage, store, xml = args
+    if stage == "final":
+        full = full.rename(full.with_name("nominal"))
+        summary = json.loads((full / "summary.json").read_text())
+        summary["profiles"] = {"nominal": summary["profiles"]["nominal"]}
+        save(full / "summary.json", summary)
+        rows = [json.loads(row) for row in (full / "clips.jsonl").read_text().splitlines()]
+        (full / "clips.jsonl").write_text(
+            "".join(json.dumps({k: r[k] for k in ("id", "nominal")}) + "\n" for r in rows)
+        )
+    for run in (src, dst):
+        save(run / "run.json", json.loads((run / "run.json").read_text()) | {"method": "xmimic"})
+    opts = Namespace(
+        run=dst,
+        stage="final",
+        store=store,
+        xml=xml,
+        select=None,
+        workers=1,
+        batch=2,
+        reuse_from=src,
+        selection=recovery.selection,
+        resume=True,
+    )
+    monkeypatch.setattr(recovery, "runtime", lambda path: {"implementation": {"g1.py": "f" * 64}})
+
+    def evaluate(policy, xml, pending, store, workers, split, profiles, batch, **kwargs):
+        assert kwargs["reuse_nominal"] == full and kwargs["resume"]
+        assert list(profiles) == list(PROFILES)
+        return {"states": "a" * 64, "profiles": {"nominal": {"failed": 0}}}
+
+    monkeypatch.setattr(score, "evaluate", evaluate)
+    assert score.score_run(opts)["reused_profiles"] == 1

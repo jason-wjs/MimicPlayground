@@ -21,7 +21,7 @@ from .full import TAXONOMY
 from .score import STAGES, score_run
 
 CGROUP = Path("/sys/fs/cgroup")
-PATHS = ("run", "store", "python", "party", "xml", "failures_from", "adapter")
+PATHS = ("run", "store", "python", "party", "xml", "failures_from", "adapter", "reuse_from")
 SELECTION_FILES = ("library.json", "states.npy", "evaluation.npz", "selection.json", "index.json", TAXONOMY)
 
 
@@ -201,6 +201,12 @@ def add(args):
         raise ValueError(
             "--fail-fast requires --stage nominal --unresolved 100 with a store and --batch >= 2"
         )
+    if getattr(args, "reuse_from", None) and (
+        stage not in ("nominal", "final") or reuse or fast or level or args.smoke
+    ):
+        raise ValueError(
+            "--reuse-from requires a real nominal or final job without other reuse or certification"
+        )
     if stage == "quality":
         if (
             gates is None
@@ -311,7 +317,17 @@ def _args(item):
     return argparse.Namespace(**(job | paths))
 
 
+def _training_guard(options):
+    for path in getattr(options, "yield_to_training", ()):
+        try:
+            with path.open("rb") as lock:
+                fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise replay_pool.Busy(f"Training lock is busy or unavailable: {path}") from exc
+
+
 def _execute(item, options, path, select):
+    _training_guard(options)
     args = _args(item)
     args.selection = select
     train = read(args.run / "run.json")
@@ -359,6 +375,7 @@ def _execute(item, options, path, select):
     args.verify_cached = True
 
     def guard():
+        _training_guard(options)
         await_memory(options.reserve_mib, pause, options=options)
 
     args.guard = guard
@@ -377,6 +394,7 @@ def _execute(item, options, path, select):
         else nullcontext()
     )
     with reservation as grant:
+        _training_guard(options)
         if grant:
             args.workers = grant["workers"]
             free = free | {"pool": grant}
@@ -493,6 +511,8 @@ def run_stages(options, stages):
         items = []
         for priority, stage in enumerate(stages):
             request = argparse.Namespace(**vars(options), priority=priority, stage=stage, select=None)
+            if stage == "latency":
+                request.reuse_from = None
             request.gates = None  # Report limits never narrow the final replay.
             request.reuse_nominal = stage == "final" and options.reuse_nominal
             items.append(add(request))
@@ -524,6 +544,7 @@ def configure_inputs(c, default_xml):
     c.add_argument("--party", type=Path)
     c.add_argument("--adapter", type=Path, help="Trusted external training adapter for export")
     c.add_argument("--batch", type=int, default=96)
+    c.add_argument("--reuse-from", type=Path, help="Verified full replay in another copy of this run")
     c.add_argument("--reuse-nominal", action="store_true", help="Verify and reuse a completed nominal stage")
     mode = c.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")
@@ -560,6 +581,13 @@ def configure(sub, default_xml):
     configure_resources(c)
     c.add_argument(
         "--parallel-jobs", type=int, default=1, help="Share the worker cap across independent runs"
+    )
+    c.add_argument(
+        "--yield-to-training",
+        type=Path,
+        action="append",
+        default=[],
+        help="Defer when this pre-created local GPU training lock is held (repeatable)",
     )
     c.add_argument("--retry", action="store_true")
     c.add_argument("--cache-selections", action="store_true", help="Reuse verified immutable local stores")

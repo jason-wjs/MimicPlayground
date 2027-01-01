@@ -41,7 +41,8 @@ def _run(item, options):
 
 def _paths(job):
     root = Path(job["run"]).resolve()
-    source = Path(job["failures_from"]).resolve() if "failures_from" in job else None
+    input_path = job.get("reuse_from") or job.get("failures_from")
+    source = Path(input_path).resolve() if input_path else None
     return root, source
 
 

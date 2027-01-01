@@ -165,3 +165,53 @@ def recover(source, target, filename, stage, store, xml, *, publish=False, allow
         return audit
     finally:
         os.close(fd)
+
+
+def runtime(policy):
+    """Mirror the frozen v1 evaluator identity without changing its implementation digest."""
+    import mujoco
+    import numpy
+    import onnxruntime
+
+    from .sim import Policy
+
+    return {
+        "mujoco": mujoco.__version__,
+        "ort": onnxruntime.__version__,
+        "numpy": numpy.__version__,
+        "onnx_max_abs_error": Policy(policy).parity,
+        "implementation": {
+            name: sha(Path(__file__).with_name(name))
+            for name in ("g1.py", "sim.py", "evaluate.py", "shards.py", "nabla.py")
+        },
+    }
+
+
+def reuse_complete(source, target, filename, stage, prepared, xml, size):
+    """Adopt an intact copy, or supply a verified nominal input for the two stress conditions."""
+    info, ck, a, b = _copies(source, target, filename)
+    identity, bounds = prepared
+    if not os.path.lexists(a / stage) and stage == "final":
+        stage = "nominal"
+    elif os.path.lexists(b / f".{stage}.partial"):
+        raise ValueError("Target has a partial replay. Resume it or use recover-replay.")
+    src = a / stage
+    digests = {name: sha(src / name) for name in FILES}
+    summary = read(src / "summary.json")
+    if summary.get("batch") != size or "latency" in summary:
+        raise ValueError("Expected the same effective batch and a non-latency replay")
+    expected = {
+        **identity,
+        **runtime(b / "policy.onnx"),
+        "xml_sha256": sha(xml),
+        "check_sha256": sha(b / "policy.check.npz"),
+    }
+    if any(summary.get(k) != v for k, v in expected.items()):
+        raise ValueError("Different replay inputs or runtime provenance")
+    _, rows = replay_evidence(a, stage, ck, info, expected_ids={i for i, *_ in bounds})
+    for i, start, end, _ in bounds:
+        for metrics in rows[i].values():
+            _failure(metrics, end - start - 1)
+    if any(sha(src / name) != digest for name, digest in digests.items()):
+        raise ValueError("Source changed during verification")
+    return src, {"schema": "mplay-complete-reuse-v1", "stage": stage, "sha256": digests, "count": len(rows)}

@@ -34,7 +34,35 @@ def difference(base, other):
     }
 
 
-def sweep(model, policy, clips, profile, batches, repeats, *, kernel=None):
+def buffered_predict(policy, capacity):
+    """Experimental ONNX CPU output reuse, confined to a single diagnostic worker."""
+    # Keep the previous action alive through the next call to Episode.observe.
+    buffers = [[np.empty((capacity, 29), np.float32) for _ in policy.outputs] for _ in range(2)]
+    binding = policy.session.io_binding()
+    slot = 0
+
+    def predict(inputs):
+        nonlocal slot
+        n = len(inputs["history"])
+        if not 0 < n <= capacity:
+            raise ValueError("Invalid diagnostic batch")
+        binding.clear_binding_inputs()
+        binding.clear_binding_outputs()
+        for name, x in inputs.items():
+            binding.bind_cpu_input(name, x)
+        outputs = [a[:n] for a in buffers[slot]]
+        slot = 1 - slot
+        for name, output in zip(policy.outputs, outputs, strict=True):
+            binding.bind_ortvalue_output(name, onnxruntime.OrtValue.ortvalue_from_numpy(output))
+        policy.session.run_with_iobinding(binding)
+        if not all(np.isfinite(a).all() for a in outputs):
+            raise ValueError("Invalid buffered policy output")
+        return outputs
+
+    return predict
+
+
+def sweep(model, policy, clips, profile, batches, repeats, *, kernel=None, buffered=False):
     """Warm all shapes and rotate trial order. Use the first batch size as the reference."""
     if (
         not batches
@@ -57,6 +85,9 @@ def sweep(model, policy, clips, profile, batches, repeats, *, kernel=None):
         if len(batches) != 1:
             raise ValueError("Use one identical batch size for both stepping implementations")
         variants = ["reference", "compiled_step"]
+        if buffered:
+            variants.append("compiled_buffered")
+            predict = buffered_predict(policy, batches[0])
 
     def measured(key):
         if kernel is None:
@@ -68,11 +99,14 @@ def sweep(model, policy, clips, profile, batches, repeats, *, kernel=None):
         from unittest.mock import patch
 
         with patch.object(Episode, "step", kernel):
+            if key == "compiled_buffered":
+                with patch.object(policy, "predict", predict):
+                    return trial(batches[0])
             return trial(batches[0])
 
     reference = {key: measured(key) for key in variants}
     base = reference[variants[0]]
-    if kernel is not None and base != reference["compiled_step"]:
+    if kernel is not None and any(base != reference[k] for k in variants[1:]):
         raise ValueError("Compiled step differs from the reference replay")
     clock = {key: [] for key in variants}
     for i in range(repeats):
@@ -104,6 +138,9 @@ def sweep(model, policy, clips, profile, batches, repeats, *, kernel=None):
 
 
 def benchmark(a):
+    buffered = getattr(a, "buffered", False)
+    if buffered and a.step_probe is None:
+        raise ValueError("--buffered requires --step-probe")
     allowed = os.sched_getaffinity(0)
     if a.cpu not in allowed:
         raise ValueError("Choose an available CPU")
@@ -143,7 +180,14 @@ def benchmark(a):
             )
         else:
             schema = "g1-cpu-step-v1" if kernel else "g1-cpu-batch-v1"
-            result = {"trials": sweep(model, policy, clips, a.profile, batches, a.repeats, kernel=kernel)}
+            if buffered:
+                schema = "g1-cpu-buffer-v1"
+                key.update(probe_sha256=sha(__file__))
+            result = {
+                "trials": sweep(
+                    model, policy, clips, a.profile, batches, a.repeats, kernel=kernel, buffered=buffered
+                )
+            }
         return {
             "schema": schema,
             "diagnostic_only": True,
@@ -184,6 +228,7 @@ def configure(sub, default_xml):
         metavar="BATCH",
         help="Compile a diagnostic stepping loop and check it against the standard replay",
     )
+    p.add_argument("--buffered", action="store_true", help="Include ONNX output reuse with --step-probe")
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--profile", choices=PROFILES, default="nominal")
     p.add_argument("--out", type=Path, required=True)

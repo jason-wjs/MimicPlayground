@@ -261,6 +261,20 @@ def score_run(args):
         # a small list. Keep the shorter, last library group intact too.
         workers = min(workers, max(1, len(prepared[1]) // batch))
     isolation = getattr(args, "isolation", None) if args.stage == "latency" else None
+    donor = getattr(args, "reuse_from", None)
+    if donor and (
+        smoke
+        or args.stage not in ("nominal", "final")
+        or fast
+        or level
+        or target
+        or bounds
+        or getattr(args, "reuse_nominal", False)
+    ):
+        raise ValueError(
+            "--reuse-from requires a real nominal or final stage without other reuse or certification"
+        )
+    reused = 0
     stopped = 0
     for scored, record in enumerate(records, 1):
         policy = policy_for(args, info, record)
@@ -279,7 +293,17 @@ def score_run(args):
                 or any(saved.get(k) != v for k, v in prepared[0].items())
             ):
                 raise ValueError("Cached replay and input hashes differ")
-            if fast or getattr(args, "verify_cached", getattr(args, "resume", False)):
+            if donor:
+                from .recovery import runtime
+
+                expected = runtime(policy) | {
+                    "check_sha256": sha(policy.with_suffix(".check.npz")),
+                    "batch": min(batch, (len(prepared[1]) + workers - 1) // workers),
+                }
+                if any(saved.get(k) != v for k, v in expected.items()):
+                    raise ValueError("Different cached runtime or batch")
+                reused += len(profiles)
+            if donor or fast or getattr(args, "verify_cached", getattr(args, "resume", False)):
                 _, rows = replay(folder)
                 if (
                     set(saved["profiles"]) != set(profiles)
@@ -293,6 +317,17 @@ def score_run(args):
             continue
         resume = fast or getattr(args, "resume", False)
         reuse = None
+        if donor:
+            from .recovery import _publish, reuse_complete
+
+            size = min(batch, (len(prepared[1]) + workers - 1) // workers)
+            src, audit = reuse_complete(donor, args.run, record["file"], args.stage, prepared, args.xml, size)
+            if audit["stage"] == args.stage:
+                _publish(src, folder, audit)
+                reused += len(profiles)
+                continue
+            reuse = src
+            reused += 1
         if args.stage == "final" and getattr(args, "reuse_nominal", False):
             reuse = policy.parent / "nominal"
             if not (reuse / "summary.json").is_file():
@@ -356,5 +391,6 @@ def score_run(args):
         "run": str(args.run),
         "stage": args.stage,
         "scored": scored,
+        **({"reused_profiles": reused} if donor else {}),
         **({"stopped": stopped} if fast else {}),
     }

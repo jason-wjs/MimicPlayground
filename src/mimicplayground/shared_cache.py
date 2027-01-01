@@ -17,7 +17,7 @@ def check(path, identity):
         or not (path / INDEX).is_file()
         or json.loads((path / INDEX).read_bytes()) != identity
     ):
-        raise ValueError("Cache identity mismatch. Prepare a fresh destination without overwriting this one.")
+        raise ValueError("Training cache identity mismatch. Prepare a fresh destination without overwriting this one.")
 
 
 @contextmanager

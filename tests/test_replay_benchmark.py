@@ -114,3 +114,26 @@ def test_benchmark_replays_the_controller_and_keeps_public_summary_small():
     assert "private" not in json.dumps(result)
     with pytest.raises(ValueError):
         bench.synthetic(5)
+
+
+def test_buffer_probe_only_runs_with_paired_reference(monkeypatch, tmp_path):
+    from mimicplayground import cli
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "mplay",
+            "replay-bench",
+            "missing.onnx",
+            "--synthetic",
+            "4",
+            "--buffered",
+            "--cpu",
+            str(min(os.sched_getaffinity(0))),
+            "--out",
+            str(tmp_path / "out"),
+        ],
+    )
+    with pytest.raises(ValueError, match="step-probe"):
+        cli.main()

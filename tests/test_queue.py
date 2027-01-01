@@ -568,3 +568,38 @@ def test_worker_minimum_applies_after_cpu_and_pool_limits(tmp_path, monkeypatch,
         mplay(monkeypatch, capsys, *options, "--min-workers", 5, "--worker-mib", 4096)
     with pytest.raises(ValueError, match="worker-mib"):
         mplay(monkeypatch, capsys, *options, "--worker-mib", 0)
+
+
+def test_training_lock_pauses_then_resumes_a_drain(tmp_path, monkeypatch, capsys):
+    import fcntl
+
+    from mimicplayground import replay_queue as q
+
+    run, spool = tmp_path / "run", tmp_path / "spool"
+    run.mkdir()
+    save(run / "run.json", {"status": "completed"})
+    mplay(monkeypatch, capsys, "add", spool, run, "--smoke", "--python", sys.executable)
+    monkeypatch.setattr(q, "limits", lambda: {"cpus": 8, "quota_cpus": 8, "available_mib": 65536})
+    lock = tmp_path / "training.lock"
+    calls = []
+
+    def fake(a):
+        calls.append(1)
+        if len(calls) == 1:
+            with lock.open("r") as other:
+                fcntl.flock(other, fcntl.LOCK_EX)
+                a.guard()
+        return {"scored": 1}
+
+    monkeypatch.setattr(q, "score_run", fake)
+
+    def drain():
+        return mplay(monkeypatch, capsys, "run", spool, "--workers", 1, "--yield-to-training", lock)["jobs"][
+            0
+        ]
+
+    with lock.open("w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        assert drain()["state"] == "blocked" and not calls
+    assert drain()["state"] == "blocked" and len(calls) == 1
+    assert drain()["state"] == "done" and len(calls) == 2

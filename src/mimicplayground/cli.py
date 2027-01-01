@@ -194,6 +194,7 @@ def main():
             c.add_argument(
                 "--reuse-nominal", action="store_true", help="Reuse matching full nominal evidence"
             )
+            c.add_argument("--reuse-from", type=Path, help="Verify and reuse a full replay from another copy")
             c.add_argument("--stage", choices=STAGES, default="final")
             c.add_argument(
                 "--failures-from",
