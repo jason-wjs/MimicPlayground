@@ -229,15 +229,18 @@ def changes(selected, before, after):
     return result
 
 
-def _panel(bundle, spec, root, seeds, cohort):
+def _panel(bundle, spec, root, seeds, cohort, release_trace_cache):
     measurements = {}
     sources = []
     for policy in cohort["policies"]:
         if policy["seed"] not in seeds:
             continue
-        result, rows = replay.audit(bundle, spec, root / queue.label(policy))
+        folder = root / queue.label(policy)
+        result, rows = replay.audit(bundle, spec, folder)
         if result["inputs"]["policy"] != policy:
             raise ValueError("Terrain measurements do not belong to the enrolled cohort")
+        if release_trace_cache:
+            queue.release_cache(folder)
         measurements[policy["method"], policy["seed"]] = rows
         sources.append(
             {
@@ -276,7 +279,7 @@ def _panel(bundle, spec, root, seeds, cohort):
     )
 
 
-def compare(bundle, spec, roots, seeds, out):
+def compare(bundle, spec, roots, seeds, out, *, release_trace_cache=False):
     from . import release
 
     cohorts = [queue.read_cohort(root, spec["manifest_sha256"]) for root in roots]
@@ -286,7 +289,7 @@ def compare(bundle, spec, roots, seeds, out):
     check_slices({k: c["policies"] for k, c in zip(cutoffs, cohorts, strict=True)})
     panels, results = {}, {}
     for k, cohort, root in sorted(zip(cutoffs, cohorts, roots, strict=True)):
-        panels[str(k)], results[k] = _panel(bundle, spec, root, seeds, cohort)
+        panels[str(k)], results[k] = _panel(bundle, spec, root, seeds, cohort, release_trace_cache)
     inputs = replay._inputs(spec, None)
     summary = {
         "protocol": PROTOCOL,

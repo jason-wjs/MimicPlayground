@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+RELEASE_HELP = "Ask the OS to release clean file cache for each finished trace. Retain all replay files."
+
 
 def configure(sub, xml):
     terrain = sub.add_parser("terrain", help="Blind G1 terrain transfer on CPU MuJoCo")
@@ -13,6 +15,7 @@ def configure(sub, xml):
     c.add_argument("--xml", type=Path, default=xml)
     c.add_argument("--out", type=Path, required=True)
     c = tasks.add_parser("sweep", help="Enroll Budget30 runs and resume any interrupted terrain work")
+    c.add_argument("--release-trace-cache", action="store_true", help=RELEASE_HELP)
     c.add_argument("--bundle", type=Path, required=True)
     c.add_argument("--runs", type=Path, nargs="+", required=True)
     c.add_argument("--xml", type=Path, default=xml)
@@ -47,6 +50,7 @@ def configure(sub, xml):
     c.add_argument("--xml", type=Path, default=xml)
     c.add_argument("--out", type=Path, required=True)
     c = tasks.add_parser("compare", help="Recompute and compare matched Budget30 sweeps")
+    c.add_argument("--release-trace-cache", action="store_true", help=RELEASE_HELP)
     c.add_argument("--bundle", type=Path, required=True)
     c.add_argument("--sweeps", type=Path, nargs="+", required=True)
     c.add_argument(
@@ -85,6 +89,13 @@ def run(args):
     if args.task == "compare":
         from . import report
 
-        return report.compare(args.bundle, spec, args.sweeps, args.seeds, args.out)
+        return report.compare(
+            args.bundle,
+            spec,
+            args.sweeps,
+            args.seeds,
+            args.out,
+            release_trace_cache=args.release_trace_cache,
+        )
     summary, _ = replay.audit(args.bundle, spec, args.replay)
     return summary

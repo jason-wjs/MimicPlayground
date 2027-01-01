@@ -387,7 +387,16 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
 
     monkeypatch.setattr(report.replay, "audit", audit)
     result = tmp_path / "release"
-    report.compare(tmp_path, spec, [tmp_path / str(t) for t in cuts], seeds, result)
+    hints = []
+    monkeypatch.setattr(report.queue, "release_cache", hints.append)
+    roots = [tmp_path / str(t) for t in cuts]
+    if len(cuts) == 1:
+        report.compare(tmp_path, spec, roots, seeds, result)
+        assert hints == []
+    else:
+        report.compare(tmp_path, spec, roots, seeds, result, release_trace_cache=True)
+        assert len(hints) == len(roots) * len(policies)
+        assert set(hints) == {r / report.queue.label(p) for r in roots for p in policies}
     assert release.verify(result)["trials"] == len(policies) * total * len(cuts)
     release.dashboard(result, tmp_path / "offline.html")
     assert (result / "index.html").read_bytes() == (tmp_path / "offline.html").read_bytes()

@@ -2,6 +2,7 @@
 
 import os
 import re
+import stat
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -17,6 +18,27 @@ WORKER_MIB = 2304
 RESERVE_MIB = 4096
 # One dense trace, one base64 journal, metadata and headroom. Recheck between dispatches.
 GROWTH_MIB = 1536
+
+
+def release_cache(folder):
+    """Ask the kernel to reclaim clean pages after a verified replay. Never evict globally."""
+    advise = getattr(os, "posix_fadvise", None)
+    hint = getattr(os, "POSIX_FADV_DONTNEED", None)
+    if advise is None or hint is None or folder.is_symlink():
+        return False
+    try:
+        fd = os.open(folder / "trace.npy", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_nlink != 1:
+                return False
+            advise(fd, 0, 0, hint)
+            return True
+        finally:
+            os.close(fd)
+    except OSError:
+        # Hints are optional on network filesystems and do not affect replay validity.
+        return False
 
 
 def label(row):
@@ -132,6 +154,8 @@ def sweep(opts):
             identity = [spec["manifest_sha256"], row["policy_sha256"]]
             with resources(opts, root, identity) as (workers, guard):
                 result = replay.run(opts.bundle, spec, opts.xml, path, row, dest, workers, guard)
+        if opts.release_trace_cache:
+            release_cache(dest)
         completed.append(
             {
                 "policy": label(row),

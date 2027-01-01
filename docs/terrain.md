@@ -124,6 +124,8 @@ Each policy writes about 482 MiB of private trace data plus a small trial table.
 
 Rerun the same sweep after interruption. The journal verifies and reuses completed groups of eight scalar trials. Worker count may change. A private staging directory limits partial output to one dense trace per policy. The completed directory appears atomically. A changed implementation, runtime, cohort or geometry requires fresh outputs. Keep the matching checkout and runtime for offline rescoring. Hashes detect accidental changes within trusted local storage.
 
+Long sequential sweeps can fill a memory-limited cgroup with recently scanned trace pages. On a private local volume, add `--release-trace-cache` to `sweep` and `compare` to request `POSIX_FADV_DONTNEED` on each finished or verified `trace.npy`. This opt-in hint keeps every file and leaves the memory guard unchanged. It skips symlinked traces, hard links and files owned by another user. The OS can ignore the hint and later audits may need to read the files from disk again.
+
 Keep the frozen bundle, cohort, exports, ledgers and private replays together for reproduction. The inspector HTML also contains derived motion data. Share only reviewed aggregate results. The flat leaderboard and its v1 replay cache remain separate.
 
 ## Proposed perception experiment
