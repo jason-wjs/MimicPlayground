@@ -314,6 +314,7 @@ def check(data):
     )
     saves = set()
     cohort = {}
+    versions = {}
     for time, panel in panels.items():
         policies = panel["policies"]
         _require(
@@ -333,17 +334,8 @@ def check(data):
         for p in policies:
             key = (p["method"], p["seed"])
             _require(all(valid_digest(p.get(k)) for k in EVIDENCE), "policy provenance")
-            identity = [
-                p[k]
-                for k in (
-                    "ledger_sha256",
-                    "run_sha256",
-                    "training_sha256",
-                    "interface",
-                    "flat_summary_sha256",
-                    "final_policy_sha256",
-                )
-            ]
+            identity = tuple(p[k] for k in report.RUN_FIELDS)
+            version = (p["training_sha256"], p["interface"])
             h = p["policy_sha256"]
             _require(
                 queue.fresh_save(int(time), p["seconds"])
@@ -356,6 +348,7 @@ def check(data):
                 and type(p["steps"]) is int
                 and p["count"] <= p["steps"] <= p["count"] * HORIZON
                 and p["v1_flat_checks"] == COUNT
+                and versions.setdefault(p["method"], version) == version
                 and cohort.setdefault(key, identity) == identity,
                 "policy provenance",
             )

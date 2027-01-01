@@ -41,13 +41,14 @@ def validate(rows):
         raise ValueError("Empty or duplicate terrain cohort")
     for v in rows:
         method = v["method"]
+        version = (v["training"], v["interface"])
         if (
             not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", method)
             or type(v["seed"]) is not int
             or v["seed"] not in (0, 1, 2, 3)
             or v["budget_s"] != 1800
             or v["recipe"] != "budget30"
-            or versions.setdefault(method, v["training"]) != v["training"]
+            or versions.setdefault(method, version) != version
         ):
             raise ValueError("Inconsistent training identities or budgets")
         final = v["policy_sha256"] == v["final_policy_sha256"]

@@ -11,6 +11,7 @@ def entry(name="xmimic", seed=1):
         "method": name,
         "seed": seed,
         "training": ["v1"],
+        "interface": "standard",
         "policy_sha256": digest([name, seed]),
         "final_policy_sha256": digest([name, seed]),
         "budget_s": 1800,
@@ -36,6 +37,7 @@ def test_cohort_is_frozen_before_replay_and_rejects_relabelled_exports(tmp_path)
     for bad in [
         entry(),
         dict(entry(seed=2), training=["v2"]),
+        dict(entry(seed=2), interface="pose"),
         dict(entry("mimicnow"), policy_sha256=rows[0]["policy_sha256"]),
         dict(entry(seed=2), seconds=1801),
     ]:

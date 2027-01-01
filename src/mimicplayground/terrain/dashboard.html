@@ -128,7 +128,12 @@ const columns=['flat','core','slope','up','down','platform','rough','boxes'];
 const colors=['#00776c','#3953a4','#c46b0b','#813c8e','#a1433b'];
 const causes=[['fall_before_goal','Stop before gate','#9e3a31'],['fall_after_goal','Stop after gate','#dc7851'],['body_contact','Body contact','#b28d10'],['off_route','Off route','#785491'],['no_progress','Short of goal','#446ca2'],['no_interaction','No loaded tread','#008787'],['unstable_finish','Unstable finish','#73a6bd'],['tracking','Tracking error','#725747']];
 const hints={rate:'Passed every route, contact, stability and tracking gate.',survived:'Completed the window without the height or tilt guard stopping replay.',crossed:'The pelvis reached x = 2.05 m at least once. This includes trials that fell after the gate.',mean_route_progress:'Final pelvis x divided by 2.05 m, clamped between zero and one.',support_rate:'At least 12 of 15 sole samples were within 1 cm of the surface at peak stance load.'};
-const fmt=n=>n.toLocaleString('en-US'), pc=x=>x==null?'—':(100*x).toFixed(1)+'%',pp=x=>(x>0?'+':'')+(x*100).toFixed(1)+' pp';
+const fmt=n=>n.toLocaleString('en-US'), pc=x=>x==null?'—':(100*x).toFixed(1)+'%';
+function pp(x){
+ const v=100*x;
+ if(Math.abs(v)<.005)return '0.0 pp';
+ return (v>0?'+':'')+v.toFixed(Math.abs(v)<.05?2:1)+' pp';
+}
 const band=(v,fn=pc)=>v.map(fn).join(' to '), dec=n=>n==null?'—':n.toFixed(2);
 const dot=c=>`<span class="dot" style="background:${c}"></span>`;
 const method=(m,i)=>dot(colors[i])+names[m];
@@ -230,7 +235,7 @@ function render(){
  });
  $('timeSection').hidden=times.length===1;
  if(times.length>1){
-  const pairs=Object.keys(d.changes);
+  const pairs=times.flatMap((a,i)=>times.slice(i+1).map(b=>a+'-'+b));
   const titles=pairs.map(k=>k.split('-').map(t=>t/60).join(' → ')+' min');
   table('deltas',titles.flatMap(t=>[t,'Gained / lost']),m=>pairs.flatMap(k=>{
    const v=d.changes[k][selected][m];

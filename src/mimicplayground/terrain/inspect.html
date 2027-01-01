@@ -95,7 +95,8 @@ function render(){
  const k=Number(s.value)-1, f=a[k],ctl=flat.frames[k],pos=f.joints[0];
  get('stamp').textContent=(p.dt*(k+1)).toFixed(2)+' s  /  '+(k+1)+' of '+a.length;
  const offset=Math.max(-.8,pos[0]-3.1),sx=x=>(x-offset)*178,sy=z=>348-z*178;
- const surface=trial.surface,ground=[[offset,surface[0][1]],...surface,[offset+5.65,surface.at(-1)[1]]];
+ const surface=trial.surface,ground=[...surface,[offset+5.65,surface.at(-1)[1]]];
+ if(offset<surface[0][0])ground.unshift([offset,surface[0][1]]);
  let w='';
  for(let x=Math.ceil(offset);x<offset+5.6;x++)w+=line(sx(x),15,sx(x),362,G)+text(sx(x)+4,382,x+' m');
  for(let z=0;z<=1.5;z+=.5)w+=line(0,sy(z),1000,sy(z),G);
@@ -112,7 +113,8 @@ function render(){
  if(p.scene!=='flat')w+=draw(ctl,C,6);
  w+=draw(f,M,8)+dot(sx(pos[0]),sy(pos[2]),'#163e51',7);
  get('world').innerHTML=w;
- const values=[['Pelvis x',fmt(pos[0],2,' m')],['Lateral y',fmt(pos[1],2,' m')],['Pose error',fmt(f.error,1,' mm')],['Wall load',fmt(f.wall,0,' N')],['Body load',fmt(f.body,0,' N')],['Support zone',f.landing?'Landing':f.interaction?'Obstacle':'Other']];
+ const zone=[f.interaction?'Obstacle':'',f.landing?'Landing':''].filter(Boolean).join(' + ')||'Other';
+ const values=[['Pelvis x',fmt(pos[0],2,' m')],['Lateral y',fmt(pos[1],2,' m')],['Pose error',fmt(f.error,1,' mm')],['Wall load',fmt(f.wall,0,' N')],['Body load',fmt(f.body,0,' N')],['Support zone',zone]];
  get('data').innerHTML=values.map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('');
  const guards=[['Support height',fmt(f.support,3,' m')],['Pelvis height error',fmt(f.z_error,3,' m')],['Up-axis error',fmt(f.up_error,3,'')]];
  get('guards').innerHTML=guards.map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('');

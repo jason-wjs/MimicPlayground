@@ -173,6 +173,7 @@ def test_curve_rejects_other_training_runs_and_duplicate_saves():
     identity = {
         "run_sha256": "a",
         "ledger_sha256": "b",
+        "flat_summary_sha256": "receipt",
         "final_policy_sha256": "last",
         "method": "xmimic",
         "seed": 1,
@@ -187,6 +188,7 @@ def test_curve_rejects_other_training_runs_and_duplicate_saves():
     for key, value in [
         ("run_sha256", "c"),
         ("ledger_sha256", "c"),
+        ("flat_summary_sha256", "other"),
         ("final_policy_sha256", "c"),
         ("interface", "pose"),
         ("policy_sha256", "last"),
@@ -295,25 +297,27 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
     sel, rows = measurements()
     monkeypatch.setattr(release, "COUNT", len(sel))
     total = len(SCENES) * len(sel)
+    seeds = [1, 2, 3] if len(cuts) == 3 else [1]
     policies = [
         {
             "method": m,
-            "seed": 1,
+            "seed": seed,
             "seconds": 1790,
-            "policy_sha256": digest(m),
-            "final_policy_sha256": digest(m),
-            "ledger_sha256": digest(["ledger", m]),
+            "policy_sha256": digest([m, seed]),
+            "final_policy_sha256": digest([m, seed]),
+            "ledger_sha256": digest(["ledger", m, seed]),
             "training": ["v1"],
             "interface": "standard",
-            "run_sha256": digest(["run", m]),
+            "run_sha256": digest(["run", m, seed]),
             "cutoff_s": 1800,
             "checkpoint_sha256": digest(["ckpt", m]),
             "check_sha256": digest(["check", m]),
-            "flat_summary_sha256": digest(["receipt", m]),
+            "flat_summary_sha256": digest(["receipt", m, seed]),
             "export_sha256": digest(["export", m]),
             "onnx_max_abs_error": 0,
         }
         for m in report.METHODS
+        for seed in seeds
     ]
     spec = {
         "manifest_sha256": "1" * 64,
@@ -354,7 +358,7 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
                 p,
                 seconds=t - 10,
                 cutoff_s=t,
-                policy_sha256=p["policy_sha256"] if t == 1800 else digest([p["method"], t]),
+                policy_sha256=p["policy_sha256"] if t == 1800 else digest([p["method"], p["seed"], t]),
             )
             for p in policies
         ]
@@ -383,7 +387,7 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
 
     monkeypatch.setattr(report.replay, "audit", audit)
     result = tmp_path / "release"
-    report.compare(tmp_path, spec, [tmp_path / str(t) for t in cuts], [1], result)
+    report.compare(tmp_path, spec, [tmp_path / str(t) for t in cuts], seeds, result)
     assert release.verify(result)["trials"] == len(policies) * total * len(cuts)
     release.dashboard(result, tmp_path / "offline.html")
     assert (result / "index.html").read_bytes() == (tmp_path / "offline.html").read_bytes()
@@ -395,17 +399,25 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
     assert "runner_sha256" in data["replay"]
     if len(cuts) == 3:
         change = data["changes"]["600-1800"]["core"]["xmimic"]
-        assert change["gained"] == 1 and change["lost"] == 0
-        change.update(gained=2, lost=1)
+        assert change["gained"] == 3 and change["lost"] == 0
+        change.update(gained=4, lost=1)
         with pytest.raises(ValueError, match="time pair"):
             release.check(data)
-        change.update(gained=1, lost=0)
+        change.update(gained=3, lost=0)
         old = data["panels"]["600"]["policies"][0]
         receipt = old["flat_summary_sha256"]
         old["flat_summary_sha256"] = digest("other sweep")
         with pytest.raises(ValueError, match="provenance"):
             release.check(data)
         old["flat_summary_sha256"] = receipt
+        for field, bad in [("training_sha256", digest("different training")), ("interface", "residual")]:
+            mixed = deepcopy(data)
+            for one in mixed["panels"].values():
+                for p in one["policies"]:
+                    if p["seed"] == 2 and p["method"] == "xmimic":
+                        p[field] = bad
+            with pytest.raises(ValueError, match="provenance"):
+                release.check(mixed)
     for obj, field, bad in [
         (data, "xml_sha256", "invalid"),
         (data["replay"], "runner_sha256", "invalid"),

@@ -13,6 +13,7 @@ from .scenes import SCENES, digest
 
 METHODS = ("xmimic", "mimicnow", "partymimic", "nablamimic", "flashmimic-sprint-88")
 CONTRASTS = tuple(combinations(METHODS, 2))
+RUN_FIELDS = ("run_sha256", "ledger_sha256", "flat_summary_sha256", "final_policy_sha256", "interface")
 DRAWS = 2000
 BOOTSTRAP = {"unit": "actor_suffix_proxy", "draws": DRAWS, "seed": 42, "percentiles": [2.5, 97.5]}
 MIN_SHARED = 20
@@ -190,7 +191,7 @@ def check_slices(slices):
     """Each curve must follow exactly the same training run and successive timed saves."""
     if set(slices) not in ({1800}, {600, 1200, 1800}):
         raise ValueError("Use the final sweep or all three time slices")
-    fields = ("training", "interface", "run_sha256", "ledger_sha256", "final_policy_sha256")
+    fields = ("training", *RUN_FIELDS)
     expected = {(p["method"], p["seed"]): p for p in slices[1800]}
     seen = set()
     for cutoff, policies in slices.items():
