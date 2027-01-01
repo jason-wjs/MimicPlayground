@@ -35,6 +35,13 @@ def configure(sub, xml):
     c = tasks.add_parser("audit", help="Recompute measurements offline and verify a private replay")
     c.add_argument("--bundle", type=Path, required=True)
     c.add_argument("--replay", type=Path, required=True)
+    c = tasks.add_parser("inspect", help="Scrub a private terrain trial against its flat control offline")
+    c.add_argument("--bundle", type=Path, required=True)
+    c.add_argument("--replay", type=Path, required=True)
+    c.add_argument("--scene", required=True)
+    c.add_argument("--motion", type=int, help="BONES ID, defaults to the first flat pass that fails here")
+    c.add_argument("--xml", type=Path, default=xml)
+    c.add_argument("--out", type=Path, required=True)
     c = tasks.add_parser("compare", help="Recompute and compare matched Budget30 sweeps")
     c.add_argument("--bundle", type=Path, required=True)
     c.add_argument("--sweeps", type=Path, nargs="+", required=True)
@@ -51,7 +58,11 @@ def run(args):
         return freeze.freeze(args.store, args.xml, args.out)
     if args.task == "sweep":
         return queue.sweep(args)
-    spec = freeze.load(args.bundle)
+    spec = freeze.load(args.bundle, getattr(args, "xml", None))
+    if args.task == "inspect":
+        from . import view
+
+        return view.inspect(args.bundle, spec, args.replay, args.scene, args.motion, args.xml, args.out)
     if args.task == "compare":
         from . import report
 

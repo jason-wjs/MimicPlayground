@@ -14,7 +14,7 @@ dependencies = ["numpy>=1.26", "mujoco==3.7.0", "onnxruntime>=1.20", "pyyaml>=6"
 mplay = "mimicplayground.cli:main"
 
 [tool.setuptools.package-data]
-mimicplayground = ["dashboard.html", "*.yaml", "step_probe.c"]
+mimicplayground = ["dashboard.html", "terrain/*.html", "*.yaml", "step_probe.c"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.10"]

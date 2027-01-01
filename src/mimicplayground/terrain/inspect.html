@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terrain replay · MimicPlayground</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f6;color:#142d3f;font:15px/1.45 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:24px}
+header,nav,.values{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #bccbcd;padding:0 0 14px}strong,h1{letter-spacing:-.03em}
+h1{margin:20px 0 6px;font-size:clamp(22px,4vw,34px)}
+p{margin:5px 0 10px;color:#4e6878}
+.small{font:600 12px ui-monospace,monospace;letter-spacing:.07em}
+.badge{background:#f9e7d4;color:#864811;padding:5px 10px;border-radius:6px}
+section{background:#fff;border-radius:14px;box-shadow:0 2px 10px #1232;padding:14px 18px;margin:14px 0}
+nav{margin:14px 0;font-variant-numeric:tabular-nums}
+button{background:#fff;border:1px solid #b2c5ca;border-radius:6px;padding:7px 14px;color:inherit;cursor:pointer}
+button:focus,button:hover{background:#d8eef0}
+input{flex:1;min-width:150px;accent-color:#007d74}
+svg{width:100%;display:block;font:13px system-ui,sans-serif}svg text{fill:#385469}
+.values{gap:6px}.values div{padding:5px;flex:1;min-width:115px;font-size:12px;color:#4e6878}
+.values b{display:block;font:600 18px/1.35 ui-monospace,monospace;color:#173348}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 5px;text-align:right;border-bottom:1px solid #e2ebec}tr>*:first-child{text-align:left}
+@media(max-width:620px){main{padding:12px}section{padding:10px 8px}table{font-size:12px}svg{font-size:19px}}
+</style>
+<main>
+<header><strong>MimicPlayground <span style="font-weight:400">/ G1 terrain</span></strong><span class="badge small">PRIVATE MOTION DATA</span></header>
+<h1 id="headline"></h1>
+<p id="details"></p>
+<section>
+<div class="small">SIDE VIEW &nbsp; · &nbsp; METRES</div>
+<svg id="world" viewBox="0 0 1000 392" aria-label="G1 in side view at the chosen control frame"></svg>
+<nav><button id="previous" aria-label="Previous frame">−1</button><input id="slider" type="range" min="1" step="1" aria-label="Control frame"><button id="next" aria-label="Next frame">+1</button><strong id="stamp"></strong></nav>
+<div class="values" id="data"></div>
+<p>Teal shows the measured robot. Grey shows the paired flat rollout at the same time. The ground profile follows the course centreline. Use the measured foot heights below for uneven surfaces.</p>
+</section>
+<section>
+<div class="small">FOOT CONTACTS &nbsp; · &nbsp; LAST FORCE SOLVE</div>
+<svg id="loads" viewBox="0 0 1000 145" aria-label="Force history of both feet"></svg>
+<table><thead><tr><th>Foot</th><th>Normal force</th><th>Height</th><th>Sole proxy</th><th>Tangential speed</th></tr></thead><tbody id="feet"></tbody></table>
+<p>Force is sampled 5 ms before the displayed pose. Dashes indicate less than 20 N of support. The sole proxy counts 15 sample points within 1 cm of the collision surface.</p>
+</section>
+<section>
+<div class="small">ROUTE &nbsp; · &nbsp; TOP VIEW</div>
+<svg id="route" viewBox="0 0 1000 218" aria-label="Pelvis path in the course with corridor and target gate"></svg>
+<p>Dotted blue follows the flat reference. The two horizontal lines mark the corridor boundaries. Crossing the target gate alone cannot earn a pass.</p>
+</section>
+</main>
+<script>
+"use strict";
+const p=__MPLAY_JSON__;
+const get=id=>document.getElementById(id);
+const trial=p.panes[p.scene], flat=p.panes.flat, a=trial.frames, s=get('slider');
+const pretty=v=>v.replaceAll('_',' '),fmt=(v,d,u)=>v===null?'—':v.toFixed(d)+u;
+get('headline').textContent=p.scene+' · '+pretty(trial.result.reason);
+get('details').textContent=p.policy+'   /   motion '+p.id+'   /   flat '+pretty(flat.result.reason)+'   /   '+a.length+' measured control steps';
+s.max=a.length;s.value=a.length;
+const M='#007b71',R='#ba5417',C='#93a5ac',B='#386bad',G='#cad9db';
+function line(x,y,u,v,c,w=1,extra=''){return `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${w}" ${extra}/>`;}
+function text(x,y,t){return `<text x="${x}" y="${y}">${t}</text>`;}
+function dot(x,y,c,r=5){return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;}
+function path(pts,c,w=2,d=''){return `<polyline points="${pts.join(' ')}" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" fill="none" ${d}/>`;}
+const dash='stroke-dasharray="6 5"';
+const peak=Math.max(400,...a.map(v=>Math.max(...v.force)));
+const X=i=>68+900*i/Math.max(1,a.length-1),Y=v=>122-100*v/peak;
+const routeEnd=Math.max(2.8,...[...a,...flat.frames].map(v=>Math.max(v.ref[0],v.joints[0][0])))+.3;
+const rx=x=>60+902*(x+.4)/(routeEnd+.4),ry=y=>109-114*y;
+function render(){
+ const k=Number(s.value)-1, f=a[k],ctl=flat.frames[k],pos=f.joints[0];
+ get('stamp').textContent=(p.dt*(k+1)).toFixed(2)+' s  /  '+(k+1)+' of '+a.length;
+ const offset=Math.max(-.8,pos[0]-3.1),sx=x=>(x-offset)*178,sy=z=>348-z*178;
+ const surface=trial.surface,ground=[[offset,surface[0][1]],...surface,[offset+5.65,surface.at(-1)[1]]];
+ let w='';
+ for(let x=Math.ceil(offset);x<offset+5.6;x++)w+=line(sx(x),15,sx(x),362,G)+text(sx(x)+4,382,x+' m');
+ for(let z=0;z<=1.5;z+=.5)w+=line(0,sy(z),1000,sy(z),G);
+ const deck=ground.map(([x,z])=>[sx(x),sy(z)]);
+ w+=`<polygon points="${deck.join(' ')} 1000,365 0,365" fill="#e1edeb"/>`+path(deck,'#426a6c',2.5);
+ const goal=sx(p.rules.goal_m);
+ w+=line(goal,26,goal,355,R,2,dash)+text(goal+6,22,'Goal');
+ function draw(frame,color,width){
+   if(!frame)return '';
+   const pts=frame.joints.map(v=>[sx(v[0]),sy(v[2])]);
+   return [[3,2,1,0,4,5,6],[0,7],[10,9,8,7,11,12,13]].map(ids=>path(ids.map(i=>pts[i]),color,width)).join('')+
+    pts.map(pt=>dot(...pt,color,width*.66)).join('');
+ }
+ if(p.scene!=='flat')w+=draw(ctl,C,6);
+ w+=draw(f,M,8)+dot(sx(pos[0]),sy(pos[2]),'#163e51',7);
+ get('world').innerHTML=w;
+ const values=[['Pelvis x',fmt(pos[0],2,' m')],['Lateral y',fmt(pos[1],2,' m')],['Pose error',fmt(f.error,1,' mm')],['Wall load',fmt(f.wall,0,' N')],['Support zone',f.interaction?'Obstacle':f.landing?'Landing':'Other']];
+ get('data').innerHTML=values.map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('');
+ let graph=text(4,23,Math.round(peak)+' N')+text(19,125,'0 N')+line(66,122,970,122,G);
+ for(let j=0;j<2;j++){
+   const color=j===0?M:R;
+   graph+=path(a.map((v,i)=>[X(i),Y(v.force[j])]),color,2)+dot(X(k),Y(f.force[j]),color);
+ }
+ get('loads').innerHTML=graph+line(X(k),12,X(k),132,'#25394b',1.8,dash);
+ get('feet').innerHTML=['Left','Right'].map((name,j)=>`<tr><th style="color:${j===0?M:R}">${name}</th><td>${fmt(f.force[j],1,' N')}</td><td>${fmt(f.height[j],3,' m')}</td><td>${fmt(f.coverage[j]===null?null:f.coverage[j]*100,0,'%')}</td><td>${fmt(f.slip[j],2,' cm/s')}</td></tr>`).join('');
+ const lane=p.rules.half_lane_m;
+ let route=line(50,ry(lane),978,ry(lane),G,2)+line(50,ry(-lane),978,ry(-lane),G,2)+line(rx(p.rules.goal_m),16,rx(p.rules.goal_m),202,R,2,dash);
+ route+=text(3,ry(lane)+5,'+'+lane)+text(3,ry(-lane)+5,'−'+lane);
+ for(let i=0;i<routeEnd;i++)route+=text(rx(i),211,i+' m');
+ route+=path(flat.frames.map(v=>[rx(v.ref[0]),ry(v.ref[1])]),B,2,dash);
+ route+=path(flat.frames.map(v=>[rx(v.joints[0][0]),ry(v.joints[0][1])]),C,2.4);
+ route+=path(a.slice(0,k+1).map(v=>[rx(v.joints[0][0]),ry(v.joints[0][1])]),M,3.8);
+ get('route').innerHTML=route+dot(rx(pos[0]),ry(pos[1]),M,6);
+}
+s.oninput=render;
+get('next').onclick=()=>{s.stepUp();render()};
+get('previous').onclick=()=>{s.stepDown();render()};
+get('loads').onclick=e=>{const b=e.currentTarget.getBoundingClientRect();s.value=1+Math.round(((e.clientX-b.left)/b.width*1000-68)/900*(a.length-1));render()};
+render();
+</script>
+</html>
