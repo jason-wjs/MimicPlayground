@@ -16,6 +16,7 @@ from ..data import sha
 from ..evaluate import save
 from ..score import verified_digest
 from ..shared_cache import model_digest
+from . import transaction
 from .freeze import HORIZON, PROTOCOL
 from .metrics import TRACE, score
 from .physics import Course, simulate
@@ -154,12 +155,17 @@ def _inputs(spec, evidence):
         "ort": ort.__version__,
         "runner_sha256": sha(__file__),
         "journal_sha256": sha(shards.__file__),
+        "transaction_sha256": sha(transaction.__file__),
         "chunk": CHUNK,
     }
 
 
 def _shape(spec):
     return (len(spec["scenes"]), len(spec["selection"]), HORIZON)
+
+
+def parts(spec):
+    return len(spec["scenes"]) * ((len(spec["selection"]) + CHUNK - 1) // CHUNK)
 
 
 def _jobs(bundle, spec, xml, path, evidence):
@@ -202,7 +208,7 @@ def run(bundle, spec, xml, path, evidence, out, workers, guard=None):
     slots = {r["id"]: j for j, r in enumerate(spec["selection"])}
     _worker.cache_clear()
     _course.cache_clear()
-    with shards.publication(out, inputs, CHUNK, workers) as (target, journal):
+    with transaction.publish(out, inputs, CHUNK, workers, parts(spec)) as (target, journal):
         target.chmod(0o700)
         trace = target / "trace.npy"
         raw = np.lib.format.open_memmap(trace, mode="w+", dtype=TRACE, shape=_shape(spec))

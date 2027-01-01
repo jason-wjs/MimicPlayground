@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from .. import disk_pool, replay_pool, replay_queue
 from ..compare import read
 from ..evaluate import save
-from . import freeze, replay
+from . import freeze, replay, transaction
 from .scenes import digest
 
 WORKER_MIB = 1536
@@ -119,6 +119,7 @@ def sweep(opts):
             result, _ = replay.audit(opts.bundle, spec, dest)
             if result["inputs"]["policy"] != row:
                 raise ValueError("Published terrain run belongs to another policy")
+            transaction.finish_published(dest, result["inputs"], replay.parts(spec))
         else:
             identity = [spec["manifest_sha256"], row["policy_sha256"]]
             with resources(opts, root, identity) as (workers, guard):

@@ -157,3 +157,63 @@ def test_private_partial_resume_and_offline_recomputation(tmp_path, monkeypatch)
     raw.flush()
     with pytest.raises(ValueError, match="trace"):
         replay.audit(tmp_path, spec, out)
+
+
+def test_hard_kill_resumes_only_the_locked_journal_and_reuses_the_staging_path(tmp_path):
+    from mimicplayground.terrain import transaction
+
+    out = tmp_path / "policy"
+    partial = tmp_path / ".policy.partial"
+    partial.mkdir()
+    (partial / "inputs.tmp").write_bytes(b"interrupted")
+    with pytest.raises(RuntimeError), transaction.publish(out, {"v": 1}, 8, 1, 2) as (dest, journal):
+        assert dest.parent == partial
+        journal.seal(0, [{"id": 7, "flat": "trace"}])
+        (dest / "trace.npy").write_bytes(b"incomplete trace")
+        (partial / "00000001.tmp").write_bytes(b"interrupted")
+        raise RuntimeError("stop")
+    with transaction.publish(out, {"v": 1}, 8, 2, 2) as (dest, journal):
+        assert journal.recover(0, [(7,)], ["flat"])
+        assert (dest / "trace.npy").read_bytes() == b"incomplete trace"
+        assert not (partial / "00000001.tmp").exists()
+        (dest / "trace.npy").write_bytes(b"complete trace")
+        journal.seal(1, [{"id": 9, "flat": "trace"}])
+    assert (out / "trace.npy").read_bytes() == b"complete trace"
+    assert not partial.exists()
+
+
+def test_unknown_files_and_symlinks_in_private_partial_are_never_removed(tmp_path):
+    from mimicplayground.terrain import transaction
+
+    out = tmp_path / "trial"
+    partial = tmp_path / ".trial.partial"
+    partial.mkdir()
+    original = tmp_path / "unrelated"
+    original.write_bytes(b"keep me")
+    for name in ("inputs.tmp", "00000001.tmp", "progress.tmp", "other"):
+        f = partial / name
+        f.symlink_to(original)
+        with pytest.raises(ValueError), transaction.publish(out, {"v": 1}, 8, 1, 2):
+            pytest.fail("admitted unowned file")
+        assert original.read_bytes() == b"keep me" and f.is_symlink()
+        f.unlink()
+
+
+def test_publish_interruption_during_cleanup_preserves_complete_output(tmp_path, monkeypatch):
+    from mimicplayground.terrain import transaction
+
+    out = tmp_path / "snapshot"
+    inputs = {"policy": "A"}
+
+    def killed(_):
+        raise RuntimeError("interrupted cleanup")
+
+    monkeypatch.setattr(transaction.Journal, "finish", killed)
+    with pytest.raises(RuntimeError), transaction.publish(out, inputs, 8, 1, 1) as (dest, journal):
+        journal.seal(0, [{"id": 8, "flat": 1}])
+        (dest / "summary.json").write_text("published")
+    with pytest.raises(ValueError, match="another replay"):
+        transaction.finish_published(out, {"policy": "B"}, 1)
+    transaction.finish_published(out, inputs, 1)
+    assert (out / "summary.json").read_text() == "published"
+    assert not (tmp_path / ".snapshot.partial").exists()
