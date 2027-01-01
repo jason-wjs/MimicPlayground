@@ -33,6 +33,7 @@ def test_policy_receipt_requires_last_timed_save_and_complete_bones_identity(tmp
         dict(
             source,
             method="xmimic",
+            gpu="NVIDIA H100 80GB HBM3",
             seed=1,
             status="completed",
             commit="3" * 40,
@@ -62,6 +63,10 @@ def test_policy_receipt_requires_last_timed_save_and_complete_bones_identity(tmp
     monkeypatch.setattr(sim, "Policy", lambda path: SimpleNamespace(residual=False, pose=False, parity=0.0))
     _, row = replay.candidate(tmp_path, frame)
     assert row["policy_sha256"] == sha(policy) and row["seconds"] == 1795
+    (tmp_path / "pilot.txt").touch()
+    with pytest.raises(ValueError, match="BONES"):
+        replay.candidate(tmp_path, frame)
+    (tmp_path / "pilot.txt").unlink()
     with pytest.raises(ValueError, match="No save"):
         replay.candidate(tmp_path, frame, 600)
     early = {"file": "ckpt_000123.npz", "seconds": 596, "sha256": "f" * 64}

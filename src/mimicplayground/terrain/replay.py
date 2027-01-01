@@ -35,6 +35,9 @@ def candidate(root, spec, cutoff=1800):
     source = spec["source"]
     if (
         info["status"] != "completed"
+        or (root / "pilot.txt").exists()
+        or info.get("timing_eligible") is False
+        or "H100" not in info.get("gpu", "")
         or info["budget_s"] != 1800
         or info["recipe"] != "budget30"
         or type(seed) is not int

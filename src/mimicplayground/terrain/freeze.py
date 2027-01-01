@@ -47,7 +47,12 @@ def candidate(x, initial, spawn):
     speed = length / ((len(x) - 1) * sim.DT)
     if speed > 2.2:
         return "fast", None
-    if x[:, 2].min() < 0.57 or x[:, 2].max() > 1 or x[:, 11].min() < 0.65:
+    if (
+        x[:, 2].min() < 0.57
+        or x[:, 2].max() > 1
+        or x[:, 11].min() < 0.65
+        or x[-RULES.finish_steps :, 11].min() < RULES.min_up
+    ):
         return "posture", None
     route = align(x)
     forward = route[:, 0]
@@ -59,6 +64,10 @@ def candidate(x, initial, spawn):
         return "non_forward", None
     if np.min(forward[-RULES.finish_steps :]) < RULES.goal_m + 0.05:
         return "late_arrival", None
+    try:
+        controller._rotations(route[:, 3:12].reshape(-1, 3, 3))
+    except ValueError:
+        return "invalid_rotation", None
     reason = spawn(route[0], initial)
     return (reason, None) if reason else ("eligible", speed)
 

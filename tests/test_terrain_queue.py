@@ -26,6 +26,8 @@ def test_cohort_is_frozen_before_replay_and_rejects_relabelled_exports(tmp_path)
     assert queue.read_cohort(tmp_path, "manifest") == cohort
     with pytest.raises(ValueError):
         queue.validate([entry(), dict(entry(seed=2), cutoff_s=1200, seconds=1199)])
+    with pytest.raises(ValueError):
+        queue.validate([entry(), entry(seed=0)])
     with pytest.raises(ValueError, match="cohort"):
         queue.enroll(tmp_path, "manifest", rows[:1])
     with pytest.raises(ValueError, match="cohort"):

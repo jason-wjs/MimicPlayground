@@ -77,3 +77,15 @@ def test_inventory_rebuilds_every_assignment_before_accepting_the_pilot(tmp_path
     roster.write_text("\n".join(lines) + "\n")
     with pytest.raises(ValueError, match="assignments"):
         freeze._audit_roster(roster, picks, counts)
+
+
+def test_freeze_rejects_invalid_midwindow_rotations_and_infeasible_finish():
+    x = walking()
+    # Proper roll whose last-frame Rzz is below the standing gate.
+    c = 0.67
+    s = np.sqrt(1 - c * c)
+    x[-1, 3:12] = [1, 0, 0, 0, c, -s, 0, s, c]
+    assert candidate(x, Q0, lambda *_: None)[0] == "posture"
+    x = walking()
+    x[50, 3] = 1.001
+    assert candidate(x, Q0, lambda *_: None)[0] == "invalid_rotation"

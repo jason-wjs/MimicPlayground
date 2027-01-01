@@ -26,6 +26,8 @@ def validate(rows):
     versions = {}
     if (
         not rows
+        or any(v["seed"] == 0 for v in rows)
+        and any(v["seed"] != 0 for v in rows)
         or len({v["cutoff_s"] for v in rows}) != 1
         or len({label(v) for v in rows}) != len(rows)
         or len({v["policy_sha256"] for v in rows}) != len(rows)
@@ -82,10 +84,10 @@ def resources(opts, root, identity):
     )
 
     def guard():
-        disk_pool.check_floor()
+        replay_queue._training_guard(opts)
         if disk_pool.free_bytes(opts.out) < opts.floor_mib << 20:
             raise OSError("Terrain replay reached the free disk floor")
-        replay_queue.await_memory(RESERVE_MIB, 0)
+        replay_queue.await_memory(RESERVE_MIB, 15, options=opts)
 
     with (
         disk_pool.claim(opts.pool, [(opts.out, GROWTH_MIB)], opts.floor_mib, [root, opts.bundle]),
