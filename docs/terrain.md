@@ -112,6 +112,21 @@ A stance is a continuous run of at least three loaded samples on one foot. At pe
 
 Sliding uses contact-point tangential speed relative to static terrain at the pre-integration force solve. It is weighted by normal force over loaded foot samples. The flat leaderboard's foot-centre displacement proxy has different semantics.
 
+### How often is body contact the only failed condition?
+
+After inspecting the three-seed results, we added a sensitivity check on the 30-minute saves. With a checkout of the repository and the private replay files, run the following from the repository root.
+
+```bash
+python -m tools.terrain_contacts --bundle "$P/bundle" --sweep "$P/sweep-1800" \
+  --study "$P/comparison" --out "$P/contact-sensitivity.csv"
+```
+
+The [analysis](../tools/terrain_contacts.py) audits every final replay against the study hashes. For trials with `body_contact` as the primary failure, it sets the recorded non-sole force to zero on a copy in memory and reapplies the same scorer. Only these trials can become passes. Termination checks take priority over body contact, and all lower-priority failures already cleared that check.
+
+The `body_only` column counts trials that meet every other condition. Adding it to `passed` gives `pass_without_body_gate`. This checks how a scoring rule affects counts on the same trajectories. It cannot predict how the robot would move if the collision were removed from the simulation. The original pass rate remains the headline metric.
+
+### Pairing and uncertainty
+
 Each method has paired counts for success on both, flat only, terrain only and neither. Net loss divides flat-only minus terrain-only by all matched trials. Conditional loss divides flat-only by all paired flat successes. Reuse the same 2,000 bootstrap draws of actor-suffix groups for every method, scene and seed. The percentile intervals describe variation over these proxies given the measured seeds and terrain instances.
 
 An exploratory comparison matches each pair of methods on the same seed index, scene and motion. Count passes exclusive to each method on the eight core scenes. Divide the difference by all matched attempts to get the pass-rate gap. Subtract the paired flat gap to describe how that gap changes on terrain. Resample each difference directly, keeping the flat control with all eight scenes. Seed indices identify repeats, with no assumption that different trainers consume the same random streams. The intervals are descriptive and unadjusted for multiple comparisons. They cannot identify a causal effect of training speed.

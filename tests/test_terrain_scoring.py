@@ -62,6 +62,24 @@ def test_trace_cannot_ignore_stops_or_censor_failed_episodes():
         score(a, UP, len(a))
 
 
+def test_body_contact_sensitivity_retains_every_other_gate_and_read_only_packets():
+    from tools.terrain_contacts import body_only
+
+    for other in (None, "landing", "obstacle", "stop", "pass"):
+        a = route()
+        if other != "pass":
+            a["body_force"][58] = 20
+        if other in ("landing", "obstacle"):
+            a[other] = 0
+        if other == "stop":
+            a["upright"][-1] = -1
+        a.flags.writeable = False
+        verdict = dict(score(a, UP, len(a)), scene=UP.key)
+        before = a.tobytes()
+        assert body_only(verdict, a) is (other is None)
+        assert a.tobytes() == before
+
+
 def test_short_impacts_do_not_substitute_for_loaded_treads_or_landing():
     a = route()
     a["obstacle"] = 0

@@ -284,6 +284,28 @@ def test_zero_paired_flat_passes_stay_undefined():
     assert cells["core"]["methods"]["mimicnow"]["paired"]["drop_given_flat"] is None
 
 
+def test_contact_sensitivity_keeps_probes_out_of_the_core_and_checks_bounds():
+    from collections import Counter
+
+    from tools.terrain_contacts import table
+
+    sel, rows = measurements()
+    for r in rows["xmimic", 1]:
+        if r["scene"] in ("down-2", "boxes-2") and not r["passed"]:
+            r["reason"] = "body_contact"
+    panel = report.summarize(sel, rows, [1])
+    counts = Counter({("xmimic", "down-2"): 1, ("xmimic", "boxes-2"): 1})
+    summary = {(r["method"], r["scene"]): r for r in table(panel, counts)}
+    core = summary["xmimic", "core"]
+    assert core["body_primary"] == core["body_only"] == 1
+    assert core["trials"] == 8 * len(sel)
+    assert core["pass_without_body_gate"] == core["passed"] + 1
+    assert summary["mimicnow", "core"]["body_only"] == 0
+    counts["xmimic", "down-2"] = 2
+    with pytest.raises(ValueError, match="contacts"):
+        table(panel, counts)
+
+
 @pytest.mark.parametrize("cuts", [(1800,), (1800, 600, 1200)])
 def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, monkeypatch, cuts):
     from dataclasses import asdict
@@ -402,6 +424,15 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
     assert release.verify(result)["trials"] == len(policies) * total * len(cuts)
     release.dashboard(result, tmp_path / "offline.html")
     assert (result / "index.html").read_bytes() == (tmp_path / "offline.html").read_bytes()
+    from tools.terrain_contacts import measure
+
+    monkeypatch.setattr(freeze, "load", lambda path: spec)
+    if len(cuts) == 3:
+        with pytest.raises(ValueError, match="30-minute aggregate"):
+            measure(tmp_path, tmp_path / "1200", result)
+    else:
+        with pytest.raises(ValueError, match="three-seed"):
+            measure(tmp_path, tmp_path / "1800", result)
     data = read(result / "summary.json")
     assert "selection" not in data and "motions.npy" not in str(data)
     panel = data["panels"]["1800"]
