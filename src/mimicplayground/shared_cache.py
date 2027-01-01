@@ -24,10 +24,11 @@ def check(path, identity):
 
 @contextmanager
 def reader(path):
+    path = path.resolve(strict=True)
     fd = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(fd, fcntl.LOCK_SH)
-        yield
+        yield path
     finally:
         os.close(fd)
 
@@ -39,6 +40,8 @@ def build(path, identity, write, verify):
     fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
+        if path.is_symlink():
+            raise ValueError("Cannot build through a cache link")
         if os.path.lexists(path):
             with reader(path):
                 check(path, identity)
@@ -56,3 +59,35 @@ def build(path, identity, write, verify):
         return True
     finally:
         os.close(fd)
+
+
+def model_digest(model):
+    import hashlib
+
+    import mujoco
+    import numpy as np
+
+    buf = np.empty(mujoco.mj_sizeModel(model), dtype=np.uint8)
+    mujoco.mj_saveModel(model, None, buf)
+    return hashlib.sha256(buf).hexdigest()
+
+
+def builder_digest(*functions):
+    import hashlib
+    import inspect
+
+    return hashlib.sha256("\n".join(inspect.getsource(f) for f in functions).encode()).hexdigest()
+
+
+def flash_builder(script):
+    """Fingerprint the packing code without importing a trainer or its dependencies."""
+    import ast
+    import hashlib
+
+    functions = {
+        node.name: node
+        for node in ast.parse(Path(script).read_bytes()).body
+        if isinstance(node, ast.FunctionDef)
+    }
+    source = "\n".join(ast.dump(functions[name]) for name in ("fill", "_prepare"))
+    return hashlib.sha256(source.encode()).hexdigest()

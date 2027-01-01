@@ -103,3 +103,42 @@ def test_two_builders_publish_once(tmp_path):
         futures = [executor.submit(prepare) for _ in range(2)]
         assert sorted(f.result() for f in futures) == [False, True]
     assert len(calls) == 1
+
+
+def test_unlocked_foreign_slot_is_never_replaced(tmp_path):
+    from mimicplayground import disk_pool
+
+    slot = tmp_path / "mplay-disk-abcd.slot"
+    slot.write_text('{"host":"other-host"}')
+    with pytest.raises(ValueError, match="host"), disk_pool.claim(tmp_path, [(tmp_path, 1)], 0, []):
+        pass
+    assert slot.read_text() == '{"host":"other-host"}'
+
+
+def test_cache_link_allowed_only_for_readers(tmp_path):
+    from mimicplayground import shared_cache as cache
+
+    dest = tmp_path / "cache"
+    link = tmp_path / "link"
+    link.symlink_to(dest)
+    cache.build(dest, {}, lambda stage: None, lambda stage: None)
+    with cache.reader(link) as root:
+        assert root == dest
+        cache.check(root, {})
+    with pytest.raises(ValueError, match="link"):
+        cache.build(link, {}, lambda stage: None, lambda stage: None)
+    (dest / cache.INDEX).unlink()
+    (dest / cache.INDEX).symlink_to("missing")
+    with pytest.raises(ValueError, match="identity"):
+        cache.check(dest, {})
+
+
+def test_replay_rechecks_disk_floor(monkeypatch):
+    from argparse import Namespace
+
+    from mimicplayground import disk_pool, replay_pool, replay_queue
+
+    monkeypatch.setenv("MPLAY_DISK_FLOOR", '[100, ["/"]]')
+    monkeypatch.setattr(disk_pool, "free_bytes", lambda p: 100)
+    with pytest.raises(replay_pool.Busy, match="Disk floor"):
+        replay_queue._training_guard(Namespace())

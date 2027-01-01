@@ -318,6 +318,12 @@ def _args(item):
 
 
 def _training_guard(options):
+    from .disk_pool import check_floor
+
+    try:
+        check_floor()
+    except OSError as exc:
+        raise replay_pool.Busy(str(exc)) from exc
     for path in getattr(options, "yield_to_training", ()):
         try:
             with path.open("rb") as lock:

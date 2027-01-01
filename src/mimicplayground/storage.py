@@ -110,6 +110,15 @@ def _queue_references(queues, focus):
     return checked, dict(counts), references
 
 
+def _queues(args):
+    queues = list(args.queue)
+    if args.operation == "plan":
+        internal = args.target / "benchmark-queue"
+        if os.path.lexists(internal):
+            queues.append(internal)
+    return list(dict.fromkeys(q.resolve(strict=True) for q in queues))
+
+
 def inspect(args):
     if args.operation in ("reserve", "capacity"):
         return disk_pool.run(args)
@@ -117,7 +126,7 @@ def inspect(args):
     focus = ()
     if args.operation in ("why", "plan"):
         focus = _aliases(args.target)
-    queues = list(dict.fromkeys(q.resolve(strict=True) for q in args.queue))
+    queues = _queues(args)
     checked, pending, jobs = _queue_references(queues, focus)
     # Key on device and inode. Allocated size can change during a scan.
     # Remember only multiply linked files to bound memory for large datasets.
@@ -200,8 +209,11 @@ def _plan(args, roots, inventory):
 
     if not within(args.target, "scratch"):
         return result | {"decision": "retain", "reason": "Target is not an explicit plain scratch run"}
-    slots = disk_pool.active(args.pool)
-    holders = [r for r in slots if any(_overlap(src, Path(p)) for p in r["paths"])]
+
+    def readers():
+        return [r for r in disk_pool.active(args.pool) if any(_overlap(src, Path(p)) for p in r["paths"])]
+
+    holders = readers()
     if holders or refs["links"] or refs["jobs"]:
         return result | {
             "decision": "busy",
@@ -223,8 +235,25 @@ def _plan(args, roots, inventory):
             raise ValueError("Expected a timed checkpoint ledger")
         paths = [src / "weights" / row["file"] for row in ledger]
 
+        durable = [args.archive / "weights" / p.name for p in paths]
+        if src.samefile(args.archive) or any(a.samefile(b) for a, b in zip(paths, durable, strict=True)):
+            raise ValueError("Archive aliases the only copy")
+
         def stamps():
-            return [(s.st_dev, s.st_ino, s.st_ctime_ns, s.st_nlink) for s in (p.lstat() for p in paths)]
+            return [
+                (s.st_dev, s.st_ino, s.st_ctime_ns, s.st_nlink)
+                for s in (
+                    p.lstat()
+                    for p in [
+                        src,
+                        args.archive,
+                        *paths,
+                        *durable,
+                        src / "run.json",
+                        args.archive / archive.INDEX,
+                    ]
+                )
+            ]
 
         before = stamps()
         manifest = archive._inventory(src)
@@ -244,8 +273,17 @@ def _plan(args, roots, inventory):
             or before != stamps()
         ):
             raise ValueError("Training files changed during verification")
-        if any(stamp[3] != 1 for stamp in before):
+        if any(stamp[3] != 1 for stamp in before[2:]):
             raise ValueError("Hard-linked checkpoints require separate review")
+        _, _, late_jobs = _queue_references(_queues(args), _aliases(src))
+        holders = readers()
+        if late_jobs or holders:
+            return result | {
+                "decision": "busy",
+                "holders": holders,
+                "jobs": late_jobs,
+                "reason": "New references during verification",
+            }
     except (ValueError, OSError, KeyError, TypeError, RuntimeError) as exc:
         return result | {"reason": str(exc)}
     return result | {

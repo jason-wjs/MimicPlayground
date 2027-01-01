@@ -68,18 +68,20 @@ def check(a):
             from . import shared_cache
 
             cache = a.store / "flashmimic"
-            with shared_cache.reader(cache):
-                receipt = read(cache / "receipt.json")
+            with shared_cache.reader(cache) as cache_root:
+                receipt = read(cache_root / "receipt.json")
                 if receipt["states"] != result["states"] or receipt["reference"] != sha(
-                    cache / "reference.npy"
+                    cache_root / "reference.npy"
                 ):
                     raise ValueError("Invalid FlashMimic reference")
-                index = cache / shared_cache.INDEX
+                index = cache_root / shared_cache.INDEX
                 result["cache"] = "legacy receipt"
-                if index.exists():
+                if os.path.lexists(index):
+                    if index.is_symlink():
+                        raise ValueError("Unexpected cache identity link")
                     identity = read(index)
                     if (identity["builder"], identity["library"], identity["states"]) != (
-                        sha(script),
+                        shared_cache.flash_builder(script),
                         sha(a.store / "library.json"),
                         result["states"],
                     ):

@@ -228,10 +228,11 @@ def cache_identity(store, meta):
     from flashmimic.robots import G1
 
     return {
-        "builder": sha(Path(__file__)),
+        "builder": shared_cache.flash_builder(__file__),
+        "bodies": list(G1.bodies),
         "library": sha(store / "library.json"),
         "states": meta["states_sha256"],
-        "model": sha(kinematics.bundled_robot_xml_path(G1)),
+        "model": shared_cache.model_digest(kinematics.load_kinematics_model(G1)),
         "joints": list(G1.joints),
         "packing": sha(Path(motion.__file__)),
         "fk": sha(Path(kinematics.__file__)),
@@ -299,8 +300,8 @@ def assets(store, *, smoke=False):
 
     # The outer observer already validated states.npy before starting its clock.
     meta, states = source(store, smoke, verify=False)
-    cache = store / "flashmimic"
-    if (cache / shared_cache.INDEX).exists():
+    cache = (store / "flashmimic").resolve(strict=True)
+    if os.path.lexists(cache / shared_cache.INDEX):
         shared_cache.check(cache, cache_identity(store, meta))
     path = cache / "reference.npy"
     receipt = json.loads((cache / "receipt.json").read_text())

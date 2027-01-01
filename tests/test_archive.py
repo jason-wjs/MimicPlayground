@@ -185,3 +185,47 @@ def test_storage_plan_limits_review_to_archived_timed_weights(run, tmp_path):
     (dst / "train.log").write_text("damaged")
     assert storage.inspect(args)["decision"] == "unknown"
     assert (src / "weights/ckpt_000150.pt").exists()
+
+
+def test_plan_rechecks_after_slow_verification(run, tmp_path, monkeypatch):
+    from argparse import Namespace
+    from contextlib import ExitStack
+
+    from mimicplayground import disk_pool, storage
+
+    src, dst = run
+    pool = tmp_path / "pool"
+    pool.mkdir()
+    args = Namespace(
+        operation="plan",
+        target=src,
+        archive=dst,
+        replay=None,
+        pool=pool,
+        managed=True,
+        scratch=[src],
+        persistent=[dst],
+        queue=[],
+    )
+    archive.publish(src, dst)
+    verify = archive.verify
+    with ExitStack() as stack:
+
+        def late_reader(*a, **kw):
+            stack.enter_context(disk_pool.claim(pool, [(dst, 1)], 0, [src]))
+            return verify(*a, **kw)
+
+        monkeypatch.setattr(archive, "verify", late_reader)
+        assert storage.inspect(args)["decision"] == "busy"
+    monkeypatch.setattr(archive, "verify", verify)
+    queue = src / "benchmark-queue"
+    queue.mkdir()
+    monkeypatch.setattr(
+        storage.replay_queue,
+        "status",
+        lambda q: {
+            "counts": {"failed": 1},
+            "jobs": [{"state": "failed", "job": {"run": str(src)}, "id": "1"}],
+        },
+    )
+    assert storage.inspect(args)["decision"] == "busy"

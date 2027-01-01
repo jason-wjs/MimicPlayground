@@ -52,12 +52,23 @@ def _scan(pool):
     for path in pool.glob("mplay-disk-*.slot"):
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd) as stream:
+            record = json.load(stream)
+            if record.get("host") != socket.gethostname():
+                raise ValueError("Disk pool must be local to one host")
+            if (
+                not isinstance(record.get("growth"), dict)
+                or not record["growth"]
+                or any(not k.isdecimal() or type(v) is not int or v <= 0 for k, v in record["growth"].items())
+                or type(record.get("floor")) is not int
+                or record["floor"] < 0
+                or not isinstance(record.get("paths"), list)
+                or not record["paths"]
+                or any(not Path(path).is_absolute() for path in record["paths"])
+            ):
+                raise ValueError("Invalid local disk reservation")
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                record = json.load(stream)
-                if record["host"] != socket.gethostname():
-                    raise ValueError("Disk pool must be local to one host")
                 records.append(record)
             else:
                 vacant = path
@@ -119,13 +130,12 @@ def claim(pool, growth, floor, protect):
                 "floor": floor << 20,
             }
             slot = stack.enter_context(
-                NamedTemporaryFile(dir=pool, mode="w", prefix="mplay-disk-", suffix=".slot", delete=False)
+                NamedTemporaryFile(dir=pool, mode="w", prefix=".preparing-disk-", delete=False)
             )
             fcntl.flock(slot, fcntl.LOCK_EX)
             json.dump(record, slot)
             slot.flush()
-            if vacant:
-                os.replace(slot.name, vacant)
+            os.replace(slot.name, vacant or pool / ("mplay-disk-" + Path(slot.name).name + ".slot"))
         yield slot.fileno()
 
 
@@ -142,5 +152,17 @@ def run(args):
     if len(args.command) < 2 or args.command[0] != "--":
         raise ValueError("Use -- followed by a trusted command")
     with claim(args.pool, args.growth_mib, args.floor_mib, args.protect) as fd:
+        os.environ["MPLAY_DISK_FLOOR"] = json.dumps(
+            [args.floor_mib << 20, [str(Path(path).resolve()) for path, _ in args.growth_mib]]
+        )
         os.set_inheritable(fd, True)
         os.execvp(args.command[1], args.command[1:])
+
+
+def check_floor():
+    """Recheck actual capacity during cooperating replay work."""
+    if "MPLAY_DISK_FLOOR" in os.environ:
+        floor, paths = json.loads(os.environ["MPLAY_DISK_FLOOR"])
+        for path in paths:
+            if free_bytes(path) <= floor:
+                raise OSError(f"Disk floor reached at {path}")

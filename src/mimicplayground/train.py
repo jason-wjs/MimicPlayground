@@ -292,6 +292,13 @@ def process_environment(method):
 
 
 def train(args, *, native_nabla=False):
+    from contextlib import ExitStack
+
+    with ExitStack() as leases:
+        return _train(args, leases, native_nabla=native_nabla)
+
+
+def _train(args, leases, *, native_nabla):
     script = external.resolve(args.method, getattr(args, "adapter", None))
     if script and not args.repo:
         raise ValueError("Specify the upstream checkout with --repo for an external adapter")
@@ -349,6 +356,13 @@ def train(args, *, native_nabla=False):
         smoke_store(store)
     cache = args.cache.resolve() if args.cache else None
     duration, layout = getattr(args, "duration", None), getattr(args, "layout", None)
+    if args.method == "nablamimic" and not smoke:
+        from . import nabla_cache, shared_cache
+
+        cache = leases.enter_context(shared_cache.reader(cache or store / "nabla"))
+        if os.path.lexists(cache / shared_cache.INDEX):
+            scene = root / "third_party/mujoco_menagerie/unitree_g1/scene_mjx.xml"
+            shared_cache.check(cache, nabla_cache.cache_identity(store, scene, meta))
     cmd = command(
         args.method,
         root,
@@ -418,15 +432,9 @@ def train(args, *, native_nabla=False):
     if interval is not None:
         info["gpu_sample_interval_s"] = interval
         info["execution_sha256"] = sha(execution.__file__)
-    from contextlib import nullcontext
-
-    from .shared_cache import reader
-
-    lease = reader(cache or store / "nabla") if args.method == "nablamimic" and not smoke else nullcontext()
     save(out / "run.json", info)
     try:
         with (
-            lease,
             execution.reserve(
                 gpu_id,
                 budget,

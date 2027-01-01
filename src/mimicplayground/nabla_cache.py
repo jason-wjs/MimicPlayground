@@ -75,26 +75,25 @@ def _write_shard(job):
     return path.name, sha(path), entries
 
 
-def prepare(store, scene, cache, workers):
-    meta, _ = library(store)
-    clips = meta["motions"]
-    if len(clips) != CLIPS or meta["num_frames"] != FRAMES:
-        raise ValueError("NablaMimic requires the BONES-129514 store")
-    import hashlib
-
-    model = mj.MjModel.from_xml_path(str(scene))
-    buf = np.empty(mj.mj_sizeModel(model), dtype=np.uint8)
-    mj.mj_saveModel(model, None, buf)
-    identity = {
-        "builder": sha(__file__),
-        "layout": sha(nabla.__file__),
+def cache_identity(store, scene, meta):
+    return {
+        "builder": shared_cache.builder_digest(kinematics, _write_shard, _prepare, shards),
+        "shard_size": nabla.SHARD_SIZE,
         "g1": sha(g1.__file__),
-        "model": hashlib.sha256(buf).hexdigest(),
+        "model": shared_cache.model_digest(mj.MjModel.from_xml_path(str(scene))),
         "library": sha(store / "library.json"),
         "states": meta["states_sha256"],
         "mujoco": mj.__version__,
         "numpy": np.__version__,
     }
+
+
+def prepare(store, scene, cache, workers):
+    meta, _ = library(store)
+    clips = meta["motions"]
+    if len(clips) != CLIPS or meta["num_frames"] != FRAMES:
+        raise ValueError("NablaMimic requires the BONES-129514 store")
+    identity = cache_identity(store, scene, meta)
     return shared_cache.build(
         cache,
         identity,
