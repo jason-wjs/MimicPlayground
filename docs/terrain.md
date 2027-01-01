@@ -104,7 +104,7 @@ The [scorer](../src/mimicplayground/terrain/metrics.py) records separate outcome
 - Stay beyond the target gate with up-axis projection at least 0.70 for the last 15 samples. One foot must carry at least 20 N on the exit surface beyond x = 1.81 m for three consecutive samples in that interval. This tests a stable moving finish. Stopping is optional.
 - Keep horizontal root path RMSE at or below 0.45 m.
 
-Primary failure reasons follow the order in the scorer. Terminal guards take precedence, split by whether the pelvis previously reached the gate. Other outcomes remain available separately. Route progress clamps final pelvis X divided by 2.05 m to [0, 1].
+Primary failure reasons follow the order in the scorer. Terminal guards take precedence, split by whether the pelvis previously reached the gate. A `body_contact` can be a shin or ankle-pitch collision against a step while the controller stays upright. It counts external contact on any robot collider outside the eight sole spheres. The separate `wall_hit` flag records force against steep faces through those spheres. Other outcomes remain available separately. Route progress clamps final pelvis X divided by 2.05 m to [0, 1].
 
 ### Foot support and tracking quality
 
@@ -126,6 +126,22 @@ Rerun the same sweep after interruption. The journal verifies and reuses complet
 
 Keep the frozen bundle, cohort, exports, ledgers and private replays together for reproduction. The inspector HTML also contains derived motion data. Share only reviewed aggregate results. The flat leaderboard and its v1 replay cache remain separate.
 
-## Extension boundary
+## Proposed perception experiment
 
-For a future perception experiment, keep these blind controls and freeze separate training, calibration and test terrain instances. Register the sensor frame, resolution, sampling period, delay, missing-data mask and noise seed with a new policy signature. Compare training on terrain while blind, adding a height map and enabling terrain gradients inside the same trainer. Time those changes independently and measure full-library flat retention. The current evaluator provides no height map to the policy and makes no disturbance-recovery or planned-contact claim.
+This is a design for a subsequent experiment. The current evaluator accepts only the three [blind policy interfaces](adapters.md). It provides no map and makes no disturbance-recovery or planned-contact claim.
+
+| Arm | Training | Actor input | Comparison |
+|---|---|---|---|
+| B0 | Flat | Existing blind signature | Baseline on both flat and terrain |
+| B1 | Terrain | Same blind signature | Benefit of terrain exposure over B0 |
+| B2 | Same as B1 | Blind inputs plus a height grid, validity mask and frame age | Benefit of seeing terrain over B1 |
+| B3 | Same as B2 with terrain and contact gradients enabled | Same as B2 | Benefit of those gradients over B2 |
+
+Use one trainer and hold the robot, motion schedule, seed allocation, forward simulation, network capacity, reward and critic inputs fixed where applicable. For B2 and B3 keep the exact same forward values and stop only the selected gradient paths in B2. Log any privileged critic input. Record a from-scratch run and a fine-tune as separate treatments, including time to obtain the starting weights.
+
+### Suggested interface and checks
+
+- **Inputs.** Version a separate ONNX signature extending the chosen blind family. Use float32 arrays `terrain_height[B,H,W]`, `terrain_valid[B,H,W]` and `terrain_age_s[B,1]`. Grid rows advance along heading and columns to the left, with origin and spacing in metres. Heights are relative to the pelvis at capture time. A missing cell has zero height and a zero mask. Measured zero height has a one mask. Preserve all existing controller history, action and residual conventions.
+- **Clock.** Sample before action at the capture pose and deliver only observations whose release time has passed. Record capture and delivery indices. Before the first delivery use an empty mask. Reset the queue between trials. Replay perfect, delayed and noisy maps as separate conditions. Include preprocessing in single-core control latency and report frame age separately.
+- **Evidence.** Freeze disjoint training, calibration and evaluation geometry before training. Exclude these development instances from the new test set. Store the sensor transform, grid, update period, latency, dropout, noise model and seed in the replay key alongside policy and scene hashes. Keep the original flat reference in every arm. Scorer-only quantities such as solved contact forces, future progress and landing flags never enter observations.
+- **Acceptance.** Check agreement between the trainer and CPU sensor on a known step, including rotation and vertical translation. Inject delayed frames, missing cells and a reset. Check identical B2/B3 forward outputs with gradients disabled. Then measure matched terrain crossings, full-library BONES flat retention and training time. Keep scene-paired references and goal-only navigation in separate protocols.
