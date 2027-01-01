@@ -64,6 +64,8 @@ def buffered_predict(policy, capacity):
 
 def sweep(model, policy, clips, profile, batches, repeats, *, kernel=None, buffered=False):
     """Warm all shapes and rotate trial order. Use the first batch size as the reference."""
+    if buffered and kernel is None:
+        raise ValueError("Buffered diagnostics require a paired kernel")
     if (
         not batches
         or len(set(batches)) != len(batches)

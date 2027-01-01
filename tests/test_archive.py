@@ -229,3 +229,34 @@ def test_plan_rechecks_after_slow_verification(run, tmp_path, monkeypatch):
         },
     )
     assert storage.inspect(args)["decision"] == "busy"
+
+
+def test_plan_does_not_miss_links_created_during_hashing(run, tmp_path, monkeypatch):
+    from argparse import Namespace
+
+    from mimicplayground import storage
+
+    src, dst = run
+    pool, other = tmp_path / "pool", tmp_path / "other"
+    pool.mkdir()
+    other.mkdir()
+    args = Namespace(
+        operation="plan",
+        target=src,
+        archive=dst,
+        replay=None,
+        pool=pool,
+        managed=True,
+        scratch=[src],
+        persistent=[dst, other],
+        queue=[],
+    )
+    archive.publish(src, dst)
+    verify = archive.verify
+
+    def late_link(*a, **kwargs):
+        (other / "input").symlink_to(src / "weights/ckpt_000150.pt")
+        return verify(*a, **kwargs)
+
+    monkeypatch.setattr(archive, "verify", late_link)
+    assert storage.inspect(args)["decision"] == "busy"

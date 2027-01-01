@@ -214,3 +214,8 @@ def test_buffered_predict_uses_disjoint_slots_when_batches_shrink():
     first = predict({"history": np.ones((4, 29), np.float32)})[0]
     last = predict({"history": np.zeros((2, 29), np.float32)})[0]
     assert last.shape == (2, 29) and np.all(first == 1) and np.all(last == 0)
+
+
+def test_buffered_python_api_requires_the_paired_kernel():
+    with pytest.raises(ValueError, match="kernel"):
+        bench.sweep(None, None, [None], "nominal", [1], 1, buffered=True)

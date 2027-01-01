@@ -193,6 +193,8 @@ def inspect(args):
 
 def _plan(args, roots, inventory):
     """Only explicit ledger weights can enter manual review, never a run directory."""
+    from copy import copy
+
     from . import archive, replay_archive
     from .compare import read
     from .data import sha
@@ -275,15 +277,22 @@ def _plan(args, roots, inventory):
             raise ValueError("Training files changed during verification")
         if any(stamp[3] != 1 for stamp in before[2:]):
             raise ValueError("Hard-linked checkpoints require separate review")
-        _, _, late_jobs = _queue_references(_queues(args), _aliases(src))
+        # Links from other sessions can appear without changing the run directory.
+        again = copy(args)
+        again.operation = "why"
+        again.queue = _queues(args)
+        latest = inspect(again)
+        late = latest["references"]
         holders = readers()
-        if late_jobs or holders:
+        if late["jobs"] or late["links"] or holders:
             return result | {
                 "decision": "busy",
                 "holders": holders,
-                "jobs": late_jobs,
+                "references": late,
                 "reason": "New references during verification",
             }
+        if latest["issues"]["counts"] or before != stamps():
+            raise ValueError("Dependencies or training files changed during verification")
     except (ValueError, OSError, KeyError, TypeError, RuntimeError) as exc:
         return result | {"reason": str(exc)}
     return result | {
