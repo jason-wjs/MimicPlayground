@@ -6,7 +6,7 @@ import pytest
 from mimicplayground.g1 import Q0
 from mimicplayground.terrain.metrics import TRACE
 from mimicplayground.terrain.scenes import SCENES, build
-from mimicplayground.terrain.view import choose, frames, html
+from mimicplayground.terrain.view import choose, events, frames, html
 
 XML = Path("external/MimicNow/data/g1_description/g1_29dof.xml")
 
@@ -29,6 +29,35 @@ def test_default_case_is_a_flat_pass_then_terrain_failure():
         choose([r for r in rows if r["id"] == 3], "down-1", None)
 
 
+def test_select_failure_type_without_accidentally_changing_the_motion():
+    rows = [dict(r, reason="pass" if r["passed"] else "tracking") for r in samples()]
+    rows[-3]["reason"] = "off_route"
+    assert choose(rows, "down-1", None, "off_route") == 1
+    assert choose(rows, "down-1", None, "tracking") == 2
+    assert choose(rows, "down-1", None, "pass") == 3
+    with pytest.raises(ValueError, match="matching"):
+        choose(rows, "down-1", 2, "off_route")
+    with pytest.raises(ValueError, match="matching"):
+        choose(rows, "down-1", None, "body_contact")
+
+
+def test_frame_shortcuts_are_one_based_and_do_not_round_contacts_or_crossings():
+    a = np.zeros(20, dtype=TRACE)
+    a["wall_force"][:3] = [19.9999, 20, 26]
+    a["body_force"][8] = 31
+    a["obstacle"][2, 1] = 24
+    a["qpos"][17:19, 0] = [2.0499999, 2.05]
+    jumps = events(a)
+    assert jumps == {
+        "First wall load": 2,
+        "First obstacle load": 3,
+        "First body load": 9,
+        "First gate crossing": 19,
+        "Last frame": 20,
+    }
+    assert events(a[:1]) == {"Last frame": 1}
+
+
 @pytest.mark.skipif(not XML.exists(), reason="MimicNow robot checkout needed")
 def test_inspector_poses_are_computed_from_real_joint_states_and_surface():
     scene = SCENES["down-1"]
@@ -43,6 +72,8 @@ def test_inspector_poses_are_computed_from_real_joint_states_and_surface():
     assert data[1]["joints"][0][0] == 1.0
     assert data[0]["height"] == [None, None]
     assert data[1]["force"] == [100, 0]
+    assert data[0]["support"] == pytest.approx(scene.start_z)
+    assert data[1]["support"] == 0
 
 
 def test_offline_template_escapes_embedded_json():

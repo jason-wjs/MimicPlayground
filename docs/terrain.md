@@ -51,7 +51,7 @@ mplay terrain verify "$P/comparison"
 mplay terrain dashboard "$P/comparison" --out "$P/report-copy.html"
 ```
 
-4. **Investigate a trial locally.** The inspector defaults to the first terrain failure whose paired flat control passed. If no such pair exists it uses the first failure. Add `--motion ID` for a specific selected motion, including a success.
+4. **Investigate a trial locally.** The inspector defaults to the first terrain failure whose paired flat control passed. If no such pair exists it uses the first failure. Filter by `--reason fall_after_goal` or another primary outcome, or add `--motion ID` for a specific selected motion. The inspector links to the first obstacle load, first gate crossing and other recorded events. The height and tilt readings show why a termination guard fired.
 
 ```bash
 run="$P/sweep-1800/xmimic-s1"

@@ -43,6 +43,7 @@ def configure(sub, xml):
     c.add_argument("--replay", type=Path, required=True)
     c.add_argument("--scene", required=True)
     c.add_argument("--motion", type=int, help="BONES ID, defaults to the first flat pass that fails here")
+    c.add_argument("--reason", help="Filter by primary reason, for example fall_after_goal or tracking")
     c.add_argument("--xml", type=Path, default=xml)
     c.add_argument("--out", type=Path, required=True)
     c = tasks.add_parser("compare", help="Recompute and compare matched Budget30 sweeps")
@@ -78,7 +79,9 @@ def run(args):
     if args.task == "inspect":
         from . import view
 
-        return view.inspect(args.bundle, spec, args.replay, args.scene, args.motion, args.xml, args.out)
+        return view.inspect(
+            args.bundle, spec, args.replay, args.scene, args.motion, args.xml, args.out, args.reason
+        )
     if args.task == "compare":
         from . import report
 

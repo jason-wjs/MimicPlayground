@@ -21,6 +21,9 @@ input{flex:1;min-width:150px;accent-color:#007d74}
 svg{width:100%;display:block;font:13px system-ui,sans-serif}svg text{fill:#385469}
 .values{gap:6px}.values div{padding:5px;flex:1;min-width:115px;font-size:12px;color:#4e6878}
 .values b{display:block;font:600 18px/1.35 ui-monospace,monospace;color:#173348}
+.jump{display:flex;gap:8px;flex-wrap:wrap}.jump button{font-size:12px}
+.outcome{font-weight:600;color:#854006;line-height:1.55}
+.scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:8px 5px;text-align:right;border-bottom:1px solid #e2ebec}tr>*:first-child{text-align:left}
 @media(max-width:620px){main{padding:12px}section{padding:10px 8px}table{font-size:12px}svg{font-size:19px}}
@@ -29,18 +32,22 @@ th,td{padding:8px 5px;text-align:right;border-bottom:1px solid #e2ebec}tr>*:firs
 <header><strong>MimicPlayground <span style="font-weight:400">/ G1 terrain</span></strong><span class="badge small">PRIVATE MOTION DATA</span></header>
 <h1 id="headline"></h1>
 <p id="details"></p>
+<p class="outcome" id="outcome"></p>
 <section>
 <div class="small">SIDE VIEW &nbsp; · &nbsp; METRES</div>
 <svg id="world" viewBox="0 0 1000 392" aria-label="G1 in side view at the chosen control frame"></svg>
 <nav><button id="previous" aria-label="Previous frame">−1</button><input id="slider" type="range" min="1" step="1" aria-label="Control frame"><button id="next" aria-label="Next frame">+1</button><strong id="stamp"></strong></nav>
+<div id="events" class="jump" aria-label="Jump to recorded events"></div>
 <div class="values" id="data"></div>
 <p>Teal shows the measured robot. Grey shows the paired flat rollout at the same time. The ground profile follows the course centreline. Use the measured foot heights below for uneven surfaces.</p>
 </section>
 <section>
 <div class="small">FOOT CONTACTS &nbsp; · &nbsp; LAST FORCE SOLVE</div>
 <svg id="loads" viewBox="0 0 1000 145" aria-label="Force history of both feet"></svg>
-<table><thead><tr><th>Foot</th><th>Normal force</th><th>Height</th><th>Sole proxy</th><th>Tangential speed</th></tr></thead><tbody id="feet"></tbody></table>
-<p>Force is sampled 5 ms before the displayed pose. Dashes indicate less than 20 N of support. The sole proxy counts 15 sample points within 1 cm of the collision surface.</p>
+<div class="scroll"><table><thead><tr><th>Foot</th><th>Normal force</th><th>Height</th><th>Sole proxy</th><th>Tangential speed</th></tr></thead><tbody id="feet"></tbody></table></div>
+<p>Force is sampled 5 ms before the displayed pose. Dashes indicate less than 20 N of support. The sole proxy counts the fraction of 15 sample points within 1 cm of the collision surface. A load marker identifies a single observation. Success requires sustained contact.</p>
+<div class="values" id="guards"></div>
+<p>Support height averages the surfaces under loaded feet by force and stays fixed in flight. The replay stops if the absolute pelvis height error exceeds 0.25 m or the up-axis error exceeds 0.80.</p>
 </section>
 <section>
 <div class="small">ROUTE &nbsp; · &nbsp; TOP VIEW</div>
@@ -57,6 +64,23 @@ const pretty=v=>v.replaceAll('_',' '),fmt=(v,d,u)=>v===null?'—':v.toFixed(d)+u
 get('headline').textContent=p.scene+' · '+pretty(trial.result.reason);
 get('details').textContent=p.policy+'   /   motion '+p.id+'   /   flat '+pretty(flat.result.reason)+'   /   '+a.length+' measured control steps';
 s.max=a.length;s.value=a.length;
+const r=trial.result;
+const explanations={
+ pass:'The trial cleared every gate.',
+ fall_before_goal:'The '+r.stop+' guard stopped replay before reaching the gate.',
+ fall_after_goal:'The '+r.stop+' guard stopped replay after reaching the gate.',
+ body_contact:'Non-foot contact reached the '+p.rules.load_n+' N limit.',
+ off_route:'The pelvis left the ±'+p.rules.half_lane_m+' m corridor.',
+ no_progress:'The pelvis must reach '+p.rules.goal_m+' m and finish at least '+Math.round(p.rules.finish_fraction*100)+'% of the reference distance.',
+ no_interaction:'One foot must load the obstacle for '+p.rules.min_stance+' consecutive samples.',
+ unstable_finish:'Check the final '+p.rules.finish_steps+' frames for sustained landing load, pelvis position and upright posture.',
+ tracking:'Horizontal path RMSE exceeded '+p.rules.max_path_rmse_m+' m.'
+};
+get('outcome').textContent=explanations[r.reason]+'   ·   Path RMSE '+fmt(r.path_rmse_m,3,' m')+'   ·   Finish x '+fmt(r.end_x_m,2,' m');
+for(const [name,index] of Object.entries(trial.events)){
+ const btn=document.createElement('button');btn.type='button';btn.textContent=name+' · '+index;
+ btn.onclick=()=>{s.value=index;render()};get('events').appendChild(btn);
+}
 const M='#007b71',R='#ba5417',C='#93a5ac',B='#386bad',G='#cad9db';
 function line(x,y,u,v,c,w=1,extra=''){return `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${w}" ${extra}/>`;}
 function text(x,y,t){return `<text x="${x}" y="${y}">${t}</text>`;}
@@ -88,8 +112,10 @@ function render(){
  if(p.scene!=='flat')w+=draw(ctl,C,6);
  w+=draw(f,M,8)+dot(sx(pos[0]),sy(pos[2]),'#163e51',7);
  get('world').innerHTML=w;
- const values=[['Pelvis x',fmt(pos[0],2,' m')],['Lateral y',fmt(pos[1],2,' m')],['Pose error',fmt(f.error,1,' mm')],['Wall load',fmt(f.wall,0,' N')],['Support zone',f.interaction?'Obstacle':f.landing?'Landing':'Other']];
+ const values=[['Pelvis x',fmt(pos[0],2,' m')],['Lateral y',fmt(pos[1],2,' m')],['Pose error',fmt(f.error,1,' mm')],['Wall load',fmt(f.wall,0,' N')],['Body load',fmt(f.body,0,' N')],['Support zone',f.landing?'Landing':f.interaction?'Obstacle':'Other']];
  get('data').innerHTML=values.map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('');
+ const guards=[['Support height',fmt(f.support,3,' m')],['Pelvis height error',fmt(f.z_error,3,' m')],['Up-axis error',fmt(f.up_error,3,'')]];
+ get('guards').innerHTML=guards.map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('');
  let graph=text(4,23,Math.round(peak)+' N')+text(19,125,'0 N')+line(66,122,970,122,G);
  for(let j=0;j<2;j++){
    const color=j===0?M:R;
@@ -101,7 +127,7 @@ function render(){
  let route=line(50,ry(lane),978,ry(lane),G,2)+line(50,ry(-lane),978,ry(-lane),G,2)+line(rx(p.rules.goal_m),16,rx(p.rules.goal_m),202,R,2,dash);
  route+=text(3,ry(lane)+5,'+'+lane)+text(3,ry(-lane)+5,'−'+lane);
  for(let i=0;i<routeEnd;i++)route+=text(rx(i),211,i+' m');
- route+=path(flat.frames.map(v=>[rx(v.ref[0]),ry(v.ref[1])]),B,2,dash);
+ route+=path((a.length>flat.frames.length?a:flat.frames).map(v=>[rx(v.ref[0]),ry(v.ref[1])]),B,2,dash);
  route+=path(flat.frames.map(v=>[rx(v.joints[0][0]),ry(v.joints[0][1])]),C,2.4);
  route+=path(a.slice(0,k+1).map(v=>[rx(v.joints[0][0]),ry(v.joints[0][1])]),M,3.8);
  get('route').innerHTML=route+dot(rx(pos[0]),ry(pos[1]),M,6);
