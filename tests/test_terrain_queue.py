@@ -13,6 +13,7 @@ def entry(name="xmimic", seed=1):
         "training": ["v1"],
         "policy_sha256": digest([name, seed]),
         "budget_s": 1800,
+        "cutoff_s": 1800,
         "recipe": "budget30",
         "seconds": 1790.0,
     }
@@ -23,6 +24,8 @@ def test_cohort_is_frozen_before_replay_and_rejects_relabelled_exports(tmp_path)
     cohort = queue.enroll(tmp_path, "manifest", rows)
     assert queue.enroll(tmp_path, "manifest", rows) == cohort
     assert queue.read_cohort(tmp_path, "manifest") == cohort
+    with pytest.raises(ValueError):
+        queue.validate([entry(), dict(entry(seed=2), cutoff_s=1200, seconds=1199)])
     with pytest.raises(ValueError, match="cohort"):
         queue.enroll(tmp_path, "manifest", rows[:1])
     with pytest.raises(ValueError, match="cohort"):

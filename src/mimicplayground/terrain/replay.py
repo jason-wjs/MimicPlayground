@@ -24,8 +24,10 @@ from .scenes import SCENES, build, digest
 CHUNK = 8  # checkpoint granularity only, never the ONNX batch size
 
 
-def candidate(root, spec):
-    """Bind a private Budget30 export to its last timed save and full flat replay receipt."""
+def candidate(root, spec, cutoff=1800):
+    """Select the last save by the cutoff. Anchor all slices to the same final BONES receipt."""
+    if cutoff not in (600, 1200, 1800):
+        raise ValueError("Use a 10, 20 or 30 minute Budget30 slice")
     info = read(root / "run.json")
     method, seed = info["method"], info["seed"]
     versions = {}
@@ -40,7 +42,8 @@ def candidate(root, spec):
         or any(info[k] != source[k] for k in ("scope", "protocol", "revision", "states", "fixture_sha256"))
     ):
         raise ValueError("Expected a completed BONES Budget30 run with matching input hashes")
-    record = checkpoint_ledger(root, 1800)[-1]
+    ledger = checkpoint_ledger(root, 1800)
+    record = ledger[-1]
     folder = root / "eval" / record["file"]
     checksum = verified_digest(folder, record, info)
     path = folder / "policy.onnx"
@@ -58,12 +61,24 @@ def candidate(root, spec):
         or flat["ort"] != ort.__version__
     ):
         raise ValueError("The complete flat BONES replay receipt does not match this export")
+    final_policy = checksum
+    if cutoff < 1800:
+        eligible = [r for r in ledger if r["seconds"] <= cutoff]
+        if not eligible:
+            raise ValueError(f"No save at or before {cutoff} seconds")
+        record = eligible[-1]
+        folder = root / "eval" / record["file"]
+        checksum = verified_digest(folder, record, info)
+        path = folder / "policy.onnx"
+        check = sha(path.with_suffix(".check.npz"))
     policy = sim.Policy(path)
     return path, {
         "method": method,
         "seed": seed,
         "training": list(versions[method]),
         "budget_s": 1800,
+        "cutoff_s": cutoff,
+        "final_policy_sha256": final_policy,
         "recipe": "budget30",
         "file": record["file"],
         "seconds": record["seconds"],
@@ -174,7 +189,8 @@ def _trials(bundle, spec, raw):
             expected = frames[j, 1 : n + 1][:, [0, 1, 2, 11]]
             if not np.array_equal(packet["ref"][:n], expected):
                 raise ValueError("Trace does not match frozen reference")
-            yield {"scene": key, "id": r["id"], **score(packet[:n], SCENES[key], r["steps"])}
+            result = score(packet[:n], SCENES[key], r["steps"])
+            yield {"scene": key, "id": r["id"], **result}
 
 
 def run(bundle, spec, xml, path, evidence, out, workers, guard=None):

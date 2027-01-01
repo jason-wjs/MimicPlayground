@@ -17,6 +17,13 @@ def configure(sub, xml):
     c.add_argument("--runs", type=Path, nargs="+", required=True)
     c.add_argument("--xml", type=Path, default=xml)
     c.add_argument("--seeds", type=int, nargs="+", help="Run only these seeds from the enrolled cohort")
+    c.add_argument(
+        "--cutoff-s",
+        type=int,
+        choices=(600, 1200, 1800),
+        default=1800,
+        help="Last checkpoint by this time in the same Budget30 run",
+    )
     c.add_argument("--out", type=Path, required=True)
     c.add_argument(
         "--pool", type=Path, required=True, help="Private shared CPU and disk reservation directory"
@@ -28,6 +35,13 @@ def configure(sub, xml):
     c = tasks.add_parser("audit", help="Recompute measurements offline and verify a private replay")
     c.add_argument("--bundle", type=Path, required=True)
     c.add_argument("--replay", type=Path, required=True)
+    c = tasks.add_parser("compare", help="Recompute and compare matched Budget30 sweeps")
+    c.add_argument("--bundle", type=Path, required=True)
+    c.add_argument("--sweeps", type=Path, nargs="+", required=True)
+    c.add_argument(
+        "--seeds", type=int, nargs="+", default=[1, 2, 3], help="1 for the pilot or 1 2 3 for replication"
+    )
+    c.add_argument("--out", type=Path, required=True)
 
 
 def run(args):
@@ -38,5 +52,9 @@ def run(args):
     if args.task == "sweep":
         return queue.sweep(args)
     spec = freeze.load(args.bundle)
+    if args.task == "compare":
+        from . import report
+
+        return report.compare(args.bundle, spec, args.sweeps, args.seeds, args.out)
     summary, _ = replay.audit(args.bundle, spec, args.replay)
     return summary

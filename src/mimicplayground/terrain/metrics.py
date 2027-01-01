@@ -154,6 +154,7 @@ def score(a, scene, horizon):
         "body_contact": body,
         "off_route": off_route,
         "end_x_m": float(x[-1]),
+        "route_progress": max(0.0, min(1.0, float(x[-1]) / RULES.goal_m)),
         "path_rmse_m": path,
         "root_xy_cm": float(100 * error.mean()),
         "mpjpe_mm": float(a["error_mm"].mean()),

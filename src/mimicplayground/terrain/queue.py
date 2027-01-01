@@ -26,6 +26,7 @@ def validate(rows):
     versions = {}
     if (
         not rows
+        or len({v["cutoff_s"] for v in rows}) != 1
         or len({label(v) for v in rows}) != len(rows)
         or len({v["policy_sha256"] for v in rows}) != len(rows)
     ):
@@ -38,7 +39,8 @@ def validate(rows):
             or v["seed"] not in (0, 1, 2, 3)
             or v["budget_s"] != 1800
             or v["recipe"] != "budget30"
-            or not 0 < v["seconds"] <= 1800
+            or v["cutoff_s"] not in (600, 1200, 1800)
+            or not 0 < v["seconds"] <= v["cutoff_s"]
             or versions.setdefault(method, v["training"]) != v["training"]
         ):
             raise ValueError("Inconsistent training identities or budgets")
@@ -99,7 +101,7 @@ def resources(opts, root, identity):
 def sweep(opts):
     """Check every policy before starting the first. Never truncate or repair a completed run."""
     spec = freeze.load(opts.bundle, opts.xml)
-    candidates = [(root, *replay.candidate(root, spec)) for root in opts.runs]
+    candidates = [(root, *replay.candidate(root, spec, opts.cutoff_s)) for root in opts.runs]
     candidates.sort(key=lambda v: (v[2]["seed"], v[2]["method"]))
     opts.out.mkdir(mode=0o700, parents=True, exist_ok=True)
     opts.pool.mkdir(mode=0o700, parents=True, exist_ok=True)

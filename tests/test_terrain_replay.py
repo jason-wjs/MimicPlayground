@@ -62,6 +62,23 @@ def test_policy_receipt_requires_last_timed_save_and_complete_bones_identity(tmp
     monkeypatch.setattr(sim, "Policy", lambda path: SimpleNamespace(residual=False, pose=False, parity=0.0))
     _, row = replay.candidate(tmp_path, frame)
     assert row["policy_sha256"] == sha(policy) and row["seconds"] == 1795
+    with pytest.raises(ValueError, match="No save"):
+        replay.candidate(tmp_path, frame, 600)
+    early = {"file": "ckpt_000123.npz", "seconds": 596, "sha256": "f" * 64}
+    save(tmp_path / "checkpoints.json", [early, last])
+    start = tmp_path / "eval" / early["file"]
+    start.mkdir()
+    (start / "policy.onnx").write_bytes(b"early")
+    (start / "policy.check.npz").write_bytes(b"early fixture")
+    save(
+        start / "export.json",
+        dict(early, policy_sha256=sha(start / "policy.onnx"), check_sha256=sha(start / "policy.check.npz")),
+    )
+    _, short = replay.candidate(tmp_path, frame, 600)
+    assert short["seconds"] == 596 and short["cutoff_s"] == 600
+    assert short["policy_sha256"] != row["policy_sha256"]
+    assert short["final_policy_sha256"] == row["policy_sha256"]
+    save(tmp_path / "checkpoints.json", [last])
     save(folder / "final/summary.json", dict(summary, count=256))
     with pytest.raises(ValueError, match="BONES"):
         replay.candidate(tmp_path, frame)

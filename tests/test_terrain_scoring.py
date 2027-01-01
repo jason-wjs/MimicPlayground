@@ -40,6 +40,7 @@ def test_success_requires_route_progress_contact_and_a_stable_landing():
     a = route()
     a["qpos"][:, 0] = 0.4
     assert score(a, UP, 151)["reason"] == "no_progress"
+    assert score(a, UP, 151)["route_progress"] == pytest.approx(0.4 / 2.05)
     a = route()
     a["qpos"][-1, 2] = 0.15
     end = score(a, UP, 151)
