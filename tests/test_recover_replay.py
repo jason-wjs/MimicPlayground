@@ -404,3 +404,33 @@ def test_reuse_nominal_only_runs_stress_conditions(copies, monkeypatch):
 
     monkeypatch.setattr(score, "evaluate", evaluate)
     assert score.score_run(opts)["reused_profiles"] == 1
+
+
+def test_queue_plan_finds_independent_completed_copy_without_writing(copies, monkeypatch, tmp_path):
+    args, full, out, journal, _ = copies
+    src, dst, _name, stage, store, xml = args
+    journal.path.rename(journal.path.with_name("retained"))
+    monkeypatch.setattr(recovery, "runtime", lambda policy: {"implementation": {"g1.py": "f" * 64}})
+    queues = [tmp_path / "old", tmp_path / "new"]
+    for queue, run, state in zip(queues, [src, dst], ["done", "blocked"], strict=True):
+        queue.mkdir()
+        job = {
+            "run": str(run),
+            "stage": stage,
+            "select": ["last"],
+            "batch": 2,
+            "store": str(store),
+            "xml": str(xml),
+        }
+        save(
+            queue / ("a" * 64 + ".json"),
+            {"id": "a" * 64, "priority": 0, "submitted": 0, "state": state, "job": job},
+        )
+    result = recovery.reuse_plan(queues, 1)
+    row = result["jobs"][1]
+    assert row["state"] == "blocked" and row["source"] == str(src)
+    assert row["reusable"] == list(recovery.STAGES[stage][1]) and row["pending"] == []
+    assert not out.exists()
+    (full / "clips.jsonl").write_bytes(b"")
+    row = recovery.reuse_plan(queues, 1)["jobs"][1]
+    assert row["reusable"] == [] and row["pending"] and row["reason"]

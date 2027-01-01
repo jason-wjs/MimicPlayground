@@ -215,3 +215,86 @@ def reuse_complete(source, target, filename, stage, prepared, xml, size):
     if any(sha(src / name) != digest for name, digest in digests.items()):
         raise ValueError("Source changed during verification")
     return src, {"schema": "mplay-complete-reuse-v1", "stage": stage, "sha256": digests, "count": len(rows)}
+
+
+def reuse_plan(queues, workers):
+    """Check trusted queues without exporting, copying, dispatching or changing their state."""
+    from .replay_queue import status
+
+    if workers < 1 or any(not q.is_dir() for q in queues):
+        raise ValueError("Expected existing queues and positive workers")
+    items = [(q, item) for q in dict.fromkeys(q.resolve() for q in queues) for item in status(q)["jobs"]]
+    sources = {}
+    for _, item in items:
+        root = Path(item["job"]["run"])
+        if item["state"] == "done" and (root / "run.json").is_file():
+            sources.setdefault(sha(root / "run.json"), set()).add(root)
+    jobs = []
+    for queue, item in items:
+        job = item["job"]
+        target = Path(job["run"])
+        stage = job["stage"]
+        row = {
+            "queue": str(queue),
+            "id": item["id"],
+            "run": str(target),
+            "state": item["state"],
+            "stage": stage,
+            "reason": item.get("error"),
+            "reusable": [],
+            "pending": [],
+        }
+        jobs.append(row)
+        if item["state"] in ("done", "running"):
+            continue
+        if (
+            stage not in ("nominal", "final")
+            or not job.get("store")
+            or len(job["select"]) != 1
+            or job["select"] == ["all"]
+            or any(job.get(k) for k in ("quality_gates", "unresolved", "reuse_nominal"))
+        ):
+            row["reason"] = "Only single full checkpoints without other selectors can use a donor"
+            continue
+        row["pending"] = list(STAGES[stage][1])
+        try:
+            roots = (
+                [Path(job["reuse_from"])]
+                if job.get("reuse_from")
+                else sorted(sources.get(sha(target / "run.json"), set()))
+            )
+            roots = [r for r in roots if not r.samefile(target)]
+            if not roots:
+                row["reason"] = "No completed copy found"
+                continue
+            name = job["select"][0]
+            ledger = checkpoint_ledger(target, read(target / "run.json")["budget_s"])
+            if name == "last":
+                name = ledger[-1]["file"]
+            if name not in {r["file"] for r in ledger}:
+                raise ValueError("Unknown checkpoint")
+            row["checkpoint"] = name
+            if os.path.lexists(target / "eval" / name / stage):
+                row["reason"] = "Local result present, validate it at dispatch"
+                continue
+            prepared = selection(Path(job["store"]), "full", False)
+            size = min(job["batch"], (len(prepared[1]) + workers - 1) // workers)
+            for root in roots:
+                try:
+                    _, audit = reuse_complete(root, target, name, stage, prepared, Path(job["xml"]), size)
+                except (ValueError, KeyError, TypeError, OSError, RuntimeError) as exc:
+                    if not row["reusable"]:
+                        row["reason"] = str(exc)
+                    continue
+                verified = list(STAGES[audit["stage"]][1])
+                row.update(
+                    source=str(root),
+                    reusable=verified,
+                    pending=[p for p in STAGES[stage][1] if p not in verified],
+                    reason=None,
+                )
+                if not row["pending"]:
+                    break
+        except (ValueError, KeyError, TypeError, OSError, RuntimeError) as exc:
+            row["reason"] = str(exc)
+    return {"read_only": True, "workers": workers, "jobs": jobs}

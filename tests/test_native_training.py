@@ -45,6 +45,7 @@ def test_long_run_requires_separate_validation_before_replay(tmp_path, monkeypat
         lambda *a: ({"dataset": BONES.dataset, "revision": "rev", "states_sha256": "a"}, None),
     )
     (tmp_path / "evaluation.npz").touch()
+    (tmp_path / "nabla").mkdir()
     monkeypatch.setattr(train, "command", lambda *a, **kw: ["run"])
     monkeypatch.setattr(train, "environment", lambda *a: {})
     monkeypatch.setattr(train, "sha", lambda path: "x")

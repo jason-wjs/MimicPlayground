@@ -598,6 +598,11 @@ def configure(sub, default_xml):
     c.add_argument("--retry", action="store_true")
     c.add_argument("--cache-selections", action="store_true", help="Reuse verified immutable local stores")
     c.add_argument("--limit", type=int, default=0, help="Maximum jobs to inspect, 0 drains all ready jobs")
+    c = commands.add_parser(
+        "reuse-plan", help="Check trusted queues for reusable full replays without dispatching"
+    )
+    c.add_argument("queues", type=Path, nargs="+")
+    c.add_argument("--workers", type=int, default=1)
     c = commands.add_parser("status")
     c.add_argument("directory", type=Path)
     c = commands.add_parser("capacity", help="Inspect CPU and memory limits without reserving workers")
@@ -688,6 +693,10 @@ def _progress(args, estimate=None):
 
 
 def queue(args):
+    if args.operation == "reuse-plan":
+        from .recovery import reuse_plan
+
+        return reuse_plan(args.queues, args.workers)
     if args.operation == "capacity":
         from .replay_capacity import inspect
 
