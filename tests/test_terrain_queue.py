@@ -118,6 +118,64 @@ def test_admission_requires_a_fresh_checkpoint_in_each_clock_window():
         )
 
 
+def test_one_memory_retry_waits_outside_all_claims_and_recalculates_capacity(tmp_path, monkeypatch):
+    opts = SimpleNamespace(
+        pool=tmp_path,
+        workers=2,
+        pool_cpus=2,
+        pool_mib=8192,
+        floor_mib=1024,
+        out=tmp_path,
+        bundle=tmp_path,
+        xml=None,
+        memory_retry_seconds=90,
+    )
+    headroom = [10240]
+    visits = []
+
+    def ready(minimum, seconds, *, options):
+        assert options is opts
+        if seconds == 90:
+            assert minimum == queue.RESERVE_MIB + queue.WORKER_MIB
+            assert queue.replay_pool.usage(tmp_path, 2, 8192)["workers"] == 0
+            assert not queue.disk_pool.active(tmp_path)
+            visits.append("waiting")
+            headroom[0] = minimum
+        return {"cpus": 8, "available_mib": headroom[0]}
+
+    def run(*args):
+        visits.append(args[-2])
+        if len(visits) == 1:
+            raise queue.replay_queue.MemoryPressure("host busy")
+        return "sealed"
+
+    monkeypatch.setattr(queue.replay_queue, "await_memory", ready)
+    monkeypatch.setattr(queue.disk_pool, "free_bytes", lambda path: 20480 << 20)
+    monkeypatch.setattr(queue.replay, "run", run)
+    spec = {"manifest_sha256": digest("bundle")}
+    assert queue.complete(opts, tmp_path, spec, tmp_path / "policy", entry()) == "sealed"
+    assert visits == [2, "waiting", 1]
+
+
+@pytest.mark.parametrize(
+    "error, wait, calls",
+    [(OSError, 90, 1), (queue.replay_queue.MemoryPressure, 0, 1), (queue.replay_queue.MemoryPressure, 90, 2)],
+)
+def test_memory_retry_is_opt_in_bounded_and_specific(tmp_path, monkeypatch, error, wait, calls):
+    opts = SimpleNamespace(out=tmp_path, bundle=tmp_path, xml=None, memory_retry_seconds=wait)
+    attempts = []
+
+    def blocked(*args):
+        attempts.append(1)
+        raise error("blocked")
+
+    monkeypatch.setattr(queue, "resources", blocked)
+    monkeypatch.setattr(queue.replay_queue, "await_memory", lambda *args, **kwargs: None)
+    with pytest.raises(error):
+        queue.complete(opts, tmp_path, {"manifest_sha256": digest("bundle")}, tmp_path / "policy", entry())
+    assert len(attempts) == calls
+
+
 def test_cache_hint_only_touches_one_owned_regular_trace_and_preserves_bytes(tmp_path, monkeypatch):
     trace = tmp_path / "trace.npy"
     trace.write_bytes(b"sealed trace")

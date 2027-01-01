@@ -37,6 +37,12 @@ def configure(sub, xml):
     c.add_argument("--yield-to-training", type=Path, action="append", default=[])
     c.add_argument("--max-anon-shmem-slab-mib", type=int)
     c.add_argument("--pause-on-full-psi", action="store_true")
+    c.add_argument(
+        "--memory-retry-seconds",
+        type=int,
+        default=0,
+        help="On memory pressure, release reservations and wait up to this many seconds for one retry per policy",
+    )
     c.add_argument("--floor-mib", type=int, default=8192)
     c = tasks.add_parser("audit", help="Recompute measurements offline and verify a private replay")
     c.add_argument("--bundle", type=Path, required=True)

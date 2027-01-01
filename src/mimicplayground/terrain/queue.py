@@ -130,6 +130,35 @@ def resources(opts, root, identity):
         yield granted["workers"], guard
 
 
+def complete(opts, root, spec, path, row):
+    """Recheck the destination and worker budget after releasing a pressured replay."""
+    retry = getattr(opts, "memory_retry_seconds", 0)
+    if retry < 0:
+        raise ValueError("Expected a nonnegative memory retry timeout")
+    dest = opts.out / label(row)
+
+    def attempt():
+        if dest.exists():
+            result, _ = replay.audit(opts.bundle, spec, dest)
+            if result["inputs"]["policy"] != row:
+                raise ValueError("Published terrain run belongs to another policy")
+            transaction.finish_published(dest, result["inputs"], replay.parts(spec))
+            return result
+        identity = [spec["manifest_sha256"], row["policy_sha256"]]
+        with resources(opts, root, identity) as (workers, guard):
+            return replay.run(opts.bundle, spec, opts.xml, path, row, dest, workers, guard)
+
+    try:
+        return attempt()
+    except replay_queue.MemoryPressure:
+        if not retry:
+            raise
+    # Exit the exception handler before waiting so its traceback cannot retain a trace mapping.
+    replay_queue._training_guard(opts)
+    replay_queue.await_memory(RESERVE_MIB + WORKER_MIB, retry, options=opts)
+    return attempt()
+
+
 def sweep(opts):
     """Check every policy before starting the first. Never truncate or repair a completed run."""
     spec = freeze.load(opts.bundle, opts.xml)
@@ -144,18 +173,9 @@ def sweep(opts):
     for root, path, row in candidates:
         if opts.seeds and row["seed"] not in opts.seeds:
             continue
-        dest = opts.out / label(row)
-        if dest.exists():
-            result, _ = replay.audit(opts.bundle, spec, dest)
-            if result["inputs"]["policy"] != row:
-                raise ValueError("Published terrain run belongs to another policy")
-            transaction.finish_published(dest, result["inputs"], replay.parts(spec))
-        else:
-            identity = [spec["manifest_sha256"], row["policy_sha256"]]
-            with resources(opts, root, identity) as (workers, guard):
-                result = replay.run(opts.bundle, spec, opts.xml, path, row, dest, workers, guard)
+        result = complete(opts, root, spec, path, row)
         if opts.release_trace_cache:
-            release_cache(dest)
+            release_cache(opts.out / label(row))
         completed.append(
             {
                 "policy": label(row),
