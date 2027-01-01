@@ -9,7 +9,7 @@ from ..compare import read
 from ..data import sha
 from ..nominations import valid_digest
 from . import queue, report
-from .freeze import COUNT, PROTOCOL
+from .freeze import COUNT, HORIZON, PROTOCOL
 from .metrics import RULES
 from .scenes import SCENES, digest
 
@@ -24,6 +24,19 @@ COUNTS = (
     "loaded_foot_frames",
 )
 PAIRS = ("both", "lost", "gained", "neither")
+EVIDENCE = (
+    "policy_sha256",
+    "final_policy_sha256",
+    "checkpoint_sha256",
+    "check_sha256",
+    "training_sha256",
+    "run_sha256",
+    "ledger_sha256",
+    "export_sha256",
+    "flat_summary_sha256",
+    "trace_sha256",
+    "trials_sha256",
+)
 FAILURES = {
     "fall_after_goal",
     "fall_before_goal",
@@ -64,13 +77,19 @@ def _cell(row, flat, seeds, n, levels, name):
         and all(type(x) is int and x >= 0 for x in [*counts.values(), *(row[k] for k in COUNTS)])
         and yes <= row["stable"] <= row["survived"] <= total
         and row["stable"] <= row["crossed"] <= total
+        and row["survived"] + counts.get("fall_before_goal", 0) + counts.get("fall_after_goal", 0) == total
+        and counts.get("fall_after_goal", 0) <= row["crossed"] <= total - counts.get("fall_before_goal", 0)
         and row["wall_hits"] <= total
         and 0 <= row["mean_route_progress"] <= 1
         and _equal(row["rate"], yes / total),
         "pass or failure totals",
     )
     _require(
-        (row["interacted"] is None if name == "flat" else yes <= row["interacted"] <= total),
+        (
+            row["interacted"] is None
+            if name == "flat"
+            else type(row["interacted"]) is int and yes <= row["interacted"] <= total
+        ),
         "interaction count",
     )
     rates = row["seed_rates"]
@@ -98,10 +117,10 @@ def _cell(row, flat, seeds, n, levels, name):
     load = row["load_n_sum"]
     _require(
         row["supported"] <= stances
-        and stances * RULES.min_stance <= row["loaded_foot_frames"]
+        and stances * RULES.min_stance <= row["loaded_foot_frames"] <= 2 * HORIZON * total
         and _equal(row["support_rate"], row["supported"] / stances if stances else None)
         and math.isfinite(load)
-        and load >= 0
+        and load >= RULES.load_n * row["loaded_foot_frames"]
         and bool(load) == bool(row["loaded_foot_frames"])
         and (
             (row["slip_cm_s"] is None)
@@ -156,6 +175,11 @@ def check_cells(cells, seeds, n):
             _require(
                 all(row[k] == sum(v[k] for v in children) for k in COUNTS)
                 and all(row["paired"][k] == sum(v["paired"][k] for v in children) for k in PAIRS)
+                and (key == "flat" or row["interacted"] == sum(v["interacted"] for v in children))
+                and _equal(
+                    row["mean_route_progress"],
+                    sum(v["mean_route_progress"] for v in children) / len(children),
+                )
                 and Counter(row["failures"]) == sum((Counter(v["failures"]) for v in children), Counter())
                 and all(
                     _equal(rate, sum(v["seed_rates"][s] for v in children) / len(children))
@@ -213,9 +237,15 @@ def _check_changes(data):
                 gained, lost = v["gained"], v["lost"]
                 _require(
                     v["n"] == before["n"]
+                    and type(gained) is int
+                    and type(lost) is int
                     and 0 <= lost <= before["passed"]
                     and 0 <= gained <= before["n"] - before["passed"]
                     and gained - lost == after["passed"] - before["passed"]
+                    and all(
+                        v[k] == sum(groups[s][method][k] for s in panels[a]["cells"][name]["scenes"])
+                        for k in ("gained", "lost")
+                    )
                     and _equal(v["change"], (gained - lost) / before["n"]),
                     "time pair transitions",
                 )
@@ -239,10 +269,23 @@ def check(data):
         "protocol",
     )
     _require(
+        valid_digest(data.get("xml_sha256"))
+        and "freeze" in data["implementation"]
+        and all(map(valid_digest, data["implementation"].values()))
+        and all(
+            valid_digest(data["replay"].get(k))
+            for k in ("runner_sha256", "journal_sha256", "transaction_sha256")
+        )
+        and data["replay"]["chunk"] > 0
+        and all(valid_digest(source.get(k)) for k in ("states", "fixture_sha256", "ids_sha256")),
+        "input provenance",
+    )
+    _require(
         source["scope"] == BONES.scope
         and source["init"] == "p_init"
         and source["split"] == "full"
         and source["protocol"] == BONES.protocol
+        and all(type(v) is int and v >= 0 for v in coverage["reasons"].values())
         and coverage["flat_assigned"]
         == coverage["source_clips"]
         == sum(coverage["reasons"].values())
@@ -275,6 +318,9 @@ def check(data):
         policies = panel["policies"]
         _require(
             panel["seeds"] == seeds
+            and panel["bootstrap"] == report.BOOTSTRAP
+            and panel["min_shared_motions"] == report.MIN_SHARED
+            and valid_digest(panel["cohort_sha256"])
             and panel["motions"] == COUNT
             and panel["methods"] == list(report.METHODS)
             and len(policies) == len(seeds) * len(report.METHODS)
@@ -286,15 +332,31 @@ def check(data):
         )
         for p in policies:
             key = (p["method"], p["seed"])
-            identity = [p[k] for k in ("ledger_sha256", "run_sha256", "training_sha256", "interface")]
+            _require(all(valid_digest(p.get(k)) for k in EVIDENCE), "policy provenance")
+            identity = [
+                p[k]
+                for k in (
+                    "ledger_sha256",
+                    "run_sha256",
+                    "training_sha256",
+                    "interface",
+                    "flat_summary_sha256",
+                    "final_policy_sha256",
+                )
+            ]
             h = p["policy_sha256"]
             _require(
                 queue.fresh_save(int(time), p["seconds"])
+                and (h == p["final_policy_sha256"]) == (time == "1800")
+                and math.isfinite(p["onnx_max_abs_error"])
+                and p["onnx_max_abs_error"] >= 0
+                and p["interface"] in ("standard", "pose", "residual")
                 and h not in saves
                 and p["count"] == len(SCENES) * COUNT
+                and type(p["steps"]) is int
+                and p["count"] <= p["steps"] <= p["count"] * HORIZON
                 and p["v1_flat_checks"] == COUNT
-                and cohort.setdefault(key, identity) == identity
-                and all(valid_digest(v) for k, v in p.items() if k.endswith("_sha256")),
+                and cohort.setdefault(key, identity) == identity,
                 "policy provenance",
             )
             saves.add(h)

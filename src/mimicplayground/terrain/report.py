@@ -14,6 +14,7 @@ from .scenes import SCENES, digest
 METHODS = ("xmimic", "mimicnow", "partymimic", "nablamimic", "flashmimic-sprint-88")
 CONTRASTS = tuple(combinations(METHODS, 2))
 DRAWS = 2000
+BOOTSTRAP = {"unit": "actor_suffix_proxy", "draws": DRAWS, "seed": 42, "percentiles": [2.5, 97.5]}
 MIN_SHARED = 20
 QUALITY = ("mpjpe_mm", "upper_mm", "lower_mm", "joint_mae_deg")
 
@@ -31,7 +32,7 @@ def _groups():
 def _weights(selected):
     # Reuse the very same resampled clusters across all seeds, arms and scene levels.
     groups, index = np.unique([r["actor"] for r in selected], return_inverse=True)
-    rng = np.random.default_rng(42)
+    rng = np.random.default_rng(BOOTSTRAP["seed"])
     multiplicities = rng.multinomial(len(groups), np.full(len(groups), 1 / len(groups)), size=DRAWS)
     w = multiplicities[:, index]
     return w / w.sum(axis=1, keepdims=True)
@@ -39,7 +40,7 @@ def _weights(selected):
 
 def _interval(weights, observations):
     by_motion = observations.mean(axis=(0, 1))
-    return np.percentile(weights @ by_motion, [2.5, 97.5]).tolist()
+    return np.percentile(weights @ by_motion, BOOTSTRAP["percentiles"]).tolist()
 
 
 def _column(rows, key):
@@ -178,7 +179,7 @@ def summarize(selected, measurements, seeds):
         * len(selected)
         * len(METHODS)
         * len(seeds),
-        "bootstrap": {"unit": "actor_suffix_proxy", "draws": DRAWS, "seed": 42, "percentiles": [2.5, 97.5]},
+        "bootstrap": dict(BOOTSTRAP),
         "min_shared_motions": MIN_SHARED,
         "core_contrasts": comparisons,
         "cells": cells,
@@ -247,6 +248,9 @@ def _panel(bundle, spec, root, seeds, cohort):
                         "seconds",
                         "interface",
                         "policy_sha256",
+                        "final_policy_sha256",
+                        "export_sha256",
+                        "flat_summary_sha256",
                         "checkpoint_sha256",
                         "check_sha256",
                         "onnx_max_abs_error",
@@ -282,6 +286,7 @@ def compare(bundle, spec, roots, seeds, out):
     panels, results = {}, {}
     for k, cohort, root in sorted(zip(cutoffs, cohorts, roots, strict=True)):
         panels[str(k)], results[k] = _panel(bundle, spec, root, seeds, cohort)
+    inputs = replay._inputs(spec, None)
     summary = {
         "protocol": PROTOCOL,
         "diagnostic_only": True,
@@ -299,6 +304,7 @@ def compare(bundle, spec, roots, seeds, out):
         "scenes": spec["scenes"],
         "rules": spec["rules"],
         "implementation": spec["implementation"],
+        "replay": {k: inputs[k] for k in ("runner_sha256", "journal_sha256", "transaction_sha256", "chunk")},
         "seeds": seeds,
         "panels": panels,
         "trials": sum(p["trials"] for p in panels.values()),

@@ -220,7 +220,21 @@ def test_matched_changes_keep_both_directions_and_pair_clusters():
 
 
 @pytest.mark.parametrize(
-    "field", ["passed", "net_loss", "drop_given_flat", "quality", "stance", "macro", "interval", "seed"]
+    "field",
+    [
+        "passed",
+        "net_loss",
+        "drop_given_flat",
+        "quality",
+        "stance",
+        "macro",
+        "interval",
+        "seed",
+        "survived",
+        "progress",
+        "interacted",
+        "loads",
+    ],
 )
 def test_public_verifier_detects_inconsistent_denominators_and_paired_counts(field):
     from mimicplayground.terrain.release import check_cells
@@ -244,6 +258,14 @@ def test_public_verifier_detects_inconsistent_denominators_and_paired_counts(fie
         v["interval"] = [1.0, 0.1]
     if field == "seed":
         v["seed_rates"]["1"] = 0.01
+    if field == "survived":
+        v["failures"] = {"fall_before_goal": 1}
+    if field == "progress":
+        cells["core"]["methods"]["xmimic"]["mean_route_progress"] = 0.2
+    if field == "interacted":
+        cells["core"]["methods"]["xmimic"]["interacted"] -= 1
+    if field == "loads":
+        v["loaded_foot_frames"] = v["n"] * 9999
     with pytest.raises(ValueError):
         check_cells(cells, [1], len(sel))
 
@@ -260,7 +282,8 @@ def test_zero_paired_flat_passes_stay_undefined():
     assert cells["core"]["methods"]["mimicnow"]["paired"]["drop_given_flat"] is None
 
 
-def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, monkeypatch):
+@pytest.mark.parametrize("cuts", [(1800,), (1800, 600, 1200)])
+def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, monkeypatch, cuts):
     from dataclasses import asdict
 
     from mimicplayground.catalog import BONES
@@ -286,6 +309,8 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
             "cutoff_s": 1800,
             "checkpoint_sha256": digest(["ckpt", m]),
             "check_sha256": digest(["check", m]),
+            "flat_summary_sha256": digest(["receipt", m]),
+            "export_sha256": digest(["export", m]),
             "onnx_max_abs_error": 0,
         }
         for m in report.METHODS
@@ -294,7 +319,15 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
         "manifest_sha256": "1" * 64,
         "selection_sha256": digest(sel),
         "selection": sel,
-        "source": {"protocol": BONES.protocol, "scope": BONES.scope, "init": "p_init", "split": "full"},
+        "source": {
+            "protocol": BONES.protocol,
+            "scope": BONES.scope,
+            "init": "p_init",
+            "split": "full",
+            "states": digest("states"),
+            "ids_sha256": digest("ids"),
+            "fixture_sha256": digest("f"),
+        },
         "coverage": {
             "flat_assigned": BONES.clips,
             "source_clips": BONES.clips,
@@ -307,18 +340,38 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
         "numpy": "2",
         "xml_sha256": "2" * 64,
         "rules": asdict(release.RULES),
-        "implementation": {},
+        "implementation": {"freeze": digest("freeze")},
         "scenes": {
             k: {"geometry": s.spec, "geometry_sha256": s.digest, "model_sha256": "3" * 64}
             for k, s in SCENES.items()
         },
     }
-    monkeypatch.setattr(
-        report.queue, "read_cohort", lambda *_: {"policies": policies, "cohort_sha256": "4" * 64}
-    )
+
+    def cohort(folder, tag):
+        t = int(folder.name)
+        entries = [
+            dict(
+                p,
+                seconds=t - 10,
+                cutoff_s=t,
+                policy_sha256=p["policy_sha256"] if t == 1800 else digest([p["method"], t]),
+            )
+            for p in policies
+        ]
+        if t == 1200:
+            entries.reverse()
+        return {"policies": entries, "cohort_sha256": digest([tag, entries])}
+
+    monkeypatch.setattr(report.queue, "read_cohort", cohort)
 
     def audit(bundle, spec, folder):
-        policy = next(v for v in policies if report.queue.label(v) == folder.name)
+        entries = cohort(folder.parent, spec["manifest_sha256"])["policies"]
+        policy = next(v for v in entries if report.queue.label(v) == folder.name)
+        measured = deepcopy(rows[policy["method"], 1])
+        if policy["cutoff_s"] == 600:
+            for row in measured:
+                if row["scene"] == "up-1" and row["id"] == 3:
+                    row.update(passed=False, reason="no_progress")
         return {
             "inputs": {"policy": policy},
             "trace_sha256": "5" * 64,
@@ -326,16 +379,52 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
             "count": total,
             "steps": total * 150,
             "v1_flat_checks": len(sel),
-        }, rows[policy["method"], 1]
+        }, measured
 
     monkeypatch.setattr(report.replay, "audit", audit)
     result = tmp_path / "release"
-    report.compare(tmp_path, spec, [tmp_path], [1], result)
-    assert release.verify(result)["trials"] == len(policies) * total
+    report.compare(tmp_path, spec, [tmp_path / str(t) for t in cuts], [1], result)
+    assert release.verify(result)["trials"] == len(policies) * total * len(cuts)
     release.dashboard(result, tmp_path / "offline.html")
     assert (result / "index.html").read_bytes() == (tmp_path / "offline.html").read_bytes()
     data = read(result / "summary.json")
     assert "selection" not in data and "motions.npy" not in str(data)
+    panel = data["panels"]["1800"]
+    assert panel["policies"][0]["flat_summary_sha256"] == policies[0]["flat_summary_sha256"]
+    assert panel["policies"][0]["final_policy_sha256"] == policies[0]["final_policy_sha256"]
+    assert "runner_sha256" in data["replay"]
+    if len(cuts) == 3:
+        change = data["changes"]["600-1800"]["core"]["xmimic"]
+        assert change["gained"] == 1 and change["lost"] == 0
+        change.update(gained=2, lost=1)
+        with pytest.raises(ValueError, match="time pair"):
+            release.check(data)
+        change.update(gained=1, lost=0)
+        old = data["panels"]["600"]["policies"][0]
+        receipt = old["flat_summary_sha256"]
+        old["flat_summary_sha256"] = digest("other sweep")
+        with pytest.raises(ValueError, match="provenance"):
+            release.check(data)
+        old["flat_summary_sha256"] = receipt
+    for obj, field, bad in [
+        (data, "xml_sha256", "invalid"),
+        (data["replay"], "runner_sha256", "invalid"),
+        (data["source"], "states", "invalid"),
+        (panel, "min_shared_motions", 0),
+        (panel["bootstrap"], "draws", 1),
+        (panel, "cohort_sha256", "invalid"),
+        (panel["policies"][0], "final_policy_sha256", digest("other")),
+        (panel["policies"][0], "steps", total * 201),
+        (panel["policies"][0], "onnx_max_abs_error", -1),
+    ]:
+        before = obj[field]
+        obj[field] = bad
+        with pytest.raises(ValueError):
+            release.check(data)
+        obj[field] = before
+    del panel["policies"][0]["check_sha256"]
+    with pytest.raises(ValueError, match="provenance"):
+        release.check(data)
     data["diagnostic_only"] = False
     save(result / "summary.json", data)
     with pytest.raises(ValueError, match="protocol"):
