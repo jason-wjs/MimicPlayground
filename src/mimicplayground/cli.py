@@ -2,7 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
-from . import benchmark, execution, nominations, quality, replay_benchmark, replay_queue, storage
+from . import benchmark, execution, nominations, quality, replay_benchmark, replay_queue, storage, tracker
 from .boards import boards, coverage, load_runs, milestone
 from .catalog import BONES, FULL, for_scope, for_store
 from .compare import RULES, compare, read
@@ -66,6 +66,7 @@ def main():
     xml = MN / "data/g1_description/g1_29dof.xml"
     replay_queue.configure(sub, xml)
     storage.configure(sub)
+    tracker.configure(sub, xml)
     benchmark.configure(sub, xml)
     c = sub.add_parser("verify-results", help="Check a public benchmarks directory without private replays")
     c.add_argument("directory", type=Path)
@@ -414,6 +415,8 @@ def main():
     a = p.parse_args()
     if a.cmd == "queue":
         result = replay_queue.queue(a)
+    elif a.cmd == "tracker":
+        result = tracker.run(a)
     elif a.cmd == "verify-results":
         from .release_check import verify
 
