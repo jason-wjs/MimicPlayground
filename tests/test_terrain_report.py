@@ -291,7 +291,7 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
     from mimicplayground.catalog import BONES
     from mimicplayground.compare import read
     from mimicplayground.evaluate import save
-    from mimicplayground.terrain import release
+    from mimicplayground.terrain import freeze, release
     from mimicplayground.terrain.scenes import digest
 
     sel, rows = measurements()
@@ -326,6 +326,7 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
         "source": {
             "protocol": BONES.protocol,
             "scope": BONES.scope,
+            "revision": "local-v003",
             "init": "p_init",
             "split": "full",
             "states": digest("states"),
@@ -339,12 +340,13 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
             "selected_groups": len(sel),
             "compatible_groups": len(sel),
             "selected_actors": len(sel) // 2,
+            "speed_ranges_m_s": [[0.65, 0.8], [0.85, 1.1], [1.2, 1.5], [1.5, 2.2]],
         },
         "mujoco": "3.7.0",
         "numpy": "2",
         "xml_sha256": "2" * 64,
         "rules": asdict(release.RULES),
-        "implementation": {"freeze": digest("freeze")},
+        "implementation": freeze._protocol()["implementation"],
         "scenes": {
             k: {"geometry": s.spec, "geometry_sha256": s.digest, "model_sha256": "3" * 64}
             for k, s in SCENES.items()
@@ -403,6 +405,36 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
     data = read(result / "summary.json")
     assert "selection" not in data and "motions.npy" not in str(data)
     panel = data["panels"]["1800"]
+    # The dashboard embeds the whole JSON. Never echo unreviewed per-motion fields.
+    cell = panel["cells"]["core"]
+    row = cell["methods"]["xmimic"]
+    for section in (
+        data,
+        data["source"],
+        data["replay"],
+        data["coverage"],
+        data["scenes"]["up-2"],
+        panel,
+        panel["policies"][0],
+        panel["core_contrasts"][0],
+        cell,
+        cell["shared"],
+        row,
+        row["paired"],
+    ):
+        section["private_note"] = "runs/private/source_name"
+        with pytest.raises(ValueError):
+            release.check(data)
+        del section["private_note"]
+    if data["changes"]:
+        data["changes"]["600-1800"]["core"]["xmimic"]["motion_ids"] = [123]
+        with pytest.raises(ValueError):
+            release.check(data)
+        del data["changes"]["600-1800"]["core"]["xmimic"]["motion_ids"]
+    save(result / "summary.json", dict(data, selection=sel))
+    with pytest.raises(ValueError):
+        release.dashboard(result, tmp_path / "leaked.html")
+    assert not (tmp_path / "leaked.html").exists()
     assert panel["policies"][0]["flat_summary_sha256"] == policies[0]["flat_summary_sha256"]
     assert panel["policies"][0]["final_policy_sha256"] == policies[0]["final_policy_sha256"]
     assert "runner_sha256" in data["replay"]
@@ -428,6 +460,11 @@ def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, 
             with pytest.raises(ValueError, match="provenance"):
                 release.check(mixed)
     for obj, field, bad in [
+        (data, "numpy", "/private/location"),
+        (data["source"], "revision", "runs/private"),
+        (data["coverage"], "speed_ranges_m_s", [[0.6, 1.4]] * 4),
+        (data["coverage"], "reasons", {"eligible": BONES.clips - 1, "private_take": 1}),
+        (data, "implementation", {"freeze": digest("freeze"), "private_path": digest("path")}),
         (data, "xml_sha256", "invalid"),
         (data["replay"], "runner_sha256", "invalid"),
         (data["source"], "states", "invalid"),

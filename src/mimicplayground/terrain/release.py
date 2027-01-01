@@ -1,8 +1,10 @@
 """Check arithmetic in an aggregate terrain report without reading any private motion data."""
 
 import math
+import re
 from collections import Counter
 from dataclasses import asdict
+from itertools import pairwise
 
 from ..catalog import BONES
 from ..compare import read
@@ -47,11 +49,64 @@ FAILURES = {
     "unstable_finish",
     "tracking",
 }
+SELECTION_REASONS = {
+    "too_short",
+    "low_displacement",
+    "fast",
+    "posture",
+    "curved",
+    "reverse",
+    "non_forward",
+    "late_arrival",
+    "invalid_rotation",
+    "penetration",
+    "self_penetration",
+    "approach",
+    "airborne",
+    "eligible",
+}
 
 
 def _require(condition, message):
     if not condition:
         raise ValueError(f"Invalid terrain report — {message}")
+
+
+def _fields(obj, names, *extra):
+    # The public HTML contains the complete aggregate, including metadata.
+    _require(isinstance(obj, dict) and obj.keys() == {*names.split(), *extra}, "non-public or missing fields")
+
+
+def _metadata(data):
+    _fields(
+        data,
+        "protocol diagnostic_only budget_s sensor manifest_sha256 selection_sha256 source coverage "
+        "mujoco xml_sha256 numpy ort batch scenes rules implementation replay seeds panels trials changes",
+    )
+    _fields(data["source"], "scope protocol revision split ids_sha256 states fixture_sha256 init")
+    _fields(data["replay"], "runner_sha256 journal_sha256 transaction_sha256 chunk")
+    _fields(
+        data["implementation"],
+        "freeze mimicplayground.controller mimicplayground.g1 mimicplayground.nabla mimicplayground.sim "
+        "mimicplayground.terrain.physics mimicplayground.terrain.scenes mimicplayground.terrain.metrics",
+    )
+    for info in data["scenes"].values():
+        _fields(info, "geometry geometry_sha256 model_sha256")
+    coverage = data["coverage"]
+    _fields(
+        coverage,
+        "source_clips flat_assigned reasons compatible_groups selected_groups selected_actors speed_ranges_m_s",
+    )
+    ranges = coverage["speed_ranges_m_s"]
+    _require(
+        data["source"]["revision"] in ("local-v003", BONES.revision)
+        and all(re.fullmatch(r"[0-9][a-zA-Z0-9.+_-]{0,63}", data[k]) for k in ("mujoco", "numpy", "ort"))
+        and coverage["reasons"].keys() <= SELECTION_REASONS
+        and len(ranges) == 4
+        and all(len(band) == 2 and 0 < band[0] <= band[1] <= 2.2 for band in ranges)
+        and all(a[1] <= b[0] for a, b in pairwise(ranges)),
+        "runtime, source or motion selection",
+    )
 
 
 def _interval(pair, low, high=1):
@@ -67,6 +122,13 @@ def _equal(x, y):
 
 
 def _cell(row, flat, seeds, n, levels, name):
+    _fields(
+        row,
+        "n rate interval seed_rates failures paired mean_route_progress interacted "
+        "support_rate slip_cm_s load_n_sum",
+        *COUNTS,
+    )
+    _fields(row["paired"], "net_loss loss_interval drop_given_flat", *PAIRS)
     total = n * levels * len(seeds)
     yes = row["passed"]
     counts = row["failures"]
@@ -136,8 +198,10 @@ def check_cells(cells, seeds, n):
     _require(set(cells) == set(groups), "scene groups")
     for key, scenes in groups.items():
         cell = cells[key]
+        _fields(cell, "scenes methods shared")
         _require(cell["scenes"] == scenes and set(cell["methods"]) == set(report.METHODS), "method panel")
         common = cell["shared"]
+        _fields(common, "motions pairs scene_pairs qualified_scenes means")
         counts = {s: cells[s]["shared"]["pairs"] for s in scenes}
         qualified = sum(v >= report.MIN_SHARED for v in counts.values())
         _require(
@@ -200,6 +264,10 @@ def check_contrasts(panel):
     flat = panel["cells"]["flat"]["methods"]
     _require(len(rows) == len(report.CONTRASTS), "incomplete method contrasts")
     for (a, b), row in zip(report.CONTRASTS, rows, strict=True):
+        _fields(
+            row,
+            "left right n left_only right_only difference interval seed_differences change_from_flat change_interval",
+        )
         left, right = row["left_only"], row["right_only"]
         total = core[a]["n"]
         diff = core[a]["rate"] - core[b]["rate"]
@@ -232,6 +300,7 @@ def _check_changes(data):
         for name, methods in groups.items():
             _require(set(methods) == set(report.METHODS), "time pair methods")
             for method, v in methods.items():
+                _fields(v, "n gained lost change interval")
                 before = panels[a]["cells"][name]["methods"][method]
                 after = panels[b]["cells"][name]["methods"][method]
                 gained, lost = v["gained"], v["lost"]
@@ -253,6 +322,7 @@ def _check_changes(data):
 
 
 def check(data):
+    _metadata(data)
     seeds = data["seeds"]
     source = data["source"]
     coverage = data["coverage"]
@@ -270,7 +340,6 @@ def check(data):
     )
     _require(
         valid_digest(data.get("xml_sha256"))
-        and "freeze" in data["implementation"]
         and all(map(valid_digest, data["implementation"].values()))
         and all(
             valid_digest(data["replay"].get(k))
@@ -316,6 +385,11 @@ def check(data):
     cohort = {}
     versions = {}
     for time, panel in panels.items():
+        _fields(
+            panel,
+            "cohort_sha256 policies seeds methods motions trials core_with_flat bootstrap "
+            "min_shared_motions core_contrasts cells",
+        )
         policies = panel["policies"]
         _require(
             panel["seeds"] == seeds
@@ -334,6 +408,11 @@ def check(data):
         for p in policies:
             key = (p["method"], p["seed"])
             _require(all(valid_digest(p.get(k)) for k in EVIDENCE), "policy provenance")
+            _fields(
+                p,
+                "method seed seconds interface onnx_max_abs_error count steps v1_flat_checks",
+                *EVIDENCE,
+            )
             identity = tuple(p[k] for k in report.RUN_FIELDS)
             version = (p["training_sha256"], p["interface"])
             h = p["policy_sha256"]

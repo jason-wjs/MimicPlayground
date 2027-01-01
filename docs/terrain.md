@@ -128,6 +128,8 @@ Long sequential sweeps can fill a memory-limited cgroup with recently scanned tr
 
 Keep the frozen bundle, cohort, exports, ledgers and private replays together for reproduction. The inspector HTML also contains derived motion data. Share only reviewed aggregate results. The flat leaderboard and its v1 replay cache remain separate.
 
+The dashboard embeds the entire aggregate. Both `verify` and `dashboard` reject extra fields in `summary.json`, including nested notes or per-motion records. Keep such annotations in a separate private file. Verification checks the public fields and arithmetic. Reproducing the scoring and bootstrap draws requires the private evidence and `compare`.
+
 ## Proposed perception experiment
 
 This is a design for a subsequent experiment. The current evaluator accepts only the three [blind policy interfaces](adapters.md). It provides no map and makes no disturbance-recovery or planned-contact claim.
