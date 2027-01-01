@@ -1,0 +1,42 @@
+"""Command line for diagnostic terrain transfer. Nothing here publishes a v1 score."""
+
+from pathlib import Path
+
+
+def configure(sub, xml):
+    terrain = sub.add_parser("terrain", help="Blind G1 terrain transfer on CPU MuJoCo")
+    tasks = terrain.add_subparsers(dest="task", required=True)
+    c = tasks.add_parser(
+        "freeze", help="Audit BONES, select motion windows and compile terrain before replay"
+    )
+    c.add_argument("--store", type=Path, required=True)
+    c.add_argument("--xml", type=Path, default=xml)
+    c.add_argument("--out", type=Path, required=True)
+    c = tasks.add_parser("sweep", help="Enroll Budget30 runs and resume any interrupted terrain work")
+    c.add_argument("--bundle", type=Path, required=True)
+    c.add_argument("--runs", type=Path, nargs="+", required=True)
+    c.add_argument("--xml", type=Path, default=xml)
+    c.add_argument("--seeds", type=int, nargs="+", help="Run only these seeds from the enrolled cohort")
+    c.add_argument("--out", type=Path, required=True)
+    c.add_argument(
+        "--pool", type=Path, required=True, help="Private shared CPU and disk reservation directory"
+    )
+    c.add_argument("--workers", type=int, default=1)
+    c.add_argument("--pool-cpus", type=int, default=8)
+    c.add_argument("--pool-mib", type=int, default=16384)
+    c.add_argument("--floor-mib", type=int, default=8192)
+    c = tasks.add_parser("audit", help="Recompute measurements offline and verify a private replay")
+    c.add_argument("--bundle", type=Path, required=True)
+    c.add_argument("--replay", type=Path, required=True)
+
+
+def run(args):
+    from . import freeze, queue, replay
+
+    if args.task == "freeze":
+        return freeze.freeze(args.store, args.xml, args.out)
+    if args.task == "sweep":
+        return queue.sweep(args)
+    spec = freeze.load(args.bundle)
+    summary, _ = replay.audit(args.bundle, spec, args.replay)
+    return summary

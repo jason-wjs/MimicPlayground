@@ -1,0 +1,131 @@
+"""Single-host, fail-closed admission and provenance for the terrain development panel."""
+
+import os
+import re
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from .. import disk_pool, replay_pool, replay_queue
+from ..compare import read
+from ..evaluate import save
+from . import freeze, replay
+from .scenes import digest
+
+WORKER_MIB = 1536
+RESERVE_MIB = 4096
+# One dense trace, one base64 journal, metadata and headroom. Recheck between dispatches.
+GROWTH_MIB = 1536
+
+
+def label(row):
+    return f"{row['method']}-s{row['seed']}"
+
+
+def validate(rows):
+    versions = {}
+    if (
+        not rows
+        or len({label(v) for v in rows}) != len(rows)
+        or len({v["policy_sha256"] for v in rows}) != len(rows)
+    ):
+        raise ValueError("Empty or duplicate terrain cohort")
+    for v in rows:
+        method = v["method"]
+        if (
+            not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", method)
+            or type(v["seed"]) is not int
+            or v["seed"] not in (0, 1, 2, 3)
+            or v["budget_s"] != 1800
+            or v["recipe"] != "budget30"
+            or not 0 < v["seconds"] <= 1800
+            or versions.setdefault(method, v["training"]) != v["training"]
+        ):
+            raise ValueError("Inconsistent training identities or budgets")
+
+
+def read_cohort(root, tag):
+    cohort = read(root / "cohort.json")
+    rows = cohort["policies"]
+    validate(rows)
+    if cohort["manifest_sha256"] != tag or cohort["cohort_sha256"] != digest([tag, rows]):
+        raise ValueError("Terrain cohort changed")
+    return cohort
+
+
+def enroll(root, tag, rows):
+    validate(rows)
+    cohort = {"manifest_sha256": tag, "policies": rows, "cohort_sha256": digest([tag, rows])}
+    with TemporaryDirectory(dir=root) as tmp:
+        path = Path(tmp) / "cohort.json"
+        save(path, cohort)
+        try:
+            os.link(path, root / "cohort.json")
+        except FileExistsError:
+            if read_cohort(root, tag) != cohort:
+                raise ValueError("Use a fresh output for a different terrain cohort")
+    return cohort
+
+
+@contextmanager
+def resources(opts, root, identity):
+    if opts.workers < 1 or opts.floor_mib < 0:
+        raise ValueError("Use positive workers and a nonnegative disk floor")
+    count = replay_queue.capacity(
+        replay_queue.limits(),
+        workers=opts.workers,
+        reserve_cpus=2,
+        reserve_mib=RESERVE_MIB,
+        worker_mib=WORKER_MIB,
+    )
+
+    def guard():
+        disk_pool.check_floor()
+        if disk_pool.free_bytes(opts.out) < opts.floor_mib << 20:
+            raise OSError("Terrain replay reached the free disk floor")
+        replay_queue.await_memory(RESERVE_MIB, 0)
+
+    with (
+        disk_pool.claim(opts.pool, [(opts.out, GROWTH_MIB)], opts.floor_mib, [root, opts.bundle]),
+        replay_pool.unique_replay(opts.pool, identity, ["terrain-nominal"]),
+        replay_pool.claim(
+            opts.pool, opts.pool_cpus, opts.pool_mib, workers=count, worker_mib=WORKER_MIB
+        ) as granted,
+    ):
+        guard()
+        yield granted["workers"], guard
+
+
+def sweep(opts):
+    """Check every policy before starting the first. Never truncate or repair a completed run."""
+    spec = freeze.load(opts.bundle, opts.xml)
+    candidates = [(root, *replay.candidate(root, spec)) for root in opts.runs]
+    candidates.sort(key=lambda v: (v[2]["seed"], v[2]["method"]))
+    opts.out.mkdir(mode=0o700, parents=True, exist_ok=True)
+    opts.pool.mkdir(mode=0o700, parents=True, exist_ok=True)
+    cohort = enroll(opts.out, spec["manifest_sha256"], [v[2] for v in candidates])
+    if opts.seeds and not set(opts.seeds) <= {v[2]["seed"] for v in candidates}:
+        raise ValueError("Seed not enrolled")
+    completed = []
+    for root, path, row in candidates:
+        if opts.seeds and row["seed"] not in opts.seeds:
+            continue
+        dest = opts.out / label(row)
+        if dest.exists():
+            result, _ = replay.audit(opts.bundle, spec, dest)
+            if result["inputs"]["policy"] != row:
+                raise ValueError("Published terrain run belongs to another policy")
+        else:
+            identity = [spec["manifest_sha256"], row["policy_sha256"]]
+            with resources(opts, root, identity) as (workers, guard):
+                result = replay.run(opts.bundle, spec, opts.xml, path, row, dest, workers, guard)
+        completed.append(
+            {
+                "policy": label(row),
+                "count": result["count"],
+                "resumed": result["resumed"],
+                "trace_sha256": result["trace_sha256"],
+                "steps": result["steps"],
+            }
+        )
+    return {"diagnostic_only": True, "cohort_sha256": cohort["cohort_sha256"], "replays": completed}

@@ -12,6 +12,7 @@ from .report import release
 from .robots import ROBOTS
 from .score import STAGES, score_run
 from .sim import PROFILES
+from .terrain import cli as terrain
 from .train import METHODS, train
 
 MN = Path("external/MimicNow")
@@ -68,6 +69,7 @@ def main():
     storage.configure(sub)
     tracker.configure(sub, xml)
     benchmark.configure(sub, xml)
+    terrain.configure(sub, xml)
     c = sub.add_parser("verify-results", help="Check a public benchmarks directory without private replays")
     c.add_argument("directory", type=Path)
     c = sub.add_parser("check-extension", help="Check that an expanded cohort preserves previous results")
@@ -415,6 +417,8 @@ def main():
     a = p.parse_args()
     if a.cmd == "queue":
         result = replay_queue.queue(a)
+    elif a.cmd == "terrain":
+        result = terrain.run(a)
     elif a.cmd == "tracker":
         result = tracker.run(a)
     elif a.cmd == "verify-results":
