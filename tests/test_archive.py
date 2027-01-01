@@ -147,3 +147,41 @@ def test_compare_collection_requires_a_real_inventory_when_requested(run, tmp_pa
     previous.write_text(json.dumps(expected))
     cli.main()
     assert json.loads(capsys.readouterr().out) == expected
+
+
+def test_storage_plan_limits_review_to_archived_timed_weights(run, tmp_path):
+    from argparse import Namespace
+
+    from mimicplayground import storage
+
+    src, dst = run
+    pool = tmp_path / "pool"
+    pool.mkdir()
+    args = Namespace(
+        operation="plan",
+        target=src,
+        archive=dst,
+        replay=None,
+        pool=pool,
+        managed=False,
+        scratch=[src],
+        persistent=[dst],
+        queue=[],
+    )
+    archive.publish(src, dst)
+    assert storage.inspect(args)["decision"] == "unknown"
+    args.managed = True
+    result = storage.inspect(args)
+    assert result["decision"] == "review" and result["read_only"]
+    assert result["review"] == ["weights/ckpt_000150.pt"]
+    assert not list(pool.iterdir())
+    from mimicplayground.disk_pool import claim
+
+    with claim(pool, [(dst, 1)], 0, [src]):
+        assert storage.inspect(args)["decision"] == "busy"
+    (dst / "eval").symlink_to(src / "eval")
+    assert storage.inspect(args)["decision"] == "busy"
+    (dst / "eval").unlink()
+    (dst / "train.log").write_text("damaged")
+    assert storage.inspect(args)["decision"] == "unknown"
+    assert (src / "weights/ckpt_000150.pt").exists()

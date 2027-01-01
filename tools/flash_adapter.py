@@ -17,6 +17,7 @@ sys.path[:0] = [str(ROOT / "src"), str(REPO / "src"), str(REPO / "deploy")]
 
 import flashmimic_contract as contract
 
+from mimicplayground import shared_cache
 from mimicplayground.catalog import BONES
 from mimicplayground.data import library, sha
 from mimicplayground.g1 import JOINTS, Q0, SCALE
@@ -220,15 +221,48 @@ def file_id(path):
     return [stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
 
 
+def cache_identity(store, meta):
+    import mujoco
+    from flashmimic.data import kinematics
+    from flashmimic.engine import motion
+    from flashmimic.robots import G1
+
+    return {
+        "builder": sha(Path(__file__)),
+        "library": sha(store / "library.json"),
+        "states": meta["states_sha256"],
+        "model": sha(kinematics.bundled_robot_xml_path(G1)),
+        "joints": list(G1.joints),
+        "packing": sha(Path(motion.__file__)),
+        "fk": sha(Path(kinematics.__file__)),
+        "width": G1.ref_width,
+        "numpy": np.__version__,
+        "mujoco": mujoco.__version__,
+    }
+
+
 def prepare(store, *, smoke=False):
     """Build FlashMimic's 14-body, 240-column training table clip by clip."""
     from flashmimic.robots import G1
 
     meta, states = source(store, smoke)
-    cache = store / "flashmimic"
-    cache.mkdir()
+
+    def verify(stage):
+        receipt = json.loads((stage / "receipt.json").read_text())
+        if receipt["states"] != meta["states_sha256"] or receipt["reference"] != sha(stage / "reference.npy"):
+            raise ValueError("FlashMimic cache mismatch")
+
+    return shared_cache.build(
+        store / "flashmimic",
+        cache_identity(store, meta),
+        lambda stage: _prepare(stage, states, meta, G1.ref_width),
+        verify,
+    )
+
+
+def _prepare(cache, states, meta, width):
     target = cache / "reference.npy"
-    rows = np.lib.format.open_memmap(target, "w+", np.float32, (len(states), G1.ref_width))
+    rows = np.lib.format.open_memmap(target, "w+", np.float32, (len(states), width))
     fill(rows, states, meta["motions"])
     rows.flush()
     del rows
@@ -266,6 +300,8 @@ def assets(store, *, smoke=False):
     # The outer observer already validated states.npy before starting its clock.
     meta, states = source(store, smoke, verify=False)
     cache = store / "flashmimic"
+    if (cache / shared_cache.INDEX).exists():
+        shared_cache.check(cache, cache_identity(store, meta))
     path = cache / "reference.npy"
     receipt = json.loads((cache / "receipt.json").read_text())
     # The private cache is sealed by prepare. Recheck its content if copied or modified.
@@ -340,7 +376,8 @@ def train(args):
             loss = smoke(args.store, args.out / "ckpt_000001.pt", args.seed, args.method)
             log.writerow([1, 0, loss, 1 / (time.monotonic() - started)])
         else:
-            run_flashsac(args, log, stream, started)
+            with shared_cache.reader(args.store / "flashmimic"):
+                run_flashsac(args, log, stream, started)
 
 
 def main():

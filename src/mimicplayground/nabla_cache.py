@@ -8,6 +8,7 @@ from pathlib import Path
 import mujoco as mj
 import numpy as np
 
+from . import g1, nabla, shared_cache
 from .data import CLIPS, FRAMES, library, sha
 from .g1 import JOINTS, TRACKED
 from .nabla import shards
@@ -79,7 +80,31 @@ def prepare(store, scene, cache, workers):
     clips = meta["motions"]
     if len(clips) != CLIPS or meta["num_frames"] != FRAMES:
         raise ValueError("NablaMimic requires the BONES-129514 store")
-    cache.mkdir(parents=True, exist_ok=False)
+    import hashlib
+
+    model = mj.MjModel.from_xml_path(str(scene))
+    buf = np.empty(mj.mj_sizeModel(model), dtype=np.uint8)
+    mj.mj_saveModel(model, None, buf)
+    identity = {
+        "builder": sha(__file__),
+        "layout": sha(nabla.__file__),
+        "g1": sha(g1.__file__),
+        "model": hashlib.sha256(buf).hexdigest(),
+        "library": sha(store / "library.json"),
+        "states": meta["states_sha256"],
+        "mujoco": mj.__version__,
+        "numpy": np.__version__,
+    }
+    return shared_cache.build(
+        cache,
+        identity,
+        lambda stage: _prepare(store, scene, stage, workers, meta),
+        lambda stage: nabla.validate_cache(store, stage),
+    )
+
+
+def _prepare(store, scene, cache, workers, meta):
+    clips = meta["motions"]
     jobs = [(scene, store, cache / f"{s}.npz", items) for s, items in shards(clips)]
     index, hashes = {}, {}
     with multiprocessing.get_context("spawn").Pool(workers) as pool:

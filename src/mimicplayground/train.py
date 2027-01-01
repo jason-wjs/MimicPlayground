@@ -418,9 +418,15 @@ def train(args, *, native_nabla=False):
     if interval is not None:
         info["gpu_sample_interval_s"] = interval
         info["execution_sha256"] = sha(execution.__file__)
+    from contextlib import nullcontext
+
+    from .shared_cache import reader
+
+    lease = reader(cache or store / "nabla") if args.method == "nablamimic" and not smoke else nullcontext()
     save(out / "run.json", info)
     try:
         with (
+            lease,
             execution.reserve(
                 gpu_id,
                 budget,

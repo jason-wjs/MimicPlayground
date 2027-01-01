@@ -208,7 +208,8 @@ def test_cache_rejects_mutation_even_at_same_size(tmp_path):
 def test_verified_cache_does_not_hash_the_motion_table_twice(tmp_path, monkeypatch):
     store = tmp_path / "data"
     data.smoke_store(store)
-    flash.prepare(store, smoke=True)
+    assert flash.prepare(store, smoke=True)
+    assert not flash.prepare(store, smoke=True)
     paths = []
     real = flash.sha
 

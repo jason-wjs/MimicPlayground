@@ -5,18 +5,27 @@ import stat
 from collections import Counter
 from pathlib import Path
 
-from . import replay_queue
+from . import disk_pool, replay_queue
 
 
 def configure(sub):
-    parser = sub.add_parser(
-        "storage", help="Inspect private storage and replay references without changing files"
-    )
+    parser = sub.add_parser("storage", help="Inspect private storage or reserve space for a command")
     operations = parser.add_subparsers(dest="operation", required=True)
     status = operations.add_parser("status", help="Count allocated file bytes and flag unsafe archive links")
     why = operations.add_parser("why", help="List symbolic links and unfinished jobs referring to a path")
     why.add_argument("target", type=Path)
-    for p in (status, why):
+    disk_pool.configure(operations)
+    plan = operations.add_parser("plan", help="Review scratch checkpoint duplicates, never remove files")
+    plan.add_argument("target", type=Path, help="One completed scratch run")
+    plan.add_argument("--archive", type=Path, required=True, help="Matching training archive")
+    plan.add_argument("--replay", type=Path, help="Matching replay snapshot under a durable root")
+    plan.add_argument("--pool", type=Path, required=True)
+    plan.add_argument(
+        "--managed",
+        action="store_true",
+        help="All readers cooperate on this host and all queues and roots are declared",
+    )
+    for p in (status, why, plan):
         p.add_argument(
             "--scratch", action="append", type=Path, default=[], help="Local run or cache directory"
         )
@@ -102,9 +111,11 @@ def _queue_references(queues, focus):
 
 
 def inspect(args):
+    if args.operation in ("reserve", "capacity"):
+        return disk_pool.run(args)
     roots = _roots(args)
     focus = ()
-    if args.operation == "why":
+    if args.operation in ("why", "plan"):
         focus = _aliases(args.target)
     queues = list(dict.fromkeys(q.resolve(strict=True) for q in args.queue))
     checked, pending, jobs = _queue_references(queues, focus)
@@ -166,4 +177,79 @@ def inspect(args):
     }
     if focus:
         result["references"] = {"target": str(focus[0]), "links": links, "jobs": jobs}
+    if args.operation == "plan":
+        result.update(_plan(args, roots, result))
     return result
+
+
+def _plan(args, roots, inventory):
+    """Only explicit ledger weights can enter manual review, never a run directory."""
+    from . import archive, replay_archive
+    from .compare import read
+    from .data import sha
+
+    src = args.target.resolve(strict=True)
+    refs = inventory["references"]
+    result = {"decision": "unknown", "review": [], "training_archive": str(args.archive)}
+
+    def within(path, role):
+        absolute = path.absolute()
+        return absolute == path.resolve(strict=True) and any(
+            kind == role and absolute.is_relative_to(root) for root, kind in roots.items()
+        )
+
+    if not within(args.target, "scratch"):
+        return result | {"decision": "retain", "reason": "Target is not an explicit plain scratch run"}
+    slots = disk_pool.active(args.pool)
+    holders = [r for r in slots if any(_overlap(src, Path(p)) for p in r["paths"])]
+    if holders or refs["links"] or refs["jobs"]:
+        return result | {
+            "decision": "busy",
+            "holders": holders,
+            "reason": "Queue, link or reservation references the run",
+        }
+    if not args.managed or inventory["issues"]["counts"]:
+        return result | {"reason": "Unknown readers or unsafe archive links"}
+    try:
+        if not within(args.archive, "persistent"):
+            raise ValueError("Expected an independent durable training archive")
+        ledger = read(src / "checkpoints.json")
+        if not isinstance(ledger, list) or any(
+            not isinstance(row, dict)
+            or not isinstance(row.get("file"), str)
+            or not archive.CKPT.fullmatch(row["file"])
+            for row in ledger
+        ):
+            raise ValueError("Expected a timed checkpoint ledger")
+        paths = [src / "weights" / row["file"] for row in ledger]
+
+        def stamps():
+            return [(s.st_dev, s.st_ino, s.st_ctime_ns, s.st_nlink) for s in (p.lstat() for p in paths)]
+
+        before = stamps()
+        manifest = archive._inventory(src)
+        result["training"] = archive.verify(args.archive, expected=manifest)
+        result["run_sha256"] = manifest["files"]["run.json"]["sha256"]
+        if args.replay:
+            if not within(args.replay, "persistent"):
+                raise ValueError("Expected a durable replay archive")
+            anchor = next(root for root in roots if args.replay.absolute().is_relative_to(root))
+            result["replay"] = replay_archive.verify(args.replay, link_root=anchor)
+            for name in ("run.json", "checkpoints.json"):
+                if sha(args.replay / name) != manifest["files"][name]["sha256"]:
+                    raise ValueError("Replay belongs to a different run")
+        if (
+            read(src / "checkpoints.json") != ledger
+            or sha(src / "checkpoints.json") != manifest["files"]["checkpoints.json"]["sha256"]
+            or before != stamps()
+        ):
+            raise ValueError("Training files changed during verification")
+        if any(stamp[3] != 1 for stamp in before):
+            raise ValueError("Hard-linked checkpoints require separate review")
+    except (ValueError, OSError, KeyError, TypeError, RuntimeError) as exc:
+        return result | {"reason": str(exc)}
+    return result | {
+        "decision": "review",
+        "review": [str(p.relative_to(src)) for p in paths],
+        "reason": "Matching timed weights only. Recheck all readers before manual action.",
+    }
