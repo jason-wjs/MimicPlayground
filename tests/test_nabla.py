@@ -304,3 +304,18 @@ def test_capture_tenth_decision_uses_historical_raw_actions(monkeypatch):
     np.testing.assert_allclose(result["history"][:, 0, 64:93], 0)
     np.testing.assert_allclose(result["history"][:, 1:, 64:93], 0.1)
     assert result["robot"].shape == (8, 10, 3, 3)
+
+
+def test_nabla_cache_identity_includes_compiled_scene_dependencies(tmp_path):
+    (tmp_path / "library.json").write_text("{}")
+    scene = tmp_path / "scene.xml"
+    scene.write_text('<mujoco><worldbody><include file="objects.xml"/></worldbody></mujoco>')
+    part = tmp_path / "objects.xml"
+
+    def identity(radius):
+        part.write_text(f'<mujoco><geom type="sphere" size="{radius}"/></mujoco>')
+        return nabla_cache.cache_identity(tmp_path, scene, {"states_sha256": "a" * 64})
+
+    original = identity(0.5)
+    assert original == identity(0.5)
+    assert original["model"] != identity(0.6)["model"]
