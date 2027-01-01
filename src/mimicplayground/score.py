@@ -61,7 +61,7 @@ def policy_for(args, info, record):
                 cmd,
                 check=True,
                 stdout=sys.stderr,
-                env=(os.environ | {"CUDA_VISIBLE_DEVICES": ""}) if external else None,
+                env=os.environ | {"CUDA_VISIBLE_DEVICES": ""},
             )
             if external:
                 from .sim import Policy
@@ -277,6 +277,8 @@ def score_run(args):
     reused = 0
     stopped = 0
     for scored, record in enumerate(records, 1):
+        if (guard := getattr(args, "guard", None)) is not None:
+            guard()
         policy = policy_for(args, info, record)
         folder = _replay_folder(policy.parent, args.stage, prepared[0])
         if folder.exists():
@@ -294,7 +296,9 @@ def score_run(args):
             ):
                 raise ValueError("Cached replay and input hashes differ")
             if donor:
-                from .recovery import runtime
+                from .recovery import _copies, runtime
+
+                _copies(donor, args.run, record["file"])
 
                 expected = runtime(policy) | {
                     "check_sha256": sha(policy.with_suffix(".check.npz")),
@@ -302,7 +306,6 @@ def score_run(args):
                 }
                 if any(saved.get(k) != v for k, v in expected.items()):
                     raise ValueError("Different cached runtime or batch")
-                reused += len(profiles)
             if donor or fast or getattr(args, "verify_cached", getattr(args, "resume", False)):
                 _, rows = replay(folder)
                 if (
@@ -321,7 +324,9 @@ def score_run(args):
             from .recovery import _publish, reuse_complete
 
             size = min(batch, (len(prepared[1]) + workers - 1) // workers)
-            src, audit = reuse_complete(donor, args.run, record["file"], args.stage, prepared, args.xml, size)
+            src, audit = reuse_complete(
+                donor, args.run, record["file"], args.stage, prepared, args.xml, size, resume=resume
+            )
             if audit["stage"] == args.stage:
                 _publish(src, folder, audit)
                 reused += len(profiles)

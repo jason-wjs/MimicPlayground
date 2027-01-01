@@ -138,6 +138,9 @@ def sweep(model, policy, clips, profile, batches, repeats, *, kernel=None, buffe
 
 
 def benchmark(a):
+    full = getattr(a, "full", False)
+    if full and (not a.store or a.step_probe is None):
+        raise ValueError("--full requires --store and --step-probe")
     buffered = getattr(a, "buffered", False)
     if buffered and a.step_probe is None:
         raise ValueError("--buffered requires --step-probe")
@@ -149,11 +152,14 @@ def benchmark(a):
         policy = Policy(a.policy)
         model = build_model(a.xml)
         if a.store:
-            identity, bounds = selection(a.store, "dev", False)
+            split = "full" if full else "dev"
+            identity, bounds = selection(a.store, split, False)
             arr = np.load(a.store / "states.npy", mmap_mode="r", allow_pickle=False)
             bounds.sort(key=lambda x: x[1] - x[2])
             clips = [(i, arr[lo:hi], initial) for i, lo, hi, initial in bounds]
-            key = {"selection": "dev", "protocol": identity["protocol"], "ids_sha256": identity["ids_sha256"]}
+            key = {"selection": split, "protocol": identity["protocol"], "ids_sha256": identity["ids_sha256"]}
+            if full:
+                key["inputs"] = identity
         else:
             clips = synthetic(a.synthetic)
             key = {"selection": "synthetic-v1"}
@@ -228,6 +234,7 @@ def configure(sub, default_xml):
         metavar="BATCH",
         help="Compile a diagnostic stepping loop and check it against the standard replay",
     )
+    p.add_argument("--full", action="store_true", help="Use the complete library for a paired step probe")
     p.add_argument("--buffered", action="store_true", help="Include ONNX output reuse with --step-probe")
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--profile", choices=PROFILES, default="nominal")

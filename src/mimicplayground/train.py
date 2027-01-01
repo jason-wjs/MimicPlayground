@@ -8,6 +8,7 @@ import platform
 import re
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 from statistics import median
@@ -15,7 +16,7 @@ from statistics import median
 import yaml
 
 from . import adapter as external
-from . import execution
+from . import disk_pool, execution
 from .adapter import METHODS
 from .catalog import BONES, FULL, for_store
 from .data import library, sha, smoke_store
@@ -177,6 +178,10 @@ def monitor(cmd, root, out, env, budget):
                     if path.name in seen or not CKPT.fullmatch(path.name):
                         continue
                     seen.add(path.name)
+                    try:
+                        disk_pool.check_floor()
+                    except OSError as exc:
+                        print(f"Disk warning during training: {exc}", file=sys.stderr, flush=True)
                     # The training adapters publish by atomic rename. Use the same
                     # durability boundary for each and count the filesystem latency.
                     with path.open("rb") as checkpoint:
@@ -434,6 +439,7 @@ def _train(args, leases, *, native_nabla):
         info["execution_sha256"] = sha(execution.__file__)
     save(out / "run.json", info)
     try:
+        disk_pool.check_floor()
         with (
             execution.reserve(
                 gpu_id,

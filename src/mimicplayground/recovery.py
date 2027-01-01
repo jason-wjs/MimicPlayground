@@ -187,16 +187,30 @@ def runtime(policy):
     }
 
 
-def reuse_complete(source, target, filename, stage, prepared, xml, size):
+def reuse_complete(source, target, filename, stage, prepared, xml, size, *, resume=False):
     """Adopt an intact copy, or supply a verified nominal input for the two stress conditions."""
     info, ck, a, b = _copies(source, target, filename)
     identity, bounds = prepared
-    if not os.path.lexists(a / stage) and stage == "final":
+    partial = b / f".{stage}.partial"
+    journal = None
+    if os.path.lexists(partial):
+        if resume and stage == "final" and not partial.is_symlink():
+            journal = read(partial / "inputs.json")
+        if not journal or set(journal["inputs"].get("reused_profiles", {})) != {"nominal"}:
+            raise ValueError("Target has a partial replay. Resume it or use recover-replay.")
         stage = "nominal"
-    elif os.path.lexists(b / f".{stage}.partial"):
-        raise ValueError("Target has a partial replay. Resume it or use recover-replay.")
+    elif not os.path.lexists(a / stage) and stage == "final":
+        stage = "nominal"
     src = a / stage
     digests = {name: sha(src / name) for name in FILES}
+    if journal:
+        prior = journal["inputs"]["reused_profiles"]["nominal"]
+        if (
+            prior["summary_sha256"] != digests["summary.json"]
+            or prior["clips_sha256"] != digests["clips.jsonl"]
+            or journal["size"] != size
+        ):
+            raise ValueError("Nominal replay or effective batch changed since interruption")
     summary = read(src / "summary.json")
     if summary.get("batch") != size or "latency" in summary:
         raise ValueError("Expected the same effective batch and a non-latency replay")
@@ -281,7 +295,9 @@ def reuse_plan(queues, workers):
             size = min(job["batch"], (len(prepared[1]) + workers - 1) // workers)
             for root in roots:
                 try:
-                    _, audit = reuse_complete(root, target, name, stage, prepared, Path(job["xml"]), size)
+                    _, audit = reuse_complete(
+                        root, target, name, stage, prepared, Path(job["xml"]), size, resume=True
+                    )
                 except (ValueError, KeyError, TypeError, OSError, RuntimeError) as exc:
                     if not row["reusable"]:
                         row["reason"] = str(exc)

@@ -631,6 +631,8 @@ def main():
             p.error("--reuse-nominal requires --stage final")
         if a.resume and a.stage == "latency":
             p.error("Latency cannot be resumed")
+        if a.certify and a.reuse_from:
+            p.error("--reuse-from cannot certify milestones")
         if a.certify and (a.stage != "nominal" or a.smoke):
             p.error("--certify requires --stage nominal and --store")
         if a.fail_fast and (a.certify != "100" or a.batch < 2):

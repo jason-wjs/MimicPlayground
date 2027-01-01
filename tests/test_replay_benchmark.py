@@ -137,3 +137,80 @@ def test_buffer_probe_only_runs_with_paired_reference(monkeypatch, tmp_path):
     )
     with pytest.raises(ValueError, match="step-probe"):
         cli.main()
+
+
+def test_full_probe_uses_the_whole_ordered_selection_and_stays_diagnostic(monkeypatch, tmp_path):
+    from argparse import Namespace
+
+    import numpy as np
+
+    args = Namespace(
+        full=True,
+        store=tmp_path,
+        step_probe=2,
+        buffered=False,
+        policy=tmp_path / "model.onnx",
+        xml=tmp_path / "model.xml",
+        cpu=min(os.sched_getaffinity(0)),
+        profile="nominal",
+        batches=None,
+        repeats=1,
+    )
+    args.policy.touch()
+    args.xml.touch()
+    np.save(tmp_path / "states.npy", np.zeros((8, 76)))
+
+    def select(store, split, raw):
+        assert split == "full"
+        return {"protocol": "example", "ids_sha256": "x", "states": "y"}, [(0, 0, 3, None), (1, 3, 8, None)]
+
+    monkeypatch.setattr(bench, "selection", select)
+    monkeypatch.setattr(bench, "Policy", lambda path: object())
+    monkeypatch.setattr(bench, "build_model", lambda path: None)
+    from mimicplayground import step_probe
+
+    monkeypatch.setattr(step_probe, "compile_kernel", lambda: object())
+
+    def rolls(model, policy, clips, profile):
+        assert [t[0] for t in clips] == [1, 0]
+        return {i: measure(len(x)) for i, x, _ in clips}
+
+    monkeypatch.setattr(bench, "rollouts", rolls)
+    output = bench.benchmark(args)
+    assert output["selection"] == "full" and output["diagnostic_only"] and output["clips"] == 2
+    assert output["inputs"]["states"] == "y"
+    args.store = None
+    with pytest.raises(ValueError, match="--full"):
+        bench.benchmark(args)
+
+
+def test_buffered_predict_uses_disjoint_slots_when_batches_shrink():
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    class Binding:
+        def clear_binding_inputs(self):
+            pass
+
+        def clear_binding_outputs(self):
+            pass
+
+        def bind_cpu_input(self, name, x):
+            self.value = x
+
+        def bind_ortvalue_output(self, name, out):
+            self.output = out
+
+        def run_with_iobinding(self, binding):
+            binding.output.update_inplace(self.value)
+
+    binding = Binding()
+    policy = SimpleNamespace(
+        outputs=["a"],
+        session=SimpleNamespace(io_binding=lambda: binding, run_with_iobinding=binding.run_with_iobinding),
+    )
+    predict = bench.buffered_predict(policy, 4)
+    first = predict({"history": np.ones((4, 29), np.float32)})[0]
+    last = predict({"history": np.zeros((2, 29), np.float32)})[0]
+    assert last.shape == (2, 29) and np.all(first == 1) and np.all(last == 0)

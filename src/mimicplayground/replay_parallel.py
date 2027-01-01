@@ -93,6 +93,10 @@ def _budget(options):
 
 
 def drain_independent(options, lock):
+    try:
+        queue._training_guard(options)
+    except queue.replay_pool.Busy:
+        return queue._serial(options)
     budget = _budget(options)
     minimum = getattr(options, "min_workers", 1)
     width = min(options.parallel_jobs, budget // minimum, options.limit or budget)
@@ -108,6 +112,10 @@ def drain_independent(options, lock):
             if options.limit:
                 slots = min(slots, options.limit - len(attempted))
             if slots and not blocked:
+                try:
+                    queue._training_guard(options)
+                except queue.replay_pool.Busy:
+                    return
                 ready = list(_ready(options, attempted, pending.values(), slots))
                 # One sample bounds the entire wave. Children cannot each spend the same spare CPUs.
                 sample = admission_sample(options) if ready else None

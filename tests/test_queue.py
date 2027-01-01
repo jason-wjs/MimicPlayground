@@ -601,5 +601,21 @@ def test_training_lock_pauses_then_resumes_a_drain(tmp_path, monkeypatch, capsys
     with lock.open("w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         assert drain()["state"] == "blocked" and not calls
+        from mimicplayground import replay_parallel
+
+        monkeypatch.setattr(replay_parallel, "_executor", lambda *a: pytest.fail("spawned while training"))
+        parallel = mplay(
+            monkeypatch,
+            capsys,
+            "run",
+            spool,
+            "--workers",
+            2,
+            "--parallel-jobs",
+            2,
+            "--yield-to-training",
+            lock,
+        )
+        assert parallel["jobs"][0]["state"] == "blocked" and not calls
     assert drain()["state"] == "blocked" and len(calls) == 1
     assert drain()["state"] == "done" and len(calls) == 2

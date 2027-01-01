@@ -361,6 +361,10 @@ def test_cross_run_reuse_never_overwrites_partial_work_or_replays_verified_profi
     opts.batch = 2
     result = score.score_run(opts)
     assert result["reused_profiles"] == len(score.STAGES[stage][1])
+    assert score.score_run(opts)["reused_profiles"] == 0
+    opts.reuse_from = src / "absent"
+    with pytest.raises(FileNotFoundError):
+        score.score_run(opts)
     for name in recovery.FILES:
         assert (out / name).read_bytes() == (full / name).read_bytes()
 
@@ -370,7 +374,7 @@ def test_reuse_nominal_only_runs_stress_conditions(copies, monkeypatch):
 
     from mimicplayground import score
 
-    args, full, _out, _journal, _ = copies
+    args, full, _out, journal, _ = copies
     src, dst, _name, stage, store, xml = args
     if stage == "final":
         full = full.rename(full.with_name("nominal"))
@@ -403,7 +407,25 @@ def test_reuse_nominal_only_runs_stress_conditions(copies, monkeypatch):
         return {"states": "a" * 64, "profiles": {"nominal": {"failed": 0}}}
 
     monkeypatch.setattr(score, "evaluate", evaluate)
+    if stage == "final":
+        opts.resume = False
+        with pytest.raises(ValueError, match="partial"):
+            score.score_run(opts)
+        opts.resume = True
+        with pytest.raises(ValueError, match="partial"):
+            score.score_run(opts)
+        manifest = journal.path / "inputs.json"
+        checkpoint = json.loads(manifest.read_bytes())
+        prior = {"summary_sha256": sha(full / "summary.json"), "clips_sha256": sha(full / "clips.jsonl")}
+        checkpoint["inputs"]["reused_profiles"] = {"nominal": prior}
+        save(manifest, checkpoint)
+        # A later complete donor must not override the resume journal's original selection.
+        full.with_name("final").mkdir()
     assert score.score_run(opts)["reused_profiles"] == 1
+    if stage == "final":
+        (full / "summary.json").write_bytes((full / "summary.json").read_bytes() + b" ")
+        with pytest.raises(ValueError, match="since interruption"):
+            score.score_run(opts)
 
 
 def test_queue_plan_finds_independent_completed_copy_without_writing(copies, monkeypatch, tmp_path):

@@ -8,7 +8,8 @@ from pathlib import Path
 
 from . import adapter, archive, boards, catalog, controller_check, replay_archive
 from .compare import RULES, read
-from .data import library, sha
+from .data import sha
+from .evaluate import selection
 
 
 def configure(sub, xml):
@@ -57,13 +58,10 @@ def check(a):
         "store_checked": False,
     }
     if getattr(a, "store", None):
-        meta = library(a.store)[0]
-        dataset = catalog.for_store(meta)
-        if dataset is not catalog.BONES:
+        inputs, _ = selection(a.store, "quick", False)
+        if inputs["protocol"] != catalog.BONES.protocol:
             raise ValueError("External preflight expects full BONES")
-        result.update(
-            store_checked=True, states=meta["states_sha256"], fixture_sha256=sha(a.store / "evaluation.npz")
-        )
+        result.update(store_checked=True, states=inputs["states"], fixture_sha256=inputs["fixture_sha256"])
         if flash:
             from . import shared_cache
 
@@ -91,6 +89,8 @@ def check(a):
 
 
 def candidate(roots, digest, snapshots=None, link_root=None):
+    if not roots or (link_root and not snapshots):
+        raise ValueError("Expected runs and a snapshot for any link root")
     if snapshots is not None and len(roots) != len(snapshots):
         raise ValueError("Supply one snapshot per run")
     versions = {}
@@ -106,6 +106,8 @@ def candidate(roots, digest, snapshots=None, link_root=None):
         if info["scope"] != catalog.BONES.scope or (family and family != (info["method"], info["recipe"])):
             raise ValueError("Expected one BONES method and recipe")
         family = info["method"], info["recipe"]
+        if family[0].startswith("flashmimic") and family[1] != "budget30":
+            raise ValueError("FlashMimic requires budget30")
         adapter.identify(info, versions)
         if info.get("external_adapter_sha256") != digest or info.get("adapter_contract_sha256") != sha(
             Path(adapter.__file__)
@@ -131,12 +133,15 @@ def candidate(roots, digest, snapshots=None, link_root=None):
             if snapshots:
                 snap = snapshots[i]
                 row["snapshot"] = replay_archive.verify(snap, link_root=link_root)
+                index = snap / replay_archive.INDEX
                 source, stamps = replay_archive._inventory(root, source=True)
                 if source["files"] != {
                     name: {"sha256": r["sha256"], "bytes": r["bytes"]}
-                    for name, r in read(snap / replay_archive.INDEX)["files"].items()
+                    for name, r in read(index)["files"].items()
                 }:
                     raise ValueError("Snapshot differs from candidate")
+                if sha(index) != row["snapshot"]["manifest_sha256"]:
+                    raise ValueError("Snapshot changed during verification")
                 replay_archive._stable(root, source, stamps)
         except (OSError, ValueError, KeyError, TypeError) as e:
             gaps.append(str(e))
@@ -150,17 +155,18 @@ def candidate(roots, digest, snapshots=None, link_root=None):
         "adapter_sha256": digest,
         "runs": runs,
         "missing_seeds": missing,
+        "supplied_runs_verified": False,
         "fixed_budget_verified": False,
         "snapshot_status": "not supplied" if not snapshots else "unverified",
     }
     if not any(row["gaps"] for row in runs):
-        if snapshots:
-            result["snapshot_status"] = "matched"
         try:
             values = list(boards.load_runs(roots, False))
             report = boards.boards(values)
             result.update(
-                fixed_budget_verified=True,
+                supplied_runs_verified=True,
+                fixed_budget_verified=not missing,
+                snapshot_status="matched" if snapshots else "not supplied",
                 fixed_budget=report["fixed_budget"],
                 milestones={str(r["seed"]): r["milestones"] for r in report["speedrun"]},
                 candidate_pareto_count=len(report["pareto"]),
@@ -194,6 +200,13 @@ def run(a):
         check=True,
         stdout=sys.stderr,
     )
+    info = read(root / "run.json")
+    if (
+        info["external_adapter_sha256"] != result["adapter_sha256"]
+        or info["commit"] != result["commit"]
+        or info["adapter_contract_sha256"] != result["contract_sha256"]
+    ):
+        raise ValueError("Adapter or upstream changed after preflight")
     report = subprocess.check_output(
         [*cli, "benchmark", root, "--xml", a.xml, "--workers", "1", *common], env=env
     )

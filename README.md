@@ -94,7 +94,7 @@ bash tools/upstreams.sh
 .venv/bin/pytest -q
 ```
 
-[Replay a public policy](docs/README.md#replay-a-public-policy) · [Train a controller](docs/running.md) · [Understand the metrics](docs/protocol.md) · [Publish results](docs/results.md)
+[Replay a public policy](docs/README.md#replay-a-public-policy) · [Train a controller](docs/running.md) · [Share a host](docs/sessions.md) · [Understand the metrics](docs/protocol.md) · [Publish results](docs/results.md)
 
 ## Scope and data
 

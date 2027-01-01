@@ -62,3 +62,41 @@ def test_candidate_gaps_and_mixed_identity(tmp_path):
     (root / "run.json").write_text(json.dumps(info))
     with pytest.raises(ValueError, match="seed"):
         tracker.candidate(roots, "b" * 64)
+
+
+def test_candidate_single_run_does_not_claim_the_formal_cohort(tmp_path, monkeypatch):
+    info = {
+        "method": "flashmimic-sprint-88",
+        "seed": 1,
+        "recipe": "official",
+        "commit": "a" * 40,
+        "external_adapter_sha256": "b" * 64,
+        "scope": catalog.BONES.scope,
+        "budget_s": 1800,
+        "adapter_contract_sha256": sha(Path(adapter.__file__)),
+    }
+    manifest = tmp_path / "run.json"
+    manifest.write_text(json.dumps(info))
+    with pytest.raises(ValueError, match="budget30"):
+        tracker.candidate([tmp_path], "b" * 64)
+    info["recipe"] = "budget30"
+    manifest.write_text(json.dumps(info))
+    monkeypatch.setattr(tracker.boards, "checkpoint_ledger", lambda *a: [{"file": "save"}])
+    monkeypatch.setattr(tracker.boards, "load_runs", lambda *a: [])
+    monkeypatch.setattr(
+        tracker.boards, "boards", lambda *a: {"fixed_budget": [{}], "speedrun": [], "pareto": []}
+    )
+    monkeypatch.setattr(tracker.archive, "audit", lambda *a: {})
+    for file in (
+        "export.json",
+        "policy.onnx",
+        "policy.check.npz",
+        "final/summary.json",
+        "latency/summary.json",
+    ):
+        p = tmp_path / "eval" / "save" / file
+        p.parent.mkdir(exist_ok=True, parents=True)
+        p.touch()
+    report = tracker.candidate([tmp_path], "b" * 64)
+    assert report["supplied_runs_verified"] and not report["fixed_budget_verified"]
+    assert report["missing_seeds"] == [2, 3] and report["snapshot_status"] == "not supplied"

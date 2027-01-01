@@ -6,7 +6,7 @@
 | Compare five trackers | [CPU and GPU results](https://jason-wjs.github.io/MimicPlayground/study.html) · [FlashMimic](../benchmarks/flashmimic_g1_v1/) · [Reproduce MJWarp](running.md#experimental-mjwarp-replay) |
 | Understand the scores | [Protocol](protocol.md) · [Read the charts](#reading-the-results) |
 | Try the evaluator | [CPU setup](../README.md#start-on-cpu) · [Replay a public policy](#replay-a-public-policy) |
-| Train on one H100 | [Reproduce a run](running.md) · [GPU runner](execution.md) · [CPU replay queue](queue.md) |
+| Train on one H100 | [Reproduce a run](running.md) · [GPU runner](execution.md) · [CPU replay queue](queue.md) · [Shared storage and replay](sessions.md) |
 | Benchmark a new method | [Adapter tutorial](adapters.md) · [Publish results](results.md) |
 | Study scaling | [Full-323K](full323k.md) · [Nine final policies](../benchmarks/full323k_official_g1_v1/) · [Cross-robot transfer](paired304k.md) · [Research recipes](research.md) |
 

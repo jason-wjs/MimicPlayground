@@ -260,3 +260,41 @@ four seconds before each 30-second mark to allow for logging and I/O. Check peak
 active clip count, save times, skip counts and replay parity in calibration
 before using seeds 1–3. The [H100 calibration](../benchmarks/flashmimic_g1_v1/)
 compares the three recipes on CPU and explains how we selected Sprint-88.
+
+## Preflight and candidate evidence
+
+Run these shortcuts from the checkout root with the example environment
+above. The static check compiles the script without executing it. It checks
+tracked upstream changes, the current commit, interpreter, XML and output
+location. Add `--store "$STORE"` for a full BONES input check. For
+FlashMimic this also checks the cached reference against its receipt.
+The trainer checks the compiled model and dependency identity at use.
+
+```bash
+mplay tracker check linear --repo . --python "$PY" --adapter examples/linear_adapter.py
+mplay tracker smoke linear --repo . --python "$PY" --adapter examples/linear_adapter.py \
+  --out runs/linear-integration
+```
+
+Smoke executes trusted code on synthetic motions with CUDA hidden. It
+trains, exports, checks CPU replay and the controller, then writes private
+training and replay snapshots. Use a fresh directory for each attempt.
+Use the normal training and benchmark commands for real results.
+
+```bash
+mplay tracker candidate "$S1" "$S2" "$S3" --adapter "$ORIGINAL_ADAPTER" \
+  --snapshots "$SNAP1" "$SNAP2" "$SNAP3" --link-root "$DURABLE"
+```
+
+Supply the original adapter bytes, even if the current implementation
+has changed. Use one method, upstream commit and recipe. Start with just
+one formal run to see missing seeds. Omit the snapshot options for an
+initial inventory. Keep calibration seed 0 separate. The diagnostic
+reports gaps, fixed-budget evidence and coverage milestones. The Pareto
+count concerns only the supplied runs. A fixed-budget score can coexist
+with missed motions or unresolved first-pass times.
+
+Before publishing, [check the expanded cohort](results.md#check-an-expanded-leaderboard),
+verify the private replay inventory and reproduce the report. Keep old
+receipts with their original cohorts. A new set of policies needs a new
+receipt. None of these tracker commands edits a published result.
