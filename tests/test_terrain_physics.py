@@ -122,3 +122,56 @@ def test_tangential_point_velocity_matches_independent_jacobian(flat):
     v = jac @ d.qvel
     expected = np.linalg.norm(v - (v @ normal) * normal)
     assert point_speed(m, d, body, point, normal) == pytest.approx(expected, abs=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("key", "toe", "height", "counts"),
+    [("down-2", 0.851, 0.30, False), ("up-2", 1.488, 0.30, False), ("boxes-2", 1.812, 0.12, True)],
+)
+def test_rounded_corner_contact_belongs_to_the_colliding_block(key, toe, height, counts):
+    from mimicplayground.terrain.metrics import TRACE
+
+    scene = SCENES[key]
+    rig = Course(build(XML, scene), scene)
+    x = next(examples())[1]
+    d = sim.Episode(rig.model, x, Q0, 0, "nominal").d
+    mj.mj_forward(rig.model, d)
+    edge = d.geom_xpos[rig.feet[2]].copy()
+    d.qpos[0] += toe - edge[0]
+    d.qpos[2] += height + 0.002 - edge[2]
+    mj.mj_forward(rig.model, d)
+    a = np.zeros(1, dtype=TRACE)
+    rig.contacts(d, a[0], d.geom_xpos[rig.feet])
+    assert a["force"].sum() > 20
+    assert a["obstacle"].sum() == pytest.approx(a["force"].sum() if counts else 0)
+
+
+def test_support_samples_match_the_force_solve_before_recomputing_kinematics(flat, monkeypatch):
+    from mimicplayground.terrain.physics import SOLE
+
+    x = next(examples())[1].copy()
+    x[:, 12] = 1.0
+    original = sim.Episode.step
+    snapshots = []
+
+    def record(self, t, *args):
+        stop = original(self, t, *args)
+        snapshots.append(self.feet[t].copy())
+        return stop
+
+    monkeypatch.setattr(sim.Episode, "step", record)
+    trace = simulate(flat, Actor(), (1, x, Q0))
+    positions = np.stack(snapshots).reshape(len(trace), 2, 4, 3)
+    loaded = trace["force"].sum(axis=-1) > 0
+    expected = (SOLE @ positions)[..., 2] - 0.005
+    assert loaded.any()
+    np.testing.assert_allclose(trace["gap"][loaded], expected[loaded], rtol=0, atol=1e-8)
+
+
+def test_downhill_spawn_off_the_approach_deck_is_rejected():
+    scene = SCENES["down-2"]
+    rig = Course(build(XML, scene), scene)
+    x = next(examples())[1].copy()
+    for xy in ((-4, 0), (0, 1.5)):
+        x[0, :2] = xy
+        assert rig.spawn(x[0], Q0) in {"approach", "airborne"}

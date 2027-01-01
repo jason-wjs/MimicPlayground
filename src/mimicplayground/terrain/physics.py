@@ -8,7 +8,7 @@ import numpy as np
 from .. import g1, sim
 from ..controller import G1Controller
 from .metrics import TRACE, termination
-from .scenes import EDGE, EXIT, TREAD, elevation
+from .scenes import EDGE, EXIT, elevation
 
 RADIUS = 0.005
 # Bilinear interpolation between the two heel and two toe sphere centres on each foot.
@@ -21,7 +21,7 @@ def point_speed(model, d, body, point, normal):
     """Rigid-body point velocity relative to a static surface at the force evaluation.
 
     cvel and subtree_com still describe that evaluation even after qvel has integrated
-    and Episode.step has updated the body (but not geom) transforms for pose errors.
+    and Episode.step has updated body and geom transforms for pose errors.
     """
     wx, wy, wz, vx, vy, vz = d.cvel[body]
     x, y, z = point - d.subtree_com[model.body_rootid[body]]
@@ -30,15 +30,6 @@ def point_speed(model, d, body, point, normal):
     vz += wx * y - wy * x
     vn = vx * normal[0] + vy * normal[1] + vz * normal[2]
     return math.sqrt(max(0.0, vx * vx + vy * vy + vz * vz - vn * vn))
-
-
-def _interaction(family, x):
-    if family in ("up", "down"):
-        # Require an intermediate tread. Landing on the final deck alone is insufficient.
-        return EDGE <= x < EDGE + 2 * TREAD
-    if family == "platform":
-        return x >= EDGE
-    return EDGE <= x < EXIT
 
 
 class Course:
@@ -61,6 +52,12 @@ class Course:
             raise ValueError("Expected the nominal G1 four-sphere feet and friction")
         self.slots = {int(g): divmod(i, 4) for i, g in enumerate(self.feet)}
         self.floor = model.geom("floor").id
+        count = len(scene.boxes) + int(bool(scene.grid))
+        if np.count_nonzero(model.geom_group == 5) != count:
+            raise ValueError("Collision geometry does not match the terrain course")
+        blocks = [model.geom(f"terrain-{i}").id for i in range(count)]
+        self.obstacles = {blocks[i] for i in scene.interaction_blocks}
+        self.landing = self.floor if scene.landing_block is None else blocks[scene.landing_block]
         self.ref = mj.MjData(model)
 
     def spawn(self, first, initial):
@@ -72,16 +69,22 @@ class Course:
         mj.mj_forward(self.model, d)
         if d.warning.number.any():
             raise ValueError("Invalid initial terrain state")
-        if any(c.dist < -1e-4 for c in d.contact):
+        deep = [c for c in d.contact if c.dist < -1e-4]
+        if any(0 in self.model.geom_bodyid[c.geom] for c in deep):
             return "penetration"
+        if deep:
+            return "self_penetration"
         centres = d.geom_xpos[self.feet]
         if centres[:, 0].max() + RADIUS >= EDGE:
             return "approach"
-        if centres[:, 2].min() - RADIUS - self.scene.start_z > 0.01:
+        levels = np.array([elevation(self.model, d, x, y) for x, y, _ in centres])
+        if not np.allclose(levels, self.scene.start_z, atol=1e-6, rtol=0):
+            return "approach"
+        if (centres[:, 2] - RADIUS - levels).min() > 0.01:
             return "airborne"
         return None
 
-    def contacts(self, d, row):
+    def contacts(self, d, row, feet_at_solve):
         m = self.model
         wrench = np.empty(6)
         for i, c in enumerate(d.contact):
@@ -108,9 +111,9 @@ class Course:
             x, z = point[0], point[2]
             if ground == self.floor:
                 z = m.geom_pos[self.floor, 2]
-            elif _interaction(self.scene.family, x):
+            elif ground in self.obstacles:
                 row["obstacle"][side] += f
-            if x >= EXIT and abs(z - self.scene.end_z) <= 0.01:
+            if ground == self.landing and x >= EXIT and abs(z - self.scene.end_z) <= 0.01:
                 row["landing"][side] += f
             row["force"][side, corner] += f
             row["height"][side] += z * f
@@ -121,7 +124,7 @@ class Course:
             if load <= 0:
                 continue
             row["height"][side] /= load
-            points = SOLE @ d.geom_xpos[self.feet[side * 4 : (side + 1) * 4]]
+            points = SOLE @ feet_at_solve[side * 4 : (side + 1) * 4]
             gaps = row["gap"][side]
             if self.scene.family == "flat":
                 gaps[:] = points[:, 2] - RADIUS - self.scene.start_z
@@ -151,7 +154,7 @@ def simulate(course, policy, clip):
         row["qpos"] = d.qpos
         row["ref"] = x[t + 1, [0, 1, 2, 11]]
         row["upright"] = ep.rot[t, 2, 2]
-        course.contacts(d, row)
+        course.contacts(d, row, ep.feet[t])
         support, stop = termination(row, support)
         if stop:
             break

@@ -57,8 +57,26 @@ class Scene:
         return "probe" if self.family in ("rough", "boxes") else "core"
 
     @property
+    def interaction_blocks(self):
+        # A rounded sphere can touch the edge from either side. Use the actual
+        # collider, never a projected X coordinate, to identify the tread.
+        return {"flat": (), "up": (0, 1), "down": (1, 2), "boxes": (0, 1)}.get(self.family, (0,))
+
+    @property
+    def landing_block(self):
+        return {"up": 2, "slope": 1, "platform": 0}.get(self.family)
+
+    @property
     def spec(self):
-        return dict(asdict(self), panel=self.panel, edge=EDGE, exit=EXIT, half_width=HALF_WIDTH)
+        return dict(
+            asdict(self),
+            panel=self.panel,
+            edge=EDGE,
+            exit=EXIT,
+            half_width=HALF_WIDTH,
+            interaction_blocks=self.interaction_blocks,
+            landing_block=self.landing_block,
+        )
 
     @property
     def digest(self):
@@ -92,7 +110,7 @@ def _courses():
     # A fixed relief at 24 cm pitch. Ridges are wider than the 17 cm G1 foot.
     grid = np.random.default_rng(42).integers(1, 10, (11, 5)) / 10.0
     grid[:, [0, -1]] = 0
-    grid[0, 2] = 1
+    grid[4, 2] = 1
     for level, h in enumerate((0.03, 0.07), 1):
         yield Scene("rough", level, relief=h, grid=tuple(map(tuple, grid.tolist())))
     for level, h in enumerate((0.04, 0.08), 1):
