@@ -8,7 +8,7 @@ from ..catalog import BONES
 from ..compare import read
 from ..data import sha
 from ..nominations import valid_digest
-from . import report
+from . import queue, report
 from .freeze import COUNT, PROTOCOL
 from .metrics import RULES
 from .scenes import SCENES, digest
@@ -119,10 +119,16 @@ def check_cells(cells, seeds, n):
         cell = cells[key]
         _require(cell["scenes"] == scenes and set(cell["methods"]) == set(report.METHODS), "method panel")
         common = cell["shared"]
+        counts = {s: cells[s]["shared"]["pairs"] for s in scenes}
+        qualified = sum(v >= report.MIN_SHARED for v in counts.values())
         _require(
-            0 <= common["motions"] <= n
-            and common["motions"] <= common["pairs"] <= common["motions"] * len(scenes)
-            and (common["means"] is None) == (common["motions"] < report.MIN_SHARED),
+            all(type(v) is int and 0 <= v <= n for v in counts.values())
+            and type(common["motions"]) is int
+            and max(counts.values()) <= common["motions"] <= min(n, common["pairs"])
+            and common["pairs"] == sum(counts.values())
+            and common["scene_pairs"] == counts
+            and common["qualified_scenes"] == qualified
+            and (common["means"] is None) == (qualified < len(scenes)),
             "shared denominator",
         )
         if common["means"] is not None:
@@ -134,7 +140,14 @@ def check_cells(cells, seeds, n):
                 ),
                 "shared pose error",
             )
-        _require(common["pairs"] == sum(cells[k]["shared"]["pairs"] for k in scenes), "shared rollup")
+            _require(
+                all(
+                    _equal(v, sum(cells[s]["shared"]["means"][m][k] for s in scenes) / len(scenes))
+                    for m, metrics in common["means"].items()
+                    for k, v in metrics.items()
+                ),
+                "shared scene means",
+            )
         for method, row in cell["methods"].items():
             flat = cells["flat"]["methods"][method]
             _cell(row, flat, seeds, n, len(scenes), key)
@@ -248,8 +261,7 @@ def check(data):
             identity = [p[k] for k in ("ledger_sha256", "run_sha256", "training_sha256", "interface")]
             h = p["policy_sha256"]
             _require(
-                0 < p["seconds"] <= int(time)
-                and (len(panels) == 1 or p["seconds"] > int(time) - 600)
+                queue.fresh_save(int(time), p["seconds"])
                 and h not in saves
                 and p["count"] == len(SCENES) * COUNT
                 and p["v1_flat_checks"] == COUNT

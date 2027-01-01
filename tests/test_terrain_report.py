@@ -74,6 +74,47 @@ def test_sparse_common_support_and_zero_load_have_no_synthetic_perfect_score():
     assert cell["methods"]["xmimic"]["slip_cm_s"] is None
 
 
+def test_pooled_union_cannot_unmask_underpowered_scene_means():
+    from mimicplayground.terrain.release import check_cells
+
+    sel, rows = measurements()
+    for row in rows["xmimic", 1]:
+        if row["scene"] == "up-2" and row["id"] > 11:
+            row.update(passed=False, reason="no_progress")
+    cells = report.summarize(sel, rows, [1])["cells"]
+    shared = cells["up"]["shared"]
+    assert shared["means"] is None and shared["motions"] == 22
+    assert shared["scene_pairs"] == {"up-1": 22, "up-2": 10}
+    assert cells["core"]["shared"]["means"] is None
+    check_cells(cells, [1], len(sel))
+    shared["means"] = cells["up-1"]["shared"]["means"]
+    with pytest.raises(ValueError, match="shared"):
+        check_cells(cells, [1], len(sel))
+
+
+def test_group_quality_weights_scene_levels_equally_and_verifies_contributions():
+    from mimicplayground.terrain.release import check_cells
+
+    sel, rows = measurements()
+    for row in rows["xmimic", 1]:
+        if row["scene"] == "up-2":
+            row["mpjpe_mm"] = 40
+            if row["id"] > 21:
+                row.update(passed=False, reason="no_progress")
+    cells = report.summarize(sel, rows, [1])["cells"]
+    shared = cells["up"]["shared"]
+    assert shared["means"]["xmimic"]["mpjpe_mm"] == 25
+    assert shared["scene_pairs"] == {"up-1": 22, "up-2": 20}
+    check_cells(cells, [1], len(sel))
+    shared["means"]["xmimic"]["mpjpe_mm"] = 24
+    with pytest.raises(ValueError, match="shared"):
+        check_cells(cells, [1], len(sel))
+    shared["means"]["xmimic"]["mpjpe_mm"] = 25
+    shared["scene_pairs"]["up-2"] += 1
+    with pytest.raises(ValueError, match="shared"):
+        check_cells(cells, [1], len(sel))
+
+
 def test_panel_demands_all_matched_methods_and_exact_scene_motion_pairs():
     sel, rows = measurements()
     with pytest.raises(ValueError, match="complete"):
@@ -113,6 +154,14 @@ def test_curve_rejects_other_training_runs_and_duplicate_saves():
         bad[1200][0][key] = value
         with pytest.raises(ValueError):
             report.check_slices(bad)
+    for group in rows.values():
+        p = group[0]
+        group.append(dict(p, seed=2, final_policy_sha256="last2", policy_sha256=p["policy_sha256"] + "2"))
+    rows[1200].reverse()
+    report.check_slices(rows)
+    rows[1200][0] = rows[1200][1]
+    with pytest.raises(ValueError):
+        report.check_slices(rows)
 
 
 def test_matched_changes_keep_both_directions_and_pair_clusters():

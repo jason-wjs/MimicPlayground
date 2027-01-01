@@ -12,7 +12,8 @@ from ..evaluate import save
 from . import freeze, replay, transaction
 from .scenes import digest
 
-WORKER_MIB = 1536
+# Leave room for the MuJoCo compiler cache and a second model during scene changes.
+WORKER_MIB = 2304
 RESERVE_MIB = 4096
 # One dense trace, one base64 journal, metadata and headroom. Recheck between dispatches.
 GROWTH_MIB = 1536
@@ -20,6 +21,11 @@ GROWTH_MIB = 1536
 
 def label(row):
     return f"{row['method']}-s{row['seed']}"
+
+
+def fresh_save(cutoff, seconds):
+    """A slice needs a new checkpoint observed during its own ten-minute window."""
+    return cutoff in (600, 1200, 1800) and cutoff - 600 < seconds <= cutoff
 
 
 def validate(rows):
@@ -41,11 +47,12 @@ def validate(rows):
             or v["seed"] not in (0, 1, 2, 3)
             or v["budget_s"] != 1800
             or v["recipe"] != "budget30"
-            or v["cutoff_s"] not in (600, 1200, 1800)
-            or not 0 < v["seconds"] <= v["cutoff_s"]
             or versions.setdefault(method, v["training"]) != v["training"]
         ):
             raise ValueError("Inconsistent training identities or budgets")
+        final = v["policy_sha256"] == v["final_policy_sha256"]
+        if not fresh_save(v["cutoff_s"], v["seconds"]) or final != (v["cutoff_s"] == 1800):
+            raise ValueError(f"Expected a distinct save in the last ten minutes for {label(v)}")
 
 
 def read_cohort(root, tag):
@@ -76,7 +83,7 @@ def resources(opts, root, identity):
     if opts.workers < 1 or opts.floor_mib < 0:
         raise ValueError("Use positive workers and a nonnegative disk floor")
     count = replay_queue.capacity(
-        replay_queue.limits(),
+        replay_queue.await_memory(RESERVE_MIB + WORKER_MIB, 15, options=opts),
         workers=opts.workers,
         reserve_cpus=2,
         reserve_mib=RESERVE_MIB,

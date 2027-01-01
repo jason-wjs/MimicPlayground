@@ -29,7 +29,7 @@ mplay terrain compare --bundle "$P/bundle" --sweeps "$P/sweep-1800" \
   --seeds 1 --out "$P/pilot"
 ```
 
-The pilot contains 11,520 primary trials including flat controls and 5,120 supplementary trials. The sweep driver checks eligibility, checkpoint and export hashes, parity inputs, the final BONES summary and the compiled models. It uses the last observed save at or before the time limit. All runs are enrolled in `cohort.json` even when `--seeds` restricts execution. A changed cohort requires a new output. Use seed 0 in a separate calibration cohort.
+The pilot contains 11,520 primary trials including flat controls and 5,120 supplementary trials. The sweep driver checks eligibility, checkpoint and export hashes, parity inputs, the final BONES summary and the compiled models. Use the last observed save at or before each time limit. It must fall within that limit's own ten-minute window, open on the left and closed on the right. A stale or reused final export fails admission. All runs are enrolled in `cohort.json` even when `--seeds` restricts execution. A changed cohort requires a new output. Use seed 0 in a separate calibration cohort.
 
 3. **Replicate and add time slices.** Keep the same inputs, including the run list. For the optional learning curves, use the last eligible 600 and 1,200 second saves of those same 1,800 second runs. The final flat summary identifies the run. It does not certify the earlier checkpoints.
 
@@ -114,11 +114,11 @@ Sliding uses contact-point tangential speed relative to static terrain at the pr
 
 Each method has paired counts for success on both, flat only, terrain only and neither. Net loss divides flat-only minus terrain-only by all matched trials. Conditional loss divides flat-only by all paired flat successes. Reuse the same 2,000 bootstrap draws of actor-suffix groups for every method, scene and seed. The percentile intervals describe variation over these proxies given the measured seeds and terrain instances.
 
-Compare pose errors on the intersection of successful flat and terrain trials across all included methods and seeds at each time cut. Suppress cross-method means below 20 distinct motion IDs. Local MPJPE includes the pelvis and 13 tracked links. Lower-body error uses six leg links. Upper-body error uses the torso and six arm links.
+Compare pose errors on the intersection of successful flat and terrain trials across all included methods and seeds at each time cut. Report the number of common motion IDs for each scene. The union over scenes only describes coverage. Suppress a group's cross-method means if any scene has fewer than 20 common motion IDs. Otherwise average within each scene and weight the scene means equally. Local MPJPE includes the pelvis and 13 tracked links. Lower-body error uses six leg links. Upper-body error uses the torso and six arm links.
 
 ## Storage and recovery
 
-Each policy writes about 482 MiB of private trace data plus a small trial table. Reserve 1,536 MiB of growth per running policy for the trace, temporary journal and metadata. The [shared CPU and disk pools](queue.md) coordinate jobs on one host. Use the same pool and limits for concurrent sweeps. Admission reserves 1,536 MiB per worker and keeps 4,096 MiB of memory headroom. The disk floor is an additional margin. Operating system pressure and unrelated writers can still halt work. Optional training locks and cgroup limits are available in `mplay terrain sweep --help`.
+Each policy writes about 482 MiB of private trace data plus a small trial table. Reserve 1,536 MiB of growth per running policy for the trace, temporary journal and metadata. The [shared CPU and disk pools](queue.md) coordinate jobs on one host. Use the same pool and limits for concurrent sweeps. Admission reserves 2,304 MiB per worker and keeps 4,096 MiB of memory headroom. The disk floor is an additional margin. Operating system pressure and unrelated writers can still halt work. Optional training locks and cgroup limits are available in `mplay terrain sweep --help`.
 
 Rerun the same sweep after interruption. The journal verifies and reuses completed groups of eight scalar trials. Worker count may change. A private staging directory limits partial output to one dense trace per policy. The completed directory appears atomically. A changed implementation, runtime, cohort or geometry requires fresh outputs. Keep the matching checkout and runtime for offline rescoring. Hashes detect accidental changes within trusted local storage.
 

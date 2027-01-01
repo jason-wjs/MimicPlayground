@@ -200,8 +200,8 @@ function render(){
   const v=c.methods[m],p=v.paired;
   return [fmt(v.passed)+' / '+fmt(v.n),'<b>'+pc(v.rate)+'</b>',band(v.interval),fmt(p.lost),fmt(p.gained),pp(p.net_loss),pc(p.drop_given_flat)];
  });
- $('common').textContent=fmt(shared.motions)+' shared motions · '+fmt(shared.pairs)+' scene pairs';
- $('quality').textContent='Pose means require a pass on this scene and on flat for every included method and seed. '+(shared.means?'All methods use the same comparisons.':'The sample is below '+panel.min_shared_motions+' distinct motions, so means are withheld.');
+ $('common').textContent=fmt(shared.motions)+' distinct motions · '+fmt(shared.pairs)+' pairs · '+shared.qualified_scenes+'/'+c.scenes.length+' scenes qualify';
+ $('quality').textContent='For each scene every method and seed must pass both flat and terrain on the same motion. '+(shared.means?'Pose errors weight scenes equally.':'Means are withheld when any scene has fewer than '+panel.min_shared_motions+' such motions.')+' Shared pairs by scene — '+Object.entries(shared.scene_pairs).map(([k,n])=>k+' ('+fmt(n)+')').join(', ')+'.';
  table('foot',['Support','Loaded stances','Slip cm/s','MPJPE mm','Lower mm','Upper mm','Joint MAE °'],m=>{
   const r=c.methods[m],q=shared.means?.[m];
   return [pc(r.support_rate),fmt(r.stances),dec(r.slip_cm_s),dec(q?.mpjpe_mm),dec(q?.lower_mm),dec(q?.upper_mm),dec(q?.joint_mae_deg)];

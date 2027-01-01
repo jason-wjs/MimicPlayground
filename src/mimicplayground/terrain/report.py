@@ -84,17 +84,25 @@ def _summary(rows, passed, flat, weights, seeds):
     }
 
 
-def _shared(rows, common):
-    # The mask is over (scene, motion). Require every seed of every method, plus flat.
-    count = int(common.sum())
-    motions = int(common.any(axis=0).sum())
+def _shared(rows, common, keys):
+    # A large union of motions must not hide a level without enough paired successes.
+    counts = dict(zip(keys, common.sum(axis=1).tolist(), strict=True))
+    qualified = sum(n >= MIN_SHARED for n in counts.values())
     means = None
-    if motions >= MIN_SHARED:
+    if qualified == len(keys):
         means = {}
         for method, values in zip(METHODS, rows, strict=True):
-            selected = values[:, common]
-            means[method] = {k: float(_column(selected, k).mean()) for k in QUALITY}
-    return {"motions": motions, "pairs": count, "means": means}
+            levels = [values[:, i, mask] for i, mask in enumerate(common)]
+            means[method] = {
+                k: float(np.mean([_column(level, k).mean() for level in levels])) for k in QUALITY
+            }
+    return {
+        "motions": int(common.any(axis=0).sum()),
+        "pairs": sum(counts.values()),
+        "scene_pairs": counts,
+        "qualified_scenes": qualified,
+        "means": means,
+    }
 
 
 def _matrix(selected, measurements, seeds):
@@ -129,7 +137,7 @@ def summarize(selected, measurements, seeds):
             "methods": {
                 m: _summary(rows[i], success[i], flat[i], weights, seeds) for i, m in enumerate(METHODS)
             },
-            "shared": _shared(rows, common),
+            "shared": _shared(rows, common, keys),
         }
     return {
         "seeds": seeds,
@@ -150,23 +158,24 @@ def check_slices(slices):
     """Each curve must follow exactly the same training run and successive timed saves."""
     if set(slices) not in ({1800}, {600, 1200, 1800}):
         raise ValueError("Use the final sweep or all three time slices")
-    fields = ("method", "seed", "training", "interface", "run_sha256", "ledger_sha256", "final_policy_sha256")
-    keys = sorted(slices)
-    for trajectory in zip(*(slices[k] for k in keys), strict=True):
-        final = trajectory[-1]
-        previous = 0
-        if final["policy_sha256"] != final["final_policy_sha256"] or len(
-            {r["policy_sha256"] for r in trajectory}
-        ) != len(keys):
-            raise ValueError("Duplicate or incorrect final policy in time slices")
-        for cutoff, row in zip(keys, trajectory, strict=True):
+    fields = ("training", "interface", "run_sha256", "ledger_sha256", "final_policy_sha256")
+    expected = {(p["method"], p["seed"]): p for p in slices[1800]}
+    seen = set()
+    for cutoff, policies in slices.items():
+        rows = {(p["method"], p["seed"]): p for p in policies}
+        if not rows or len(rows) != len(policies) or rows.keys() != expected.keys():
+            raise ValueError("Mismatched or duplicate methods and seeds in time slices")
+        for key, row in rows.items():
+            final = expected[key]
             if (
                 row["cutoff_s"] != cutoff
-                or not previous < row["seconds"] <= cutoff
+                or not queue.fresh_save(cutoff, row["seconds"])
+                or final["policy_sha256"] != final["final_policy_sha256"]
+                or row["policy_sha256"] in seen
                 or any(row[k] != final[k] for k in fields)
             ):
                 raise ValueError("Mismatched training identities or checkpoint times")
-            previous = cutoff
+            seen.add(row["policy_sha256"])
 
 
 def changes(selected, before, after):
