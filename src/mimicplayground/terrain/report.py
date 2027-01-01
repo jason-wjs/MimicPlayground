@@ -1,6 +1,7 @@
 """Matched, diagnostic-only terrain transfer. The flat v1 leaderboard has a different denominator."""
 
 from collections import Counter
+from itertools import combinations
 
 import numpy as np
 
@@ -11,6 +12,7 @@ from .freeze import PROTOCOL
 from .scenes import SCENES, digest
 
 METHODS = ("xmimic", "mimicnow", "partymimic", "nablamimic", "flashmimic-sprint-88")
+CONTRASTS = tuple(combinations(METHODS, 2))
 DRAWS = 2000
 MIN_SHARED = 20
 QUALITY = ("mpjpe_mm", "upper_mm", "lower_mm", "joint_mae_deg")
@@ -121,6 +123,32 @@ def outcomes(selected, measurements, seeds):
     return _column(_matrix(selected, measurements, seeds), "passed")
 
 
+def _contrasts(core, flat, weights, seeds):
+    """Paired differences for the primary eight scenes and the change in gap from flat."""
+    results = []
+    for left, right in CONTRASTS:
+        a, b = METHODS.index(left), METHODS.index(right)
+        delta = core[a].astype(float) - core[b]
+        transfer = delta - (flat[a].astype(float) - flat[b])
+        results.append(
+            {
+                "left": left,
+                "right": right,
+                "n": delta.size,
+                "left_only": int((delta > 0).sum()),
+                "right_only": int((delta < 0).sum()),
+                "difference": float(delta.mean()),
+                "interval": _interval(weights, delta),
+                "seed_differences": {
+                    str(k): float(values.mean()) for k, values in zip(seeds, delta, strict=True)
+                },
+                "change_from_flat": float(transfer.mean()),
+                "change_interval": _interval(weights, transfer),
+            }
+        )
+    return results
+
+
 def summarize(selected, measurements, seeds):
     data = _matrix(selected, measurements, seeds)
     passed = _column(data, "passed")
@@ -131,6 +159,8 @@ def summarize(selected, measurements, seeds):
         indices = [list(SCENES).index(k) for k in keys]
         rows = data[:, :, indices]
         success = passed[:, :, indices]
+        if group == "core":
+            comparisons = _contrasts(success, flat, weights, seeds)
         common = (success & flat).all(axis=(0, 1))
         cells[group] = {
             "scenes": keys,
@@ -150,6 +180,7 @@ def summarize(selected, measurements, seeds):
         * len(seeds),
         "bootstrap": {"unit": "actor_suffix_proxy", "draws": DRAWS, "seed": 42, "percentiles": [2.5, 97.5]},
         "min_shared_motions": MIN_SHARED,
+        "core_contrasts": comparisons,
         "cells": cells,
     }
 

@@ -114,6 +114,8 @@ Sliding uses contact-point tangential speed relative to static terrain at the pr
 
 Each method has paired counts for success on both, flat only, terrain only and neither. Net loss divides flat-only minus terrain-only by all matched trials. Conditional loss divides flat-only by all paired flat successes. Reuse the same 2,000 bootstrap draws of actor-suffix groups for every method, scene and seed. The percentile intervals describe variation over these proxies given the measured seeds and terrain instances.
 
+An exploratory comparison matches each pair of methods on the same seed index, scene and motion. Count passes exclusive to each method on the eight core scenes. Divide the difference by all matched attempts to get the pass-rate gap. Subtract the paired flat gap to describe how that gap changes on terrain. Resample each difference directly, keeping the flat control with all eight scenes. Seed indices identify repeats, with no assumption that different trainers consume the same random streams. The intervals are descriptive and unadjusted for multiple comparisons. They cannot identify a causal effect of training speed.
+
 Compare pose errors on the intersection of successful flat and terrain trials across all included methods and seeds at each time cut. Report the number of common motion IDs for each scene. The union over scenes only describes coverage. Suppress a group's cross-method means if any scene has fewer than 20 common motion IDs. Otherwise average within each scene and weight the scene means equally. Local MPJPE includes the pelvis and 13 tracked links. Lower-body error uses six leg links. Upper-body error uses the torso and six arm links.
 
 ## Storage and recovery

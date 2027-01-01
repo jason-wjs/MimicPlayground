@@ -98,6 +98,12 @@ MimicPlayground <span class="small">/ G1</span></div>
 <p>Intervals resample actor-suffix groups, keeping all selected seeds and terrain levels together. The training seeds and the terrain geometry are fixed.</p>
 </section>
 <section>
+<div class="flex"><h2>Paired differences on the eight core scenes</h2><label>Compare with <select id="baseline"></select></label></div>
+<p id="contrastNote"></p>
+<div class="scroll"><table id="contrasts"></table></div>
+<p>The change in gap subtracts the flat pass-rate difference from the core difference. Both intervals resample whole motion groups. These exploratory comparisons describe the measured seeds, without adjustment for multiple comparisons.</p>
+</section>
+<section>
 <div class="flex"><h2>Contact and pose quality</h2><span id="common" class="sub"></span></div>
 <p id="quality"></p>
 <div class="scroll"><table id="foot"></table></div>
@@ -137,13 +143,29 @@ for(const key of ['core','flat','probe',...columns.slice(2).flatMap(k=>[k,k+'-1'
  const opt=document.createElement('option');opt.value=key;opt.textContent=labels[key];$('course').appendChild(opt);
 }
 $('course').onchange=()=>{selected=$('course').value;render()};
+for(const m of methods){
+ const opt=document.createElement('option');opt.value=m;opt.textContent=names[m];$('baseline').appendChild(opt);
+}
+$('baseline').onchange=render;
 $('metric').onchange=render;
 $('trackerKey').innerHTML=methods.map((m,i)=>'<span>'+method(m,i)+'</span>').join('');
 $('failureKey').innerHTML=causes.map(([,reason,c])=>'<span>'+dot(c)+reason+'</span>').join('');
 $('source').textContent='CPU MuJoCo '+d.mujoco+' · G1 nominal · batch 1 · '+fmt(d.coverage.source_clips)+' BONES sources screened · '+fmt(d.coverage.reasons.eligible)+' eligible. FlashMimic uses Sprint-88. The windows come from the training library. This diagnostic has no official leaderboard status. Manifest '+d.manifest_sha256+'.';
-function table(id,headers,build){
+function table(id,headers,build,include=()=>true){
  $(id).innerHTML='<thead><tr>'+['Tracker',...headers].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+
- methods.map((m,i)=>'<tr><th scope="row">'+method(m,i)+'</th>'+build(m,i).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>';
+ methods.map((m,i)=>include(m)?'<tr><th scope="row">'+method(m,i)+'</th>'+build(m,i).map(v=>'<td>'+v+'</td>').join('')+'</tr>':'').join('')+'</tbody>';
+}
+function contrasts(panel){
+ const base=$('baseline').value;
+ $('contrastNote').textContent=cut/60+' min · Each row minus '+names[base]+' across '+fmt(panel.cells.core.methods[base].n)+' paired attempts. This table always uses the eight core scenes.';
+ table('contrasts',['Tracker only',names[base]+' only','Pass-rate gap','95% interval','Change in gap','95% interval'],m=>{
+  const r=panel.core_contrasts.find(v=>(v.left===m&&v.right===base)||(v.left===base&&v.right===m));
+  const sign=r.left===m?1:-1;
+  const ci=v=>band(sign===1?v:[-v[1],-v[0]],pp);
+  const only=[fmt(r.left_only),fmt(r.right_only)];
+  if(sign<0)only.reverse();
+  return [...only,'<b>'+pp(sign*r.difference)+'</b>',ci(r.interval),pp(sign*r.change_from_flat),ci(r.change_interval)];
+ },m=>m!==base);
 }
 function matrix(cells){
  const metric=$('metric').value;
@@ -190,7 +212,7 @@ function render(){
  $('course').value=selected;$('slice').textContent=cut/60+' min · '+d.seeds.length+' seed'+(d.seeds.length>1?'s':'');
  $('selection').textContent=labels[selected]+' · '+cut/60+' min';
  $('denominator').textContent=fmt(c.methods[methods[0]].n)+' trials per tracker';
- matrix(cells);chart(c);
+ matrix(cells);chart(c);contrasts(panel);
  $('failures').innerHTML=methods.map(m=>{
   const v=c.methods[m],f=v.failures;
   const bars=causes.map(([k,l,c])=>`<div style="background:${c};width:${100*(f[k]||0)/v.n}%" title="${l} · ${f[k]||0} / ${v.n}"></div>`).join('');

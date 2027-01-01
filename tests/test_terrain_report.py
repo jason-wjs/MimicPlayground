@@ -64,6 +64,48 @@ def test_paired_pilot_keeps_losses_regains_and_shared_quality_separate():
     assert data == report.summarize(sel, rows, [1])
 
 
+def test_core_contrasts_control_for_flat_and_keep_matched_discordances():
+    from mimicplayground.terrain.release import check_contrasts
+
+    sel, rows = measurements()
+    for r in rows["xmimic", 1]:
+        if r["scene"] == "flat" and r["id"] == 0:
+            r.update(passed=True, reason="pass")
+        if r["scene"] in ("down-1", "up-2") and r["id"] == 1:
+            r.update(passed=True, reason="pass")
+        if r["scene"] == "slope-2" and r["id"] == 0:
+            r.update(passed=False, reason="no_progress")
+    result = report.summarize(sel, rows, [1])
+    pair = result["core_contrasts"][0]
+    assert len(result["core_contrasts"]) == 10
+    assert (pair["left"], pair["right"]) == report.METHODS[:2]
+    assert pair["left_only"] == 2 and pair["right_only"] == 1 and pair["n"] == 192
+    assert pair["difference"] == pytest.approx(1 / 192)
+    assert pair["seed_differences"]["1"] == pytest.approx(1 / 192)
+    assert pair["change_from_flat"] == pytest.approx(1 / 192 - 1 / 24)
+    check_contrasts(result)
+    for k in ("left_only", "change_from_flat", "difference"):
+        tampered = deepcopy(result)
+        tampered["core_contrasts"][0][k] += 1
+        with pytest.raises(ValueError, match="contrast"):
+            check_contrasts(tampered)
+
+
+def test_contrasts_pair_by_seed_and_resample_only_motion_groups():
+    sel, rows = measurements()
+    for m in report.METHODS:
+        for s in (2, 3):
+            rows[m, s] = deepcopy(rows[m, 1])
+    for seed, passed in [(2, True), (3, False)]:
+        for m, value in [("xmimic", passed), ("mimicnow", not passed)]:
+            for r in rows[m, seed]:
+                r.update(passed=value, reason="pass" if value else "no_progress")
+    pair = report.summarize(sel, rows, [1, 2, 3])["core_contrasts"][0]
+    assert pair["left_only"] == pair["right_only"] == 192
+    assert pair["seed_differences"] == {"1": 0, "2": 1, "3": -1}
+    assert pair["interval"] == pair["change_interval"] == [0, 0]
+
+
 def test_sparse_common_support_and_zero_load_have_no_synthetic_perfect_score():
     sel, rows = measurements(8)
     for r in rows["xmimic", 1]:

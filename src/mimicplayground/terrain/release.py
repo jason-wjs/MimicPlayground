@@ -41,8 +41,8 @@ def _require(condition, message):
         raise ValueError(f"Invalid terrain report — {message}")
 
 
-def _interval(pair, low):
-    _require(len(pair) == 2 and low - 1e-12 <= pair[0] <= pair[1] <= 1 + 1e-12, "interval")
+def _interval(pair, low, high=1):
+    _require(len(pair) == 2 and low - 1e-12 <= pair[0] <= pair[1] <= high + 1e-12, "interval")
 
 
 def _equal(x, y):
@@ -170,6 +170,34 @@ def check_cells(cells, seeds, n):
             )
 
 
+def check_contrasts(panel):
+    rows = panel["core_contrasts"]
+    core = panel["cells"]["core"]["methods"]
+    flat = panel["cells"]["flat"]["methods"]
+    _require(len(rows) == len(report.CONTRASTS), "incomplete method contrasts")
+    for (a, b), row in zip(report.CONTRASTS, rows, strict=True):
+        left, right = row["left_only"], row["right_only"]
+        total = core[a]["n"]
+        diff = core[a]["rate"] - core[b]["rate"]
+        seeds = row["seed_differences"]
+        _require(
+            (row["left"], row["right"]) == (a, b)
+            and row["n"] == total
+            and type(left) is int
+            and type(right) is int
+            and 0 <= left <= min(core[a]["passed"], total - core[b]["passed"])
+            and 0 <= right <= min(core[b]["passed"], total - core[a]["passed"])
+            and left - right == core[a]["passed"] - core[b]["passed"]
+            and _equal(row["difference"], diff)
+            and _equal(row["change_from_flat"], diff - (flat[a]["rate"] - flat[b]["rate"]))
+            and seeds.keys() == core[a]["seed_rates"].keys()
+            and all(_equal(v, core[a]["seed_rates"][s] - core[b]["seed_rates"][s]) for s, v in seeds.items()),
+            "paired method contrast",
+        )
+        _interval(row["interval"], -1)
+        _interval(row["change_interval"], -2, 2)
+
+
 def _check_changes(data):
     panels = data["panels"]
     keys = {f"{a}-{b}" for a in panels for b in panels if int(a) < int(b)}
@@ -271,6 +299,7 @@ def check(data):
             )
             saves.add(h)
         check_cells(panel["cells"], seeds, COUNT)
+        check_contrasts(panel)
     _check_changes(data)
 
 
