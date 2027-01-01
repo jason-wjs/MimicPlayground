@@ -50,3 +50,12 @@ def test_offline_template_escapes_embedded_json():
     assert "</script><script>alert" not in page
     assert "https://" not in page
     assert 'type="range"' in page and "textContent" in page
+
+
+def test_dashboard_is_self_contained_and_preserves_method_order():
+    data = {"panels": {"1800": {"methods": ["xmimic", "mimicnow"]}}}
+    page = html("dashboard", data)
+    assert "__MPLAY_JSON__" not in page
+    assert "https://" not in page and "fetch(" not in page
+    assert "Pass rate" in page and "Support" in page and "Failure" in page
+    assert '"methods":["xmimic","mimicnow"]' in page

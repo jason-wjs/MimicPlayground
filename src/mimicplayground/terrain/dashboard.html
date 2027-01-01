@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blind terrain transfer · MimicPlayground</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f5f6f2;--ink:#192f39;--dim:#50636b;--edge:#d7dfdc;--accent:#00716a;--mint:#e0f3ea;--warm:#994512}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1192px;margin:auto;padding:28px 32px 50px}
+header,.flex,.opts,.keys{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #b9c7c3}
+.brand{font-size:18px;font-weight:740;display:flex;align-items:center;gap:9px;letter-spacing:-.5px}
+.label{font:600 11px/1.5 ui-monospace,monospace;letter-spacing:.075em;text-transform:uppercase;color:var(--dim)}
+.warn{background:#fae5ce;color:#7d401c;padding:5px 10px;border-radius:4px}
+h1,h2,h3,p{margin:0}h1{max-width:850px;font-size:clamp(29px,4.3vw,48px);line-height:1.12;letter-spacing:-.044em}
+h2{font-size:20px;letter-spacing:-.5px}h3{font-size:15px}p{color:var(--dim)}
+.intro{padding:30px 0 5px}.intro p{font-size:16px;margin-top:12px;max-width:875px}
+.stats{display:flex;gap:10px 42px;flex-wrap:wrap;margin:18px 0 23px}
+.stats b{font-size:24px;letter-spacing:-.8px}.stats span{display:block;color:var(--dim);font-size:13px}
+.opts{justify-content:flex-start;gap:12px 24px;margin:0 0 18px}
+.opts label,.segment{font-size:13px;font-weight:650;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+button,select{font:inherit;line-height:1.3;color:inherit;border:1px solid #c6d4d0;background:white;cursor:pointer;border-radius:7px;padding:8px 11px}
+button:focus-visible,select:focus-visible{outline:3px solid #2e7dd5;outline-offset:3px}
+button[aria-pressed="true"]{background:var(--ink);color:white;border-color:var(--ink)}
+section{padding:20px 22px 18px;background:white;border:1px solid var(--edge);border-radius:13px;margin:0 0 18px;min-width:0}
+section p{font-size:13px;margin:5px 0}
+label select{max-width:100%}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-size:14px}
+th{font-weight:600}thead th{color:var(--dim);font-size:12px;vertical-align:bottom}
+td,th{border-bottom:1px solid #e8eeeb;padding:10px 9px}
+tr>*:first-child{text-align:left;padding-left:0}tr>*:last-child{padding-right:0}tbody tr:last-child>*{border-bottom:none}
+.heat{border-spacing:5px;border-collapse:separate;font-size:14px}
+.heat td,.heat th{text-align:center;border:0;padding:0}
+.heat th:first-child{text-align:left}
+.heat button{width:100%;border:1px solid transparent;background:transparent;padding:8px 5px;border-radius:6px;min-width:68px}
+.heat td button{font-weight:650}
+.heat button:hover{outline:2px solid #185f92;outline-offset:-2px}
+.heat thead .focus{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.heat .selected{box-shadow:0 0 0 2px #193d50 inset}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.keys{justify-content:flex-start;font-size:12px;color:var(--dim);gap:6px 15px;margin:12px 0 6px}
+.small{font-size:12px;color:var(--dim);font-weight:400}.muted{color:var(--dim)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:18px}
+.track{width:100%;height:12px;border-radius:3px;background:#edf1ef;display:flex;overflow:hidden}
+.barline{display:grid;grid-template-columns:120px 1fr 52px;align-items:center;gap:9px;margin-top:12px;font-size:13px}
+.barline b{text-align:right}.good{color:var(--accent)}.loss{color:var(--warm)}
+#chart{display:block;width:100%;margin:6px 0 0;font-size:13px}
+.sub{background:var(--mint);color:#086057;border-radius:4px;display:inline-block;padding:4px 8px;font-size:12px;font-weight:650}
+footer{font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+code{font:12px ui-monospace,monospace}
+@media(max-width:940px){.split{display:block}main{padding:20px 16px}.heat button{min-width:64px}.stats{gap:12px 26px}}
+@media(max-width:560px){section{padding:15px 11px}main{padding:16px 10px}h2{font-size:18px}td,th{padding:9px 7px}.barline{grid-template-columns:104px 1fr 46px;gap:5px;font-size:12px}.stats{display:grid;grid-template-columns:1fr 1fr}.heat{border-spacing:4px}.heat button{font-size:12px}.heat tr>*:first-child{background:white;position:sticky;left:0;z-index:1}.brand{font-size:16px}}
+</style>
+<main>
+<header>
+<div class="brand">
+<svg width="30" height="28" viewBox="0 0 30 28" aria-hidden="true"><path d="M1 22h9v-7h9V8h10" stroke="#00716a" stroke-width="4" fill="none"/><circle cx="10" cy="6" r="4" fill="#dc783e"/></svg>
+MimicPlayground <span class="small">/ G1</span></div>
+<span class="label warn">Development study · Blind</span>
+</header>
+<div class="intro">
+<h1>How well does flat training transfer to uneven terrain?</h1>
+<p>Replay the same walking references on different surfaces. The controller sees its usual reference and proprioception. It receives no terrain map. Every reported pass must include a stable finish.</p>
+</div>
+<div class="stats" id="stats"></div>
+<div class="opts">
+<div class="segment" id="budgets">Time limit</div>
+<label>Course <select id="course" aria-label="Course"></select></label>
+<label>Measure <select id="metric"><option value="rate">Pass rate</option><option value="survived">Survived</option><option value="crossed">Reached gate</option><option value="mean_route_progress">Route progress</option><option value="support_rate">Sole support</option></select></label>
+</div>
+<section>
+<div class="flex"><h2 id="measure">Pass rate</h2><span class="sub" id="slice"></span></div>
+<p id="explain"></p>
+<div class="scroll"><table class="heat" id="matrix" aria-label="Five methods across paired courses"></table></div>
+<p>Each row uses the same windows. Select a column to inspect it below. Core averages both levels of slope, up, down and platform. Rough and boxes are additional probes. Flat appears once per window.</p>
+</section>
+<div class="flex" style="margin:23px 2px 10px"><h2 id="selection"></h2><span id="denominator" class="small"></span></div>
+<div class="split">
+<section>
+<h2 id="curveTitle">Pass rate by time limit</h2>
+<p id="curveNote"></p>
+<svg id="chart" viewBox="0 0 500 258" role="img" aria-label="Paired success rates and uncertainty intervals"></svg>
+<div class="keys" id="trackerKey"></div>
+</section>
+<section>
+<h2>What prevented a pass?</h2>
+<p>Failure reasons as a share of all trials. Grey shows passes.</p>
+<div id="failures"></div>
+<div class="keys" id="failureKey"></div>
+<p>Each failed trial has one primary reason. Stops use the relative-height or tilt guard. Other reasons cover the route, contact and finish requirements.</p>
+</section>
+</div>
+<section>
+<h2>Matched flat controls</h2>
+<p>Lost means the flat trial passed and the terrain trial failed. Gained means the reverse. Net loss uses all pairs. Conditional loss only uses flat passes.</p>
+<div class="scroll"><table id="pairs"></table></div>
+<p>Intervals resample actor-suffix groups, keeping all selected seeds and terrain levels together. The training seeds and the terrain geometry are fixed.</p>
+</section>
+<section>
+<div class="flex"><h2>Contact and pose quality</h2><span id="common" class="sub"></span></div>
+<p id="quality"></p>
+<div class="scroll"><table id="foot"></table></div>
+<p>Support uses the peak load in each stance and a 15-point geometric sole proxy. Slip is load-weighted contact-point speed. Contact diagnostics include failed trials up to their stops.</p>
+</section>
+<section id="timeSection">
+<h2>Changes between checkpoints</h2>
+<p>Each comparison follows the same training run. A gain adds a pass and a loss removes one. Worsening performance remains visible even when the net change is small.</p>
+<div class="scroll"><table id="deltas"></table></div>
+</section>
+<footer id="source"></footer>
+</main>
+<script>
+"use strict";
+const d=__MPLAY_JSON__;
+const $=id=>document.getElementById(id), times=Object.keys(d.panels).sort((a,b)=>a-b);
+const fixed=d.panels['1800'], methods=fixed.methods;
+const names={'xmimic':'XMimic','mimicnow':'MimicNow','partymimic':'PartyMimic','nablamimic':'NablaMimic','flashmimic-sprint-88':'FlashMimic'};
+const labels={flat:'Flat',core:'Core',slope:'Slope',up:'Up',down:'Down',platform:'Platform',rough:'Rough',boxes:'Boxes',probe:'Probes'};
+Object.assign(labels,{'slope-1':'Slope · 5°','slope-2':'Slope · 12°','up-1':'Up · 4 cm','up-2':'Up · 10 cm','down-1':'Down · 4 cm','down-2':'Down · 10 cm','platform-1':'Platform · 7.5 cm','platform-2':'Platform · 15 cm','rough-1':'Rough · 3 cm','rough-2':'Rough · 7 cm','boxes-1':'Boxes · 4 / 6 cm','boxes-2':'Boxes · 8 / 12 cm'});
+const columns=['flat','core','slope','up','down','platform','rough','boxes'];
+const colors=['#00776c','#3953a4','#c46b0b','#813c8e','#a1433b'];
+const causes=[['fall_before_goal','Stop before gate','#9e3a31'],['fall_after_goal','Stop after gate','#dc7851'],['body_contact','Body contact','#b28d10'],['off_route','Off route','#785491'],['no_progress','Short of goal','#446ca2'],['no_interaction','No loaded tread','#008787'],['unstable_finish','Unstable finish','#73a6bd'],['tracking','Tracking error','#725747']];
+const hints={rate:'Passed every route, contact, stability and tracking gate.',survived:'Completed the window without the height or tilt guard stopping replay.',crossed:'The pelvis reached x = 2.05 m at least once. This includes trials that fell after the gate.',mean_route_progress:'Final pelvis x divided by 2.05 m, clamped between zero and one.',support_rate:'At least 12 of 15 sole samples were within 1 cm of the surface at peak stance load.'};
+const fmt=n=>n.toLocaleString('en-US'), pc=x=>x==null?'—':(100*x).toFixed(1)+'%',pp=x=>(x>0?'+':'')+(x*100).toFixed(1)+' pp';
+const band=(v,fn=pc)=>v.map(fn).join(' to '), dec=n=>n==null?'—':n.toFixed(2);
+const dot=c=>`<span class="dot" style="background:${c}"></span>`;
+const method=(m,i)=>dot(colors[i])+names[m];
+const stats=[[fmt(d.trials),'Terrain study trials'],[fixed.motions,'Paired windows'],[d.seeds.length,'Seeds per tracker'],[Object.keys(d.scenes).length,'Scenes including flat']];
+$('stats').innerHTML=stats.map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('');
+let cut='1800',selected='core';
+for(const t of times){
+ const btn=document.createElement('button');btn.type='button';btn.textContent=t/60+' min';btn.dataset.time=t;
+ btn.onclick=()=>{cut=t;render()};$('budgets').appendChild(btn);
+}
+for(const key of ['core','flat','probe',...columns.slice(2).flatMap(k=>[k,k+'-1',k+'-2'])]){
+ const opt=document.createElement('option');opt.value=key;opt.textContent=labels[key];$('course').appendChild(opt);
+}
+$('course').onchange=()=>{selected=$('course').value;render()};
+$('metric').onchange=render;
+$('trackerKey').innerHTML=methods.map((m,i)=>'<span>'+method(m,i)+'</span>').join('');
+$('failureKey').innerHTML=causes.map(([,reason,c])=>'<span>'+dot(c)+reason+'</span>').join('');
+$('source').textContent='CPU MuJoCo '+d.mujoco+' · G1 nominal · batch 1 · '+fmt(d.coverage.source_clips)+' BONES sources screened · '+fmt(d.coverage.reasons.eligible)+' eligible. FlashMimic uses Sprint-88. The windows come from the training library. This diagnostic has no official leaderboard status. Manifest '+d.manifest_sha256+'.';
+function table(id,headers,build){
+ $(id).innerHTML='<thead><tr>'+['Tracker',...headers].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+
+ methods.map((m,i)=>'<tr><th scope="row">'+method(m,i)+'</th>'+build(m,i).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+function matrix(cells){
+ const metric=$('metric').value;
+ $('measure').textContent=$('metric').selectedOptions[0].textContent+' by course';
+ $('explain').textContent=hints[metric];
+ const focus=k=>selected===k||selected.startsWith(k+'-');
+ const button=(k,body,style='')=>`<button type="button" data-course="${k}" class="${focus(k)?'selected':''}" style="${style}">${body}</button>`;
+ const heads=columns.map(k=>button(k,labels[k]));
+ table('matrix',heads,m=>columns.map(k=>{
+  const cell=cells[k].methods[m], v=['crossed','survived'].includes(metric)?cell[metric]/cell.n:cell[metric];
+  const bg=v==null?'#eff0ee':`hsl(170,42%,${97-72*v}%)`,ink=v>.76?'#fff':'#102e36';
+  return button(k,pc(v),`color:${ink};background:${bg}`);
+ }));
+ for(const btn of $('matrix').querySelectorAll('button')){
+  btn.onclick=()=>{selected=btn.dataset.course;render()};
+ }
+}
+function chart(cell){
+ const x=i=>75+360*i/Math.max(1,times.length-1), y=v=>215-191*v;
+ const label=(x0,y0,s)=>`<text x="${x0}" y="${y0}" text-anchor="middle" fill="#455965">${s}</text>`;
+ const line=(x0,y0,x1,y1,c,w=1)=>`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${c}" stroke-width="${w}"/>`;
+ let out='';
+ $('curveTitle').textContent=times.length>1?'Pass rate by time limit':'Pass rate with 95% intervals';
+ $('curveNote').textContent=times.length>1?'Whiskers show the group bootstrap intervals. Select a time limit to update the tables.':'The same motion windows are paired across all five policies.';
+ for(let i=0;i<=4;i++)out+=line(51,y(i/4),477,y(i/4),'#dce4e2')+label(23,y(i/4)+4,i*25+'%');
+ const single=times.length===1;
+ if(!single)out+=times.map((t,i)=>label(x(i),244,t/60+' min')).join('');
+ methods.forEach((m,j)=>{
+  const color=colors[j];let points='';
+  times.forEach((t,i)=>{
+   const v=d.panels[t].cells[selected].methods[m],u=single?80+j*90:x(i)+(j-2)*8;
+   points+=u+','+y(v.rate)+' ';
+   out+=line(u,y(v.interval[0]),u,y(v.interval[1]),color,2.3);
+   if(single)out+=label(u,244,names[m].replace('Mimic','M.'));
+   out+=`<circle cx="${u}" cy="${y(v.rate)}" r="${t===cut?5.6:4}" fill="${color}" stroke="white" stroke-width="1.2"><title>${names[m]} · ${t/60} min · ${pc(v.rate)} · ${band(v.interval)}</title></circle>`;
+  });
+  if(!single)out=`<polyline points="${points}" stroke="${color}" fill="none" stroke-width="2.2"/>`+out;
+ });
+ $('chart').innerHTML=out;
+}
+function render(){
+ const panel=d.panels[cut],cells=panel.cells,c=cells[selected],shared=c.shared;
+ for(const el of $('budgets').querySelectorAll('button'))el.setAttribute('aria-pressed',el.dataset.time===cut);
+ $('course').value=selected;$('slice').textContent=cut/60+' min · '+d.seeds.length+' seed'+(d.seeds.length>1?'s':'');
+ $('selection').textContent=labels[selected]+' · '+cut/60+' min';
+ $('denominator').textContent=fmt(c.methods[methods[0]].n)+' trials per tracker';
+ matrix(cells);chart(c);
+ $('failures').innerHTML=methods.map(m=>{
+  const v=c.methods[m],f=v.failures;
+  const bars=causes.map(([k,l,c])=>`<div style="background:${c};width:${100*(f[k]||0)/v.n}%" title="${l} · ${f[k]||0} / ${v.n}"></div>`).join('');
+  return `<div class="barline"><span>${names[m]}</span><div class="track">${bars}</div><b>${pc(1-v.rate)}</b></div>`;
+ }).join('');
+ table('pairs',['Passes','Pass rate','95% interval','Lost','Gained','Net loss','Conditional loss'],m=>{
+  const v=c.methods[m],p=v.paired;
+  return [fmt(v.passed)+' / '+fmt(v.n),'<b>'+pc(v.rate)+'</b>',band(v.interval),fmt(p.lost),fmt(p.gained),pp(p.net_loss),pc(p.drop_given_flat)];
+ });
+ $('common').textContent=fmt(shared.motions)+' shared motions · '+fmt(shared.pairs)+' scene pairs';
+ $('quality').textContent='Pose means require a pass on this scene and on flat for every included method and seed. '+(shared.means?'All methods use the same comparisons.':'The sample is below '+panel.min_shared_motions+' distinct motions, so means are withheld.');
+ table('foot',['Support','Loaded stances','Slip cm/s','MPJPE mm','Lower mm','Upper mm','Joint MAE °'],m=>{
+  const r=c.methods[m],q=shared.means?.[m];
+  return [pc(r.support_rate),fmt(r.stances),dec(r.slip_cm_s),dec(q?.mpjpe_mm),dec(q?.lower_mm),dec(q?.upper_mm),dec(q?.joint_mae_deg)];
+ });
+ $('timeSection').hidden=times.length===1;
+ if(times.length>1){
+  const pairs=Object.keys(d.changes);
+  const titles=pairs.map(k=>k.split('-').map(t=>t/60).join(' → ')+' min');
+  table('deltas',titles.flatMap(t=>[t,'Gained / lost']),m=>pairs.flatMap(k=>{
+   const v=d.changes[k][selected][m];
+   return [`<span class="${v.change>=0?'good':'loss'}" title="${band(v.interval,pp)}">${pp(v.change)}</span>`,fmt(v.gained)+' / '+fmt(v.lost)];
+  }));
+ }
+}
+render();
+</script>
+</html>

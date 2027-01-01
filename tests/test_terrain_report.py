@@ -32,8 +32,8 @@ def measurements(n=24):
                         "wall_hit": False,
                         "supported": 1,
                         "stances": 2,
-                        "loaded_foot_frames": 4,
-                        "load_n_sum": 100,
+                        "loaded_foot_frames": 8,
+                        "load_n_sum": 200,
                         "slip_cm_s": 2,
                         "mpjpe_mm": j + 10 if passed and i > 0 else 9999,
                         "upper_mm": 12,
@@ -67,7 +67,7 @@ def test_paired_pilot_keeps_losses_regains_and_shared_quality_separate():
 def test_sparse_common_support_and_zero_load_have_no_synthetic_perfect_score():
     sel, rows = measurements(8)
     for r in rows["xmimic", 1]:
-        r.update(supported=0, stances=0, load_n_sum=0, slip_cm_s=None)
+        r.update(supported=0, stances=0, loaded_foot_frames=0, load_n_sum=0, slip_cm_s=None)
     cell = report.summarize(sel, rows, [1])["cells"]["down-2"]
     assert cell["shared"]["means"] is None
     assert cell["methods"]["xmimic"]["support_rate"] is None
@@ -126,3 +126,126 @@ def test_matched_changes_keep_both_directions_and_pair_clusters():
     assert delta["core"]["xmimic"]["lost"] == 8
     assert delta["core"]["xmimic"]["change"] == 0
     assert delta["flat"]["xmimic"]["lost"] == 0
+
+
+@pytest.mark.parametrize(
+    "field", ["passed", "net_loss", "drop_given_flat", "quality", "stance", "macro", "interval", "seed"]
+)
+def test_public_verifier_detects_inconsistent_denominators_and_paired_counts(field):
+    from mimicplayground.terrain.release import check_cells
+
+    sel, rows = measurements()
+    cells = report.summarize(sel, rows, [1])["cells"]
+    check_cells(cells, [1], len(sel))
+    c = cells["down-2"]
+    v = c["methods"]["xmimic"]
+    if field == "passed":
+        v["passed"] -= 1
+    if field in ("net_loss", "drop_given_flat"):
+        v["paired"][field] = 0.5
+    if field == "quality":
+        c["shared"]["pairs"] = 99
+    if field == "stance":
+        v["support_rate"] = 1.0
+    if field == "macro":
+        cells["core"]["methods"]["xmimic"]["wall_hits"] = 12
+    if field == "interval":
+        v["interval"] = [1.0, 0.1]
+    if field == "seed":
+        v["seed_rates"]["1"] = 0.01
+    with pytest.raises(ValueError):
+        check_cells(cells, [1], len(sel))
+
+
+def test_zero_paired_flat_passes_stay_undefined():
+    from mimicplayground.terrain.release import check_cells
+
+    sel, rows = measurements(8)
+    for r in rows["mimicnow", 1]:
+        if r["scene"] == "flat":
+            r.update(passed=False, reason="no_progress")
+    cells = report.summarize(sel, rows, [1])["cells"]
+    check_cells(cells, [1], len(sel))
+    assert cells["core"]["methods"]["mimicnow"]["paired"]["drop_given_flat"] is None
+
+
+def test_public_aggregate_can_be_verified_and_rendered_without_traces(tmp_path, monkeypatch):
+    from dataclasses import asdict
+
+    from mimicplayground.catalog import BONES
+    from mimicplayground.compare import read
+    from mimicplayground.evaluate import save
+    from mimicplayground.terrain import release
+    from mimicplayground.terrain.scenes import digest
+
+    sel, rows = measurements()
+    monkeypatch.setattr(release, "COUNT", len(sel))
+    total = len(SCENES) * len(sel)
+    policies = [
+        {
+            "method": m,
+            "seed": 1,
+            "seconds": 1790,
+            "policy_sha256": digest(m),
+            "final_policy_sha256": digest(m),
+            "ledger_sha256": digest(["ledger", m]),
+            "training": ["v1"],
+            "interface": "standard",
+            "run_sha256": digest(["run", m]),
+            "cutoff_s": 1800,
+            "checkpoint_sha256": digest(["ckpt", m]),
+            "check_sha256": digest(["check", m]),
+            "onnx_max_abs_error": 0,
+        }
+        for m in report.METHODS
+    ]
+    spec = {
+        "manifest_sha256": "1" * 64,
+        "selection_sha256": digest(sel),
+        "selection": sel,
+        "source": {"protocol": BONES.protocol, "scope": BONES.scope, "init": "p_init", "split": "full"},
+        "coverage": {
+            "flat_assigned": BONES.clips,
+            "source_clips": BONES.clips,
+            "reasons": {"eligible": BONES.clips},
+            "selected_groups": len(sel),
+            "compatible_groups": len(sel),
+            "selected_actors": len(sel) // 2,
+        },
+        "mujoco": "3.7.0",
+        "numpy": "2",
+        "xml_sha256": "2" * 64,
+        "rules": asdict(release.RULES),
+        "implementation": {},
+        "scenes": {
+            k: {"geometry": s.spec, "geometry_sha256": s.digest, "model_sha256": "3" * 64}
+            for k, s in SCENES.items()
+        },
+    }
+    monkeypatch.setattr(
+        report.queue, "read_cohort", lambda *_: {"policies": policies, "cohort_sha256": "4" * 64}
+    )
+
+    def audit(bundle, spec, folder):
+        policy = next(v for v in policies if report.queue.label(v) == folder.name)
+        return {
+            "inputs": {"policy": policy},
+            "trace_sha256": "5" * 64,
+            "trials_sha256": "6" * 64,
+            "count": total,
+            "steps": total * 150,
+            "v1_flat_checks": len(sel),
+        }, rows[policy["method"], 1]
+
+    monkeypatch.setattr(report.replay, "audit", audit)
+    result = tmp_path / "release"
+    report.compare(tmp_path, spec, [tmp_path], [1], result)
+    assert release.verify(result)["trials"] == len(policies) * total
+    release.dashboard(result, tmp_path / "offline.html")
+    assert (result / "index.html").read_bytes() == (tmp_path / "offline.html").read_bytes()
+    data = read(result / "summary.json")
+    assert "selection" not in data and "motions.npy" not in str(data)
+    data["diagnostic_only"] = False
+    save(result / "summary.json", data)
+    with pytest.raises(ValueError, match="protocol"):
+        release.verify(result)

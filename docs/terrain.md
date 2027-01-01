@@ -1,0 +1,129 @@
+# Blind transfer to uneven terrain
+
+Can a flat-ground G1 policy follow the same motion over steps, ramps and platforms? The terrain evaluator replays a flat reference in a different physical scene. The policy gets its usual proprioception and reference features. Only the evaluator can see the terrain.
+
+`g1-terrain-blind-dev-v1` is a development protocol. It uses training-library motions, hand-specified terrain instances and nominal dynamics. Its results describe transfer to these courses. They cannot establish unseen-motion generalization, hardware readiness or an official coverage milestone. The [flat protocol](protocol.md) still uses the full library.
+
+## Reproduce the experiment
+
+Use the [CPU installation](../README.md#start-on-cpu), the pinned G1 checkout and the [BONES store and evaluation fixture](running.md). The experiment needs private, completed Budget30 run directories. A run must have its training record, timed checkpoint ledger, ONNX exports with parity fixtures and the final full flat replay summary. No training framework, GPU or new training is needed for replay.
+
+1. **Freeze without reading policies.** Put outputs and the reservation pool on private local storage. The command reads the full store, checks its digest, writes an assignment for every source, and tests all 3,328 selected starts against the compiled collision models.
+
+```bash
+umask 077
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 CUDA_VISIBLE_DEVICES=
+P=runs/terrain
+mkdir -p "$P/pool"
+mplay terrain freeze --store runs/store/bones --out "$P/bundle"
+```
+
+2. **Enroll all runs before evaluating the first seed.** Supply one run directory per line in `runs/budget30-paths.txt`. For the matched comparison include XMimic, MimicNow, PartyMimic, NablaMimic and FlashMimic Sprint-88 with seeds 1, 2 and 3. A single eligible run also works for a private sweep and audit.
+
+```bash
+mapfile -t runs < runs/budget30-paths.txt
+common=(--bundle "$P/bundle" --runs "${runs[@]}" --workers 6
+        --pool "$P/pool" --pool-cpus 8 --pool-mib 16384 --floor-mib 65536)
+mplay terrain sweep "${common[@]}" --seeds 1 --out "$P/sweep-1800"
+mplay terrain compare --bundle "$P/bundle" --sweeps "$P/sweep-1800" \
+  --seeds 1 --out "$P/pilot"
+```
+
+The pilot contains 11,520 primary trials including flat controls and 5,120 supplementary trials. The sweep driver checks eligibility, checkpoint and export hashes, parity inputs, the final BONES summary and the compiled models. It uses the last observed save at or before the time limit. All runs are enrolled in `cohort.json` even when `--seeds` restricts execution. A changed cohort requires a new output. Use seed 0 in a separate calibration cohort.
+
+3. **Replicate and add time slices.** Keep the same inputs, including the run list. For the optional learning curves, use the last eligible 600 and 1,200 second saves of those same 1,800 second runs. The final flat summary identifies the run. It does not certify the earlier checkpoints.
+
+```bash
+mplay terrain sweep "${common[@]}" --seeds 2 3 --out "$P/sweep-1800"
+for t in 600 1200; do
+  mplay terrain sweep "${common[@]}" --cutoff-s "$t" --out "$P/sweep-$t"
+done
+mplay terrain compare --bundle "$P/bundle" \
+  --sweeps "$P/sweep-600" "$P/sweep-1200" "$P/sweep-1800" --out "$P/comparison"
+```
+
+To repeat only the final comparison, give `compare` just the 1,800 second sweep. It requires all five methods and either seed 1 or seeds 1 through 3. It checks bound inputs and recomputes the reported measurements from the private traces. The three-slice comparison also verifies that the ledger, run, policy interface and final policy match across cuts.
+
+Open `comparison/index.html` offline. With just the aggregate `summary.json` you can check arithmetic and regenerate the dashboard without any private motion data.
+
+```bash
+mplay terrain verify "$P/comparison"
+mplay terrain dashboard "$P/comparison" --out "$P/report-copy.html"
+```
+
+4. **Investigate a trial locally.** The inspector defaults to the first terrain failure whose paired flat control passed. If no such pair exists it uses the first failure. Add `--motion ID` for a specific selected motion, including a success.
+
+```bash
+run="$P/sweep-1800/xmimic-s1"
+mplay terrain audit --bundle "$P/bundle" --replay "$run"
+mplay terrain inspect --bundle "$P/bundle" --replay "$run" \
+  --scene up-2 --out "$P/up-2.html"
+```
+
+Open the private HTML file offline. Scrub the time bar or click the force plot. The side view uses forward kinematics from stored G1 joint states. The ground silhouette follows the course centreline. Look at the foot heights for lateral variation. The top view shows the corridor and the actual path against the reference.
+
+## Which motions qualify?
+
+The [selection code](../src/mimicplayground/terrain/freeze.py) checks the full 129,514-motion BONES store. Every source retains its full, original flat interval in `roster.jsonl`. Its terrain entry is either eligible for every course or carries the first reason it missed the following tests. A flat assignment is an inventory entry. Only selected windows get replayed here.
+
+- Start at frame zero and take at most 200 control steps (four seconds). Require at least 100 steps, 2.5 m net horizontal displacement and mean displacement speed at most 2.2 m/s.
+- Keep pelvis height between 0.57 and 1.00 m. Require the pelvis up-axis projection on world up to be at least 0.65 throughout and 0.70 over the last 15 frames.
+- Translate the horizontal origin to the start. Rotate position, orientation and both world velocity vectors to put net travel on +X. Leave reference height, joint angles and joint rates unchanged. Limit lateral deviation to 0.40 m and retreat from prior maximum X to 0.15 m. Require the tenth percentile of the forward-axis projection onto +X to be at least 0.60.
+- The reference must stay at or beyond 2.10 m for the last 15 frames. Check all rotation matrices against the scalar controller's tolerance.
+- Start with the existing `p_init` joint correction. Reject penetration deeper than 0.1 mm, recording self-contact separately. Require both foot footprints on the approach and a nearest sole gap at most 10 mm. Recheck all selected starts on every physical course. A bad start stops the freeze.
+
+Collapse mirror suffixes and numbered takes sharing an action stem and actor suffix. Pick a deterministic representative per group, divide the groups into four net-speed quartiles and take 64 per quartile, rotating among actor suffixes. The selected 256 windows do not depend on any policy output. Suffixes are proxies for related recordings. They cannot establish subject independence.
+
+## Collision courses
+
+[Scene definitions](../src/mimicplayground/terrain/scenes.py) use the original 29-DoF model, actuators and infinite floor. Each extra collider spans 2.4 m across the route. The first change is at x = 0.85 m. The exit is at 1.81 m. Raised decks extend to 20 m. The 4 s and 2.2 m/s caps bound net reference travel to 8.8 m.
+
+| Course | Level 1 | Level 2 | Required obstacle support |
+| --- | --- | --- | --- |
+| Flat | One paired control | Same control | No obstacle |
+| Slope | 5° | 12° | Inclined box over 0.96 m |
+| Up | Three 4 cm risers | Three 10 cm risers | Either intermediate tread, 32 cm deep |
+| Down | Three 4 cm drops | Three 10 cm drops | Either intermediate tread |
+| Platform | 7.5 cm step | 15 cm step | Raised platform |
+| Rough | 3 cm relief | 7 cm relief | Fixed 11 × 5 height field at 24 cm spacing |
+| Boxes | 4 and 6 cm | 8 and 12 cm | Either box, separated by 32 cm |
+
+The primary score averages the eight nonflat slope, stair and platform trials equally. This gives four equal family weights. Flat controls are paired once per window. Rough and boxes form a separate four-trial panel. Every geometry specification and compiled MuJoCo model has a digest.
+
+## From contacts to a pass
+
+The blind controller runs one policy stream per robot at 50 Hz with four 5 ms MuJoCo steps. It supports the standard, extra-pose and residual interfaces. The downhill start shifts the physical robot up by the deck height. The policy keeps the flat reference height, including the absolute height in NablaMimic's reference input. Model friction stays nominal. Every flat window also goes through the scalar v1 evaluator on the **same reoriented window**. Termination step and status must agree. Local MPJPE, joint error and horizontal position error must match within 1e-12 in their reported units.
+
+The [physics recorder](../src/mimicplayground/terrain/physics.py) samples the last force solve of each control interval, 5 ms before the pose sample. It uses the solver's contact pairs and normal force, excluding self-contact. A normal with upward component below 0.70 contributes to wall force. Each foot has four 5 mm collision spheres. At 20 N of support-facing normal force, a foot is loaded. The current height is the normal-force-weighted surface height across loaded feet. The last loaded height carries through flight. Only the actual collider ID can establish support on a tread.
+
+The [scorer](../src/mimicplayground/terrain/metrics.py) records separate outcomes. A pass requires all of the following.
+
+- Complete the entire window. Stop when pelvis height relative to support differs from the local reference by more than 0.25 m, or the difference in up-axis projection exceeds 0.80. Fall labels denote these guards. A solver warning aborts the replay.
+- Avoid 20 N of non-foot ground contact. Keep the pelvis within 0.65 m of the route centre at every control sample.
+- Reach x = 2.05 m and finish at or beyond 80% of the reference distance. A nonflat trial must load an obstacle with the same foot for at least three consecutive samples.
+- Stay beyond the target gate with up-axis projection at least 0.70 for the last 15 samples. One foot must carry at least 20 N on the exit surface beyond x = 1.81 m for three consecutive samples in that interval. This tests a stable moving finish. Stopping is optional.
+- Keep horizontal root path RMSE at or below 0.45 m.
+
+Primary failure reasons follow the order in the scorer. Terminal guards take precedence, split by whether the pelvis previously reached the gate. Other outcomes remain available separately. Route progress clamps final pelvis X divided by 2.05 m to [0, 1].
+
+### Foot support and tracking quality
+
+A stance is a continuous run of at least three loaded samples on one foot. At peak load, at least 12 of 15 bilinear sole samples must be within 1 cm of the collision surface to count as supported. This geometric proxy and its complement describe possible edge exposure. Real load is measured at the four collision spheres. A solid midsole would require a different robot model. Report the stance denominator alongside the fraction. With no stances, the fraction is undefined.
+
+Sliding uses contact-point tangential speed relative to static terrain at the pre-integration force solve. It is weighted by normal force over loaded foot samples. The flat leaderboard's foot-centre displacement proxy has different semantics.
+
+Each method has paired counts for success on both, flat only, terrain only and neither. Net loss divides flat-only minus terrain-only by all matched trials. Conditional loss divides flat-only by all paired flat successes. Reuse the same 2,000 bootstrap draws of actor-suffix groups for every method, scene and seed. The percentile intervals describe variation over these proxies given the measured seeds and terrain instances.
+
+Compare pose errors on the intersection of successful flat and terrain trials across all included methods and seeds at each time cut. Suppress cross-method means below 20 distinct motion IDs. Local MPJPE includes the pelvis and 13 tracked links. Lower-body error uses six leg links. Upper-body error uses the torso and six arm links.
+
+## Storage and recovery
+
+Each policy writes about 482 MiB of private trace data plus a small trial table. Reserve 1,536 MiB of growth per running policy for the trace, temporary journal and metadata. The [shared CPU and disk pools](queue.md) coordinate jobs on one host. Use the same pool and limits for concurrent sweeps. Admission reserves 1,536 MiB per worker and keeps 4,096 MiB of memory headroom. The disk floor is an additional margin. Operating system pressure and unrelated writers can still halt work. Optional training locks and cgroup limits are available in `mplay terrain sweep --help`.
+
+Rerun the same sweep after interruption. The journal verifies and reuses completed groups of eight scalar trials. Worker count may change. A private staging directory limits partial output to one dense trace per policy. The completed directory appears atomically. A changed implementation, runtime, cohort or geometry requires fresh outputs. Keep the matching checkout and runtime for offline rescoring. Hashes detect accidental changes within trusted local storage.
+
+Keep the frozen bundle, cohort, exports, ledgers and private replays together for reproduction. The inspector HTML also contains derived motion data. Share only reviewed aggregate results. The flat leaderboard and its v1 replay cache remain separate.
+
+## Extension boundary
+
+For a future perception experiment, keep these blind controls and freeze separate training, calibration and test terrain instances. Register the sensor frame, resolution, sampling period, delay, missing-data mask and noise seed with a new policy signature. Compare training on terrain while blind, adding a height map and enabling terrain gradients inside the same trainer. Time those changes independently and measure full-library flat retention. The current evaluator provides no height map to the policy and makes no disturbance-recovery or planned-contact claim.

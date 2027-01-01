@@ -232,6 +232,8 @@ def _panel(bundle, spec, root, seeds, cohort):
 
 
 def compare(bundle, spec, roots, seeds, out):
+    from . import release
+
     cohorts = [queue.read_cohort(root, spec["manifest_sha256"]) for root in roots]
     cutoffs = [c["policies"][0]["cutoff_s"] for c in cohorts]
     if len(set(cutoffs)) != len(cutoffs):
@@ -267,8 +269,10 @@ def compare(bundle, spec, roots, seeds, out):
             if a < b
         },
     }
+    release.check(summary)
     with publication(out, None, 1, 1) as (target, _):
         save(target / "summary.json", summary)
+        release.dashboard(target, target / "index.html")
     return {
         "diagnostic_only": True,
         "seeds": seeds,

@@ -1,0 +1,285 @@
+"""Check arithmetic in an aggregate terrain report without reading any private motion data."""
+
+import math
+from collections import Counter
+from dataclasses import asdict
+
+from ..catalog import BONES
+from ..compare import read
+from ..data import sha
+from ..nominations import valid_digest
+from . import report
+from .freeze import COUNT, PROTOCOL
+from .metrics import RULES
+from .scenes import SCENES, digest
+
+COUNTS = (
+    "passed",
+    "survived",
+    "crossed",
+    "stable",
+    "wall_hits",
+    "stances",
+    "supported",
+    "loaded_foot_frames",
+)
+PAIRS = ("both", "lost", "gained", "neither")
+FAILURES = {
+    "fall_after_goal",
+    "fall_before_goal",
+    "body_contact",
+    "off_route",
+    "no_progress",
+    "no_interaction",
+    "unstable_finish",
+    "tracking",
+}
+
+
+def _require(condition, message):
+    if not condition:
+        raise ValueError(f"Invalid terrain report — {message}")
+
+
+def _interval(pair, low):
+    _require(len(pair) == 2 and low - 1e-12 <= pair[0] <= pair[1] <= 1 + 1e-12, "interval")
+
+
+def _equal(x, y):
+    return (
+        x is None
+        and y is None
+        or (type(x) in (int, float) and type(y) in (int, float) and math.isclose(x, y, abs_tol=1e-12))
+    )
+
+
+def _cell(row, flat, seeds, n, levels, name):
+    total = n * levels * len(seeds)
+    yes = row["passed"]
+    counts = row["failures"]
+    _require(
+        row["n"] == total
+        and set(counts) <= FAILURES
+        and sum(counts.values()) + yes == total
+        and all(type(x) is int and x >= 0 for x in [*counts.values(), *(row[k] for k in COUNTS)])
+        and yes <= row["stable"] <= row["survived"] <= total
+        and row["stable"] <= row["crossed"] <= total
+        and row["wall_hits"] <= total
+        and 0 <= row["mean_route_progress"] <= 1
+        and _equal(row["rate"], yes / total),
+        "pass or failure totals",
+    )
+    _require(
+        (row["interacted"] is None if name == "flat" else yes <= row["interacted"] <= total),
+        "interaction count",
+    )
+    rates = row["seed_rates"]
+    _require(
+        set(rates) == set(map(str, seeds))
+        and _equal(sum(rates.values()) / len(seeds), yes / total)
+        and all(0 <= r <= 1 and _equal(r * n * levels, round(r * n * levels)) for r in rates.values()),
+        "seed rates",
+    )
+    pair = row["paired"]
+    both, lost, gained, neither = (pair[k] for k in PAIRS)
+    _require(
+        all(type(pair[k]) is int and pair[k] >= 0 for k in PAIRS)
+        and both + lost + gained + neither == total
+        and both + lost == flat["passed"] * levels
+        and both + gained == yes
+        and _equal(pair["net_loss"], (lost - gained) / total)
+        and _equal(pair["drop_given_flat"], lost / (both + lost) if both + lost else None)
+        and (name != "flat" or lost + gained == 0),
+        "paired flat transitions",
+    )
+    _interval(row["interval"], 0)
+    _interval(pair["loss_interval"], -1)
+    stances = row["stances"]
+    load = row["load_n_sum"]
+    _require(
+        row["supported"] <= stances
+        and stances * RULES.min_stance <= row["loaded_foot_frames"]
+        and _equal(row["support_rate"], row["supported"] / stances if stances else None)
+        and math.isfinite(load)
+        and load >= 0
+        and bool(load) == bool(row["loaded_foot_frames"])
+        and (
+            (row["slip_cm_s"] is None)
+            if not load
+            else math.isfinite(row["slip_cm_s"]) and row["slip_cm_s"] >= 0
+        ),
+        "contact denominators",
+    )
+
+
+def check_cells(cells, seeds, n):
+    groups = dict(report._groups())
+    _require(set(cells) == set(groups), "scene groups")
+    for key, scenes in groups.items():
+        cell = cells[key]
+        _require(cell["scenes"] == scenes and set(cell["methods"]) == set(report.METHODS), "method panel")
+        common = cell["shared"]
+        _require(
+            0 <= common["motions"] <= n
+            and common["motions"] <= common["pairs"] <= common["motions"] * len(scenes)
+            and (common["means"] is None) == (common["motions"] < report.MIN_SHARED),
+            "shared denominator",
+        )
+        if common["means"] is not None:
+            _require(
+                set(common["means"]) == set(report.METHODS)
+                and all(
+                    set(q) == set(report.QUALITY) and all(math.isfinite(v) and v >= 0 for v in q.values())
+                    for q in common["means"].values()
+                ),
+                "shared pose error",
+            )
+        _require(common["pairs"] == sum(cells[k]["shared"]["pairs"] for k in scenes), "shared rollup")
+        for method, row in cell["methods"].items():
+            flat = cells["flat"]["methods"][method]
+            _cell(row, flat, seeds, n, len(scenes), key)
+            _require(common["pairs"] * len(seeds) <= row["paired"]["both"], "shared successes")
+            children = [cells[k]["methods"][method] for k in scenes]
+            _require(
+                all(row[k] == sum(v[k] for v in children) for k in COUNTS)
+                and all(row["paired"][k] == sum(v["paired"][k] for v in children) for k in PAIRS)
+                and Counter(row["failures"]) == sum((Counter(v["failures"]) for v in children), Counter())
+                and all(
+                    _equal(rate, sum(v["seed_rates"][s] for v in children) / len(children))
+                    for s, rate in row["seed_rates"].items()
+                )
+                and _equal(row["load_n_sum"], sum(v["load_n_sum"] for v in children))
+                and _equal(
+                    (row["slip_cm_s"] or 0) * row["load_n_sum"],
+                    sum((v["slip_cm_s"] or 0) * v["load_n_sum"] for v in children),
+                ),
+                "group totals disagree with levels",
+            )
+
+
+def _check_changes(data):
+    panels = data["panels"]
+    keys = {f"{a}-{b}" for a in panels for b in panels if int(a) < int(b)}
+    _require(set(data["changes"]) == keys, "time pairs")
+    for pair, groups in data["changes"].items():
+        a, b = pair.split("-")
+        _require(set(groups) == set(dict(report._groups())), "time pair scenes")
+        for name, methods in groups.items():
+            _require(set(methods) == set(report.METHODS), "time pair methods")
+            for method, v in methods.items():
+                before = panels[a]["cells"][name]["methods"][method]
+                after = panels[b]["cells"][name]["methods"][method]
+                gained, lost = v["gained"], v["lost"]
+                _require(
+                    v["n"] == before["n"]
+                    and 0 <= lost <= before["passed"]
+                    and 0 <= gained <= before["n"] - before["passed"]
+                    and gained - lost == after["passed"] - before["passed"]
+                    and _equal(v["change"], (gained - lost) / before["n"]),
+                    "time pair transitions",
+                )
+                _interval(v["interval"], -1)
+
+
+def check(data):
+    seeds = data["seeds"]
+    source = data["source"]
+    coverage = data["coverage"]
+    _require(
+        data["protocol"] == PROTOCOL
+        and data["diagnostic_only"] is True
+        and data["sensor"] == "blind"
+        and data["batch"] == 1
+        and data["budget_s"] == 1800
+        and data["rules"] == asdict(RULES)
+        and seeds in ([1], [1, 2, 3])
+        and valid_digest(data["selection_sha256"])
+        and valid_digest(data["manifest_sha256"]),
+        "protocol",
+    )
+    _require(
+        source["scope"] == BONES.scope
+        and source["init"] == "p_init"
+        and source["split"] == "full"
+        and source["protocol"] == BONES.protocol
+        and coverage["flat_assigned"]
+        == coverage["source_clips"]
+        == sum(coverage["reasons"].values())
+        == BONES.clips
+        and coverage["selected_groups"]
+        == COUNT
+        <= coverage["compatible_groups"]
+        <= coverage["reasons"]["eligible"]
+        and 0 < coverage["selected_actors"] <= COUNT,
+        "BONES inventory",
+    )
+    _require(
+        set(data["scenes"]) == set(SCENES)
+        and all(
+            digest(info["geometry"]) == SCENES[k].digest == info["geometry_sha256"]
+            and valid_digest(info["model_sha256"])
+            for k, info in data["scenes"].items()
+        ),
+        "course geometry",
+    )
+    panels = data["panels"]
+    _require(
+        set(panels) in ({"1800"}, {"600", "1200", "1800"})
+        and data["trials"] == sum(p["trials"] for p in panels.values()),
+        "sweeps",
+    )
+    saves = set()
+    cohort = {}
+    for time, panel in panels.items():
+        policies = panel["policies"]
+        _require(
+            panel["seeds"] == seeds
+            and panel["motions"] == COUNT
+            and panel["methods"] == list(report.METHODS)
+            and len(policies) == len(seeds) * len(report.METHODS)
+            and panel["trials"] == len(policies) * COUNT * len(SCENES)
+            and panel["core_with_flat"] == len(policies) * COUNT * 9
+            and {(p["method"], p["seed"]) for p in policies}
+            == {(m, s) for m in report.METHODS for s in seeds},
+            "incomplete sweep",
+        )
+        for p in policies:
+            key = (p["method"], p["seed"])
+            identity = [p[k] for k in ("ledger_sha256", "run_sha256", "training_sha256", "interface")]
+            h = p["policy_sha256"]
+            _require(
+                0 < p["seconds"] <= int(time)
+                and (len(panels) == 1 or p["seconds"] > int(time) - 600)
+                and h not in saves
+                and p["count"] == len(SCENES) * COUNT
+                and p["v1_flat_checks"] == COUNT
+                and cohort.setdefault(key, identity) == identity
+                and all(valid_digest(v) for k, v in p.items() if k.endswith("_sha256")),
+                "policy provenance",
+            )
+            saves.add(h)
+        check_cells(panel["cells"], seeds, COUNT)
+    _check_changes(data)
+
+
+def dashboard(root, out):
+    from .view import html
+
+    data = read(root / "summary.json")
+    check(data)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("x") as f:
+        f.write(html("dashboard", data))
+    return {"file": str(out), "trials": data["trials"], "diagnostic_only": True}
+
+
+def verify(root):
+    path = root / "summary.json"
+    data = read(path)
+    check(data)
+    return {
+        "diagnostic_only": True,
+        "verified_aggregates": True,
+        "trials": data["trials"],
+        "summary_sha256": sha(path),
+    }

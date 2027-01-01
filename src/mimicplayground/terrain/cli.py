@@ -52,6 +52,11 @@ def configure(sub, xml):
         "--seeds", type=int, nargs="+", default=[1, 2, 3], help="1 for the pilot or 1 2 3 for replication"
     )
     c.add_argument("--out", type=Path, required=True)
+    c = tasks.add_parser("verify", help="Check a terrain aggregate without private traces or weights")
+    c.add_argument("directory", type=Path)
+    c = tasks.add_parser("dashboard", help="Render verified aggregate data as a standalone HTML report")
+    c.add_argument("directory", type=Path)
+    c.add_argument("--out", type=Path, required=True)
 
 
 def run(args):
@@ -61,6 +66,14 @@ def run(args):
         return freeze.freeze(args.store, args.xml, args.out)
     if args.task == "sweep":
         return queue.sweep(args)
+    if args.task == "verify":
+        from . import release
+
+        return release.verify(args.directory)
+    if args.task == "dashboard":
+        from . import release
+
+        return release.dashboard(args.directory, args.out)
     spec = freeze.load(args.bundle, getattr(args, "xml", None))
     if args.task == "inspect":
         from . import view
