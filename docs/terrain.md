@@ -4,6 +4,8 @@ Can a flat-ground G1 policy follow the same motion over steps, ramps and platfor
 
 `g1-terrain-blind-dev-v1` is a development protocol. It uses training-library motions, hand-specified terrain instances and nominal dynamics. Its results describe transfer to these courses. They cannot establish unseen-motion generalization, hardware readiness or an official coverage milestone. The [flat protocol](protocol.md) still uses the full library.
 
+The [five-tracker study](../benchmarks/terrain_g1_dev_v1/) compares the 10, 20 and 30 minute checkpoints. To inspect the [results offline](../benchmarks/terrain_g1_dev_v1/#verify-and-explore), you only need the checked-in aggregate and a CPU installation.
+
 ## Reproduce the experiment
 
 Use the [CPU installation](../README.md#start-on-cpu), the pinned G1 checkout and the [BONES store and evaluation fixture](running.md). The experiment needs private, completed Budget30 run directories. A run must have its training record, timed checkpoint ledger, ONNX exports with parity fixtures and the final full flat replay summary. No training framework, GPU or new training is needed for replay.
@@ -11,6 +13,7 @@ Use the [CPU installation](../README.md#start-on-cpu), the pinned G1 checkout an
 1. **Freeze without reading policies.** Put outputs and the reservation pool on private local storage. The command reads the full store, checks its digest, writes an assignment for every source, and tests all 3,328 selected starts against the compiled collision models.
 
 ```bash
+source .venv/bin/activate
 umask 077
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 CUDA_VISIBLE_DEVICES=
 P=runs/terrain

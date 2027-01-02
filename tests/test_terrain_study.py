@@ -89,3 +89,49 @@ def test_terrain_overview_uses_full_scale_and_keeps_unreached_times_missing():
         assert body.count("50.0%") == 15
         assert body.count("Not reached") == 4
         assert "87.70 s" in body and "0.00 s" not in body
+
+
+def test_checked_in_terrain_report_reproduces_from_public_aggregates(tmp_path):
+    from mimicplayground.compare import read
+    from mimicplayground.terrain import release
+
+    study = ROOT / "terrain_g1_dev_v1"
+    assert release.verify(study)["trials"] == 149760
+    data = read(study / "summary.json")
+    assert data["manifest_sha256"] == "5fe6096ea44a2b0013552dfac13dd8123b11cf7f6a5080b5980345fdceebcb72"
+    assert data["selection_sha256"] == "8fd98d2a2982119ad35e87c374a32602a0dd7603886282e948d9b3e254f1183c"
+    assert data["coverage"]["selected_actors"] == 203
+    assert data["coverage"]["compatible_groups"] == 1037
+    assert data["coverage"]["reasons"]["eligible"] == 2733
+    panels = data["panels"]
+    assert sum(p["v1_flat_checks"] for panel in panels.values() for p in panel["policies"]) == 11520
+    assert panels["1800"]["core_with_flat"] == 34560
+    assert panels["1800"]["cells"]["core"]["shared"]["means"] is None
+    for t, expected in [("600", 53), ("1200", -28), ("1800", -120)]:
+        contrast = panels[t]["core_contrasts"][0]
+        assert (contrast["left"], contrast["right"]) == ("xmimic", "mimicnow")
+        assert contrast["left_only"] - contrast["right_only"] == expected
+    terrain_study.write(ROOT, study, tmp_path)
+    for name in ("overview.csv", "transfer.svg", "transfer-mobile.svg"):
+        assert (tmp_path / name).read_bytes() == (study / name).read_bytes()
+    assert release.dashboard(study, tmp_path / "local.html")["diagnostic_only"]
+
+
+def test_contact_sensitivity_totals_match_the_final_study():
+    from collections import Counter
+
+    from mimicplayground.compare import read
+    from tools.terrain_contacts import table
+
+    study = ROOT / "terrain_g1_dev_v1"
+    panel = read(study / "summary.json")["panels"]["1800"]
+    with (study / "contact-sensitivity.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    counts = Counter({(r["method"], r["scene"]): int(r["body_only"]) for r in rows if r["scene"] != "core"})
+    assert rows == [{k: str(v) for k, v in row.items()} for row in table(panel, counts)]
+    for scene, expected in [("up-2", (86, 321, 78)), ("down-2", (1467, 1995, 1627))]:
+        selected = [r for r in rows if r["scene"] == scene]
+        assert (
+            tuple(sum(int(r[col]) for r in selected) for col in ("passed", "body_primary", "body_only"))
+            == expected
+        )

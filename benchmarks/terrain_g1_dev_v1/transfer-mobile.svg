@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 418 542" width="418" height="542" role="img" aria-labelledby="title desc">
+  <title id="title">Blind crossing success by training time</title>
+  <desc id="desc">Time to full flat coverage on BONES and mean pass rate across 256 windows, eight nonflat courses and three seeds at each cutoff. Development study only.</desc>
+  <style>
+svg{--paper:#fff;--ink:#152834;--note:#4e6270;--track:#e5edec;--time:#0c8068;--pose:#4163c5}
+@media(prefers-color-scheme:dark){
+svg{--paper:#152229;--ink:#edf3f1;--note:#b3c3ca;--track:#31464d;--time:#4fdfb6;--pose:#94aeff}
+}
+text{font-family:system-ui,sans-serif;fill:var(--ink);font-variant-numeric:tabular-nums}
+.paper{fill:var(--paper)}.note{fill:var(--note)}.rule{fill:var(--track)}
+.seconds{fill:var(--time)}.mpjpe_mm{fill:var(--pose)}
+.earlier{fill:var(--pose)}.final{fill:var(--time)}</style>
+  <rect x="0" y="0" width="418" height="542" class="paper" />
+  <text x="18" y="31" font-size="18" font-weight="650">Blind crossing success by training time</text>
+  <text x="18" y="55" font-size="14" class="note">Flat time is the median time to full BONES coverage.</text>
+  <text x="18" y="80" font-size="15" font-weight="650">10 min</text>
+  <text x="150" y="80" font-size="15" font-weight="650">20 min</text>
+  <text x="282" y="80" font-size="15" font-weight="650">30 min</text>
+  <g data-method="xmimic">
+    <text x="18" y="109" font-size="16" font-weight="650">XMimic</text>
+    <text x="399" y="109" font-size="15" text-anchor="end" class="note">Flat  87.70 s</text>
+    <rect x="18" y="132" width="65" height="10" class="rule" rx="2" />
+    <rect x="18" y="132" width="38.139" height="10" class="earlier" rx="2" />
+    <text x="138" y="143" font-size="14" text-anchor="end" data-value="600">58.7%</text>
+    <rect x="150" y="132" width="65" height="10" class="rule" rx="2" />
+    <rect x="150" y="132" width="39.038" height="10" class="earlier" rx="2" />
+    <text x="270" y="143" font-size="14" text-anchor="end" data-value="1200">60.1%</text>
+    <rect x="282" y="132" width="65" height="10" class="rule" rx="2" />
+    <rect x="282" y="132" width="38.943" height="10" class="final" rx="2" />
+    <text x="402" y="143" font-size="14" text-anchor="end" font-weight="650" data-value="1800">59.9%</text>
+  </g>
+  <g data-method="mimicnow">
+    <text x="18" y="191" font-size="16" font-weight="650">MimicNow</text>
+    <text x="399" y="191" font-size="15" text-anchor="end" class="note">Flat  750.84 s</text>
+    <rect x="18" y="214" width="65" height="10" class="rule" rx="2" />
+    <rect x="18" y="214" width="37.578" height="10" class="earlier" rx="2" />
+    <text x="138" y="225" font-size="14" text-anchor="end" data-value="600">57.8%</text>
+    <rect x="150" y="214" width="65" height="10" class="rule" rx="2" />
+    <rect x="150" y="214" width="39.334" height="10" class="earlier" rx="2" />
+    <text x="270" y="225" font-size="14" text-anchor="end" data-value="1200">60.5%</text>
+    <rect x="282" y="214" width="65" height="10" class="rule" rx="2" />
+    <rect x="282" y="214" width="40.212" height="10" class="final" rx="2" />
+    <text x="402" y="225" font-size="14" text-anchor="end" font-weight="650" data-value="1800">61.9%</text>
+  </g>
+  <g data-method="partymimic">
+    <text x="18" y="273" font-size="16" font-weight="650">PartyMimic</text>
+    <text x="399" y="273" font-size="15" text-anchor="end" class="note">Flat  Not reached</text>
+    <rect x="18" y="296" width="65" height="10" class="rule" rx="2" />
+    <rect x="18" y="296" width="23.01" height="10" class="earlier" rx="2" />
+    <text x="138" y="307" font-size="14" text-anchor="end" data-value="600">35.4%</text>
+    <rect x="150" y="296" width="65" height="10" class="rule" rx="2" />
+    <rect x="150" y="296" width="23.708" height="10" class="earlier" rx="2" />
+    <text x="270" y="307" font-size="14" text-anchor="end" data-value="1200">36.5%</text>
+    <rect x="282" y="296" width="65" height="10" class="rule" rx="2" />
+    <rect x="282" y="296" width="23.518" height="10" class="final" rx="2" />
+    <text x="402" y="307" font-size="14" text-anchor="end" font-weight="650" data-value="1800">36.2%</text>
+  </g>
+  <g data-method="nablamimic">
+    <text x="18" y="355" font-size="16" font-weight="650">NablaMimic</text>
+    <text x="399" y="355" font-size="15" text-anchor="end" class="note">Flat  Not reached</text>
+    <rect x="18" y="378" width="65" height="10" class="rule" rx="2" />
+    <rect x="18" y="378" width="23.222" height="10" class="earlier" rx="2" />
+    <text x="138" y="389" font-size="14" text-anchor="end" data-value="600">35.7%</text>
+    <rect x="150" y="378" width="65" height="10" class="rule" rx="2" />
+    <rect x="150" y="378" width="30.236" height="10" class="earlier" rx="2" />
+    <text x="270" y="389" font-size="14" text-anchor="end" data-value="1200">46.5%</text>
+    <rect x="282" y="378" width="65" height="10" class="rule" rx="2" />
+    <rect x="282" y="378" width="30.014" height="10" class="final" rx="2" />
+    <text x="402" y="389" font-size="14" text-anchor="end" font-weight="650" data-value="1800">46.2%</text>
+  </g>
+  <g data-method="flashmimic-sprint-88">
+    <text x="18" y="437" font-size="16" font-weight="650">FlashMimic</text>
+    <text x="399" y="437" font-size="15" text-anchor="end" class="note">Flat  Not reached</text>
+    <rect x="18" y="460" width="65" height="10" class="rule" rx="2" />
+    <rect x="18" y="460" width="30.776" height="10" class="earlier" rx="2" />
+    <text x="138" y="471" font-size="14" text-anchor="end" data-value="600">47.3%</text>
+    <rect x="150" y="460" width="65" height="10" class="rule" rx="2" />
+    <rect x="150" y="460" width="33.463" height="10" class="earlier" rx="2" />
+    <text x="270" y="471" font-size="14" text-anchor="end" data-value="1200">51.5%</text>
+    <rect x="282" y="460" width="65" height="10" class="rule" rx="2" />
+    <rect x="282" y="460" width="32.109" height="10" class="final" rx="2" />
+    <text x="402" y="471" font-size="14" text-anchor="end" font-weight="650" data-value="1800">49.4%</text>
+  </g>
+  <text x="18" y="508" font-size="14" class="note">G1  ·  CPU MuJoCo  ·  3 seeds  ·  8 core scenes</text>
+  <text x="18" y="528" font-size="14" class="note">Development study  ·  Bars span 0–100%</text>
+</svg>

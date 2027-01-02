@@ -36,6 +36,7 @@ recommendation.
 
 | Question | Start here |
 | --- | --- |
+| Does fast flat-ground training transfer to slopes and stairs? | [Five blind G1 trackers](terrain_g1_dev_v1/) · [Contact sensitivity](terrain_g1_dev_v1/#what-stops-the-robot-on-stairs) · [Terrain protocol](../docs/terrain.md) |
 | How did FlashMimic perform on one H100? | [Five trackers](https://jason-wjs.github.io/MimicPlayground/study.html) · [Full BONES comparison](flashmimic_g1_v1/) · [Training adapter](../docs/adapters.md#flashmimic-on-bones-129k) |
 | Does the same controller fail on the same motions on CPU and GPU? | [Paired MJWarp replays](mjwarp_g1/) · [Run a comparison](../docs/running.md#experimental-mjwarp-replay) |
 | How does a 30-minute budget change Full-323K tracking? | [Official and Budget30 on GPU](mjwarp_g1/#how-do-the-two-recipes-compare-on-full-323k) · [54 replays](mjwarp_g1/full.csv) |

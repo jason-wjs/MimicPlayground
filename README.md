@@ -61,6 +61,17 @@ CPU MuJoCo certifies coverage.
 
 [Reproduce Sprint-88](docs/adapters.md#flashmimic-on-bones-129k) · [Run MJWarp](docs/running.md#experimental-mjwarp-replay)
 
+## Can flat-ground trackers handle stairs?
+
+We replayed five trackers on the same 256 BONES walking windows without a terrain map.
+After 30 minutes of training, XMimic and MimicNow passed all 768 flat controls each.
+Across eight slopes, stairways and platforms, XMimic passed **59.91%** of attempts
+and MimicNow **61.87%**. The order varied by seed and training time.
+
+The [blind terrain study](benchmarks/terrain_g1_dev_v1/) covers 45 saved policies and
+149,760 CPU MuJoCo trials. This development sample has a separate
+[protocol](docs/terrain.md) and leaves the flat leaderboard unchanged.
+
 ## What changes with 323,439 motions?
 
 The [Full-323K comparison](benchmarks/full323k_official_g1_v1/) adds Motion Decode and 100STYLE to the entire BONES library. We tested the Official recipes of XMimic, MimicNow and PartyMimic with three seeds each. Every eligible save missed at least one motion.
