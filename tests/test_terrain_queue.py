@@ -1,5 +1,6 @@
 import os
 from contextlib import nullcontext
+from functools import lru_cache
 from types import SimpleNamespace
 
 import pytest
@@ -116,6 +117,43 @@ def test_admission_requires_a_fresh_checkpoint_in_each_clock_window():
         queue.validate(
             [dict(entry(), cutoff_s=1200, seconds=1199, final_policy_sha256=entry()["policy_sha256"])]
         )
+
+
+@pytest.mark.parametrize("cap", [-1, 0, queue.RESERVE_MIB + queue.WORKER_MIB - 1])
+def test_impossible_cgroup_ceiling_fails_before_enrollment_or_retry(monkeypatch, cap):
+    opts = SimpleNamespace(bundle=None, xml=None, max_anon_shmem_slab_mib=cap, memory_retry_seconds=1200)
+    monkeypatch.setattr(queue.freeze, "load", lambda *_: pytest.fail("invalid ceiling reached enrollment"))
+    with pytest.raises(ValueError, match="max-anon-shmem-slab-mib"):
+        queue.sweep(opts)
+
+
+def test_single_worker_releases_local_models_before_wait_and_after_success(tmp_path, monkeypatch):
+    opts = SimpleNamespace(out=tmp_path, bundle=tmp_path, xml=None, memory_retry_seconds=90)
+    worker = lru_cache(maxsize=1)(object)
+    course = lru_cache(maxsize=1)(object)
+    monkeypatch.setattr(queue.replay, "_worker", worker)
+    monkeypatch.setattr(queue.replay, "_course", course)
+    monkeypatch.setattr(queue, "resources", lambda *_: nullcontext((1, None)))
+    seen = []
+
+    def run(*args):
+        worker()
+        course()
+        seen.append("run")
+        if len(seen) == 1:
+            raise queue.replay_queue.MemoryPressure("after first shard")
+        return "sealed"
+
+    def wait(*args, **kwargs):
+        assert worker.cache_info().currsize == course.cache_info().currsize == 0
+        seen.append("wait")
+
+    monkeypatch.setattr(queue.replay, "run", run)
+    monkeypatch.setattr(queue.replay_queue, "await_memory", wait)
+    spec = {"manifest_sha256": digest("bundle")}
+    assert queue.complete(opts, tmp_path, spec, tmp_path / "policy", entry()) == "sealed"
+    assert seen == ["run", "wait", "run"]
+    assert worker.cache_info().currsize == course.cache_info().currsize == 0
 
 
 def test_one_memory_retry_waits_outside_all_claims_and_recalculates_capacity(tmp_path, monkeypatch):

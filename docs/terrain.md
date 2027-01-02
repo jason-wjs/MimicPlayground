@@ -102,7 +102,7 @@ The [physics recorder](../src/mimicplayground/terrain/physics.py) samples the la
 The [scorer](../src/mimicplayground/terrain/metrics.py) records separate outcomes. A pass requires all of the following.
 
 - Complete the entire window. Stop when pelvis height relative to support differs from the local reference by more than 0.25 m, or the difference in up-axis projection exceeds 0.80. Fall labels denote these guards. A solver warning aborts the replay.
-- Avoid 20 N of non-foot ground contact. Keep the pelvis within 0.65 m of the route centre at every control sample.
+- Keep the sum of external normal forces on colliders outside the eight sole spheres below 20 N. Keep the pelvis within 0.65 m of the route centre at every control sample.
 - Reach x = 2.05 m and finish at or beyond 80% of the reference distance. A nonflat trial must load an obstacle with the same foot for at least three consecutive samples.
 - Stay beyond the target gate with up-axis projection at least 0.70 for the last 15 samples. One foot must carry at least 20 N on the exit surface beyond x = 1.81 m for three consecutive samples in that interval. This tests a stable moving finish. Stopping is optional.
 - Keep horizontal root path RMSE at or below 0.45 m.
@@ -142,7 +142,9 @@ Each policy writes about 482 MiB of private trace data plus a small trial table.
 
 Rerun the same sweep after interruption. The journal verifies and reuses completed groups of eight scalar trials. Worker count may change. A private staging directory limits partial output to one dense trace per policy. The completed directory appears atomically. A changed implementation, runtime, cohort or geometry requires fresh outputs. Keep the matching checkout and runtime for offline rescoring. Hashes detect accidental changes within trusted local storage.
 
-The memory guard allows a 15-second transient shortage. For a shared host, `sweep --memory-retry-seconds 1200` permits one extra attempt per policy. On memory pressure the job releases its workers and reservations, then waits up to 20 minutes for the 4,096 MiB margin plus one worker. It checks for an existing result and recalculates capacity before resuming. A second shortage stops the sweep. Disk, lock and evidence errors still stop it immediately. The default is zero extra attempts.
+The optional `--max-anon-shmem-slab-mib` ceiling must leave at least 6,400 MiB above the cgroup's current anonymous, shared and slab memory usage to admit one worker. A ceiling below 6,400 MiB fails before enrollment.
+
+The memory guard allows a 15-second transient shortage. For a shared host, `sweep --memory-retry-seconds 1200` permits one extra attempt per policy. On memory pressure the job releases its workers, local model caches and reservations, then waits up to 20 minutes for the 4,096 MiB margin plus one worker. It checks for an existing result and recalculates capacity before resuming. A second shortage stops the sweep. Disk, lock and evidence errors still stop it immediately. The default is zero extra attempts.
 
 Long sequential sweeps can fill a memory-limited cgroup with recently scanned trace pages. On a private local volume, add `--release-trace-cache` to `sweep` and `compare` to request `POSIX_FADV_DONTNEED` on each finished or verified `trace.npy`. This opt-in hint keeps every file and leaves the memory guard unchanged. It skips symlinked traces, hard links and files owned by another user. The OS can ignore the hint and later audits may need to read the files from disk again.
 

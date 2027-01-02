@@ -16,6 +16,7 @@ from .scenes import digest
 # Leave room for the MuJoCo compiler cache and a second model during scene changes.
 WORKER_MIB = 2304
 RESERVE_MIB = 4096
+MINIMUM_MIB = RESERVE_MIB + WORKER_MIB
 # One dense trace, one base64 journal, metadata and headroom. Recheck between dispatches.
 GROWTH_MIB = 1536
 
@@ -106,7 +107,7 @@ def resources(opts, root, identity):
     if opts.workers < 1 or opts.floor_mib < 0:
         raise ValueError("Use positive workers and a nonnegative disk floor")
     count = replay_queue.capacity(
-        replay_queue.await_memory(RESERVE_MIB + WORKER_MIB, 15, options=opts),
+        replay_queue.await_memory(MINIMUM_MIB, 15, options=opts),
         workers=opts.workers,
         reserve_cpus=2,
         reserve_mib=RESERVE_MIB,
@@ -146,7 +147,13 @@ def complete(opts, root, spec, path, row):
             return result
         identity = [spec["manifest_sha256"], row["policy_sha256"]]
         with resources(opts, root, identity) as (workers, guard):
-            return replay.run(opts.bundle, spec, opts.xml, path, row, dest, workers, guard)
+            try:
+                return replay.run(opts.bundle, spec, opts.xml, path, row, dest, workers, guard)
+            finally:
+                # With one worker the parent owns the policy, motion mappings and MuJoCo model.
+                if workers == 1:
+                    replay._worker.cache_clear()
+                    replay._course.cache_clear()
 
     try:
         return attempt()
@@ -155,12 +162,17 @@ def complete(opts, root, spec, path, row):
             raise
     # Exit the exception handler before waiting so its traceback cannot retain a trace mapping.
     replay_queue._training_guard(opts)
-    replay_queue.await_memory(RESERVE_MIB + WORKER_MIB, retry, options=opts)
+    replay_queue.await_memory(MINIMUM_MIB, retry, options=opts)
     return attempt()
 
 
 def sweep(opts):
     """Check every policy before starting the first. Never truncate or repair a completed run."""
+    cap = getattr(opts, "max_anon_shmem_slab_mib", None)
+    if cap is not None and cap < MINIMUM_MIB:
+        raise ValueError(
+            f"--max-anon-shmem-slab-mib must allow at least {MINIMUM_MIB} MiB for one worker and reserve"
+        )
     spec = freeze.load(opts.bundle, opts.xml)
     candidates = [(root, *replay.candidate(root, spec, opts.cutoff_s)) for root in opts.runs]
     candidates.sort(key=lambda v: (v[2]["seed"], v[2]["method"]))
